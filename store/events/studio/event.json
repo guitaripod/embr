@@ -1,0 +1,136 @@
+{
+  "referenceName": "Embr Studio — Dec 2026",
+  "badge": "MAJOR_UPDATE",
+  "purpose": "ATTRACT_NEW_USERS",
+  "priority": "HIGH",
+  "primaryLocale": "en-US",
+  "deepLink": "embr://studio",
+  "purchaseRequirement": "NO_COST_ASSOCIATED",
+  "schedule": {
+    "publishStart": "2026-12-03T09:00:00Z",
+    "eventStart": "2026-12-05T09:00:00Z",
+    "eventEnd": "2027-01-04T09:00:00Z"
+  },
+  "localizations": {
+    "en-US": {
+      "name": "Embr Studio for Streamers",
+      "shortDescription": "Chat, ad breaks and alerts on one screen, live.",
+      "longDescription": "Run your stream from your pocket: your chat, the next ad break and every follow, sub and raid. Try the sample stream."
+    },
+    "ar-SA": {
+      "name": "Embr Studio لصنّاع البث",
+      "shortDescription": "الدردشة والإعلانات والتنبيهات في شاشة واحدة.",
+      "longDescription": "أدِر بثّك من جيبك: دردشتك والفاصل الإعلاني التالي وكل متابعة واشتراك وغارة. جرّب البث التجريبي."
+    },
+    "da": {
+      "name": "Embr Studio til streamere",
+      "shortDescription": "Chat, reklamepauser og alarmer på én skærm, live.",
+      "longDescription": "Styr din stream fra lommen: din chat, næste reklamepause og hver følger, sub og raid. Prøv eksempelstreamen."
+    },
+    "de-DE": {
+      "name": "Embr Studio für Streamer",
+      "shortDescription": "Chat, Werbepausen und Alerts auf einem Screen.",
+      "longDescription": "Steuere deinen Stream aus der Tasche: Chat, nächste Werbepause, jeder Follow, Sub und Raid. Teste den Beispielstream."
+    },
+    "en-AU": {
+      "name": "Embr Studio for Streamers",
+      "shortDescription": "Chat, ad breaks and alerts on one screen, live.",
+      "longDescription": "Run your stream from your pocket: your chat, the next ad break and every follow, sub and raid. Try the sample stream."
+    },
+    "en-GB": {
+      "name": "Embr Studio for Streamers",
+      "shortDescription": "Chat, ad breaks and alerts on one screen, live.",
+      "longDescription": "Run your stream from your pocket: your chat, the next ad break and every follow, sub and raid. Try the sample stream."
+    },
+    "es-ES": {
+      "name": "Embr Studio para streamers",
+      "shortDescription": "Chat, anuncios y alertas en una sola pantalla.",
+      "longDescription": "Lleva tu directo desde el bolsillo: tu chat, el próximo anuncio y cada follow, sub y raid. Prueba el directo de ejemplo."
+    },
+    "es-MX": {
+      "name": "Embr Studio para streamers",
+      "shortDescription": "Chat, anuncios y alertas en una sola pantalla.",
+      "longDescription": "Lleva tu stream desde el bolsillo: tu chat, el próximo anuncio y cada follow, sub y raid. Prueba el stream de ejemplo."
+    },
+    "fi": {
+      "name": "Embr Studio striimaajille",
+      "shortDescription": "Chat, mainoskatkot ja hälytykset yhdellä näytöllä.",
+      "longDescription": "Hoida striimiäsi taskusta: chat, seuraava mainoskatko ja jokainen seuraaja, tilaus ja raidi. Kokeile esimerkkistriimiä."
+    },
+    "fr-FR": {
+      "name": "Embr Studio pour streamers",
+      "shortDescription": "Chat, pubs et alertes sur un seul écran, en live.",
+      "longDescription": "Pilotez votre stream depuis votre poche : chat, prochaine pub, chaque follow, sub et raid. Essayez le stream d'exemple."
+    },
+    "id": {
+      "name": "Embr Studio untuk Streamer",
+      "shortDescription": "Chat, jeda iklan, dan peringatan dalam satu layar.",
+      "longDescription": "Kelola siaran dari saku: chat Anda, jeda iklan berikutnya, dan setiap follow, sub, dan raid. Coba siaran contoh."
+    },
+    "it": {
+      "name": "Embr Studio per streamer",
+      "shortDescription": "Chat, pause pubblicitarie e avvisi in uno schermo.",
+      "longDescription": "Gestisci la tua live dalla tasca: la chat, la prossima pubblicità e ogni follow, sub e raid. Prova lo stream di esempio."
+    },
+    "ja": {
+      "name": "配信者のためのEmbr Studio",
+      "shortDescription": "チャット、広告、アラートを一画面に。配信中も。",
+      "longDescription": "ポケットから配信を管理。チャット、次の広告、すべてのフォロー、サブスク、レイドを一画面で。サンプル配信で試せます。"
+    },
+    "ko": {
+      "name": "스트리머를 위한 Embr Studio",
+      "shortDescription": "채팅, 광고, 알림을 한 화면에서. 방송 중에도.",
+      "longDescription": "주머니에서 방송을 운영하세요. 채팅, 다음 광고, 모든 팔로우·구독·레이드를 한 화면에. 샘플 방송으로 먼저 체험해 보세요."
+    },
+    "no": {
+      "name": "Embr Studio for streamere",
+      "shortDescription": "Chat, reklamepauser og varsler på én skjerm, live.",
+      "longDescription": "Styr strømmen fra lommen: chatten din, neste reklamepause og hver følger, sub og raid. Prøv eksempelstrømmen."
+    },
+    "pl": {
+      "name": "Embr Studio dla streamerów",
+      "shortDescription": "Czat, reklamy i alerty na jednym ekranie, na żywo.",
+      "longDescription": "Prowadź stream z kieszeni: Twój czat, następna reklama i każdy follow, sub i rajd. Wypróbuj przykładowy stream."
+    },
+    "pt-BR": {
+      "name": "Embr Studio para streamers",
+      "shortDescription": "Chat, intervalos e alertas em uma tela, ao vivo.",
+      "longDescription": "Comande sua live do bolso: seu chat, o próximo intervalo e cada follow, sub e raid. Experimente a live de exemplo."
+    },
+    "ru": {
+      "name": "Embr Studio для стримеров",
+      "shortDescription": "Чат, реклама и оповещения на одном экране.",
+      "longDescription": "Ведите стрим из кармана: ваш чат, следующая реклама и каждый фоллов, саб и рейд. Попробуйте пример стрима."
+    },
+    "sv": {
+      "name": "Embr Studio för streamers",
+      "shortDescription": "Chatt, reklampauser och aviseringar på en skärm.",
+      "longDescription": "Sköt din stream från fickan: din chatt, nästa reklampaus och varje följare, sub och raid. Testa exempelstreamen."
+    },
+    "th": {
+      "name": "Embr Studio สำหรับสตรีมเมอร์",
+      "shortDescription": "แชต ช่วงโฆษณา และการแจ้งเตือนในจอเดียว ขณะไลฟ์",
+      "longDescription": "คุมสตรีมจากกระเป๋าของคุณ ทั้งแชต ช่วงโฆษณาถัดไป และทุกการติดตาม ซับ และเรด ลองสตรีมตัวอย่างได้เลย"
+    },
+    "tr": {
+      "name": "Yayıncılar için Embr Studio",
+      "shortDescription": "Sohbet, reklam araları ve uyarılar tek ekranda.",
+      "longDescription": "Yayınınızı cebinizden yönetin: sohbetiniz, sıradaki reklam arası ve her takip, abonelik ve raid. Örnek yayını deneyin."
+    },
+    "vi": {
+      "name": "Embr Studio cho streamer",
+      "shortDescription": "Chat, quảng cáo và cảnh báo trên một màn hình.",
+      "longDescription": "Điều khiển buổi stream từ túi áo: chat, quảng cáo kế tiếp và mọi lượt follow, sub và raid. Hãy thử buổi stream mẫu."
+    },
+    "zh-Hans": {
+      "name": "主播专属的 Embr Studio",
+      "shortDescription": "直播时，聊天、广告和提醒尽在一屏。",
+      "longDescription": "在口袋里掌控直播：你的聊天、下一段广告，以及每一次关注、订阅和突袭。先用示例直播试试。"
+    },
+    "zh-Hant": {
+      "name": "實況主專屬的 Embr Studio",
+      "shortDescription": "實況時，聊天、廣告與提醒盡在一個畫面。",
+      "longDescription": "在口袋裡掌控實況：你的聊天、下一段廣告，以及每一次追隨、訂閱與突襲。先用範例實況試試。"
+    }
+  }
+}
