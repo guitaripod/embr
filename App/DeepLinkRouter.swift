@@ -18,6 +18,15 @@ final class DeepLinkRouter {
             root.select(.favorites)
             return
         }
+        if isStudioLink(url) {
+            MidgarLog.info("deep link opens the Studio sample stream", category: .app)
+            guard let covering = root.presentedViewController else {
+                StudioLauncher.openSample(from: root)
+                return
+            }
+            covering.dismiss(animated: false) { StudioLauncher.openSample(from: root) }
+            return
+        }
         guard let login = channelLogin(from: url) else {
             MidgarLog.debug("ignored deep link \(url.absoluteString)", category: .app)
             return
@@ -62,6 +71,12 @@ final class DeepLinkRouter {
     /// `embr://favorites`, the destination of the App Store in-app event that announces the tab.
     private func isFavoritesLink(_ url: URL) -> Bool {
         url.scheme?.lowercased() == "embr" && url.host?.lowercased() == "favorites"
+    }
+
+    /// `embr://studio`, the destination of the App Store in-app event that announces Embr Studio: the sample stream,
+    /// which needs no account and no live channel.
+    private func isStudioLink(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "embr" && url.host?.lowercased() == "studio"
     }
 
     private func channelLogin(from url: URL) -> String? {
