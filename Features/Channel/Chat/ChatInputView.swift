@@ -83,7 +83,7 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
         self.autocomplete = EmoteAutocompleteView(images: images, onSelect: { _ in })
         super.init(frame: .zero)
         setUp()
-        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillChangeFrame(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillChangeFrame(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil) // duo-audit:ignore only sizes the emote keyboard; the composer follows keyboardLayoutGuide
     }
 
     @available(*, unavailable)
@@ -250,7 +250,8 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
     }
 
     private var isLandscape: Bool {
-        window?.windowScene?.effectiveGeometry.interfaceOrientation.isLandscape ?? false
+        guard let bounds = window?.bounds else { return false }
+        return bounds.width > bounds.height
     }
 
     func showReply(displayName: String, text: String) {

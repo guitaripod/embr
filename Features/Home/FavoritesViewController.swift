@@ -29,6 +29,7 @@ final class FavoritesViewController: UIViewController {
         return indicator
     }()
     private var cancellables = Set<AnyCancellable>()
+    private let widthWatch = LayoutWidthWatch()
 
     init(favorites: FavoritesStore = .shared, monitor: FavoritesLiveMonitor = .shared) {
         self.favorites = favorites
@@ -62,6 +63,11 @@ final class FavoritesViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         monitor.refresh(force: false)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        widthWatch.invalidateIfNeeded(collectionView)
     }
 
     private var usesCards: Bool { StreamListLayout.usesCards(traitCollection) }

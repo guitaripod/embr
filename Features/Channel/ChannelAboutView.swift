@@ -92,12 +92,12 @@ final class ChannelAboutView: UIView {
         videosButton.configuration = config
         videosButton.addAction(UIAction { [weak self] _ in self?.onShowVideos?() }, for: .touchUpInside)
 
-        let nameRow = UIStackView(arrangedSubviews: [nameLabel, typeLabel, UIView()])
+        let nameRow = UIStackView(arrangedSubviews: [nameLabel, UIView()])
         nameRow.axis = .horizontal
         nameRow.spacing = 8
         nameRow.alignment = .firstBaseline
 
-        let identity = UIStackView(arrangedSubviews: [nameRow, joinedLabel])
+        let identity = UIStackView(arrangedSubviews: [nameRow, joinedLabel, typeLabel])
         identity.axis = .vertical
         identity.spacing = 2
 

@@ -82,15 +82,15 @@ final class ChatUserCardViewController: UIViewController {
         let guide = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: guide.topAnchor, constant: 24),
-            stack.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor),
+            stack.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 20),
+            stack.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -20),
             collectionView.topAnchor.constraint(equalTo: stack.bottomAnchor, constant: 6),
-            collectionView.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor, constant: -8),
-            collectionView.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor, constant: 8),
+            collectionView.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 12),
+            collectionView.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -12),
             collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             emptyLabel.topAnchor.constraint(equalTo: stack.bottomAnchor, constant: 12),
-            emptyLabel.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor),
-            emptyLabel.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor),
+            emptyLabel.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 20),
+            emptyLabel.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -20),
         ])
         loadUser()
     }
@@ -298,7 +298,7 @@ final class ChatUserCardViewController: UIViewController {
         collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
         collectionView.backgroundColor = .clear
         collectionView.transform = CGAffineTransform(scaleX: 1, y: -1)
-        collectionView.contentInsetAdjustmentBehavior = .never
+        collectionView.contentInsetAdjustmentBehavior = .never // duo-audit:ignore flipped transcript scrolled under its own header inside a sheet
         collectionView.delegate = self
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         let registration = UICollectionView.CellRegistration<MessageCell, ChatRow> { [weak self] cell, _, row in

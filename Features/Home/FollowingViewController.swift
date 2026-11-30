@@ -35,6 +35,7 @@ final class FollowingViewController: UIViewController {
     private var channelsTask: Task<Void, Never>?
 
     private var cancellables = Set<AnyCancellable>()
+    private let widthWatch = LayoutWidthWatch()
     private lazy var foregroundRefresh = ForegroundRefresh(
         isOnScreen: { [weak self] in self?.viewIfLoaded?.window != nil },
         action: { [weak self] in self?.reloadInPlace() }
@@ -76,6 +77,11 @@ final class FollowingViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         foregroundRefresh.listWillAppear()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        widthWatch.invalidateIfNeeded(collectionView)
     }
 
     private var usesCards: Bool { StreamListLayout.usesCards(traitCollection) }

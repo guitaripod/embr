@@ -52,12 +52,15 @@ final class RootTabBarController: UITabBarController {
         return group
     }()
 
-    /// The iPad shows a sidebar with the channels live right now; the phone keeps its tab bar.
-    private var usesSidebar: Bool { !OrientationCoordinator.isPhone }
+    /// The live-channel sidebar and the tabs beside it, for a window with room for both: every
+    /// iPad window and a foldable's inner display held wide. Read from the window's size on every
+    /// layout pass, so folding the device moves the app between the phone's tabs and the tablet's
+    /// rooms without a relaunch.
+    private var usesSidebar = false
 
-    /// The phone's tab bar shows five tabs before it hides the rest behind More, so there Settings opens from a gear on
-    /// each tab's first screen instead of being a tab.
-    private var settingsIsTab: Bool { usesSidebar }
+    /// A tablet-shaped window shows every room as a tab, including Settings: there is no five-tab
+    /// limit on a vertical bar, and Settings as a sheet would hang over the fold.
+    private var settingsIsTab = false
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         OrientationCoordinator.mask
@@ -86,25 +89,65 @@ final class RootTabBarController: UITabBarController {
         super.viewDidLoad()
         delegate = self
         applyBarAppearance()
-        if usesSidebar {
-            mode = .tabSidebar
-            sidebar.delegate = self
-        }
+        applyWindowShape(force: true)
         rebuildTabs()
         bind()
         FollowedLiveService.shared.start(tabBar: self)
         FavoritesLiveMonitor.shared.start()
-        if usesSidebar {
-            liveSidebar.start()
-            registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: RootTabBarController, _) in
-                controller.updateLiveRefresh()
-            }
+        liveSidebar.start()
+        registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: RootTabBarController, _) in
+            controller.updateLiveRefresh()
         }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        applyWindowShape(force: false)
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         updateLiveRefresh()
+    }
+
+    /// Moves the window between the phone's five-tab bar and the tablet's rooms and live sidebar
+    /// when folding, turning or resizing changes how much room there is.
+    private func applyWindowShape(force: Bool) {
+        let sidebar = OrientationCoordinator.hasRoomForSidebar(in: view.bounds.size)
+        let rooms = OrientationCoordinator.usesTabletLayout(for: view.bounds.size)
+        guard force || sidebar != usesSidebar || rooms != settingsIsTab else { return }
+        let first = !hasBuiltTabs
+        let current = selectedTab.flatMap(tab(of:))
+        usesSidebar = sidebar
+        settingsIsTab = rooms
+        mode = sidebar ? .tabSidebar : .tabBar
+        if sidebar { self.sidebar.delegate = self }
+        updateSettingsButtons()
+        rebuildTabs()
+        if let current, let restored = uiTab(for: current), tabs.contains(where: { $0 === restored }) {
+            selectedTab = restored
+        }
+        if settingsIsTab, settingsNav.presentingViewController != nil {
+            settingsNav.dismiss(animated: false)
+            select(.settings)
+        }
+        if !first { updateLiveRefresh() }
+    }
+
+    /// Which room a tab stands for, so a window that changes shape can stay in it.
+    private func tab(of tab: UITab) -> Tab? {
+        Tab.allCases.first { uiTab(for: $0) === tab }
+    }
+
+    /// The gear that opens Settings on a phone, where Settings is not a tab. A tablet window shows
+    /// Settings in the bar instead, so the gear goes away there and comes back when it folds down.
+    private func updateSettingsButtons() {
+        for controller in [topNav, favoritesNav, chatsNav, searchNav] {
+            controller.viewControllers.first?.navigationItem.leftBarButtonItem =
+                settingsIsTab ? nil : settingsButton()
+        }
+        followingNav?.viewControllers.first?.navigationItem.leftBarButtonItem =
+            settingsIsTab ? nil : settingsButton()
     }
 
     func setFollowingBadge(_ count: Int) {
@@ -212,7 +255,6 @@ final class RootTabBarController: UITabBarController {
                 MainActor.assumeIsolated { self?.setChatsBadge(ChatsModel.shared.unseenMentions) }
             }
             .store(in: &cancellables)
-        guard usesSidebar else { return }
         liveSidebar.changes
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
@@ -299,14 +341,18 @@ final class RootTabBarController: UITabBarController {
     /// Settings' navigation stack, whether it is a tab or, on the phone, opened over the tabs.
     var settingsNavigationController: UINavigationController { settingsNav }
 
-    /// Opens Settings over the current tab, on the phone where it is not a tab.
+    /// Opens Settings over the current tab, on the phone where it is not a tab. A vertical bar puts
+    /// the done item at the top of its column and insets the page beside it, which a page sheet does
+    /// not do, so there the page takes the whole window.
     func presentSettings() {
         guard settingsNav.presentingViewController == nil else { return }
         settingsNav.popToRootViewController(animated: false)
         settingsNav.viewControllers.first?.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in
             self?.settingsNav.dismiss(animated: true)
         })
-        settingsNav.modalPresentationStyle = .pageSheet
+        settingsNav.modalPresentationStyle = VerticalBar.isPresent(in: selectedViewController?.traitCollection ?? traitCollection)
+            ? .fullScreen
+            : .pageSheet
         (presentedViewController ?? self).present(settingsNav, animated: true)
     }
 
@@ -362,7 +408,10 @@ final class RootTabBarController: UITabBarController {
     }
 
     private func updateLiveRefresh() {
-        guard usesSidebar else { return }
+        guard usesSidebar else {
+            liveSidebar.setVisible(false)
+            return
+        }
         let visible = traitCollection.horizontalSizeClass == .regular && !sidebar.isHidden
         liveSidebar.setVisible(visible)
     }

@@ -18,22 +18,22 @@ final class ChannelViewController: UIViewController {
     private var cancellables = Set<AnyCancellable>()
 
     private lazy var chatOnlyItem = UIBarButtonItem(
+        title: String(localized: "Chat only"),
         image: UIImage(systemName: "bubble.left.and.bubble.right"),
-        style: .plain,
         target: self,
         action: #selector(toggleChatOnly)
     )
 
     private lazy var videosItem = UIBarButtonItem(
+        title: String(localized: "Videos"),
         image: UIImage(systemName: "film.stack"),
-        style: .plain,
         target: self,
         action: #selector(showVideos)
     )
 
     private lazy var favoriteItem = UIBarButtonItem(
+        title: String(localized: "Favorite"),
         image: UIImage(systemName: "star"),
-        style: .plain,
         target: self,
         action: #selector(toggleFavorite)
     )
@@ -47,9 +47,28 @@ final class ChannelViewController: UIViewController {
     private func updateFavoriteButton() {
         let isFavorite = FavoritesStore.shared.isFavorite(channel.id)
         favoriteItem.image = UIImage(systemName: isFavorite ? "star.fill" : "star")
+        favoriteItem.title = isFavorite
+            ? String(localized: "Favorited")
+            : String(localized: "Favorite")
         favoriteItem.accessibilityLabel = isFavorite
             ? String(localized: "Remove from Favorites")
             : String(localized: "Add to Favorites")
+    }
+
+    /// The foot of a vertical bar carries this page's own rooms and its one-press actions; without
+    /// a vertical bar the same items sit in the navigation bar, where iOS has always put them.
+    private func applyScreenBar() {
+        let vertical = VerticalBar.isPresent(in: traitCollection)
+        if vertical {
+            navigationItem.rightBarButtonItems = []
+            setToolbarItems(
+                [chatOnlyItem, videosItem, UIBarButtonItem.flexibleSpace(), favoriteItem],
+                animated: false)
+        } else {
+            setToolbarItems(nil, animated: false)
+            navigationItem.rightBarButtonItems = [chatOnlyItem, videosItem, favoriteItem]
+        }
+        navigationController?.setToolbarHidden(!vertical, animated: false)
     }
 
     private func observeFavorites() {
@@ -101,6 +120,7 @@ final class ChannelViewController: UIViewController {
 
     private static let sideBySideMinimumWidth: CGFloat = 600
     private static let minimumFoldColumn: CGFloat = 240
+    private static let minimumChatForEventCard: CGFloat = 320
     private static let chatColumnWidthKey = "channel.chatColumnWidth"
     private static let chatColumnMaximumWidth: CGFloat = 720
 
@@ -127,6 +147,8 @@ final class ChannelViewController: UIViewController {
     }()
 
     private let eventCard = ChannelEventCardView()
+    private let eventBackdrop = UIView()
+    private var eventCardHasContent = false
     private var isChatComposing = false
     private lazy var eventsPoller = ChannelEventsPoller(login: channel.broadcasterLogin)
     private lazy var liveStatsPoller = LiveStatsPoller(userID: channel.id)
@@ -174,6 +196,7 @@ final class ChannelViewController: UIViewController {
         super.viewWillAppear(animated)
         scheduleReviewWatchSuccess()
         navigationController?.setNavigationBarHidden(currentLayout.hidesNavigationBar, animated: animated)
+        applyScreenBar()
         (tabBarController as? RootTabBarController)?.beginPlayback()
         eventsPoller.start()
         liveStatsPoller.start()
@@ -192,6 +215,9 @@ final class ChannelViewController: UIViewController {
         view.window?.windowScene?.title = nil
         cancelReviewWatchSuccess()
         navigationController?.setNavigationBarHidden(false, animated: animated)
+        if navigationController?.topViewController !== self {
+            navigationController?.setToolbarHidden(true, animated: false)
+        }
         if isMovingFromParent {
             (tabBarController as? RootTabBarController)?.endPlayback()
             WatchOffer.shared.offerIfDue(afterLeaving: self)
@@ -232,11 +258,12 @@ final class ChannelViewController: UIViewController {
         title = channel.broadcasterName
         navigationItem.largeTitleDisplayMode = .never
         mode.chatOnly = store.current.chatOnly ?? false
-        navigationItem.rightBarButtonItems = [chatOnlyItem, videosItem, favoriteItem]
         updateChatOnlyButton()
         updateFavoriteButton()
         observeFavorites()
         setUpLayout()
+        applyScreenBar()
+        VerticalBar.observe(self) { $0.applyScreenBar() }
         loadChildren()
         loadStreamInfo()
         observeAuth()
@@ -249,18 +276,27 @@ final class ChannelViewController: UIViewController {
     }
 
     private func setUpEventCard() {
+        eventBackdrop.backgroundColor = Theme.background
+        eventBackdrop.translatesAutoresizingMaskIntoConstraints = false
+        eventBackdrop.isHidden = true
+        chatContainer.addSubview(eventBackdrop)
         eventCard.translatesAutoresizingMaskIntoConstraints = false
         eventCard.isHidden = true
         eventCard.onDismiss = { [weak self] in
             guard let self else { return }
             self.dismissedEventID = self.currentEventID
             self.eventCard.update(.empty)
+            self.view.setNeedsLayout()
         }
         chatContainer.addSubview(eventCard)
         NSLayoutConstraint.activate([
             eventCard.topAnchor.constraint(equalTo: chatContainer.safeAreaLayoutGuide.topAnchor, constant: 8),
             eventCard.leadingAnchor.constraint(equalTo: chatContainer.leadingAnchor, constant: 8),
-            eventCard.trailingAnchor.constraint(equalTo: chatContainer.trailingAnchor, constant: -8)
+            eventCard.trailingAnchor.constraint(equalTo: chatContainer.trailingAnchor, constant: -8),
+            eventBackdrop.topAnchor.constraint(equalTo: chatContainer.topAnchor),
+            eventBackdrop.leadingAnchor.constraint(equalTo: chatContainer.leadingAnchor),
+            eventBackdrop.trailingAnchor.constraint(equalTo: chatContainer.trailingAnchor),
+            eventBackdrop.bottomAnchor.constraint(equalTo: eventCard.bottomAnchor, constant: 8)
         ])
         eventsPoller.events
             .receive(on: DispatchQueue.main)
@@ -270,11 +306,15 @@ final class ChannelViewController: UIViewController {
                     let id = events.prediction?.id ?? events.poll?.id
                     self.currentEventID = id
                     if let id, id == self.dismissedEventID {
+                        self.eventCardHasContent = false
                         self.eventCard.update(.empty)
+                        self.eventBackdrop.isHidden = true
                         return
                     }
+                    self.eventCardHasContent = id != nil
                     self.eventCard.update(events)
                     self.chatContainer.bringSubviewToFront(self.eventCard)
+                    self.view.setNeedsLayout()
                 }
             }
             .store(in: &cancellables)
@@ -367,8 +407,14 @@ final class ChannelViewController: UIViewController {
     }
 
     private func updateChatOnlyButton() {
-        chatOnlyItem.image = UIImage(systemName: mode.chatOnly ? "tv" : "bubble.left.and.bubble.right")
-        chatOnlyItem.accessibilityLabel = mode.chatOnly ? String(localized: "Show Video") : String(localized: "Chat Only")
+        let showingChatOnly = mode.chatOnly
+        chatOnlyItem.image = UIImage(systemName: showingChatOnly ? "tv" : "bubble.left.and.bubble.right")
+        chatOnlyItem.title = showingChatOnly
+            ? String(localized: "Show video")
+            : String(localized: "Chat only")
+        chatOnlyItem.accessibilityLabel = showingChatOnly
+            ? String(localized: "Show Video")
+            : String(localized: "Chat Only")
     }
 
     /// Chat only hides the video and stops the stream, except on a TV that has the picture through AirPlay or a mirrored
@@ -432,8 +478,23 @@ final class ChannelViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateAboutVisibility()
+        updateEventOverlayOrder()
         guard !isApplyingLayout, appliedLayout != nil, layoutState(for: view.bounds.size) != appliedLayout else { return }
         applyLayout(for: view.bounds.size)
+    }
+
+    /// The poll or prediction card floats over the chat's top edge on an opaque strip, so a line
+    /// of chat is never half hidden above it. A chat column too short to keep reading under the
+    /// card goes without it: the conversation outranks the poll. The chat itself is attached after
+    /// this page is built, so the card is put back on top on every pass.
+    private func updateEventOverlayOrder() {
+        let hasRoom = chatContainer.bounds.height >= Self.minimumChatForEventCard
+        let shown = eventCardHasContent && hasRoom
+        eventCard.isHidden = !shown
+        eventBackdrop.isHidden = !shown
+        guard shown else { return }
+        chatContainer.bringSubviewToFront(eventBackdrop)
+        chatContainer.bringSubviewToFront(eventCard)
     }
 
     /// The About card appears only when the side-by-side layout leaves room for all of it under

@@ -83,6 +83,8 @@ final class RecentChannelCell: UICollectionViewCell {
         nameLabel.textAlignment = .center
         nameLabel.numberOfLines = 1
         nameLabel.lineBreakMode = .byTruncatingTail
+        nameLabel.adjustsFontSizeToFitWidth = true
+        nameLabel.minimumScaleFactor = 0.75
 
         let stack = UIStackView(arrangedSubviews: [avatar, nameLabel])
         stack.axis = .vertical

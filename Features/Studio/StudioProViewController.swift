@@ -102,8 +102,8 @@ final class StudioProViewController: UIViewController {
             scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             column.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 12),
             column.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -24),
-            column.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor),
-            column.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor),
+            column.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 20),
+            column.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
         ])
     }
 

@@ -34,6 +34,7 @@ final class TopViewController: UIViewController {
     }
 
     private let segmented = UISegmentedControl(items: [String(localized: "Streams"), String(localized: "Categories")])
+    private lazy var titleBar = FoldTitleBar(content: segmented)
     private lazy var favoritesItem = UIBarButtonItem(
         image: UIImage(systemName: "star"),
         style: .plain,
@@ -55,6 +56,7 @@ final class TopViewController: UIViewController {
     private static var emptyCategoriesMessage: String { String(localized: "No categories to show.") }
 
     private var streamsViewModel: StreamListViewModel!
+    private let widthWatch = LayoutWidthWatch()
     private var cancellables = Set<AnyCancellable>()
 
     private lazy var foregroundRefresh = ForegroundRefresh(
@@ -125,6 +127,12 @@ final class TopViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         foregroundRefresh.listWillAppear()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateTitleView()
+        widthWatch.invalidateIfNeeded(collectionView)
     }
 
     private var usesCards: Bool { StreamListLayout.usesCards(traitCollection) }
@@ -228,9 +236,16 @@ final class TopViewController: UIViewController {
         guard mode == .top else { return }
         segmented.selectedSegmentIndex = 0
         segmented.addTarget(self, action: #selector(segmentChanged), for: .valueChanged)
-        navigationItem.titleView = segmented
+        navigationItem.titleView = titleBar
         navigationItem.rightBarButtonItem = favoritesItem
         updateFavoritesItem()
+    }
+
+    /// In book pose the fold lands where a centred title control would sit, so the bar takes the
+    /// leading page's width and the control sits at its start.
+    private func updateTitleView() {
+        guard mode == .top else { return }
+        titleBar.update(in: view)
     }
 
     private func updateFavoritesItem() {
@@ -264,21 +279,45 @@ final class TopViewController: UIViewController {
     }
 
     private static func recentRailSection(environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
+        if StreamListLayout.usesCards(environment.traitCollection) {
+            return recentScrollingRail(environment: environment)
+        }
+        return recentWrappingRows()
+    }
+
+    /// A phone-shaped window shows the whole recently-watched list as two rows that fit its width,
+    /// so no shortcut sits under the vertical bar.
+    private static func recentWrappingRows() -> NSCollectionLayoutSection {
+        let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(
+            widthDimension: .fractionalWidth(0.25), heightDimension: .absolute(86)))
+        let row = NSCollectionLayoutGroup.horizontal(
+            layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(86)),
+            repeatingSubitem: item, count: 4)
+        let group = NSCollectionLayoutGroup.vertical(
+            layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(172)),
+            repeatingSubitem: row, count: 2)
+        group.interItemSpacing = .fixed(0)
+        let section = NSCollectionLayoutSection(group: group)
+        section.contentInsetsReference = .layoutMargins
+        section.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0)
+        let header = NSCollectionLayoutBoundarySupplementaryItem(
+            layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0), heightDimension: .absolute(28)),
+            elementKind: SectionHeaderView.elementKind, alignment: .top)
+        section.boundarySupplementaryItems = [header]
+        return section
+    }
+
+    private static func recentScrollingRail(environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
         let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(
             widthDimension: .fractionalWidth(1.0), heightDimension: .fractionalHeight(1.0)))
         let group = NSCollectionLayoutGroup.horizontal(
-            layoutSize: NSCollectionLayoutSize(widthDimension: .absolute(66), heightDimension: .absolute(86)),
+            layoutSize: NSCollectionLayoutSize(widthDimension: .absolute(84), heightDimension: .absolute(86)),
             subitems: [item])
         let section = NSCollectionLayoutSection(group: group)
-        section.interGroupSpacing = 10
+        section.interGroupSpacing = 14
         section.orthogonalScrollingBehavior = .continuous
-        if StreamListLayout.usesCards(environment.traitCollection) {
-            section.contentInsetsReference = .layoutMargins
-            section.interGroupSpacing = 14
-            section.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 0, bottom: 12, trailing: 0)
-        } else {
-            section.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12)
-        }
+        section.contentInsetsReference = .layoutMargins
+        section.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 0, bottom: 12, trailing: 0)
         let header = NSCollectionLayoutBoundarySupplementaryItem(
             layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0), heightDimension: .absolute(28)),
             elementKind: SectionHeaderView.elementKind, alignment: .top)

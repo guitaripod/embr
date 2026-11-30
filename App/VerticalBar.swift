@@ -1,0 +1,24 @@
+import UIKit
+
+/// Whether the system draws this window's bars down a side edge instead of across its top and
+/// bottom, which an iPhone Duo does on its outer display and on its inner display held sideways.
+/// Read from the traits, never from the device: one window gains and loses the bar by folding,
+/// turning or sharing the screen.
+enum VerticalBar {
+    static func isPresent(in traits: UITraitCollection?) -> Bool {
+        guard #available(iOS 27.1, *), let traits else { return false }
+        return traits.verticalBarEdge == .leading || traits.verticalBarEdge == .trailing
+    }
+
+    /// Calls `changed` whenever a trait that can move this controller's bars changes.
+    @MainActor
+    static func observe<Controller: UIViewController>(
+        _ controller: Controller, _ changed: @escaping @MainActor (Controller) -> Void
+    ) {
+        guard #available(iOS 27.1, *) else { return }
+        controller.registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) {
+            (observed: Controller, _: UITraitCollection) in
+            MainActor.assumeIsolated { changed(observed) }
+        }
+    }
+}

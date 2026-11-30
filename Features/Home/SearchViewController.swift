@@ -36,6 +36,15 @@ final class SearchViewController: UIViewController {
 
     private var searchTask: Task<Void, Never>?
     private var debounce: Task<Void, Never>?
+    private var discoverCategories: [GameCategory] = []
+    private var discoverTask: Task<Void, Never>?
+    private let widthWatch = LayoutWidthWatch()
+
+    /// Whether the screen is showing the categories it browses when nothing is typed, rather than
+    /// results. A search screen on a wide canvas otherwise leaves most of the window empty.
+    private var showsDiscover: Bool {
+        (searchController.searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     init(api: TwitchAPIProviding = TwitchAPIClient.shared) {
         self.api = api
@@ -68,13 +77,47 @@ final class SearchViewController: UIViewController {
                 self.searchController.searchBar.text = query
                 self.performSearch(query)
             }
+        } else {
+            loadDiscover()
         }
+        #else
+        loadDiscover()
         #endif
+    }
+
+    /// Fills an empty search screen with the categories the app already browses, so a wide canvas
+    /// starts with a way in rather than a lone prompt.
+    private func loadDiscover() {
+        guard discoverCategories.isEmpty, discoverTask == nil else { return }
+        let api = self.api
+        discoverTask = Task { [weak self] in
+            let page = try? await api.topCategories(after: nil, first: 18)
+            guard let self else { return }
+            self.discoverTask = nil
+            guard !Task.isCancelled, let items = page?.items, !items.isEmpty else { return }
+            self.discoverCategories = items
+            if self.showsDiscover { self.applyDiscover() }
+        }
+    }
+
+    private func applyDiscover() {
+        guard !discoverCategories.isEmpty else { return }
+        emptyView.isHidden = true
+        loadingIndicator.stopAnimating()
+        var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
+        snapshot.appendSections([.categories])
+        snapshot.appendItems(discoverCategories.map(Item.category), toSection: .categories)
+        dataSource.apply(snapshot, animatingDifferences: false)
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         MidgarSignals.noteScreen("search", feature: true)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        widthWatch.invalidateIfNeeded(collectionView)
     }
 
     /// ⌘F lands here with the field ready to type into.
@@ -98,9 +141,7 @@ final class SearchViewController: UIViewController {
         searchController.searchBar.scopeButtonTitles = [String(localized: "All"), String(localized: "Live")]
         navigationItem.searchController = searchController
         navigationItem.hidesSearchBarWhenScrolling = false
-        if !OrientationCoordinator.isPhone {
-            navigationItem.preferredSearchBarPlacement = .stacked
-        }
+        navigationItem.preferredSearchBarPlacement = .stacked
         definesPresentationContext = true
     }
 
@@ -153,6 +194,13 @@ final class SearchViewController: UIViewController {
 
     private var usesGrid: Bool { StreamListLayout.usesCards(traitCollection) }
 
+    private func title(for section: Section) -> String {
+        if section == .categories, showsDiscover {
+            return String(localized: "Browse categories")
+        }
+        return section.title
+    }
+
     private func headerItem() -> NSCollectionLayoutBoundarySupplementaryItem {
         NSCollectionLayoutBoundarySupplementaryItem(
             layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0), heightDimension: .estimated(36)),
@@ -198,7 +246,7 @@ final class SearchViewController: UIViewController {
             if self.usesGrid {
                 content.directionalLayoutMargins.leading = 0
             }
-            content.text = section.title
+            content.text = self.title(for: section)
             content.textProperties.color = Theme.secondaryText
             content.textProperties.font = .systemFont(ofSize: 13, weight: .semibold)
             header.contentConfiguration = content
@@ -236,9 +284,16 @@ final class SearchViewController: UIViewController {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             searchTask?.cancel()
-            applyResults(channels: [], categories: [])
-            emptyView.setMessage(String(localized: "Search for channels and categories."))
-            emptyView.isHidden = false
+            searchTask = nil
+            loadingIndicator.stopAnimating()
+            if discoverCategories.isEmpty {
+                applyResults(channels: [], categories: [])
+                emptyView.setMessage(String(localized: "Search for channels and categories."))
+                emptyView.isHidden = false
+                loadDiscover()
+            } else {
+                applyDiscover()
+            }
             return
         }
         searchTask?.cancel()

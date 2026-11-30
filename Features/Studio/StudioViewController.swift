@@ -33,7 +33,7 @@ final class StudioViewController: UIViewController {
         self.session = session
         self.settings = settings
         self.pro = pro
-        let wide = UIDevice.current.userInterfaceIdiom == .pad
+        let wide = Self.startsWide()
         scale = wide ? .pad : .phone
         onAir = StudioOnAirStripView(scale: scale)
         adClock = StudioAdClockView(scale: scale)
@@ -56,6 +56,16 @@ final class StudioViewController: UIViewController {
     required init?(coder: NSCoder) { fatalError() }
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+
+    /// The window the studio opens into decides its type scale: a wide one gets the couch-sized
+    /// one, a phone-shaped one the tighter. Read from the scene, since the page is built before it
+    /// is in a window.
+    private static func startsWide() -> Bool {
+        let scene = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }
+        return (scene?.coordinateSpace.bounds.width ?? 0) >= 760
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()

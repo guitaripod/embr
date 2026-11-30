@@ -135,7 +135,7 @@ final class ClipFeedViewController: UIViewController {
         collectionView.backgroundColor = .black
         collectionView.isPagingEnabled = true
         collectionView.showsVerticalScrollIndicator = false
-        collectionView.contentInsetAdjustmentBehavior = .never
+        collectionView.contentInsetAdjustmentBehavior = .never // duo-audit:ignore full-bleed paging clip player; its chrome is inset in the safe area
         collectionView.decelerationRate = .fast
         collectionView.register(ClipFeedCell.self, forCellWithReuseIdentifier: ClipFeedCell.reuseIdentifier)
         collectionView.dataSource = self

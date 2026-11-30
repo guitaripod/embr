@@ -169,7 +169,7 @@ final class StreamCardCell: UICollectionViewCell {
         titleLabel.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .systemFont(ofSize: 13, weight: .regular))
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = Theme.secondaryText
-        titleLabel.numberOfLines = 2
+        titleLabel.numberOfLines = 3
         titleLabel.lineBreakMode = .byTruncatingTail
 
         categoryLabel.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12, weight: .semibold))

@@ -102,11 +102,13 @@ final class ChatsViewController: UIViewController {
         model.setVisible([])
     }
 
-    /// On a phone the chat in front writes from the tab bar itself: its composer folds into the tab bar's accessory,
-    /// in the same glass, and opens above the keyboard when tapped. Wider layouts keep the composer in each column.
+    /// On a phone-shaped window with a bar across the bottom, the chat in front writes from the tab bar itself: its
+    /// composer folds into the tab bar's accessory, in the same glass, and opens above the keyboard when tapped. A
+    /// vertical bar's accessory floats over the fold and the chat columns, so there the composer stays in each column.
     private var foldsComposerIntoTabBar: Bool {
         guard #available(iOS 26.0, *) else { return false }
-        return OrientationCoordinator.isPhone && tabBarController != nil
+        guard tabBarController != nil, !VerticalBar.isPresent(in: traitCollection) else { return false }
+        return !OrientationCoordinator.usesTabletLayout(for: view.bounds.size)
     }
 
     private var frontChat: ChatViewController? {
@@ -151,14 +153,58 @@ final class ChatsViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         syncFloatingComposer()
+        applyFoldToColumns()
         let fits = columnCapacity
         if fits != lastCapacity {
             lastCapacity = fits
             render()
         }
+        updateComposerAccessory(animated: false)
     }
 
     private var lastCapacity = 1
+
+    /// Divides the open chats on the fold: the chat on the leading page ends where the crease
+    /// begins and the next starts after it, so no message is written across the hinge.
+    private var columnWidthConstraints: [NSLayoutConstraint] = []
+    private var appliedFold: FoldRegion?
+
+    private func applyFoldToColumns() {
+        let folded = isViewLoaded ? Fold.region(in: view) : nil
+        let vertical: FoldRegion?
+        if case .vertical? = folded { vertical = folded } else { vertical = nil }
+        guard vertical != appliedFold || columnWidthConstraints.isEmpty else { return }
+        appliedFold = vertical
+        NSLayoutConstraint.deactivate(columnWidthConstraints)
+        let chats = columns.arrangedSubviews
+        guard let first = chats.first, chats.count > 0 else {
+            columnWidthConstraints = []
+            return
+        }
+        var constraints: [NSLayoutConstraint] = []
+        if let vertical, case .vertical(let minX, let maxX) = vertical, chats.count > 1 {
+            let insets = view.safeAreaInsets
+            let leadingWidth = minX - insets.left
+            let trailingWidth = view.bounds.width - insets.right - maxX
+            if leadingWidth >= 220, trailingWidth >= 220 {
+                constraints.append(first.widthAnchor.constraint(equalToConstant: leadingWidth))
+                let reference = chats[1]
+                for chat in chats.dropFirst() {
+                    constraints.append(chat.widthAnchor.constraint(equalTo: reference.widthAnchor))
+                }
+                columnWidthConstraints = constraints
+                columns.spacing = maxX - minX
+                NSLayoutConstraint.activate(constraints)
+                return
+            }
+        }
+        columns.spacing = 1
+        for chat in chats.dropFirst() {
+            constraints.append(chat.widthAnchor.constraint(equalTo: first.widthAnchor))
+        }
+        columnWidthConstraints = constraints
+        NSLayoutConstraint.activate(constraints)
+    }
 
     /// How many chats fit side by side: one on a phone or a narrow window, up to three at about 330 points each.
     private var columnCapacity: Int {
@@ -207,15 +253,15 @@ final class ChatsViewController: UIViewController {
             controller.strip.collectionViewLayout.invalidateLayout()
         }
         columns.axis = .horizontal
-        columns.distribution = .fillEqually
+        columns.distribution = .fill
         columns.spacing = 1
         columns.backgroundColor = Theme.surface
         columns.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(columns)
         NSLayoutConstraint.activate([
             strip.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            strip.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            strip.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            strip.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            strip.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             stripHeight,
             columns.topAnchor.constraint(equalTo: strip.bottomAnchor),
             columns.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),

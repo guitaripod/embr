@@ -152,7 +152,8 @@ final class ChannelEventCardView: UIView {
 
         titleLabel.font = .systemFont(ofSize: 14, weight: .semibold)
         titleLabel.textColor = Theme.primaryText
-        titleLabel.numberOfLines = 1
+        titleLabel.numberOfLines = 2
+        titleLabel.lineBreakMode = .byTruncatingTail
 
         countdownLabel.font = .monospacedDigitSystemFont(ofSize: 13, weight: .bold)
         countdownLabel.textColor = Theme.accent
@@ -228,9 +229,9 @@ private final class EventBarRow: UIView {
         track.addSubview(fill)
 
         titleLabel.font = .systemFont(ofSize: 13, weight: .semibold)
-        titleLabel.textColor = .white
+        titleLabel.textColor = Theme.primaryText
         valueLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
-        valueLabel.textColor = UIColor.white.withAlphaComponent(0.85)
+        valueLabel.textColor = Theme.secondaryText
         valueLabel.textAlignment = .right
         valueLabel.setContentHuggingPriority(.required, for: .horizontal)
         valueLabel.setContentCompressionResistancePriority(.required, for: .horizontal)

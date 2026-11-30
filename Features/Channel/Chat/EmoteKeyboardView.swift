@@ -49,7 +49,9 @@ final class EmoteKeyboardView: UIView {
 
     /// The system keyboard's usual height with its suggestion bar, until the real one has been seen.
     private var typicalHeight: CGFloat {
-        if traitCollection.userInterfaceIdiom == .pad { return 398 + bottomInset }
+        if traitCollection.horizontalSizeClass == .regular, traitCollection.verticalSizeClass == .regular {
+            return 398 + bottomInset
+        }
         return (isLandscape ? 230 : 311) + bottomInset
     }
 

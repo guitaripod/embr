@@ -50,7 +50,7 @@ enum StreamListLayout {
     /// outer display of a foldable, Slide Over, a narrow split) keep the thumbnail-beside-text
     /// rows. A phone turned on its side is regular wide but compact tall, and keeps the rows.
     static func usesCards(_ traits: UITraitCollection) -> Bool {
-        traits.horizontalSizeClass == .regular && (!OrientationCoordinator.isPhone || traits.verticalSizeClass != .compact)
+        traits.horizontalSizeClass == .regular && traits.verticalSizeClass != .compact
     }
 
     /// The vertical fold across `collectionView`, if the device is open like a book, so a grid can
@@ -92,12 +92,12 @@ enum StreamListLayout {
         return section
     }
 
-    /// Cards at least 280 points wide, as many to a row as the window fits, aligned with the
-    /// large title on the layout margins.
+    /// Cards at least 220 points wide on a phone-sized window and 280 on a wider one, as many to a
+    /// row as the window fits, aligned with the large title on the layout margins.
     static func cardSection(environment: NSCollectionLayoutEnvironment, fold: FoldGrid? = nil) -> NSCollectionLayoutSection {
-        let minimumWidth = OrientationCoordinator.isPhone ? foldableCardMinimumWidth : cardMinimumWidth
+        let minimumWidth = environment.container.effectiveContentSize.width < 1000 ? foldableCardMinimumWidth : cardMinimumWidth
         let columns = max(2, columnCount(environment: environment, minimumWidth: minimumWidth, spacing: cardSpacing))
-        let section = grid(columns: columns, spacing: cardSpacing, estimatedHeight: 280, fold: fold)
+        let section = grid(columns: columns, spacing: cardSpacing, estimatedHeight: 300, fold: fold)
         section.interGroupSpacing = 26
         section.contentInsets.top = 8
         section.contentInsets.bottom = 28
@@ -108,6 +108,7 @@ enum StreamListLayout {
     /// items have no gutter of their own, so each gives up half the spacing on either side and
     /// the section pulls its outer edges back out to the margins.
     private static func grid(columns: Int, spacing: CGFloat, estimatedHeight: CGFloat, fold: FoldGrid? = nil) -> NSCollectionLayoutSection {
+        let columns = fold != nil && columns > 1 && columns % 2 == 1 ? columns + 1 : columns
         if let fold, let divided = dividedGrid(columns: columns, spacing: spacing, estimatedHeight: estimatedHeight, fold: fold) {
             return divided
         }
@@ -258,16 +259,21 @@ enum StreamListLayout {
     /// inside 20-point layout margins.
     static func columnCount(environment: NSCollectionLayoutEnvironment, minimumWidth: CGFloat, spacing: CGFloat) -> Int {
         let width = environment.container.effectiveContentSize.width - 2 * regularMargin
-        let fitted = max(1, Int((width + spacing) / (minimumWidth + spacing)))
-        return evenIfFoldable(fitted)
+        return max(1, Int((width + spacing) / (minimumWidth + spacing)))
     }
+}
 
-    /// A phone-idiom window wide enough for columns is a foldable's inner display, which a fold can
-    /// halve, so its grids use an even number of columns and none straddles the crease. iPad
-    /// grids keep the count that fits.
-    private static func evenIfFoldable(_ count: Int) -> Int {
-        guard OrientationCoordinator.isPhone, count > 1 else { return count }
-        return count + count % 2
+/// Rebuilds a collection view's sections when the window changes width without changing size
+/// class, which a fold, a turn between the two displays and a Split View resize all do.
+@MainActor
+final class LayoutWidthWatch {
+    private var width: CGFloat = 0
+
+    func invalidateIfNeeded(_ collectionView: UICollectionView) {
+        let current = collectionView.bounds.width
+        guard current > 0, abs(current - width) > 0.5 else { return }
+        width = current
+        collectionView.collectionViewLayout.invalidateLayout()
     }
 }
 

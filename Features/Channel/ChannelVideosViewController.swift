@@ -14,6 +14,8 @@ final class ChannelVideosViewController: UIViewController {
     private let api: TwitchAPIProviding
 
     private let segmented = UISegmentedControl(items: [String(localized: "Videos"), String(localized: "Clips"), String(localized: "Schedule")])
+    private lazy var titleBar = FoldTitleBar(content: segmented)
+    private let widthWatch = LayoutWidthWatch()
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Int, Item>!
     private let spinner = UIActivityIndicatorView(style: .large)
@@ -51,7 +53,7 @@ final class ChannelVideosViewController: UIViewController {
         view.backgroundColor = Theme.background
         segmented.selectedSegmentIndex = 0
         segmented.addTarget(self, action: #selector(segmentChanged), for: .valueChanged)
-        navigationItem.titleView = segmented
+        navigationItem.titleView = titleBar
         setUpCollectionView()
         setUpDataSource()
         setUpStates()
@@ -62,6 +64,12 @@ final class ChannelVideosViewController: UIViewController {
             snapshot.reloadSections(snapshot.sectionIdentifiers)
             controller.dataSource.apply(snapshot, animatingDifferences: false)
         }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        titleBar.update(in: view)
+        widthWatch.invalidateIfNeeded(collectionView)
     }
 
     #if DEBUG

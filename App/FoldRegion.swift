@@ -36,7 +36,9 @@ enum Fold {
         return nil
     }
 
-    /// Rebuilds a grid's layout whenever the hinge moves, so its columns divide on the fold.
+    /// Rebuilds a grid's layout whenever the hinge moves, so its columns divide on the fold, and
+    /// asks for the divided layout once more after the regions have arrived on a page opened onto
+    /// an already folded device.
     static func invalidateLayout(of collectionView: UICollectionView) {
         #if canImport(UIKit, _version: 9127.0.85)
         if #available(iOS 27.1, *) {
@@ -44,12 +46,18 @@ enum Fold {
                 collectionView?.collectionViewLayout.invalidateLayout()
             }
             collectionView.addInteraction(interaction)
+            settle { [weak collectionView] in
+                guard let collectionView, collectionView.window != nil else { return }
+                collectionView.collectionViewLayout.invalidateLayout()
+            }
         }
         #endif
     }
 
     /// Asks `view` to lay out again whenever the hinge moves, since a change of pose alone does not
-    /// resize anything. Only the fact of a change is used; the angle never drives a layout.
+    /// resize anything. Only the fact of a change is used; the angle never drives a layout. The
+    /// regions arrive after the first pass and nothing reports their arrival, so a page opened onto
+    /// an already folded device also lays out a few more times just after it appears.
     static func relayout(_ view: UIView) {
         #if canImport(UIKit, _version: 9127.0.85)
         if #available(iOS 27.1, *) {
@@ -58,7 +66,22 @@ enum Fold {
                 view?.layoutIfNeeded()
             }
             view.addInteraction(interaction)
+            settle { [weak view] in
+                guard let view, view.window != nil else { return }
+                view.setNeedsLayout()
+                view.layoutIfNeeded()
+            }
         }
         #endif
+    }
+
+    private static func settle(_ pass: @escaping @MainActor () -> Void, remaining: Int = 5) {
+        guard remaining > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            MainActor.assumeIsolated {
+                pass()
+                settle(pass, remaining: remaining - 1)
+            }
+        }
     }
 }
