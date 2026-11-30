@@ -178,15 +178,19 @@ enum StreamListLayout {
     /// on iPad.
     static func categoriesSection(environment: NSCollectionLayoutEnvironment, fold: FoldGrid? = nil) -> NSCollectionLayoutSection {
         guard usesCards(environment.traitCollection) else {
+            let columns = 3
+            let contentWidth = environment.container.effectiveContentSize.width
+            let itemWidth = (contentWidth - 18 - CGFloat(columns * 10)) / CGFloat(columns)
+            let height = (itemWidth * 4.0 / 3.0 + 58).rounded(.up)
             let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(
-                widthDimension: .fractionalWidth(1.0 / 3.0),
-                heightDimension: .fractionalHeight(1.0)
+                widthDimension: .fractionalWidth(1.0 / CGFloat(columns)),
+                heightDimension: .absolute(height)
             ))
             item.contentInsets = NSDirectionalEdgeInsets(top: 5, leading: 5, bottom: 5, trailing: 5)
             let group = NSCollectionLayoutGroup.horizontal(
-                layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0), heightDimension: .estimated(210)),
+                layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0), heightDimension: .absolute(height)),
                 repeatingSubitem: item,
-                count: 3
+                count: columns
             )
             let section = NSCollectionLayoutSection(group: group)
             section.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 9, bottom: 8, trailing: 9)
