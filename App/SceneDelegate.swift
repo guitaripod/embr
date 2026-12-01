@@ -2,6 +2,7 @@ import UIKit
 import Combine
 import EmbrCore
 import MidgarCore
+import MidgarUI
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
@@ -86,6 +87,17 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func sceneDidEnterBackground(_ scene: UIScene) {
         SettingsStore.shared.flush()
+    }
+
+    /// Moves the window to the display the device has just changed to, before it paints the layout of
+    /// the display it left, and dissolves the picture it was showing out over the new layout.
+    @available(iOS 26.0, *)
+    func windowScene(
+        _ windowScene: UIWindowScene,
+        didUpdateEffectiveGeometry previousEffectiveGeometry: UIWindowScene.Geometry
+    ) {
+        guard !windowScene.effectiveGeometry.isInteractivelyResizing else { return }
+        MidgarDisplayMove.perform(in: window)
     }
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
