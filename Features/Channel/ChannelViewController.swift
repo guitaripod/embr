@@ -76,13 +76,83 @@ final class ChannelViewController: UIViewController {
     }
 
     /// The chrome over the picture stands in for the bar this page hides while the video has the top
-    /// of the screen: the way back, the channel's name and the page's own rooms.
+    /// of the screen: the way back, the channel's name and the page's own rooms. A long press on a
+    /// button offers that button's quicker routes, so the three controls carry the channel's whole
+    /// menu without a fourth button.
     private func setUpPlayerChrome() {
         playerChrome.titleText = channel.broadcasterName
         playerChrome.onBack = { [weak self] in self?.goBack() }
         playerChrome.onFavorite = { [weak self] in self?.toggleFavorite() }
         playerChrome.onVideos = { [weak self] in self?.showVideos() }
         playerChrome.onChatOnly = { [weak self] in self?.toggleChatOnly() }
+        playerChrome.favoriteMenu = { [weak self] in
+            guard let self else { return nil }
+            return ChannelActions.menu(
+                login: channel.broadcasterLogin,
+                broadcasterID: channel.id,
+                name: channel.broadcasterName,
+                from: self
+            )
+        }
+        playerChrome.videosMenu = { [weak self] in self?.videosMenu() }
+        playerChrome.chatMenu = { [weak self] in self?.chatMenu() }
+    }
+
+    private func videosMenu() -> UIMenu {
+        let routes: [(String, String, ChannelVideosViewController.Section)] = [
+            (String(localized: "Videos"), "film.stack", .videos),
+            (String(localized: "Clips"), "scissors", .clips),
+            (String(localized: "Schedule"), "calendar", .schedule)
+        ]
+        return UIMenu(children: routes.map { title, symbol, section in
+            UIAction(title: title, image: UIImage(systemName: symbol)) { [weak self] _ in
+                self?.openVideos(section: section)
+            }
+        })
+    }
+
+    /// Chat alone or audio alone both empty the player's face, so the menu says which one is on and
+    /// leaves full screen to the windows that have it.
+    private func chatMenu() -> UIMenu {
+        var items = [
+            UIAction(
+                title: mode.chatOnly ? String(localized: "Show Video") : String(localized: "Chat Only"),
+                image: UIImage(systemName: mode.chatOnly ? "tv" : "bubble.left.and.bubble.right"),
+                state: mode.chatOnly ? .on : .off
+            ) { [weak self] _ in
+                self?.setChatOnly(!(self?.mode.chatOnly ?? false))
+            },
+            UIAction(
+                title: mode.audioOnly ? String(localized: "Show Video") : String(localized: "Audio Only"),
+                image: UIImage(systemName: mode.audioOnly ? "tv" : "speaker.wave.2"),
+                state: mode.audioOnly ? .on : .off
+            ) { [weak self] _ in
+                self?.setAudioOnly(!(self?.mode.audioOnly ?? false))
+            }
+        ]
+        if mode.showsVideo, OrientationCoordinator.usesTabletLayout(for: view.bounds.size) {
+            items.append(UIAction(
+                title: String(localized: "Full Screen"),
+                image: UIImage(systemName: "arrow.up.left.and.arrow.down.right")
+            ) { [weak self] _ in
+                self?.toggleFullscreen()
+            })
+        }
+        items.append(UIAction(
+            title: String(localized: "Open in Chats"),
+            image: UIImage(systemName: "bubble.left.and.bubble.right")
+        ) { [weak self] _ in
+            guard let self else { return }
+            ChatsModel.shared.open(ChatsModel.Entry(id: channel.id, login: channel.broadcasterLogin, name: channel.broadcasterName))
+            Haptics.selection()
+            (tabBarController as? RootTabBarController)?.select(.chats)
+        })
+        return UIMenu(children: items)
+    }
+
+    private func setAudioOnly(_ on: Bool) {
+        guard on != mode.audioOnly else { return }
+        videoController?.setAudioOnly(on)
     }
 
     private func goBack() {
@@ -111,8 +181,16 @@ final class ChannelViewController: UIViewController {
     }
 
     @objc func showVideos() {
+        openVideos(section: .videos)
+    }
+
+    private func openVideos(section: ChannelVideosViewController.Section) {
         navigationController?.pushViewController(
-            ChannelVideosViewController(broadcasterID: channel.id, channelName: channel.broadcasterName),
+            ChannelVideosViewController(
+                broadcasterID: channel.id,
+                channelName: channel.broadcasterName,
+                section: section
+            ),
             animated: true
         )
     }

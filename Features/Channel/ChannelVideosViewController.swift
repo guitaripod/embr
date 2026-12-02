@@ -12,6 +12,7 @@ final class ChannelVideosViewController: UIViewController {
 
     private let broadcasterID: String
     private let api: TwitchAPIProviding
+    private let section: Section
 
     private let segmented = UISegmentedControl(items: [String(localized: "Videos"), String(localized: "Clips"), String(localized: "Schedule")])
     private lazy var titleBar = FoldTitleBar(content: segmented)
@@ -37,8 +38,21 @@ final class ChannelVideosViewController: UIViewController {
     private var showingClips: Bool { segmented.selectedSegmentIndex == 1 }
     private var showingSchedule: Bool { segmented.selectedSegmentIndex == 2 }
 
-    init(broadcasterID: String, channelName: String, api: TwitchAPIProviding = TwitchAPIClient.shared) {
+    /// The page opens on the section the viewer asked for: the chat's long-press menu names all three.
+    enum Section: Int {
+        case videos = 0
+        case clips = 1
+        case schedule = 2
+    }
+
+    init(
+        broadcasterID: String,
+        channelName: String,
+        section: Section = .videos,
+        api: TwitchAPIProviding = TwitchAPIClient.shared
+    ) {
         self.broadcasterID = broadcasterID
+        self.section = section
         self.api = api
         super.init(nibName: nil, bundle: nil)
         title = channelName
@@ -51,7 +65,7 @@ final class ChannelVideosViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = Theme.background
-        segmented.selectedSegmentIndex = 0
+        segmented.selectedSegmentIndex = section.rawValue
         segmented.addTarget(self, action: #selector(segmentChanged), for: .valueChanged)
         navigationItem.titleView = titleBar
         setUpCollectionView()

@@ -2,7 +2,8 @@ import UIKit
 
 /// The way back and the page's own rooms, floated over the top of the picture so the video can
 /// start at the top of the safe area. It takes the place of the navigation bar on a page whose
-/// video has the top of the screen.
+/// video has the top of the screen, and each of its buttons answers a long press with the quick
+/// actions for what it does.
 @MainActor
 final class PlayerChromeView: UIView {
 
@@ -13,6 +14,10 @@ final class PlayerChromeView: UIView {
     var onFavorite: (() -> Void)?
     var onVideos: (() -> Void)?
     var onChatOnly: (() -> Void)?
+
+    var favoriteMenu: (() -> UIMenu?)?
+    var videosMenu: (() -> UIMenu?)?
+    var chatMenu: (() -> UIMenu?)?
 
     var titleText: String? {
         get { titleLabel.text }
@@ -76,7 +81,8 @@ final class PlayerChromeView: UIView {
     /// A window that draws its bars down a side edge carries these three rooms in its toolbar, so
     /// the chrome keeps only the way back and the channel's name.
     func setShowsActions(_ shown: Bool) {
-        actionsGlass.isHidden = !shown
+        actions.isHidden = !shown
+        actionsGlass.isHidden = !shown || Glass.isAvailable
     }
 
     /// The chrome keeps the player's own controls company: it stays for as long as they do, and a tap
@@ -97,10 +103,13 @@ final class PlayerChromeView: UIView {
 
     private func buildHierarchy() {
         backGlass.isUserInteractionEnabled = false
+        backGlass.isHidden = Glass.isAvailable
         actionsGlass.isUserInteractionEnabled = false
+        actionsGlass.isHidden = Glass.isAvailable
         addSubview(backGlass)
         addSubview(backButton)
         addSubview(actionsGlass)
+        addSubview(actions)
         addSubview(titleLabel)
 
         backButton.addAction(UIAction { [weak self] _ in self?.onBack?() }, for: .touchUpInside)
@@ -110,14 +119,18 @@ final class PlayerChromeView: UIView {
         videosButton.accessibilityLabel = String(localized: "Videos")
         chatOnlyButton.addAction(UIAction { [weak self] _ in self?.onChatOnly?() }, for: .touchUpInside)
 
+        for button in [favoriteButton, videosButton, chatOnlyButton] {
+            button.addInteraction(UIContextMenuInteraction(delegate: self))
+        }
+
         actions.axis = .horizontal
         actions.distribution = .fillEqually
         actions.alignment = .fill
+        actions.spacing = Glass.isAvailable ? 6 : 0
         actions.translatesAutoresizingMaskIntoConstraints = false
         actions.addArrangedSubview(favoriteButton)
         actions.addArrangedSubview(videosButton)
         actions.addArrangedSubview(chatOnlyButton)
-        actionsGlass.contentView.addSubview(actions)
 
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: Self.bandHeight),
@@ -134,22 +147,26 @@ final class PlayerChromeView: UIView {
 
             titleLabel.leadingAnchor.constraint(equalTo: backGlass.trailingAnchor, constant: Self.spacing),
             titleLabel.centerYAnchor.constraint(equalTo: backGlass.centerYAnchor),
-            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: actionsGlass.leadingAnchor, constant: -Self.spacing),
+            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: actions.leadingAnchor, constant: -Self.spacing),
 
-            actionsGlass.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.edge),
-            actionsGlass.centerYAnchor.constraint(equalTo: backGlass.centerYAnchor),
-            actionsGlass.heightAnchor.constraint(equalToConstant: Self.itemSide),
-            actionsGlass.widthAnchor.constraint(equalToConstant: Self.itemSide * 3),
+            actions.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.edge),
+            actions.topAnchor.constraint(equalTo: backGlass.topAnchor),
+            actions.heightAnchor.constraint(equalToConstant: Self.itemSide),
 
-            actions.topAnchor.constraint(equalTo: actionsGlass.contentView.topAnchor),
-            actions.leadingAnchor.constraint(equalTo: actionsGlass.contentView.leadingAnchor),
-            actions.trailingAnchor.constraint(equalTo: actionsGlass.contentView.trailingAnchor),
-            actions.bottomAnchor.constraint(equalTo: actionsGlass.contentView.bottomAnchor)
+            actionsGlass.trailingAnchor.constraint(equalTo: actions.trailingAnchor),
+            actionsGlass.leadingAnchor.constraint(equalTo: actions.leadingAnchor),
+            actionsGlass.topAnchor.constraint(equalTo: actions.topAnchor),
+            actionsGlass.bottomAnchor.constraint(equalTo: actions.bottomAnchor)
         ])
     }
 
     private static func makeButton(symbol: String) -> UIButton {
-        var configuration = UIButton.Configuration.plain()
+        var configuration: UIButton.Configuration
+        if #available(iOS 26.0, *) {
+            configuration = .glass()
+        } else {
+            configuration = .plain()
+        }
         configuration.image = UIImage(
             systemName: symbol,
             withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
@@ -159,6 +176,7 @@ final class PlayerChromeView: UIView {
         let button = UIButton(configuration: configuration)
         button.translatesAutoresizingMaskIntoConstraints = false
         button.isPointerInteractionEnabled = true
+        button.widthAnchor.constraint(equalToConstant: PlayerChromeView.itemSide).isActive = true
         return button
     }
 
@@ -169,5 +187,24 @@ final class PlayerChromeView: UIView {
             withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
         )
         button.configuration = configuration
+    }
+
+    private func menu(for button: UIButton) -> (() -> UIMenu?)? {
+        switch button {
+        case favoriteButton: return favoriteMenu
+        case videosButton: return videosMenu
+        case chatOnlyButton: return chatMenu
+        default: return nil
+        }
+    }
+}
+
+extension PlayerChromeView: UIContextMenuInteractionDelegate {
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        configurationForMenuAtLocation location: CGPoint
+    ) -> UIContextMenuConfiguration? {
+        guard let button = interaction.view as? UIButton, let menu = menu(for: button) else { return nil }
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in menu() }
     }
 }
