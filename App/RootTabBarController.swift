@@ -52,6 +52,14 @@ final class RootTabBarController: UITabBarController {
         return group
     }()
 
+    /// The sections under Live Now: what is on screen, the chats kept open, the favorites that are
+    /// offline and what was watched last. Each one is a root section of the same sidebar, so a
+    /// tablet window's rail reads like a library rather than a list of live channels alone.
+    private let sidebarSections = SidebarModel()
+    private var sectionGroups: [SidebarModel.Section: UITabGroup] = [:]
+    private static let sectionOrder: [SidebarModel.Section] = [.nowPlaying, .chats, .favorites, .recent]
+    private var authUser: AuthenticatedUser?
+
     /// The live-channel sidebar and the tabs beside it, for a window with room for both: every
     /// iPad window and a foldable's inner display held wide. Read from the window's size on every
     /// layout pass, so folding the device moves the app between the phone's tabs and the tablet's
@@ -61,6 +69,9 @@ final class RootTabBarController: UITabBarController {
     /// A tablet-shaped window shows every room as a tab, including Settings: there is no five-tab
     /// limit on a vertical bar, and Settings as a sheet would hang over the fold.
     private var settingsIsTab = false
+
+    private var sidebarLeftInset: CGFloat = 0
+    private var sidebarRightInset: CGFloat = 0
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         OrientationCoordinator.mask
@@ -95,6 +106,13 @@ final class RootTabBarController: UITabBarController {
         FollowedLiveService.shared.start(tabBar: self)
         FavoritesLiveMonitor.shared.start()
         liveSidebar.start()
+        sidebarSections.start()
+        updateSidebarHeader()
+        updateSidebarFooter()
+        VerticalBar.observe(self) { controller in
+            controller.applyWindowShape(force: true)
+            controller.updateLiveRefresh()
+        }
         registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: RootTabBarController, _) in
             controller.updateLiveRefresh()
         }
@@ -103,6 +121,31 @@ final class RootTabBarController: UITabBarController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         applyWindowShape(force: false)
+        applySidebarInsets()
+    }
+
+    /// A tablet's sidebar is drawn over the selected room instead of narrowing it, so each room is
+    /// told how much of its window the rail has taken and lays its content out beside it. Without
+    /// this a foldable's inner display or an iPad shows its first columns underneath the rail.
+    private func applySidebarInsets() {
+        guard #available(iOS 26.0, *) else { return }
+        let guide = contentLayoutGuide.layoutFrame
+        let left: CGFloat
+        let right: CGFloat
+        if usesSidebar, !sidebar.isHidden, guide.width > 0 {
+            left = max(0, guide.minX)
+            right = max(0, view.bounds.width - guide.maxX)
+        } else {
+            left = 0
+            right = 0
+        }
+        guard abs(left - sidebarLeftInset) > 0.5 || abs(right - sidebarRightInset) > 0.5 else { return }
+        sidebarLeftInset = left
+        sidebarRightInset = right
+        let insets = UIEdgeInsets(top: 0, left: left, bottom: 0, right: right)
+        for controller in viewControllers ?? [] {
+            controller.additionalSafeAreaInsets = insets
+        }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -113,15 +156,26 @@ final class RootTabBarController: UITabBarController {
     /// Moves the window between the phone's five-tab bar and the tablet's rooms and live sidebar
     /// when folding, turning or resizing changes how much room there is.
     private func applyWindowShape(force: Bool) {
-        let sidebar = OrientationCoordinator.hasRoomForSidebar(in: view.bounds.size)
+        let room = OrientationCoordinator.hasRoomForSidebar(in: view.bounds.size)
         let rooms = OrientationCoordinator.usesTabletLayout(for: view.bounds.size)
-        guard force || sidebar != usesSidebar || rooms != settingsIsTab else { return }
+        let vertical = VerticalBar.isPresent(in: traitCollection)
+        let layout: UITabBarController.Sidebar.Layout = rooms ? .tile : .overlap
+        if sidebar.preferredLayout != layout { sidebar.preferredLayout = layout }
+        let wantedMode: UITabBarController.Mode = room ? .tabSidebar : .tabBar
+        if mode != wantedMode { mode = wantedMode }
+        var sidebar = room
+        if #available(iOS 27.0, *) {
+            sidebar = room && self.sidebar.isAvailable
+        }
+        let settingsAsTab = sidebar || (rooms && vertical)
+        guard force || sidebar != usesSidebar || settingsAsTab != settingsIsTab else { return }
         let first = !hasBuiltTabs
         let current = selectedTab.flatMap(tab(of:))
         usesSidebar = sidebar
-        settingsIsTab = rooms
-        mode = sidebar ? .tabSidebar : .tabBar
-        if sidebar { self.sidebar.delegate = self }
+        settingsIsTab = settingsAsTab
+        if sidebar {
+            self.sidebar.delegate = self
+        }
         updateSettingsButtons()
         rebuildTabs()
         if let current, let restored = uiTab(for: current), tabs.contains(where: { $0 === restored }) {
@@ -181,8 +235,8 @@ final class RootTabBarController: UITabBarController {
     /// back to browsing. The phone's tab bar is already hidden by the push. UIKit is sensitive
     /// to the order: hiding the sidebar before the tab bar leaves a phantom bottom bar in the
     /// safe area, and showing the tab bar before the sidebar leaves the sidebar's inset behind.
-    func beginPlayback() {
-        guard usesSidebar, !hidesChromeForPlayback else { return }
+    func beginPlayback(keepsRails: Bool = false) {
+        guard usesSidebar, !hidesChromeForPlayback, !keepsRails else { return }
         hidesChromeForPlayback = true
         restoresSidebar = !sidebar.isHidden
         setTabBarHidden(true, animated: false)
@@ -240,30 +294,52 @@ final class RootTabBarController: UITabBarController {
         auth.statePublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] state in
-                MainActor.assumeIsolated { self?.handle(state) }
+                MainActor.assumeIsolated {
+                    self?.handle(state)
+                    self?.updateSidebarHeader()
+                }
             }
             .store(in: &cancellables)
         FavoritesLiveMonitor.shared.changes
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
-                MainActor.assumeIsolated { self?.setFavoritesBadge(FavoritesLiveMonitor.shared.liveCount) }
+                MainActor.assumeIsolated {
+                    self?.setFavoritesBadge(FavoritesLiveMonitor.shared.liveCount)
+                    self?.updateSidebarFooter()
+                }
             }
             .store(in: &cancellables)
         ChatsModel.shared.changes
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
-                MainActor.assumeIsolated { self?.setChatsBadge(ChatsModel.shared.unseenMentions) }
+                MainActor.assumeIsolated {
+                    self?.setChatsBadge(ChatsModel.shared.unseenMentions)
+                    self?.updateChatsSidebar()
+                }
             }
             .store(in: &cancellables)
         liveSidebar.changes
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
-                MainActor.assumeIsolated { self?.updateLiveGroup() }
+                MainActor.assumeIsolated {
+                    self?.updateLiveGroup()
+                    self?.updateSidebarFooter()
+                }
+            }
+            .store(in: &cancellables)
+        sidebarSections.changes
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] groups in
+                MainActor.assumeIsolated { self?.applySidebarSections(groups) }
             }
             .store(in: &cancellables)
     }
 
     private func handle(_ state: AuthState) {
+        switch state {
+        case .anonymous: authUser = nil
+        case .authenticated(let user): authUser = user
+        }
         let loggedIn: Bool
         switch state {
         case .anonymous: loggedIn = false
@@ -295,7 +371,12 @@ final class RootTabBarController: UITabBarController {
         }
         tabs.append(searchTab)
         if settingsIsTab { tabs.append(settingsTab) }
-        if usesSidebar { tabs.append(liveGroup) }
+        if usesSidebar {
+            tabs.append(liveGroup)
+            for section in Self.sectionOrder {
+                tabs.append(sidebarGroup(for: section))
+            }
+        }
         let previous = selectedTab
         setTabs(tabs, animated: false)
         UIMenuSystem.main.setNeedsRebuild()
@@ -380,10 +461,11 @@ final class RootTabBarController: UITabBarController {
     }
 
     /// One sidebar row per live channel. Rows are reused by identifier so the sidebar keeps its
-    /// scroll position and highlight while viewer counts change underneath.
+    /// scroll position and highlight while viewer counts change underneath: the children are only
+    /// replaced when a channel joins or leaves, and otherwise each row is restyled in place.
     private func updateLiveGroup() {
         let existing = Dictionary(liveGroup.children.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
-        liveGroup.children = liveSidebar.entries.map { entry in
+        let children = liveSidebar.entries.map { entry -> UITab in
             let stream = entry.stream
             let identifier = "live." + stream.userID
             let tab = existing[identifier] ?? UITab(title: stream.userName, image: nil, identifier: identifier) { _ in Self.placeholder() }
@@ -392,10 +474,105 @@ final class RootTabBarController: UITabBarController {
             tab.image = liveSidebar.avatars[stream.userID] ?? UIImage(systemName: "person.crop.circle.fill")
             tab.userInfo = entry
             tab.preferredPlacement = .sidebarOnly
-            sidebar.reconfigureItem(for: tab)
             return tab
         }
-        liveGroup.isHidden = liveGroup.children.isEmpty
+        if liveGroup.children.map(\.identifier) != children.map(\.identifier) {
+            liveGroup.children = children
+        }
+        liveGroup.isHidden = children.isEmpty
+        for child in children { sidebar.reconfigureItem(for: child) }
+    }
+
+    /// The sidebar's own group for a section, created once and kept so its scroll position and
+    /// expansion survive every rebuild of its rows.
+    private func sidebarGroup(for section: SidebarModel.Section) -> UITabGroup {
+        if let existing = sectionGroups[section] { return existing }
+        let group = UITabGroup(
+            title: "",
+            image: nil,
+            identifier: "section." + section.rawValue,
+            children: []
+        ) { _ in Self.placeholder() }
+        group.preferredPlacement = .sidebarOnly
+        group.sidebarAppearance = .rootSection
+        group.isHidden = true
+        sectionGroups[section] = group
+        return group
+    }
+
+    private func applySidebarSections(_ groups: [SidebarModel.Group]) {
+        for section in Self.sectionOrder {
+            let group = sidebarGroup(for: section)
+            guard let model = groups.first(where: { $0.section == section }), !model.rows.isEmpty else {
+                group.isHidden = true
+                continue
+            }
+            let existing = Dictionary(group.children.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
+            let children = model.rows.map { row -> UITab in
+                let tab = existing[row.id] ?? UITab(
+                    title: row.title,
+                    image: UIImage(systemName: row.symbol),
+                    identifier: row.id
+                ) { _ in Self.placeholder() }
+                tab.title = row.title
+                tab.subtitle = row.subtitle
+                tab.image = UIImage(systemName: row.symbol)
+                tab.badgeValue = row.badge
+                tab.userInfo = row
+                tab.preferredPlacement = .sidebarOnly
+                return tab
+            }
+            group.title = model.title
+            if group.children.map(\.identifier) != children.map(\.identifier) {
+                group.children = children
+            }
+            group.isHidden = false
+            for child in children { sidebar.reconfigureItem(for: child) }
+        }
+    }
+
+    /// The Chats section follows each open chat's unread count, which changes without the open
+    /// chats themselves changing, so its rows are restyled rather than rebuilt.
+    private func updateChatsSidebar() {
+        guard let group = sectionGroups[.chats] else { return }
+        for tab in group.children {
+            guard case .chat(let id, _, _)? = (tab.userInfo as? SidebarModel.Row)?.kind,
+                  let session = ChatsModel.shared.session(for: id) else { continue }
+            let badge = session.unread > 0 ? "\(session.unread)" : nil
+            guard tab.badgeValue != badge else { continue }
+            tab.badgeValue = badge
+            sidebar.reconfigureItem(for: tab)
+        }
+    }
+
+    /// Who is browsing, at the top of the rail, so the sidebar is a place and not only a list.
+    private func updateSidebarHeader() {
+        var content = UIListContentConfiguration.subtitleCell()
+        if let user = authUser {
+            content.text = user.displayName
+            content.secondaryText = "@" + user.login
+            content.image = UIImage(systemName: "person.crop.circle.fill")
+        } else {
+            content.text = String(localized: "Embr")
+            content.secondaryText = String(localized: "Not signed in")
+            content.image = UIImage(systemName: "person.crop.circle")
+        }
+        content.imageProperties.maximumSize = CGSize(width: 36, height: 36)
+        content.textProperties.font = .preferredFont(forTextStyle: .headline)
+        content.secondaryTextProperties.font = .preferredFont(forTextStyle: .footnote)
+        content.secondaryTextProperties.color = Theme.secondaryText
+        sidebar.headerContentConfiguration = content
+    }
+
+    private func updateSidebarFooter() {
+        let live = liveSidebar.entries.count
+        var content = UIListContentConfiguration.cell()
+        content.text = live == 0
+            ? String(localized: "No channels live right now")
+            : String(localized: "\(live) live now")
+        content.textProperties.font = .preferredFont(forTextStyle: .footnote)
+        content.textProperties.color = Theme.secondaryText
+        sidebar.footerContentConfiguration = content
     }
 
     /// Live rows open their channel in the current tab and are never selected themselves, so
@@ -414,22 +591,52 @@ final class RootTabBarController: UITabBarController {
         }
         let visible = traitCollection.horizontalSizeClass == .regular && !sidebar.isHidden
         liveSidebar.setVisible(visible)
+        updateSidebarFooter()
     }
 
     /// A sidebar channel opens on top of whatever tab is showing, replacing a channel already
     /// open there rather than stacking one channel on another.
     private func openLiveChannel(_ entry: LiveSidebarModel.Entry) {
-        guard let navigation = selectedNavigationController else { return }
         let stream = entry.stream
+        openChannel(id: stream.userID, login: stream.userLogin, name: stream.userName)
+    }
+
+    private func openChannel(id: String, login: String, name: String) {
+        guard let navigation = selectedNavigationController else { return }
+        let channel = ChannelInfo(
+            id: id,
+            broadcasterLogin: login,
+            broadcasterName: name,
+            gameID: "",
+            gameName: "",
+            title: "",
+            language: "",
+            tags: [],
+            isLive: true
+        )
         if let current = navigation.topViewController as? ChannelViewController {
-            guard current.broadcasterID != stream.userID else { return }
+            guard current.broadcasterID != id else { return }
             var stack = navigation.viewControllers
             stack.removeLast()
-            stack.append(ChannelViewController(channel: StreamRouting.channel(from: stream)))
+            stack.append(ChannelViewController(channel: channel))
             navigation.setViewControllers(stack, animated: true)
             return
         }
-        navigation.pushViewController(ChannelViewController(channel: StreamRouting.channel(from: stream)), animated: true)
+        navigation.pushViewController(ChannelViewController(channel: channel), animated: true)
+    }
+
+    /// A row of the sidebar's own sections opens where it belongs: a channel or a chat in the
+    /// selected room's stack, never as a destination of its own.
+    private func open(sidebarRow row: SidebarModel.Row) {
+        switch row.kind {
+        case .channel(let id, let login, let name):
+            Haptics.selection()
+            openChannel(id: id, login: login, name: name)
+        case .chat(let id, let login, let name):
+            Haptics.selection()
+            ChatsModel.shared.open(ChatsModel.Entry(id: id, login: login, name: name))
+            select(.chats)
+        }
     }
 }
 
@@ -438,6 +645,10 @@ extension RootTabBarController: UITabBarControllerDelegate {
         if let entry = tab.userInfo as? LiveSidebarModel.Entry {
             Haptics.selection()
             openLiveChannel(entry)
+            return false
+        }
+        if let row = tab.userInfo as? SidebarModel.Row {
+            open(sidebarRow: row)
             return false
         }
         hasUserSelectedTab = true
@@ -449,12 +660,21 @@ extension RootTabBarController: UITabBarControllerDelegate {
         return true
     }
 
-    /// Reached only if UIKit selects a live row without first asking `shouldSelectTab`: the
-    /// previous tab comes back and the channel opens in it all the same.
+    /// Reached only if UIKit selects a sidebar row without first asking `shouldSelectTab`: the
+    /// previous tab comes back and the row opens in it all the same.
     func tabBarController(_ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?) {
-        guard let entry = selectedTab.userInfo as? LiveSidebarModel.Entry else { return }
-        self.selectedTab = previousTab ?? tabs.first
-        openLiveChannel(entry)
+        let restore = previousTab.flatMap { candidate in
+            tabs.contains(where: { $0 === candidate }) ? candidate : self.selectedTab
+        }
+        if let entry = selectedTab.userInfo as? LiveSidebarModel.Entry {
+            self.selectedTab = restore ?? tabs.first
+            openLiveChannel(entry)
+            return
+        }
+        if let row = selectedTab.userInfo as? SidebarModel.Row {
+            self.selectedTab = restore ?? tabs.first
+            open(sidebarRow: row)
+        }
     }
 
     private func scrollActiveToTop(_ viewController: UIViewController?) {
@@ -466,6 +686,14 @@ extension RootTabBarController: UITabBarControllerDelegate {
 }
 
 extension RootTabBarController: UITabBarController.Sidebar.Delegate {
+    func tabBarController(
+        _ tabBarController: UITabBarController,
+        sidebarAvailabilityDidChange sidebar: UITabBarController.Sidebar
+    ) {
+        applyWindowShape(force: true)
+        updateLiveRefresh()
+    }
+
     func tabBarController(
         _ tabBarController: UITabBarController,
         sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
@@ -482,7 +710,7 @@ extension RootTabBarController: UITabBarController.Sidebar.Delegate {
         itemFor request: UITabSidebarItem.Request
     ) -> UITabSidebarItem {
         let item = UITabSidebarItem(request: request)
-        styleLiveItem(item)
+        styleSidebarItem(item)
         return item
     }
 
@@ -491,27 +719,42 @@ extension RootTabBarController: UITabBarController.Sidebar.Delegate {
         sidebar: UITabBarController.Sidebar,
         update item: UITabSidebarItem
     ) {
-        styleLiveItem(item)
+        styleSidebarItem(item)
     }
 
     /// A live channel row: a round avatar, the category beneath the name, and a red dot with the
-    /// viewer count at the trailing edge.
-    private func styleLiveItem(_ item: UITabSidebarItem) {
-        guard case .tab(let tab) = item.content, let entry = tab.userInfo as? LiveSidebarModel.Entry else { return }
+    /// viewer count at the trailing edge. The sidebar's other rows are a symbol, the channel's
+    /// login and the chat's unread count, and the channel on screen wears a waveform.
+    private func styleSidebarItem(_ item: UITabSidebarItem) {
+        guard case .tab(let tab) = item.content else { return }
+        if let entry = tab.userInfo as? LiveSidebarModel.Entry {
+            var content = item.defaultContentConfiguration()
+            content.imageProperties.maximumSize = CGSize(width: 28, height: 28)
+            content.imageProperties.reservedLayoutSize = CGSize(width: 28, height: 28)
+            content.imageProperties.cornerRadius = 14
+            content.secondaryTextProperties.color = Theme.secondaryText
+            content.secondaryTextProperties.numberOfLines = 1
+            item.contentConfiguration = content
+            item.accessories = [.customView(configuration: .init(
+                customView: LiveViewerCountView(count: entry.stream.viewerCount),
+                placement: .trailing(),
+                reservedLayoutWidth: .actual,
+                tintColor: Theme.secondaryText,
+                maintainsFixedSize: false
+            ))]
+            return
+        }
+        guard let row = tab.userInfo as? SidebarModel.Row else { return }
         var content = item.defaultContentConfiguration()
-        content.imageProperties.maximumSize = CGSize(width: 28, height: 28)
-        content.imageProperties.reservedLayoutSize = CGSize(width: 28, height: 28)
-        content.imageProperties.cornerRadius = 14
+        content.imageProperties.maximumSize = CGSize(width: 24, height: 24)
+        content.imageProperties.reservedLayoutSize = CGSize(width: 24, height: 24)
         content.secondaryTextProperties.color = Theme.secondaryText
         content.secondaryTextProperties.numberOfLines = 1
+        if row.alerts { content.textProperties.color = Theme.accent }
         item.contentConfiguration = content
-        item.accessories = [.customView(configuration: .init(
-            customView: LiveViewerCountView(count: entry.stream.viewerCount),
-            placement: .trailing(),
-            reservedLayoutWidth: .actual,
-            tintColor: Theme.secondaryText,
-            maintainsFixedSize: false
-        ))]
+        if row.badge == nil {
+            item.accessories = []
+        }
     }
 
     func tabBarController(
@@ -519,10 +762,73 @@ extension RootTabBarController: UITabBarController.Sidebar.Delegate {
         sidebar: UITabBarController.Sidebar,
         contextMenuConfigurationFor tab: UITab
     ) -> UIContextMenuConfiguration? {
-        guard let entry = tab.userInfo as? LiveSidebarModel.Entry,
-              let host = selectedNavigationController?.topViewController else { return nil }
-        let stream = entry.stream
-        return ChannelActions.configuration(login: stream.userLogin, broadcasterID: stream.userID, name: stream.userName, from: host)
+        guard let host = selectedNavigationController?.topViewController else { return nil }
+        if let entry = tab.userInfo as? LiveSidebarModel.Entry {
+            let stream = entry.stream
+            return ChannelActions.configuration(login: stream.userLogin, broadcasterID: stream.userID, name: stream.userName, from: host)
+        }
+        switch (tab.userInfo as? SidebarModel.Row)?.kind {
+        case .channel(let id, let login, let name):
+            return ChannelActions.configuration(login: login, broadcasterID: id, name: name, from: host)
+        case .chat(let id, _, _):
+            return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in
+                UIMenu(children: [
+                    UIAction(title: String(localized: "Close Chat"), image: UIImage(systemName: "xmark"), attributes: .destructive) { _ in
+                        ChatsModel.shared.close(id)
+                    }
+                ])
+            }
+        case nil:
+            return nil
+        }
+    }
+
+    /// Star or unstar a channel, close a chat, or forget a recently watched channel, from the row
+    /// itself rather than from the page it opens.
+    func tabBarController(
+        _ tabBarController: UITabBarController,
+        sidebar: UITabBarController.Sidebar,
+        leadingSwipeActionsConfigurationFor tab: UITab
+    ) -> UISwipeActionsConfiguration? {
+        guard case .channel(let id, let login, let name)? = (tab.userInfo as? SidebarModel.Row)?.kind else { return nil }
+        let isFavorite = FavoritesStore.shared.isFavorite(id)
+        let action = UIContextualAction(
+            style: .normal,
+            title: isFavorite ? String(localized: "Unfavorite") : String(localized: "Favorite")
+        ) { _, _, completion in
+            FavoritesStore.shared.toggle(id: id, login: login, name: name)
+            Haptics.notify(.success)
+            completion(true)
+        }
+        action.image = UIImage(systemName: isFavorite ? "star.slash" : "star")
+        action.backgroundColor = Theme.accent
+        return UISwipeActionsConfiguration(actions: [action])
+    }
+
+    func tabBarController(
+        _ tabBarController: UITabBarController,
+        sidebar: UITabBarController.Sidebar,
+        trailingSwipeActionsConfigurationFor tab: UITab
+    ) -> UISwipeActionsConfiguration? {
+        guard let row = tab.userInfo as? SidebarModel.Row else { return nil }
+        switch row.kind {
+        case .chat(let id, _, _):
+            let close = UIContextualAction(style: .destructive, title: String(localized: "Close")) { _, _, completion in
+                ChatsModel.shared.close(id)
+                completion(true)
+            }
+            close.image = UIImage(systemName: "xmark")
+            return UISwipeActionsConfiguration(actions: [close])
+        case .channel(let id, _, _) where row.id.hasPrefix("recent."):
+            let remove = UIContextualAction(style: .destructive, title: String(localized: "Remove")) { _, _, completion in
+                WatchHistoryStore.shared.remove(id: id)
+                completion(true)
+            }
+            remove.image = UIImage(systemName: "clock.badge.xmark")
+            return UISwipeActionsConfiguration(actions: [remove])
+        case .channel:
+            return nil
+        }
     }
 }
 

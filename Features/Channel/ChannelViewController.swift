@@ -231,7 +231,7 @@ final class ChannelViewController: UIViewController {
         navigationController?.setNavigationBarHidden(currentLayout.hidesNavigationBar, animated: animated)
         applySwipeBack(enabled: currentLayout.hidesNavigationBar)
         applyScreenBar()
-        (tabBarController as? RootTabBarController)?.beginPlayback()
+        (tabBarController as? RootTabBarController)?.beginPlayback(keepsRails: currentLayout.arrangement == .sideBySide)
         eventsPoller.start()
         liveStatsPoller.start()
         eventCard.resume()
@@ -701,6 +701,24 @@ final class ChannelViewController: UIViewController {
         applyLayout()
     }
 
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        refreshFoldInsets()
+    }
+
+    /// The fold's columns are measured before the bar's inset arrives on the display move, so the
+    /// chat column and the crease are measured again against the safe area the window really has.
+    private func refreshFoldInsets() {
+        guard case .vertical(let minX, let maxX)? = currentLayout.fold else { return }
+        let insets = view.safeAreaInsets
+        guard view.bounds.width > 0 else { return }
+        let chatWidth = view.bounds.width - insets.right - maxX
+        guard chatWidth >= Self.minimumFoldColumn, minX - insets.left >= Self.minimumFoldColumn else { return }
+        containerStack.spacing = maxX - minX
+        chatWidthConstraint?.constant = chatWidth
+        view.setNeedsLayout()
+    }
+
     private func applyLayout(for size: CGSize? = nil) {
         let size = size ?? view.bounds.size
         let state = layoutState(for: size)
@@ -728,6 +746,12 @@ final class ChannelViewController: UIViewController {
         applyChatColumn(state, width: size.width)
         applyFold(state)
         applyImmersive(state.arrangement == .immersive)
+        let tabBar = tabBarController as? RootTabBarController
+        if state.arrangement == .sideBySide {
+            tabBar?.endPlayback()
+        } else {
+            tabBar?.beginPlayback()
+        }
         setNeedsStatusBarAppearanceUpdate()
         setNeedsUpdateOfHomeIndicatorAutoHidden()
         view.layoutIfNeeded()
