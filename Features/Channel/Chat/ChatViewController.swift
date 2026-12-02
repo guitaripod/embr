@@ -584,6 +584,7 @@ final class ChatViewController: UIViewController {
             sheet.detents = [.medium(), .large()]
             sheet.prefersGrabberVisible = true
         }
+        SheetShape.prepare(navigation, from: self)
         present(navigation, animated: true)
     }
 

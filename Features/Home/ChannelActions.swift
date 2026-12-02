@@ -8,7 +8,9 @@ enum ChannelActions {
             openInChatsAction(login: login, broadcasterID: broadcasterID, name: name, from: vc),
             UIAction(title: String(localized: "View Profile"), image: UIImage(systemName: "person.crop.circle")) { [weak vc] _ in
                 guard let vc else { return }
-                vc.present(ProfileSheetViewController(login: login, navigator: vc.navigationController), animated: true)
+                let profile = ProfileSheetViewController(login: login, navigator: vc.navigationController)
+                SheetShape.prepare(profile, from: vc)
+                vc.present(profile, animated: true)
             },
             UIAction(title: String(localized: "Videos & Clips"), image: UIImage(systemName: "film.stack")) { [weak vc] _ in
                 vc?.navigationController?.pushViewController(

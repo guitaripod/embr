@@ -521,7 +521,9 @@ final class ChatsViewController: UIViewController {
         let picker = ChatPickerViewController { [weak self] entry in
             self?.model.open(entry)
         }
-        present(UINavigationController(rootViewController: picker), animated: true)
+        let navigation = UINavigationController(rootViewController: picker)
+        SheetShape.prepare(navigation, from: self)
+        present(navigation, animated: true)
     }
 
     private func presentMentions() {
@@ -529,7 +531,9 @@ final class ChatsViewController: UIViewController {
         let mentions = MentionsViewController(model: model) { [weak self] mention in
             self?.model.select(mention.channel.id)
         }
-        present(UINavigationController(rootViewController: mentions), animated: true)
+        let navigation = UINavigationController(rootViewController: mentions)
+        SheetShape.prepare(navigation, from: self)
+        present(navigation, animated: true)
     }
 
     /// Tapping the chip of the chat already showing alone offers what its column header offers when chats share the
@@ -608,7 +612,9 @@ extension ChatsViewController: ChatViewControllerDelegate {
     }
 
     func chatViewController(_ controller: ChatViewController, didTapUsername user: ChatUser) {
-        present(ProfileSheetViewController(login: user.login, navigator: navigationController), animated: true)
+        let profile = ProfileSheetViewController(login: user.login, navigator: navigationController)
+        SheetShape.prepare(profile, from: self)
+        present(profile, animated: true)
     }
 
     func chatViewController(_ controller: ChatViewController, didTapEmote emote: Emote) {}

@@ -390,6 +390,25 @@ extension SettingsPageViewController: UISearchResultsUpdating {
         definesPresentationContext = true
     }
 
+    /// A window wide enough for the readable measure centres the field in its bar instead of
+    /// stretching it across a foldable's inner display or an iPad held sideways.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateSearchPlacement()
+    }
+
+    private func updateSearchPlacement() {
+        guard navigationItem.searchController != nil else { return }
+        let placement: UINavigationItem.SearchBarPlacement
+        if #available(iOS 26.0, *), view.bounds.width > StreamListLayout.readableMeasure + 120 {
+            placement = .integratedCentered
+        } else {
+            placement = .stacked
+        }
+        guard navigationItem.preferredSearchBarPlacement != placement else { return }
+        navigationItem.preferredSearchBarPlacement = placement
+    }
+
     func updateSearchResults(for searchController: UISearchController) {
         let query = (searchController.searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard query != searchQuery else { return }

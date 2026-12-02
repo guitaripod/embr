@@ -47,11 +47,15 @@ extension VideoViewController: VideoOverlayViewDelegate {
     }
 
     func videoOverlayDidTapHyperLatency(_ overlay: VideoOverlayView) {
-        present(HyperLatencyInfoViewController(), animated: true)
+        let info = HyperLatencyInfoViewController()
+        SheetShape.prepare(info, from: self)
+        present(info, animated: true)
     }
 
     func videoOverlayDidTapAdInfo(_ overlay: VideoOverlayView) {
-        present(AdInfoViewController(), animated: true)
+        let info = AdInfoViewController()
+        SheetShape.prepare(info, from: self)
+        present(info, animated: true)
     }
 
     func videoOverlayDidTapSpeed(_ overlay: VideoOverlayView, from sourceView: UIView) {

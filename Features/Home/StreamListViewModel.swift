@@ -243,13 +243,24 @@ enum StreamListLayout {
         UICollectionViewCompositionalLayout { index, environment in
             MainActor.assumeIsolated {
                 let section = NSCollectionLayoutSection.list(using: configuration(index), layoutEnvironment: environment)
-                if usesCards(environment.traitCollection) {
-                    section.contentInsetsReference = .readableContent
-                }
+                applyReadableMeasure(to: section, environment: environment)
                 return section
             }
         }
     }
+
+    /// A form keeps to a readable measure on every canvas wide enough to stretch it, whatever its
+    /// size class: a foldable's inner display held sideways and an iPad in landscape both have more
+    /// room than a row of settings should use.
+    static func applyReadableMeasure(to section: NSCollectionLayoutSection, environment: NSCollectionLayoutEnvironment) {
+        let width = environment.container.effectiveContentSize.width
+        guard width > readableMeasure + 120 else { return }
+        let side = ((width - readableMeasure) / 2).rounded(.down)
+        section.contentInsetsReference = .safeArea
+        section.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: side, bottom: 0, trailing: side)
+    }
+
+    static let readableMeasure: CGFloat = 700
 
     /// Headers follow the section's content insets, so a grid's negative gutter insets are
     /// handed back to the header and its title lines up with the first column.

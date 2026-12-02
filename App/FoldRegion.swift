@@ -20,21 +20,51 @@ enum Fold {
     /// Read on every layout pass: the system reports regions after the first pass and never again
     /// by itself, and an empty answer means only that nothing is reported yet.
     static func region(in view: UIView) -> FoldRegion? {
+        #if DEBUG
+        if let posed = posedRegion(in: view) { return posed }
+        #endif
         #if canImport(UIKit, _version: 9127.0.85)
         if #available(iOS 27.1, *) {
             let regions = view.reservedRegions(kind: .division)
             guard let region = regions.first(where: \.isActive) else { return nil }
-            let frame = region.frame
-            if frame.height >= view.bounds.height - 1, frame.width < view.bounds.width {
-                return .vertical(minX: frame.minX, maxX: frame.maxX)
-            }
-            if frame.width >= view.bounds.width - 1, frame.height < view.bounds.height {
-                return .horizontal(minY: frame.minY, maxY: frame.maxY)
-            }
+            return self.region(for: region.frame)
         }
         #endif
         return nil
     }
+
+    /// The crease a region describes, decided by the band's own shape: a tall narrow band is a
+    /// vertical fold, a wide shallow one a horizontal fold. Measured against the region rather
+    /// than the window, since a Split View window sees a clipped sliver of a region that lies
+    /// mostly outside it.
+    private static func region(for frame: CGRect) -> FoldRegion? {
+        guard frame.width > 0, frame.height > 0 else { return nil }
+        if frame.width <= frame.height {
+            return .vertical(minX: frame.minX, maxX: frame.maxX)
+        }
+        return .horizontal(minY: frame.minY, maxY: frame.maxY)
+    }
+
+    #if DEBUG
+    /// A crease posed by `-screenshotFold book|laptop`, so the layouts of both halves of a partly
+    /// folded device can be photographed on a simulator whose hinge never reports an angle. Only a
+    /// capture asks for one; a normal launch reads the system's regions alone.
+    private static func posedRegion(in view: UIView) -> FoldRegion? {
+        guard let pose = ScreenshotRouter.option("Fold"), view.bounds.width > 0 else { return nil }
+        switch pose {
+        case "book":
+            let middle = view.bounds.midX
+            let half: CGFloat = 20
+            return .vertical(minX: middle - half, maxX: middle + half)
+        case "laptop":
+            let middle = view.bounds.midY
+            let half: CGFloat = 20
+            return .horizontal(minY: middle - half, maxY: middle + half)
+        default:
+            return nil
+        }
+    }
+    #endif
 
     /// Rebuilds a grid's layout whenever the hinge moves, so its columns divide on the fold, and
     /// asks for the divided layout once more after the regions have arrived on a page opened onto
