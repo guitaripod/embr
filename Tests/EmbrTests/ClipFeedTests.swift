@@ -70,30 +70,118 @@ struct ClipFeedTests {
         #expect(visible.map(\.id) == ["a", "c"])
         #expect(hidden.ids == ["b"])
     }
+
+    @Test func clipTimeReadsAsMinutesAndSeconds() {
+        #expect(ClipTime.string(0) == "0:00")
+        #expect(ClipTime.string(9) == "0:09")
+        #expect(ClipTime.string(65) == "1:05")
+        #expect(ClipTime.string(600) == "10:00")
+        #expect(ClipTime.string(3600) == "1:00:00")
+        #expect(ClipTime.string(3665) == "1:01:05")
+    }
+}
+
+@MainActor
+struct ClipPlayerWindowTests {
+    private static func withDefaults(_ body: (UserDefaults) throws -> Void) throws {
+        let suite = "ClipFeedTests.window.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        try body(defaults)
+    }
+
+    @Test func theRateIsKeptBetweenHalfAndDoubleAndRemembered() throws {
+        try Self.withDefaults { defaults in
+            let window = ClipPlayerWindow(defaults: defaults)
+            #expect(window.rate == 1)
+            window.setRate(0.1)
+            #expect(window.rate == 0.5)
+            window.setRate(4)
+            #expect(window.rate == 2)
+            window.setRate(1.5)
+            #expect(window.rate == 1.5)
+            #expect(ClipPlayerWindow(defaults: defaults).rate == 1.5)
+        }
+    }
+
+    @Test func playersMadeLaterTakeTheRate() throws {
+        try Self.withDefaults { defaults in
+            let window = ClipPlayerWindow(defaults: defaults)
+            window.setRate(1.5)
+            let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("clip-feed-test.mp4")
+            let player = window.player(for: "Calm", url: url)
+            #expect(player.defaultRate == 1.5)
+            #expect(window.existingPlayer(for: "Calm") === player)
+            window.setRate(2)
+            #expect(player.defaultRate == 2)
+            window.tearDown()
+        }
+    }
 }
 
 @MainActor
 struct ClipFeedCellTests {
     private final class Recorder: ClipFeedCellDelegate {
         var taps: [String] = []
+        var chrome: [Bool] = []
         func clipCellDidTogglePlayback(_ cell: ClipFeedCell) { taps.append("toggle") }
         func clipCellDidTapShare(_ cell: ClipFeedCell, clip: Clip) { taps.append("share \(clip.id)") }
         func clipCellDidTapMore(_ cell: ClipFeedCell, clip: Clip) { taps.append("more \(clip.id)") }
         func clipCellDidRequestRetry(_ cell: ClipFeedCell, clip: Clip) { taps.append("retry") }
-        func clipCell(_ cell: ClipFeedCell, didScrubTo fraction: Double, clip: Clip) {}
+        func clipCell(_ cell: ClipFeedCell, didScrubTo fraction: Double, clip: Clip, commit: Bool) {}
+        func clipCell(_ cell: ClipFeedCell, skipBy seconds: TimeInterval, clip: Clip) { taps.append("skip \(Int(seconds))") }
+        func clipCellDidBeginHold(_ cell: ClipFeedCell, clip: Clip) { taps.append("hold") }
+        func clipCellDidEndHold(_ cell: ClipFeedCell, clip: Clip) { taps.append("release") }
+        func clipCell(_ cell: ClipFeedCell, didChangeChromeVisible visible: Bool) { chrome.append(visible) }
         func clipCell(_ cell: ClipFeedCell, scrollBy direction: UIAccessibilityScrollDirection) -> Bool { false }
+    }
+
+    private static func clip() -> Clip {
+        Clip(id: "Calm", broadcasterID: "1", broadcasterName: "Someone", creatorName: "clipper", title: "A clip", viewCount: 10, createdAt: Date(timeIntervalSince1970: 0), thumbnailURL: nil)
     }
 
     @Test func tappingShareAndMoreReachesTheFeed() throws {
         let cell = ClipFeedCell(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         let recorder = Recorder()
         cell.delegate = recorder
-        let clip = Clip(id: "Calm", broadcasterID: "1", broadcasterName: "Someone", creatorName: "clipper", title: "A clip", viewCount: 10, createdAt: Date(timeIntervalSince1970: 0), thumbnailURL: nil)
-        cell.configure(with: clip, images: ImageLoader.shared, hidesTitle: false)
+        cell.configure(with: Self.clip(), images: ImageLoader.shared, hidesTitle: false)
         let rail = cell.contentView.descendants(of: ClipRailButton.self)
         try #require(rail.count == 2)
         rail[0].sendActions(for: .touchUpInside)
         #expect(rail[1].accessibilityActivate())
         #expect(recorder.taps == ["share Calm", "more Calm"])
+    }
+
+    @Test func chromeHidesAndComesBack() throws {
+        let cell = ClipFeedCell(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let recorder = Recorder()
+        cell.delegate = recorder
+        cell.configure(with: Self.clip(), images: ImageLoader.shared, hidesTitle: false)
+        cell.layoutIfNeeded()
+        let title = try #require(cell.contentView.descendants(of: UILabel.self).first { $0.text == "A clip" })
+        #expect(Self.effectiveAlpha(of: title) == 1)
+        cell.setChromeVisible(false, animated: false)
+        #expect(Self.effectiveAlpha(of: title) == 0)
+        #expect(recorder.chrome == [false])
+        cell.showChromeTemporarily()
+        #expect(Self.effectiveAlpha(of: title) == 1)
+        #expect(recorder.chrome == [false, true])
+    }
+
+    @Test func progressShowsTheClipPositionToVoiceOver() throws {
+        let cell = ClipFeedCell(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        cell.configure(with: Self.clip(), images: ImageLoader.shared, hidesTitle: false)
+        cell.setProgress(0.4, current: 12, duration: 30)
+        #expect(cell.accessibilityValue == "0:12 of 0:30")
+    }
+
+    private static func effectiveAlpha(of view: UIView) -> CGFloat {
+        var alpha: CGFloat = 1
+        var current: UIView? = view
+        while let view = current {
+            alpha *= view.alpha
+            current = view.superview
+        }
+        return alpha
     }
 }

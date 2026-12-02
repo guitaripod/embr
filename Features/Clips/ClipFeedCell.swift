@@ -2,19 +2,38 @@ import AVFoundation
 import UIKit
 import EmbrCore
 
+/// A clip's length or position as `m:ss`, or `h:mm:ss` past an hour.
+enum ClipTime {
+    static func string(_ seconds: TimeInterval) -> String {
+        guard seconds.isFinite, seconds > 0 else { return "0:00" }
+        let total = Int(seconds.rounded(.down))
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let remainder = total % 60
+        return hours > 0
+            ? String(format: "%d:%02d:%02d", hours, minutes, remainder)
+            : String(format: "%d:%02d", minutes, remainder)
+    }
+}
+
 @MainActor
 protocol ClipFeedCellDelegate: AnyObject {
     func clipCellDidTogglePlayback(_ cell: ClipFeedCell)
     func clipCellDidTapShare(_ cell: ClipFeedCell, clip: Clip)
     func clipCellDidTapMore(_ cell: ClipFeedCell, clip: Clip)
     func clipCellDidRequestRetry(_ cell: ClipFeedCell, clip: Clip)
-    func clipCell(_ cell: ClipFeedCell, didScrubTo fraction: Double, clip: Clip)
+    func clipCell(_ cell: ClipFeedCell, didScrubTo fraction: Double, clip: Clip, commit: Bool)
+    func clipCell(_ cell: ClipFeedCell, skipBy seconds: TimeInterval, clip: Clip)
+    func clipCellDidBeginHold(_ cell: ClipFeedCell, clip: Clip)
+    func clipCellDidEndHold(_ cell: ClipFeedCell, clip: Clip)
+    func clipCell(_ cell: ClipFeedCell, didChangeChromeVisible visible: Bool)
     func clipCell(_ cell: ClipFeedCell, scrollBy direction: UIAccessibilityScrollDirection) -> Bool
 }
 
-/// One clip filling the screen: the video fitted to the width over a blurred, enlarged copy of its thumbnail, the
-/// thumbnail itself until the first frame is ready, and what the clip is along the bottom with a progress line that
-/// can be dragged.
+/// One clip filling the screen: the video fitted to a column no wider than a tablet column over a blurred, enlarged
+/// copy of its thumbnail, the thumbnail itself until the first frame is ready, and what the clip is along the bottom
+/// with a progress line that can be dragged. Tapping the sides skips, holding speeds the clip up, and the chrome steps
+/// aside while the clip plays.
 @MainActor
 final class ClipFeedCell: UICollectionViewCell {
     static let reuseIdentifier = "ClipFeedCell"
@@ -24,6 +43,7 @@ final class ClipFeedCell: UICollectionViewCell {
 
     private let backdrop = UIImageView()
     private let backdropBlur = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
+    private let column = UIView()
     private let playerView = ClipPlayerView()
     private let poster = UIImageView()
     private let spinner = UIActivityIndicatorView(style: .large)
@@ -35,15 +55,41 @@ final class ClipFeedCell: UICollectionViewCell {
     private let metaLabel = UILabel()
     private let shareButton = ClipRailButton(symbol: "square.and.arrow.up", title: String(localized: "Share", comment: "Clip feed button"))
     private let moreButton = ClipRailButton(symbol: "ellipsis", title: String(localized: "More", comment: "Clip feed button"))
+    private let infoStack = UIStackView()
+    private let rail = UIStackView()
+    private let progressRow = UIStackView()
+    private let timeRow = UIStackView()
     private let progressTrack = UIView()
     private let progressFill = UIView()
+    private let progressKnob = UIView()
+    private let elapsedLabel = UILabel()
+    private let durationLabel = UILabel()
+    private let scrubArea = UIView()
+    private let skipPill = ClipPill(frame: .zero)
+    private let holdPill = ClipPill(frame: .zero)
+    private let errorStack = UIStackView()
     private let errorLabel = UILabel()
     private let retryButton = UIButton(configuration: .filled())
     private var progressFillWidth: NSLayoutConstraint!
+    private var skipPillLeading: NSLayoutConstraint!
+    private var skipPillTrailing: NSLayoutConstraint!
     private var readyObservation: NSKeyValueObservation?
     private var posterTask: Task<Void, Never>?
+    private var skipPillTask: Task<Void, Never>?
+    private var chromeHideTimer: Timer?
+    private var duration: TimeInterval = 0
     private var fraction: Double = 0
+    private var lastTickFraction: Double = 0
     private var scrubbing = false
+    private var paused = false
+    private var holding = false
+    private var stalled = false
+    private var errorVisible = false
+    private var chromeVisible = true
+    private var allowsAutoHide = false
+
+    private static let chromeHideDelay: TimeInterval = 4
+    static let columnWidth: CGFloat = 560
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -58,15 +104,37 @@ final class ClipFeedCell: UICollectionViewCell {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    isolated deinit {
+        posterTask?.cancel()
+        skipPillTask?.cancel()
+        chromeHideTimer?.invalidate()
+    }
+
     override func prepareForReuse() {
         super.prepareForReuse()
         posterTask?.cancel()
         posterTask = nil
+        skipPillTask?.cancel()
+        skipPillTask = nil
+        chromeHideTimer?.invalidate()
+        chromeHideTimer = nil
         attach(nil)
         clip = nil
         poster.image = nil
         backdrop.image = nil
         poster.alpha = 1
+        skipPill.alpha = 0
+        holdPill.alpha = 0
+        duration = 0
+        fraction = 0
+        lastTickFraction = 0
+        scrubbing = false
+        holding = false
+        stalled = false
+        errorVisible = false
+        allowsAutoHide = false
+        chromeVisible = true
+        applyChromeVisibility(true, animated: false)
         setProgress(0)
         showError(false)
         showPaused(false, animated: false)
@@ -82,8 +150,10 @@ final class ClipFeedCell: UICollectionViewCell {
             MediaRowCell.views(clip.viewCount),
             MediaRowCell.relative(clip.createdAt),
         ].joined(separator: "  ·  ")
-        accessibilityLabel = "\(clip.broadcasterName), \(titleLabel.text ?? "")"
+        duration = clip.duration.isFinite && clip.duration > 0 ? clip.duration : 0
+        applyProgress(0, current: 0)
         accessibilityValue = metaLabel.text
+        accessibilityLabel = "\(clip.broadcasterName), \(titleLabel.text ?? "")"
         accessibilityHint = String(localized: "Double-tap to pause or play. Swipe up with three fingers for the next clip.", comment: "VoiceOver hint in the clip feed")
         accessibilityCustomActions = [
             UIAccessibilityCustomAction(name: String(localized: "Share", comment: "Clip feed button")) { [weak self] _ in
@@ -129,14 +199,40 @@ final class ClipFeedCell: UICollectionViewCell {
 
     var hasPlayer: Bool { playerView.playerLayer.player != nil }
 
-    func setProgress(_ value: Double) {
+    func setProgress(_ value: Double, current: TimeInterval? = nil, duration newDuration: TimeInterval? = nil) {
         guard !scrubbing else { return }
-        applyProgress(value)
+        if let newDuration, newDuration.isFinite, newDuration > 0 {
+            duration = newDuration
+        }
+        applyProgress(value, current: current)
+    }
+
+    /// Shows the spinner while the clip plays through a stall, and takes it away once data is flowing again.
+    func setBuffering(_ buffering: Bool) {
+        stalled = buffering
+        applySpinner()
+    }
+
+    /// Fades the feed's own chrome away, or brings it back, without touching the feed's top buttons.
+    func setChromeVisible(_ visible: Bool, animated: Bool) {
+        chromeVisible = visible
+        chromeHideTimer?.invalidate()
+        chromeHideTimer = nil
+        applyChromeVisibility(visible, animated: animated)
+        delegate?.clipCell(self, didChangeChromeVisible: visible)
+        if visible { scheduleChromeHideIfAllowed() }
+    }
+
+    /// Brings the chrome back for a while, the way a tap on the video does, and arms the timer that hides it again.
+    func showChromeTemporarily() {
+        allowsAutoHide = true
+        setChromeVisible(true, animated: true)
     }
 
     func showPaused(_ paused: Bool, animated: Bool) {
+        self.paused = paused
         let change = { self.pauseGlyph.alpha = paused ? 1 : 0 }
-        if animated, !UIAccessibility.isReduceMotionEnabled {
+        if animated, !Motion.reduced {
             pauseGlyph.transform = paused ? CGAffineTransform(scaleX: 1.3, y: 1.3) : .identity
             UIView.animate(withDuration: 0.18) {
                 change()
@@ -146,12 +242,19 @@ final class ClipFeedCell: UICollectionViewCell {
             change()
         }
         accessibilityTraits = paused ? [.startsMediaSession] : [.startsMediaSession, .updatesFrequently]
+        applySpinner()
+        if paused {
+            setChromeVisible(true, animated: animated)
+        } else {
+            scheduleChromeHideIfAllowed()
+        }
     }
 
     func showError(_ visible: Bool) {
+        errorVisible = visible
         errorLabel.isHidden = !visible
         retryButton.isHidden = !visible
-        if visible { spinner.stopAnimating() }
+        applySpinner()
     }
 
     override func accessibilityActivate() -> Bool {
@@ -164,15 +267,56 @@ final class ClipFeedCell: UICollectionViewCell {
     }
 
     private func showReady(_ ready: Bool) {
-        if ready { spinner.stopAnimating() }
+        if ready { applySpinner() }
         UIView.animate(withDuration: ready ? 0.15 : 0) {
             self.poster.alpha = ready ? 0 : 1
         }
     }
 
-    private func applyProgress(_ value: Double) {
+    private func applySpinner() {
+        if stalled, !paused, !errorVisible {
+            spinner.startAnimating()
+        } else {
+            spinner.stopAnimating()
+        }
+    }
+
+    private func applyChromeVisibility(_ visible: Bool, animated: Bool) {
+        infoStack.isUserInteractionEnabled = visible
+        rail.isUserInteractionEnabled = visible
+        let views = [infoStack, rail, progressRow, progressKnob]
+        let changes = { views.forEach { $0.alpha = visible ? 1 : 0 } }
+        if animated, !Motion.reduced {
+            UIView.animate(withDuration: 0.2, animations: changes)
+        } else {
+            changes()
+        }
+    }
+
+    private func scheduleChromeHideIfAllowed() {
+        chromeHideTimer?.invalidate()
+        chromeHideTimer = nil
+        guard allowsAutoHide, chromeVisible, !paused, !scrubbing, !holding else { return }
+        let timer = Timer(timeInterval: Self.chromeHideDelay, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.setChromeVisible(false, animated: true) }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        chromeHideTimer = timer
+    }
+
+    private func applyProgress(_ value: Double, current: TimeInterval? = nil) {
         fraction = min(max(value, 0), 1)
         progressFillWidth.constant = progressTrack.bounds.width * fraction
+        let position = max(current ?? fraction * duration, 0)
+        updateTimeLabels(position: duration > 0 ? min(position, duration) : position)
+    }
+
+    private func updateTimeLabels(position: TimeInterval) {
+        elapsedLabel.text = ClipTime.string(position)
+        durationLabel.text = duration > 0 ? ClipTime.string(duration) : ""
+        accessibilityValue = duration > 0
+            ? String(localized: "\(ClipTime.string(position)) of \(ClipTime.string(duration))", comment: "VoiceOver: how far into a clip and how long it is")
+            : metaLabel.text
     }
 
     override func layoutSubviews() {
@@ -212,10 +356,26 @@ final class ClipFeedCell: UICollectionViewCell {
             $0.layer.shadowOffset = .zero
         }
 
+        [elapsedLabel, durationLabel].forEach {
+            $0.font = .monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
+            $0.textColor = UIColor.white.withAlphaComponent(0.85)
+            $0.setContentHuggingPriority(.required, for: .horizontal)
+            $0.setContentCompressionResistancePriority(.required, for: .horizontal)
+        }
+        elapsedLabel.text = "0:00"
+        durationLabel.textAlignment = .right
+
         progressTrack.backgroundColor = UIColor.white.withAlphaComponent(0.25)
         progressTrack.layer.cornerRadius = 1.5
         progressFill.backgroundColor = .white
         progressFill.layer.cornerRadius = 1.5
+        progressKnob.backgroundColor = .white
+        progressKnob.layer.cornerRadius = 3.5
+        progressKnob.isUserInteractionEnabled = false
+        progressKnob.layer.shadowColor = UIColor.black.cgColor
+        progressKnob.layer.shadowOpacity = 0.4
+        progressKnob.layer.shadowRadius = 4
+        progressKnob.layer.shadowOffset = .zero
 
         errorLabel.text = String(localized: "This clip can't be played right now.", comment: "Clip feed error")
         errorLabel.textColor = .white
@@ -242,31 +402,56 @@ final class ClipFeedCell: UICollectionViewCell {
             self.delegate?.clipCellDidTapMore(self, clip: clip)
         }, for: .touchUpInside)
 
-        let info = UIStackView(arrangedSubviews: [channelLabel, titleLabel, metaLabel])
-        info.axis = .vertical
-        info.spacing = 4
-        let rail = UIStackView(arrangedSubviews: [shareButton, moreButton])
+        infoStack.addArrangedSubview(channelLabel)
+        infoStack.addArrangedSubview(titleLabel)
+        infoStack.addArrangedSubview(metaLabel)
+        infoStack.axis = .vertical
+        infoStack.spacing = 4
+        rail.addArrangedSubview(shareButton)
+        rail.addArrangedSubview(moreButton)
         rail.axis = .vertical
         rail.spacing = 18
         rail.alignment = .center
-        let errorStack = UIStackView(arrangedSubviews: [errorLabel, retryButton])
+
+        timeRow.addArrangedSubview(elapsedLabel)
+        timeRow.addArrangedSubview(durationLabel)
+        timeRow.axis = .horizontal
+        timeRow.distribution = .equalSpacing
+        progressRow.addArrangedSubview(timeRow)
+        progressRow.addArrangedSubview(progressTrack)
+        progressRow.axis = .vertical
+        progressRow.spacing = 7
+
+        errorStack.addArrangedSubview(errorLabel)
+        errorStack.addArrangedSubview(retryButton)
         errorStack.axis = .vertical
         errorStack.spacing = 14
         errorStack.alignment = .center
 
-        let all: [UIView] = [backdrop, backdropBlur, playerView, poster, topShade, bottomShade, spinner, pauseGlyph, info, rail, progressTrack, errorStack]
-        all.forEach {
+        [backdrop, backdropBlur, column].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             contentView.addSubview($0)
         }
+        let columnContents: [UIView] = [playerView, poster, topShade, bottomShade, spinner, pauseGlyph, skipPill, holdPill, infoStack, rail, progressRow, errorStack]
+        columnContents.forEach {
+            $0.translatesAutoresizingMaskIntoConstraints = false
+            column.addSubview($0)
+        }
         progressFill.translatesAutoresizingMaskIntoConstraints = false
         progressTrack.addSubview(progressFill)
+        progressKnob.translatesAutoresizingMaskIntoConstraints = false
+        column.addSubview(progressKnob)
+        scrubArea.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(scrubArea)
         progressFillWidth = progressFill.widthAnchor.constraint(equalToConstant: 0)
+        skipPillLeading = skipPill.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 24)
+        skipPillTrailing = skipPill.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -24)
 
-        let guide = contentView.safeAreaLayoutGuide
-        let readable = contentView.readableContentGuide
+        let columnWidth = column.widthAnchor.constraint(equalTo: contentView.widthAnchor)
+        columnWidth.priority = .defaultHigh
+        let guide = column.safeAreaLayoutGuide
         NSLayoutConstraint.activate(
-            [backdrop, backdropBlur, playerView, poster].flatMap { view in
+            [backdrop, backdropBlur].flatMap { view in
                 [
                     view.topAnchor.constraint(equalTo: contentView.topAnchor),
                     view.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
@@ -274,83 +459,195 @@ final class ClipFeedCell: UICollectionViewCell {
                     view.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
                 ]
             } + [
-                topShade.topAnchor.constraint(equalTo: contentView.topAnchor),
-                topShade.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-                topShade.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+                column.topAnchor.constraint(equalTo: contentView.topAnchor),
+                column.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
+                column.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
+                columnWidth,
+                column.widthAnchor.constraint(lessThanOrEqualToConstant: Self.columnWidth),
+            ] + [playerView, poster].flatMap { view in
+                [
+                    view.topAnchor.constraint(equalTo: column.topAnchor),
+                    view.bottomAnchor.constraint(equalTo: column.bottomAnchor),
+                    view.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+                    view.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+                ]
+            } + [
+                topShade.topAnchor.constraint(equalTo: column.topAnchor),
+                topShade.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+                topShade.trailingAnchor.constraint(equalTo: column.trailingAnchor),
                 topShade.heightAnchor.constraint(equalToConstant: 140),
-                bottomShade.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
-                bottomShade.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-                bottomShade.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-                bottomShade.topAnchor.constraint(equalTo: info.topAnchor, constant: -80),
-                spinner.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
-                spinner.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-                pauseGlyph.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
-                pauseGlyph.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-                errorStack.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-                errorStack.leadingAnchor.constraint(equalTo: readable.leadingAnchor),
-                errorStack.trailingAnchor.constraint(equalTo: readable.trailingAnchor),
-                progressTrack.leadingAnchor.constraint(equalTo: readable.leadingAnchor),
-                progressTrack.trailingAnchor.constraint(equalTo: readable.trailingAnchor),
-                progressTrack.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -10),
+                bottomShade.bottomAnchor.constraint(equalTo: column.bottomAnchor),
+                bottomShade.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+                bottomShade.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+                bottomShade.topAnchor.constraint(equalTo: infoStack.topAnchor, constant: -80),
+                spinner.centerXAnchor.constraint(equalTo: column.centerXAnchor),
+                spinner.centerYAnchor.constraint(equalTo: column.centerYAnchor),
+                pauseGlyph.centerXAnchor.constraint(equalTo: column.centerXAnchor),
+                pauseGlyph.centerYAnchor.constraint(equalTo: column.centerYAnchor),
+                skipPill.centerYAnchor.constraint(equalTo: column.centerYAnchor),
+                skipPillLeading,
+                holdPill.centerXAnchor.constraint(equalTo: column.centerXAnchor),
+                holdPill.topAnchor.constraint(equalTo: guide.topAnchor, constant: 64),
+                errorStack.centerYAnchor.constraint(equalTo: column.centerYAnchor),
+                errorStack.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 16),
+                errorStack.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -16),
+                progressRow.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 16),
+                progressRow.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -16),
+                progressRow.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -10),
                 progressTrack.heightAnchor.constraint(equalToConstant: 3),
                 progressFill.leadingAnchor.constraint(equalTo: progressTrack.leadingAnchor),
                 progressFill.topAnchor.constraint(equalTo: progressTrack.topAnchor),
                 progressFill.bottomAnchor.constraint(equalTo: progressTrack.bottomAnchor),
                 progressFillWidth,
-                info.leadingAnchor.constraint(equalTo: readable.leadingAnchor),
-                info.trailingAnchor.constraint(equalTo: rail.leadingAnchor, constant: -16),
-                info.bottomAnchor.constraint(equalTo: progressTrack.topAnchor, constant: -18),
-                rail.trailingAnchor.constraint(equalTo: readable.trailingAnchor),
-                rail.bottomAnchor.constraint(equalTo: info.bottomAnchor),
+                progressKnob.centerXAnchor.constraint(equalTo: progressFill.trailingAnchor),
+                progressKnob.centerYAnchor.constraint(equalTo: progressTrack.centerYAnchor),
+                progressKnob.widthAnchor.constraint(equalToConstant: 7),
+                progressKnob.heightAnchor.constraint(equalToConstant: 7),
+                infoStack.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 16),
+                infoStack.trailingAnchor.constraint(equalTo: rail.leadingAnchor, constant: -16),
+                infoStack.bottomAnchor.constraint(equalTo: progressRow.topAnchor, constant: -18),
+                rail.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -16),
+                rail.bottomAnchor.constraint(equalTo: infoStack.bottomAnchor),
+                scrubArea.leadingAnchor.constraint(equalTo: progressTrack.leadingAnchor),
+                scrubArea.trailingAnchor.constraint(equalTo: progressTrack.trailingAnchor),
+                scrubArea.centerYAnchor.constraint(equalTo: progressTrack.centerYAnchor),
+                scrubArea.heightAnchor.constraint(equalToConstant: 36),
             ]
         )
     }
 
     private func buildGestures() {
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
-        contentView.addGestureRecognizer(tap)
+        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(doubleTapped(_:)))
+        doubleTap.numberOfTapsRequired = 2
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdChanged(_:)))
+        hold.minimumPressDuration = 0.35
         let scrub = UIPanGestureRecognizer(target: self, action: #selector(scrubbed(_:)))
-        let scrubArea = UIView()
-        scrubArea.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(scrubArea)
-        NSLayoutConstraint.activate([
-            scrubArea.leadingAnchor.constraint(equalTo: progressTrack.leadingAnchor),
-            scrubArea.trailingAnchor.constraint(equalTo: progressTrack.trailingAnchor),
-            scrubArea.centerYAnchor.constraint(equalTo: progressTrack.centerYAnchor),
-            scrubArea.heightAnchor.constraint(equalToConstant: 36),
-        ])
-        scrubArea.addGestureRecognizer(scrub)
+        tap.require(toFail: doubleTap)
+        tap.require(toFail: hold)
+        doubleTap.require(toFail: hold)
         tap.require(toFail: scrub)
+        doubleTap.require(toFail: scrub)
+        contentView.addGestureRecognizer(tap)
+        contentView.addGestureRecognizer(doubleTap)
+        contentView.addGestureRecognizer(hold)
+        scrubArea.addGestureRecognizer(scrub)
     }
 
     @objc private func tapped() {
+        showChromeTemporarily()
         delegate?.clipCellDidTogglePlayback(self)
     }
 
-    @objc private func scrubbed(_ gesture: UIPanGestureRecognizer) {
-        guard let clip, progressTrack.bounds.width > 0 else { return }
-        let x = gesture.location(in: progressTrack).x
-        let value = Double(x / progressTrack.bounds.width)
+    @objc private func doubleTapped(_ gesture: UITapGestureRecognizer) {
+        guard let clip = self.clip else { return }
+        let forward = gesture.location(in: contentView).x > contentView.bounds.midX
+        let seconds: TimeInterval = forward ? 10 : -10
+        if duration > 0 {
+            let target = min(max(fraction * duration + seconds, 0), duration)
+            applyProgress(target / duration, current: target)
+        }
+        flashSkipPill(forward: forward)
+        Haptics.impact(.light)
+        delegate?.clipCell(self, skipBy: seconds, clip: clip)
+    }
+
+    @objc private func holdChanged(_ gesture: UILongPressGestureRecognizer) {
+        guard let clip = self.clip else { return }
         switch gesture.state {
         case .began:
-            scrubbing = true
-            Haptics.selection()
-            animateTrack(expanded: true)
-            applyProgress(value)
-        case .changed:
-            applyProgress(value)
-            delegate?.clipCell(self, didScrubTo: fraction, clip: clip)
+            guard !paused, !scrubbing, !holding, !isHoldExcluded(gesture) else { return }
+            holding = true
+            setChromeVisible(true, animated: true)
+            showHoldPill()
+            delegate?.clipCellDidBeginHold(self, clip: clip)
         case .ended, .cancelled, .failed:
-            delegate?.clipCell(self, didScrubTo: fraction, clip: clip)
-            scrubbing = false
-            animateTrack(expanded: false)
+            guard holding else { return }
+            holding = false
+            hideHoldPill()
+            scheduleChromeHideIfAllowed()
+            Haptics.impact(.light)
+            delegate?.clipCellDidEndHold(self, clip: clip)
         default:
             break
         }
     }
 
+    @objc private func scrubbed(_ gesture: UIPanGestureRecognizer) {
+        guard let clip = self.clip, progressTrack.bounds.width > 0 else { return }
+        let x = gesture.location(in: progressTrack).x
+        let value = Double(x / progressTrack.bounds.width)
+        switch gesture.state {
+        case .began:
+            scrubbing = true
+            lastTickFraction = min(max(value, 0), 1)
+            Haptics.prepareImpact()
+            setChromeVisible(true, animated: false)
+            animateTrack(expanded: true)
+            applyProgress(value)
+            delegate?.clipCell(self, didScrubTo: fraction, clip: clip, commit: false)
+        case .changed:
+            applyProgress(value)
+            tickIfNeeded()
+            delegate?.clipCell(self, didScrubTo: fraction, clip: clip, commit: false)
+        case .ended, .cancelled, .failed:
+            applyProgress(value)
+            delegate?.clipCell(self, didScrubTo: fraction, clip: clip, commit: true)
+            scrubbing = false
+            animateTrack(expanded: false)
+            scheduleChromeHideIfAllowed()
+        default:
+            break
+        }
+    }
+
+    private func tickIfNeeded() {
+        let tick = (fraction * 10).rounded(.down)
+        guard tick != (lastTickFraction * 10).rounded(.down) else { return }
+        lastTickFraction = fraction
+        Haptics.selection()
+    }
+
+    private func isHoldExcluded(_ gesture: UILongPressGestureRecognizer) -> Bool {
+        guard let view = gesture.view else { return true }
+        let hit = view.hitTest(gesture.location(in: view), with: nil)
+        let onRail = hit?.isDescendant(of: rail) ?? false
+        let onProgress = hit?.isDescendant(of: progressRow) ?? false
+        let onScrubArea = hit?.isDescendant(of: scrubArea) ?? false
+        return onRail || onProgress || onScrubArea
+    }
+
+    private func flashSkipPill(forward: Bool) {
+        skipPill.show(symbol: forward ? "arrow.right" : "arrow.left", text: "10")
+        if forward {
+            skipPillLeading.isActive = false
+            skipPillTrailing.isActive = true
+        } else {
+            skipPillTrailing.isActive = false
+            skipPillLeading.isActive = true
+        }
+        skipPillTask?.cancel()
+        skipPill.layer.removeAllAnimations()
+        skipPill.alpha = 1
+        skipPillTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled, let self else { return }
+            UIView.animate(withDuration: 0.15) { self.skipPill.alpha = 0 }
+        }
+    }
+
+    private func showHoldPill() {
+        holdPill.show(symbol: "forward.fill", text: String(localized: "2×", comment: "Clip feed, playing a clip twice as fast while held"))
+        holdPill.layer.removeAllAnimations()
+        UIView.animate(withDuration: Motion.reduced ? 0 : 0.15) { self.holdPill.alpha = 1 }
+    }
+
+    private func hideHoldPill() {
+        UIView.animate(withDuration: Motion.reduced ? 0 : 0.15) { self.holdPill.alpha = 0 }
+    }
+
     private func animateTrack(expanded: Bool) {
-        UIView.animate(withDuration: 0.15) {
+        UIView.animate(withDuration: Motion.reduced ? 0 : 0.15) {
             self.progressTrack.transform = expanded ? CGAffineTransform(scaleX: 1, y: 2.4) : .identity
         }
     }
@@ -378,6 +675,46 @@ final class GradientView: UIView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+}
+
+/// A short dark capsule that flashes a symbol and a caption over the video.
+final class ClipPill: UIView {
+    private let icon = UIImageView()
+    private let caption = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = UIColor.black.withAlphaComponent(0.55)
+        layer.cornerRadius = 17
+        layer.cornerCurve = .continuous
+        alpha = 0
+        isUserInteractionEnabled = false
+        icon.tintColor = .white
+        icon.contentMode = .center
+        caption.font = .monospacedDigitSystemFont(ofSize: 15, weight: .semibold)
+        caption.textColor = .white
+        let stack = UIStackView(arrangedSubviews: [icon, caption])
+        stack.axis = .horizontal
+        stack.alignment = .center
+        stack.spacing = 5
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            heightAnchor.constraint(equalToConstant: 34),
+            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(symbol: String?, text: String) {
+        icon.image = symbol.flatMap { UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)) }
+        icon.isHidden = symbol == nil
+        caption.text = text
+    }
 }
 
 /// A round glass button with a caption under it, for the feed's side rail.
