@@ -276,6 +276,16 @@ enum ScreenshotRouter {
             after(0.8) {
                 tabBar.settingsNavigationController.pushViewController(HighlightsViewController(), animated: false)
             }
+        case "floating", "floatingaudio":
+            ScreenshotHarness.channelPose = route == "floatingaudio" ? .audio : .normal
+            openChannel(channel, deepLinks: deepLinks, tabBar: tabBar)
+            let popAt = option("PopAt").flatMap(Double.init) ?? 4.5
+            after(popAt) {
+                tabBar.selectedNavigationController?.popToRootViewController(animated: true)
+            }
+            if let reopenAt = option("ReopenAt").flatMap(Double.init) {
+                after(reopenAt) { tabBar.reopenFloatingChannelForScreenshot() }
+            }
         case "channel", "channelaudio", "channelchat", "channelfull", "channelfullchat":
             let poses: [String: ScreenshotHarness.ChannelPose] = [
                 "channelaudio": .audio, "channelchat": .chat,

@@ -9,6 +9,7 @@ extension VideoViewController: VideoOverlayViewDelegate {
     }
 
     func videoOverlayDidTapPlayPause(_ overlay: VideoOverlayView) {
+        Haptics.impact(.light)
         switch currentState {
         case .playing, .buffering, .loading:
             player.pause()
@@ -22,6 +23,7 @@ extension VideoViewController: VideoOverlayViewDelegate {
     }
 
     func videoOverlayDidTapQuality(_ overlay: VideoOverlayView, from sourceView: UIView) {
+        Haptics.selection()
         presentQualityPicker(from: sourceView)
     }
 
@@ -37,6 +39,7 @@ extension VideoViewController: VideoOverlayViewDelegate {
     }
 
     func videoOverlayDidTapMute(_ overlay: VideoOverlayView) {
+        Haptics.impact(.light)
         isMuted.toggle()
         player.setMuted(isMuted)
         overlay.setMuted(isMuted)
@@ -59,12 +62,17 @@ extension VideoViewController: VideoOverlayViewDelegate {
     }
 
     func videoOverlayDidTapSpeed(_ overlay: VideoOverlayView, from sourceView: UIView) {
+        Haptics.selection()
         presentSpeedPicker(from: sourceView)
     }
 
-    func videoOverlayDidBeginScrubbing(_ overlay: VideoOverlayView) {}
+    func videoOverlayDidBeginScrubbing(_ overlay: VideoOverlayView) {
+        Haptics.prepareImpact()
+        Haptics.selection()
+    }
 
     func videoOverlay(_ overlay: VideoOverlayView, didCommitScrubTo seconds: TimeInterval) {
+        Haptics.impact(.light)
         resumeTarget = nil
         player.seek(to: seconds)
         lastProgress = PlaybackProgress(current: seconds, duration: lastProgress.duration, isLive: lastProgress.isLive)
@@ -72,6 +80,7 @@ extension VideoViewController: VideoOverlayViewDelegate {
     }
 
     func videoOverlay(_ overlay: VideoOverlayView, didDoubleTapForward forward: Bool) {
+        Haptics.impact(.light)
         if isImmersive, let onDoubleTapToggleChat {
             onDoubleTapToggleChat()
             return

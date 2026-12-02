@@ -305,6 +305,7 @@ final class ChannelViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        videoController?.endSessionOwnership()
         scheduleReviewWatchSuccess()
         navigationController?.setNavigationBarHidden(currentLayout.hidesNavigationBar, animated: animated)
         applySwipeBack(enabled: currentLayout.hidesNavigationBar)
@@ -326,7 +327,32 @@ final class ChannelViewController: UIViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         guard navigationController?.viewControllers.contains(where: { $0 === self }) != true else { return }
+        if handOffPlayback() { return }
         NowPlaying.shared.clear(channel.id)
+    }
+
+    /// A page leaving the stack hands its live player to the floating bar rather than stopping it,
+    /// so browsing continues with the stream still playing. The bar reopens this page on the same
+    /// player when the viewer taps it.
+    private func handOffPlayback() -> Bool {
+        guard let video = videoController, video.canHandOff else { return false }
+        let session = PlaybackSession.Channel(
+            id: channel.id,
+            login: channel.broadcasterLogin,
+            name: channel.broadcasterName,
+            title: lastAppliedTitle ?? channel.title,
+            avatar: avatarImage
+        )
+        video.willMove(toParent: nil)
+        video.view.removeFromSuperview()
+        video.removeFromParent()
+        videoController = nil
+        guard PlaybackSession.shared.adopt(video, channel: session) else {
+            video.endSessionOwnership()
+            video.teardownPlayerIfNeeded()
+            return false
+        }
+        return true
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -341,6 +367,9 @@ final class ChannelViewController: UIViewController {
         if isMovingFromParent {
             (tabBarController as? RootTabBarController)?.endPlayback()
             WatchOffer.shared.offerIfDue(afterLeaving: self)
+        }
+        if isMovingFromParent, let video = videoController, video.canHandOff {
+            video.beginSessionOwnership()
         }
         eventsPoller.stop()
         liveStatsPoller.stop()
@@ -442,6 +471,7 @@ final class ChannelViewController: UIViewController {
     }
 
     private var avatarURL: URL?
+    private var avatarImage: UIImage?
 
     private func loadStreamInfo() {
         infoView.configure(channel: channel)
@@ -468,8 +498,10 @@ final class ChannelViewController: UIViewController {
             }
             if let avatarURL = self.avatarURL,
                let image = await ImageLoader.shared.image(for: avatarURL, targetScale: 2.0) {
+                self.avatarImage = image
                 self.miniPlayer.setAvatar(image)
                 self.aboutView.setAvatar(image)
+                PlaybackSession.shared.update(avatar: image)
             }
         }
     }
@@ -516,6 +548,7 @@ final class ChannelViewController: UIViewController {
 
     private func applyMetadata(title: String) {
         miniPlayer.configure(name: channel.broadcasterName, title: title)
+        PlaybackSession.shared.update(title: title, avatar: avatarImage)
         videoController?.setNowPlayingMetadata(
             title: title,
             channelName: channel.broadcasterName,
@@ -556,7 +589,7 @@ final class ChannelViewController: UIViewController {
             }
         }
         videoController?.setStreamActive(mode.streamPlays)
-        applyLayout()
+        applyLayoutAnimated()
     }
 
     /// A TV taking the picture gets the video, even from audio only, and keeps it through chat only; losing it while the
@@ -566,7 +599,7 @@ final class ChannelViewController: UIViewController {
         mode.externalRoute = route
         if route != nil, mode.audioOnly { videoController?.setAudioOnly(false) }
         if mode.chatOnly { videoController?.setStreamActive(mode.streamPlays) }
-        applyLayout()
+        applyLayoutAnimated()
     }
 
     private func observeAuth() {
@@ -625,7 +658,15 @@ final class ChannelViewController: UIViewController {
     var fullscreenChatHidden = false
 
     private func loadChildren() {
-        let video = VideoViewController(source: .live(login: channel.broadcasterLogin), active: mode.streamPlays)
+        let adopted = PlaybackSession.shared.takePlayer(for: channel.id)
+        if adopted == nil, PlaybackSession.shared.isRunning {
+            PlaybackSession.shared.stop()
+        }
+        let video = adopted ?? VideoViewController(
+            source: .live(login: channel.broadcasterLogin),
+            active: mode.streamPlays
+        )
+        video.setMiniPlayerMode(false)
         video.onDoubleTapToggleChat = { [weak self] in
             self?.toggleFullscreenChat()
         }
@@ -669,6 +710,11 @@ final class ChannelViewController: UIViewController {
         ])
         video.didMove(toParent: self)
         videoController = video
+        if !mode.streamPlays {
+            video.setStreamActive(false)
+        } else if video.isAudioOnly {
+            video.setAudioOnly(false)
+        }
         video.setBackButtonHidden(!currentLayout.showsOverlayBackButton)
         video.setTopInset(currentLayout.showsPlayerChrome ? PlayerChromeView.bandHeight : 0)
 

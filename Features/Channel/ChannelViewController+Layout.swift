@@ -221,6 +221,22 @@ extension ChannelViewController {
         view.layoutIfNeeded()
     }
 
+    /// Chat only, audio only and a TV taking the picture rearrange the page instead of jumping it,
+    /// matching the 0.3 s the fullscreen switch already uses.
+    func applyLayoutAnimated() {
+        let changes = { self.applyLayout() }
+        guard !Motion.reduced else {
+            changes()
+            return
+        }
+        UIView.animate(
+            withDuration: 0.3,
+            delay: 0,
+            options: [.curveEaseInOut, .allowUserInteraction, .beginFromCurrentState],
+            animations: changes
+        )
+    }
+
     /// Content keeps clear of the sidebar, window controls and a foldable phone's side bar through
     /// the safe area; fullscreen video runs edge to edge; chat alone on a wide window is centered
     /// at a readable width.
@@ -309,7 +325,7 @@ extension ChannelViewController {
         prefersFullscreen = false
         mode.audioOnly = on
         Haptics.selection(store)
-        applyLayout()
+        applyLayoutAnimated()
     }
 
 

@@ -73,6 +73,9 @@ final class RootTabBarController: UITabBarController {
     private var sidebarLeftInset: CGFloat = 0
     private var sidebarRightInset: CGFloat = 0
 
+    private lazy var floatingPlayer = FloatingPlayerController()
+    private var floatingBottom: NSLayoutConstraint?
+
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         OrientationCoordinator.mask
     }
@@ -101,6 +104,7 @@ final class RootTabBarController: UITabBarController {
         delegate = self
         applyBarAppearance()
         applyWindowShape(force: true)
+        setUpFloatingPlayer()
         rebuildTabs()
         bind()
         FollowedLiveService.shared.start(tabBar: self)
@@ -122,7 +126,74 @@ final class RootTabBarController: UITabBarController {
         super.viewDidLayoutSubviews()
         applyWindowShape(force: false)
         applySidebarInsets()
+        dockFloatingPlayer()
+        view.bringSubviewToFront(floatingPlayer.view)
     }
+
+    /// The floating bar clears the tab bar when it lies across the bottom of the window, and the
+    /// home indicator when the window keeps its rooms at the top or down a side edge instead. The
+    /// bar's height is added to the safe area by hand, because a tablet's tab bar is not always in
+    /// this controller's own hierarchy to constrain against.
+    private func dockFloatingPlayer() {
+        var overlap: CGFloat = 0
+        if !VerticalBar.isPresent(in: traitCollection), !tabBar.isHidden, tabBar.isDescendant(of: view) {
+            let frame = tabBar.frame
+            if frame.width > view.bounds.width / 2, frame.minY > view.bounds.height / 2 {
+                overlap = max(0, view.bounds.height - frame.minY)
+            }
+        }
+        let inset = -(10 + overlap)
+        guard let floatingBottom, abs(floatingBottom.constant - inset) > 0.5 else { return }
+        floatingBottom.constant = inset
+    }
+
+    /// The bar that keeps a stream playing after its page is gone sits just above the tab bar,
+    /// never wider than a comfortable reading measure, so it reads the same on a phone, on a
+    /// folded-open Duo and on an iPad.
+    private func setUpFloatingPlayer() {
+        addChild(floatingPlayer)
+        floatingPlayer.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(floatingPlayer.view)
+        let fullWidth = floatingPlayer.view.widthAnchor.constraint(
+            equalTo: view.safeAreaLayoutGuide.widthAnchor,
+            constant: -24
+        )
+        fullWidth.priority = .defaultHigh
+        let bottom = floatingPlayer.view.bottomAnchor.constraint(
+            equalTo: view.safeAreaLayoutGuide.bottomAnchor,
+            constant: -10
+        )
+        floatingBottom = bottom
+        NSLayoutConstraint.activate([
+            bottom,
+            floatingPlayer.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12),
+            floatingPlayer.view.leadingAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
+            floatingPlayer.view.widthAnchor.constraint(lessThanOrEqualToConstant: 420),
+            fullWidth,
+            floatingPlayer.view.heightAnchor.constraint(equalToConstant: 60)
+        ])
+        floatingPlayer.didMove(toParent: self)
+        floatingPlayer.onExpand = { [weak self] in
+            self?.openFloatingChannel()
+        }
+    }
+
+    /// Reopens the channel the floating bar is playing in the room the viewer is in now, so going
+    /// back from it lands where they were browsing rather than on the tab the stream started in.
+    private func openFloatingChannel() {
+        guard let session = PlaybackSession.shared.channel, let navigation = selectedNavigationController else { return }
+        if let current = navigation.topViewController as? ChannelViewController,
+           current.broadcasterID == session.id {
+            return
+        }
+        navigation.pushViewController(ChannelViewController(channel: session.info), animated: true)
+    }
+
+    #if DEBUG
+    func reopenFloatingChannelForScreenshot() {
+        openFloatingChannel()
+    }
+    #endif
 
     /// A tablet's sidebar is drawn over the selected room instead of narrowing it, so each room is
     /// told how much of its window the rail has taken and lays its content out beside it. Without

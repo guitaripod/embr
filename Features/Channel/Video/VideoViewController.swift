@@ -31,7 +31,6 @@ final class VideoViewController: UIViewController {
     private let resolver: PlaybackResolving
     let store: SettingsStore
     let imageLoader: ImageLoading
-    private let feedback = UIImpactFeedbackGenerator(style: .medium)
 
     let overlay = VideoOverlayView()
     private var cancellables = Set<AnyCancellable>()
@@ -84,6 +83,18 @@ final class VideoViewController: UIViewController {
     lazy var swipeDown = UIPanGestureRecognizer(target: self, action: #selector(handleSwipeDown(_:)))
 
     private(set) var streamActive: Bool
+
+    /// Set while the floating player owns this stream rather than a channel page, so the page that
+    /// let it go cannot tear it down as its own view leaves the hierarchy.
+    private(set) var isSessionOwned = false
+
+    /// Set while the picture is a thumbnail in the floating bar: its own controls belong to the
+    /// page, and the bar's take their place.
+    private(set) var isMiniPlayer = false
+
+    /// Whether the stream has something worth carrying out of its page: a paused live stream still
+    /// does, while an offline or failed one has nothing to hand on.
+    var canHandOff: Bool { streamActive && !showingError && !didTeardownPlayer }
 
     init(
         source: VideoSource,
@@ -229,7 +240,7 @@ final class VideoViewController: UIViewController {
         }
         OrientationCoordinator.phoneMask = [.portrait, .landscapeLeft, .landscapeRight]
         UIApplication.shared.isIdleTimerDisabled = store.current.keepScreenAwake
-        feedback.prepare()
+        Haptics.prepareImpact(.medium)
     }
 
     /// The window only knows which orientations a video allows once this page is on screen, so it
@@ -263,12 +274,33 @@ final class VideoViewController: UIViewController {
     }
 
     private var isBeingRemovedFromHierarchy: Bool {
+        if isSessionOwned { return false }
         var ancestor: UIViewController? = self
         while let current = ancestor {
             if current.isMovingFromParent || current.isBeingDismissed { return true }
             ancestor = current.parent
         }
         return false
+    }
+
+    func beginSessionOwnership() {
+        isSessionOwned = true
+    }
+
+    func endSessionOwnership() {
+        isSessionOwned = false
+    }
+
+    /// Hands the picture to the floating bar's thumbnail. The overlay steps aside; everything the
+    /// stream needs to keep playing stays exactly as it was.
+    func setMiniPlayerMode(_ mini: Bool) {
+        guard mini != isMiniPlayer else { return }
+        isMiniPlayer = mini
+        overlay.isHidden = mini
+        swipeDown.isEnabled = !mini
+        if mini {
+            overlay.hideControls()
+        }
     }
 
     override func viewDidLayoutSubviews() {
@@ -396,51 +428,6 @@ final class VideoViewController: UIViewController {
     var isPlaying: Bool { currentState == .playing }
 
     var isSeekable: Bool { isSeekableSource }
-
-    /// Jumps a past broadcast or clip by `seconds`, clamped to its length.
-    func skip(by seconds: TimeInterval) {
-        guard isSeekableSource else { return }
-        resumeTarget = nil
-        let end = lastProgress.duration > 0 ? lastProgress.duration : .greatestFiniteMagnitude
-        let target = max(0, min(lastProgress.current + seconds, end))
-        player.seek(to: target)
-        overlay.flashSeek(seconds: Int(abs(seconds)), forward: seconds > 0)
-        lastProgress = PlaybackProgress(current: target, duration: lastProgress.duration, isLive: lastProgress.isLive)
-        updateNowPlaying()
-    }
-
-    func toggleMute() {
-        videoOverlayDidTapMute(overlay)
-    }
-
-    func presentSpeedPicker(from sourceView: UIView) {
-        let rates: [Float] = [0.5, 1.0, 1.25, 1.5, 2.0]
-        let sheet = UIAlertController(title: String(localized: "Playback Speed"), message: nil, preferredStyle: .actionSheet)
-        for rate in rates {
-            let title = rate == 1.0 ? String(localized: "Normal") : Self.rateText(rate)
-            let action = UIAlertAction(title: title, style: .default) { [weak self] _ in
-                self?.applyRate(rate)
-            }
-            action.setValue(rate == currentRate, forKey: "checked")
-            sheet.addAction(action)
-        }
-        sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        if let popover = sheet.popoverPresentationController {
-            popover.sourceView = sourceView
-            popover.sourceRect = sourceView.bounds
-        }
-        present(sheet, animated: true)
-    }
-
-    private func applyRate(_ rate: Float) {
-        currentRate = rate
-        player.setRate(rate)
-        overlay.setSpeed(rate == 1.0 ? nil : Self.rateText(rate))
-    }
-
-    private static func rateText(_ rate: Float) -> String {
-        rate == rate.rounded() ? String(format: "%.0fx", locale: .current, rate) : String(format: "%gx", rate)
-    }
 
     private func installPlayerView() {
         let playerView = player.view
@@ -912,7 +899,9 @@ final class VideoViewController: UIViewController {
     }
 
     func dismissSelf() {
-        teardownPlayerIfNeeded()
+        if isStandalone {
+            teardownPlayerIfNeeded()
+        }
         if let navigationController, navigationController.viewControllers.first !== self {
             navigationController.popViewController(animated: true)
         } else {
@@ -925,7 +914,7 @@ final class VideoViewController: UIViewController {
         switch recognizer.state {
         case .began:
             dragStartCenter = player.view.center
-            feedback.prepare()
+            Haptics.prepareImpact(.medium)
             onControlsVisibilityChanged?(false)
         case .changed:
             guard translation.y > 0 else { return }
@@ -951,7 +940,7 @@ final class VideoViewController: UIViewController {
     }
 
         func triggerPictureInPicture() {
-        feedback.impactOccurred()
+        Haptics.impact(.medium)
         if let hls = player as? HLSVideoPlayer, hls.canStartPictureInPicture {
             hls.startPictureInPicture()
         }
