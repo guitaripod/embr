@@ -1,0 +1,449 @@
+import UIKit
+import EmbrCore
+import MidgarCore
+
+extension ChannelViewController {
+
+    /// The About card appears only when the side-by-side layout leaves room for all of it under
+    /// the stream details; it never takes height from the video.
+    func updateAboutVisibility() {
+        let width = mainColumn.bounds.width
+        var fits = false
+        if currentLayout.arrangement == .sideBySide, aboutView.hasContent, width > 0 {
+            let target = CGSize(width: width, height: UIView.layoutFittingCompressedSize.height)
+            let info = infoView.systemLayoutSizeFitting(target, withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height
+            let about = aboutView.systemLayoutSizeFitting(target, withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height
+            let video = mode.showsVideo ? width * 9 / 16 : 0
+            let bar = miniPlayer.superview === mainColumn ? miniPlayer.bounds.height : 0
+            fits = video + bar + info + about <= mainColumn.bounds.height
+        }
+        if aboutView.isHidden == fits {
+            aboutView.isHidden = !fits
+        }
+    }
+
+    /// A phone-sized window keeps the phone rule: portrait stacks video over chat, landscape goes
+    /// fullscreen. Windows with room for it (every iPad window, the inner display of a foldable
+    /// phone) get video beside a chat column once they are wide enough, and go fullscreen only when
+    /// asked. A partly folded device adds the fold to the state, so the columns divide on it.
+    func layoutState(for size: CGSize) -> LayoutState {
+        let landscape = size.width > size.height
+        if !OrientationCoordinator.usesTabletLayout(for: size) {
+            let immersive = landscape && mode.showsVideo
+            let chrome = mode.showsVideo && !immersive
+            return LayoutState(
+                arrangement: immersive ? .immersive : .stacked,
+                showsInfo: !landscape && mode.showsVideo,
+                hidesNavigationBar: immersive || chrome,
+                hidesSystemChrome: landscape,
+                showsOverlayBackButton: landscape || navigationController == nil,
+                centersChatColumn: false,
+                fold: nil,
+                showsPlayerChrome: chrome
+            )
+        }
+        let fold = isViewLoaded ? Fold.region(in: view) : nil
+        let arrangement: Arrangement
+        var automaticFullscreen = false
+        let detailsBesideChat = mode.chatOnly && !mode.audioOnly && fold.map(Self.isVertical) == true
+            && landscape && size.width >= Self.sideBySideMinimumWidth
+        if detailsBesideChat {
+            arrangement = .sideBySide
+        } else if !mode.showsVideo {
+            arrangement = .stacked
+        } else if prefersFullscreen {
+            arrangement = .immersive
+        } else if landscape, size.width >= Self.sideBySideMinimumWidth {
+            arrangement = .sideBySide
+        } else if landscape {
+            arrangement = .immersive
+            automaticFullscreen = true
+        } else {
+            arrangement = .stacked
+        }
+        var foldInUse: FoldRegion?
+        switch (fold, arrangement) {
+        case (.vertical?, .sideBySide), (.horizontal?, .stacked): foldInUse = fold
+        default: foldInUse = nil
+        }
+        return LayoutState(
+            arrangement: arrangement,
+            showsInfo: (mode.showsVideo || detailsBesideChat) && arrangement != .immersive,
+            hidesNavigationBar: arrangement == .immersive || (arrangement == .stacked && mode.showsVideo),
+            hidesSystemChrome: arrangement == .immersive,
+            showsOverlayBackButton: automaticFullscreen || navigationController == nil,
+            centersChatColumn: !mode.showsVideo && size.width > Self.chatColumnMaximumWidth + 40 && foldInUse == nil,
+            fold: foldInUse,
+            showsPlayerChrome: arrangement == .stacked && mode.showsVideo
+        )
+    }
+
+    /// With the video stacked above the chat, writing a message folds the stream details away so the chat keeps a
+    /// few lines in view above the keyboard.
+    func composingCollapsesInfo(_ state: LayoutState) -> Bool {
+        isChatComposing && state.arrangement == .stacked
+    }
+
+    static func isVertical(_ fold: FoldRegion) -> Bool {
+        if case .vertical = fold { return true }
+        return false
+    }
+
+    func setUpLayout() {
+        containerStack.translatesAutoresizingMaskIntoConstraints = false
+        containerStack.alignment = .fill
+        containerStack.distribution = .fill
+        view.addSubview(containerStack)
+
+        videoContainer.translatesAutoresizingMaskIntoConstraints = false
+        videoContainer.backgroundColor = .black
+        chatContainer.translatesAutoresizingMaskIntoConstraints = false
+        chatContainer.backgroundColor = Theme.background
+        infoView.setContentCompressionResistancePriority(.required, for: .vertical)
+        mainSpacer.setContentHuggingPriority(UILayoutPriority(1), for: .vertical)
+        mainSpacer.isHidden = true
+        foldGap.translatesAutoresizingMaskIntoConstraints = false
+        foldGap.isHidden = true
+        foldGapHeight = foldGap.heightAnchor.constraint(equalToConstant: 0)
+        foldGapHeight.isActive = true
+
+        mainColumn.axis = .vertical
+        mainColumn.alignment = .fill
+        mainColumn.distribution = .fill
+        mainColumn.addArrangedSubview(videoContainer)
+        mainColumn.addArrangedSubview(foldGap)
+        mainColumn.addArrangedSubview(infoView)
+        mainColumn.addArrangedSubview(aboutView)
+        mainColumn.addArrangedSubview(mainSpacer)
+        aboutView.isHidden = true
+        aboutView.onShowVideos = { [weak self] in
+            self?.showVideos()
+        }
+
+        containerStack.addArrangedSubview(mainColumn)
+        containerStack.addArrangedSubview(chatContainer)
+
+        videoContainer.addSubview(playerChrome)
+        NSLayoutConstraint.activate([
+            playerChrome.topAnchor.constraint(equalTo: videoContainer.topAnchor),
+            playerChrome.leadingAnchor.constraint(equalTo: videoContainer.leadingAnchor),
+            playerChrome.trailingAnchor.constraint(equalTo: videoContainer.trailingAnchor)
+        ])
+
+        dividerHandle.translatesAutoresizingMaskIntoConstraints = false
+        dividerHandle.addGestureRecognizer(dividerPan)
+        dividerHandle.onAccessibilityAdjust = { [weak self] delta in
+            self?.adjustChatColumn(by: delta)
+        }
+
+        chatOverlay.addGestureRecognizer(chatOverlayDoubleTap)
+
+        let safeArea = view.safeAreaLayoutGuide
+        edgeConstraints = [
+            containerStack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            containerStack.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ]
+        safeAreaEdgeConstraints = [
+            containerStack.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor),
+            containerStack.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor)
+        ]
+        let fullWidth = containerStack.widthAnchor.constraint(equalTo: safeArea.widthAnchor)
+        fullWidth.priority = .defaultHigh
+        centeredColumnConstraints = [
+            containerStack.centerXAnchor.constraint(equalTo: safeArea.centerXAnchor),
+            containerStack.widthAnchor.constraint(lessThanOrEqualToConstant: Self.chatColumnMaximumWidth),
+            containerStack.widthAnchor.constraint(lessThanOrEqualTo: safeArea.widthAnchor),
+            fullWidth
+        ]
+        NSLayoutConstraint.activate([
+            containerStack.topAnchor.constraint(equalTo: safeArea.topAnchor),
+            containerStack.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+
+        Fold.relayout(view)
+        applyLayout()
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        refreshFoldInsets()
+    }
+
+    /// The fold's columns are measured before the bar's inset arrives on the display move, so the
+    /// chat column and the crease are measured again against the safe area the window really has.
+    func refreshFoldInsets() {
+        guard case .vertical(let minX, let maxX)? = currentLayout.fold else { return }
+        let insets = view.safeAreaInsets
+        guard view.bounds.width > 0 else { return }
+        let chatWidth = view.bounds.width - insets.right - maxX
+        guard chatWidth >= Self.minimumFoldColumn, minX - insets.left >= Self.minimumFoldColumn else { return }
+        containerStack.spacing = maxX - minX
+        chatWidthConstraint?.constant = chatWidth
+        view.setNeedsLayout()
+    }
+
+    func applyLayout(for size: CGSize? = nil) {
+        let size = size ?? view.bounds.size
+        let state = layoutState(for: size)
+        isApplyingLayout = true
+        defer { isApplyingLayout = false }
+        appliedLayout = state
+
+        navigationController?.setNavigationBarHidden(state.hidesNavigationBar, animated: true)
+        applySwipeBack(enabled: state.hidesNavigationBar)
+        videoController?.setBackButtonHidden(!state.showsOverlayBackButton)
+        playerChrome.isHidden = !state.showsPlayerChrome
+        playerChrome.setVisible(videoController?.overlay.controlsVisible ?? true, animated: false)
+        videoController?.setTopInset(state.showsPlayerChrome ? PlayerChromeView.bandHeight : 0)
+        miniPlayer.setExternalRoute(mode.externalRoute)
+        miniPlayer.place(atTopOf: state.arrangement == .sideBySide ? mainColumn : containerStack, shown: mode.showsMiniPlayer)
+        videoContainer.isHidden = !mode.showsVideo
+        infoView.isHidden = !state.showsInfo || composingCollapsesInfo(state)
+        infoView.alpha = infoView.isHidden ? 0 : 1
+        if state.arrangement != .sideBySide { aboutView.isHidden = true }
+        mainSpacer.isHidden = state.arrangement != .sideBySide
+        mainColumn.isHidden = !mode.showsVideo && state.arrangement != .sideBySide
+        containerStack.axis = state.arrangement == .stacked ? .vertical : .horizontal
+
+        applyContainerEdges(state)
+        applyVideoSizing(state)
+        applyChatColumn(state, width: size.width)
+        applyFold(state)
+        applyImmersive(state.arrangement == .immersive)
+        let tabBar = tabBarController as? RootTabBarController
+        if state.arrangement == .sideBySide {
+            tabBar?.endPlayback()
+        } else {
+            tabBar?.beginPlayback()
+        }
+        setNeedsStatusBarAppearanceUpdate()
+        setNeedsUpdateOfHomeIndicatorAutoHidden()
+        view.layoutIfNeeded()
+    }
+
+    /// Content keeps clear of the sidebar, window controls and a foldable phone's side bar through
+    /// the safe area; fullscreen video runs edge to edge; chat alone on a wide window is centered
+    /// at a readable width.
+    func applyContainerEdges(_ state: LayoutState) {
+        NSLayoutConstraint.deactivate(edgeConstraints + safeAreaEdgeConstraints + centeredColumnConstraints)
+        if state.centersChatColumn {
+            NSLayoutConstraint.activate(centeredColumnConstraints)
+        } else if state.arrangement != .immersive {
+            NSLayoutConstraint.activate(safeAreaEdgeConstraints)
+        } else {
+            NSLayoutConstraint.activate(edgeConstraints)
+        }
+    }
+
+    /// Stacked, the video is exactly 16:9 across the width. Beside the chat column it may give
+    /// up height so the stream details below it stay on screen; the player letterboxes.
+    func applyVideoSizing(_ state: LayoutState) {
+        videoContainer.removeConstraints(videoAspectConstraints)
+        videoAspectConstraints = []
+        guard mode.showsVideo, state.arrangement != .immersive else { return }
+        let aspect = videoContainer.heightAnchor.constraint(equalTo: videoContainer.widthAnchor, multiplier: 9.0 / 16.0)
+        aspect.priority = state.arrangement == .sideBySide || state.fold != nil ? UILayoutPriority(740) : .required
+        aspect.isActive = true
+        videoAspectConstraints = [aspect]
+    }
+
+    /// Divides the page on the fold. Beside a vertical fold the video column ends where the fold
+    /// begins and the chat column starts where it ends, so nothing sits on the crease. Above a
+    /// horizontal fold the video keeps to the top region and everything under it, the stream
+    /// details, chat and the message field, starts below the crease.
+    func applyFold(_ state: LayoutState) {
+        foldGapHeight.constant = 0
+        foldGap.isHidden = true
+        containerStack.spacing = 0
+        videoHeightConstraint?.isActive = false
+        videoHeightConstraint = nil
+        guard let fold = state.fold else { return }
+        let insets = view.safeAreaInsets
+        switch fold {
+        case .vertical(let minX, let maxX):
+            let chatWidth = view.bounds.width - insets.right - maxX
+            guard chatWidth >= Self.minimumFoldColumn, minX - insets.left >= Self.minimumFoldColumn else { return }
+            containerStack.spacing = maxX - minX
+            chatWidthConstraint?.constant = chatWidth
+            removeDivider()
+        case .horizontal(let minY, let maxY):
+            guard mode.showsVideo else { return }
+            let available = minY - insets.top
+            guard available >= Self.minimumFoldColumn / 2 else { return }
+            let width = view.bounds.width - insets.left - insets.right
+            let videoHeight = min(width * 9.0 / 16.0, available)
+            let cap = videoContainer.heightAnchor.constraint(lessThanOrEqualToConstant: available)
+            cap.isActive = true
+            videoHeightConstraint = cap
+            foldGapHeight.constant = max(0, maxY - (insets.top + videoHeight))
+            foldGap.isHidden = false
+        }
+    }
+
+    func applyChatColumn(_ state: LayoutState, width: CGFloat) {
+        chatWidthConstraint?.isActive = false
+        chatWidthConstraint = nil
+        guard state.arrangement == .sideBySide else {
+            removeDivider()
+            return
+        }
+        let constraint = chatContainer.widthAnchor.constraint(equalToConstant: clampedChatWidth(chatColumnWidth, windowWidth: width))
+        constraint.isActive = true
+        chatWidthConstraint = constraint
+        installDivider()
+    }
+
+    /// The chat column starts near a third of the window, and whatever width the reader drags
+    /// it to is kept for the next channel, within bounds that leave the video usable.
+    func clampedChatWidth(_ proposed: CGFloat, windowWidth: CGFloat) -> CGFloat {
+        let preferred = proposed > 0 ? proposed : windowWidth * 0.3
+        let maximum = max(280, min(560, windowWidth - 320))
+        return min(maximum, max(280, preferred))
+    }
+
+    /// Collapses the video area to the mini player (chat fills the screen) or
+    /// restores the full video layout. Session-only: the layout is forced vertical
+    /// while audio-only so chat stays primary in both orientations.
+    func applyAudioOnly(_ on: Bool) {
+        guard on != mode.audioOnly else { return }
+        prefersFullscreen = false
+        mode.audioOnly = on
+        Haptics.selection(store)
+        applyLayout()
+    }
+
+
+    func installDivider() {
+        guard dividerHandle.superview == nil else { return }
+        view.addSubview(dividerHandle)
+        NSLayoutConstraint.activate([
+            dividerHandle.topAnchor.constraint(equalTo: containerStack.topAnchor),
+            dividerHandle.bottomAnchor.constraint(equalTo: containerStack.bottomAnchor),
+            dividerHandle.centerXAnchor.constraint(equalTo: chatContainer.leadingAnchor),
+            dividerHandle.widthAnchor.constraint(equalToConstant: ColumnDividerView.hitWidth)
+        ])
+    }
+
+    func removeDivider() {
+        dividerHandle.removeFromSuperview()
+    }
+
+    @objc func handleDividerPan(_ recognizer: UIPanGestureRecognizer) {
+        guard currentLayout.arrangement == .sideBySide, let constraint = chatWidthConstraint else { return }
+        switch recognizer.state {
+        case .began:
+            dividerStartWidth = constraint.constant
+            dividerHandle.setDragging(true)
+        case .changed:
+            let proposed = dividerStartWidth - recognizer.translation(in: view).x
+            constraint.constant = clampedChatWidth(proposed, windowWidth: view.bounds.width)
+            view.layoutIfNeeded()
+        default:
+            dividerHandle.setDragging(false)
+            chatColumnWidth = constraint.constant
+            UserDefaults.standard.set(Double(chatColumnWidth), forKey: Self.chatColumnWidthKey)
+        }
+    }
+
+    func adjustChatColumn(by delta: CGFloat) {
+        guard let constraint = chatWidthConstraint else { return }
+        constraint.constant = clampedChatWidth(constraint.constant + delta, windowWidth: view.bounds.width)
+        chatColumnWidth = constraint.constant
+        UserDefaults.standard.set(Double(chatColumnWidth), forKey: Self.chatColumnWidthKey)
+        UIView.animate(withDuration: 0.2) { self.view.layoutIfNeeded() }
+    }
+
+    /// iPad fullscreen: the video takes the whole window and chat floats over it on demand.
+    /// The phone reaches fullscreen by turning to landscape instead.
+    func toggleFullscreen() {
+        guard OrientationCoordinator.usesTabletLayout(for: view.bounds.size), mode.showsVideo else { return }
+        prefersFullscreen.toggle()
+        Haptics.selection(store)
+        let animations = { self.applyLayout() }
+        if Motion.reduced {
+            animations()
+        } else {
+            UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut], animations: animations)
+        }
+    }
+
+    var isFullscreen: Bool { isVideoFullscreen }
+
+    var isFullscreenChatVisible: Bool { isVideoFullscreen && !fullscreenChatHidden }
+
+    func exitFullscreen() {
+        guard prefersFullscreen else { return }
+        toggleFullscreen()
+    }
+
+    func applyImmersive(_ immersive: Bool) {
+        videoController?.setImmersiveState(immersive)
+        guard immersive != isVideoFullscreen, let chat = chatController else { return }
+        isVideoFullscreen = immersive
+        if immersive {
+            installChatOverlay(chat: chat)
+        } else {
+            removeChatOverlay(chat: chat)
+        }
+    }
+
+
+    @objc func handleOverlayDoubleTap() {
+        toggleFullscreenChat()
+    }
+
+    func toggleFullscreenChat() {
+        guard isVideoFullscreen else { return }
+        fullscreenChatHidden.toggle()
+        if fullscreenChatHidden { chatController?.endComposing() }
+        chatOverlay.isUserInteractionEnabled = !fullscreenChatHidden
+        Haptics.impact(.light)
+        UIView.animate(withDuration: 0.25) {
+            self.chatOverlay.alpha = self.fullscreenChatHidden ? 0 : 1
+        }
+    }
+
+    /// Fullscreen chat floats over the right of the video. The phone shows it at once, since
+    /// turning sideways is how phone viewers watch with chat; an iPad asked for fullscreen
+    /// shows the video alone until chat is called up.
+    func installChatOverlay(chat: ChatViewController) {
+        chatContainer.isHidden = true
+        fullscreenChatHidden = OrientationCoordinator.usesTabletLayout(for: view.bounds.size)
+        chatOverlay.alpha = fullscreenChatHidden ? 0 : 1
+        chatOverlay.isUserInteractionEnabled = !fullscreenChatHidden
+        chatOverlay.translatesAutoresizingMaskIntoConstraints = false
+        chatOverlay.backgroundColor = Theme.background.withAlphaComponent(0.35)
+        videoContainer.addSubview(chatOverlay)
+        chat.view.removeFromSuperview()
+        chatOverlay.addSubview(chat.view)
+        let preferredWidth = chatOverlay.widthAnchor.constraint(equalTo: videoContainer.widthAnchor, multiplier: 0.34)
+        preferredWidth.priority = .defaultHigh
+        let roomyWidth = chatOverlay.widthAnchor.constraint(greaterThanOrEqualToConstant: 300)
+        roomyWidth.priority = UILayoutPriority(999)
+        NSLayoutConstraint.activate([
+            chatOverlay.topAnchor.constraint(equalTo: videoContainer.topAnchor),
+            chatOverlay.bottomAnchor.constraint(equalTo: videoContainer.bottomAnchor),
+            chatOverlay.trailingAnchor.constraint(equalTo: videoContainer.safeAreaLayoutGuide.trailingAnchor),
+            preferredWidth,
+            roomyWidth,
+            chatOverlay.widthAnchor.constraint(lessThanOrEqualTo: videoContainer.widthAnchor, multiplier: 0.45),
+            chat.view.topAnchor.constraint(equalTo: chatOverlay.topAnchor),
+            chat.view.leadingAnchor.constraint(equalTo: chatOverlay.leadingAnchor),
+            chat.view.trailingAnchor.constraint(equalTo: chatOverlay.trailingAnchor),
+            chat.view.bottomAnchor.constraint(equalTo: chatOverlay.bottomAnchor)
+        ])
+    }
+
+    func removeChatOverlay(chat: ChatViewController) {
+        chat.view.removeFromSuperview()
+        chatOverlay.removeFromSuperview()
+        chatContainer.isHidden = false
+        chatContainer.addSubview(chat.view)
+        NSLayoutConstraint.activate([
+            chat.view.topAnchor.constraint(equalTo: chatContainer.topAnchor),
+            chat.view.leadingAnchor.constraint(equalTo: chatContainer.leadingAnchor),
+            chat.view.trailingAnchor.constraint(equalTo: chatContainer.trailingAnchor),
+            chat.view.bottomAnchor.constraint(equalTo: chatContainer.bottomAnchor)
+        ])
+    }
+}
