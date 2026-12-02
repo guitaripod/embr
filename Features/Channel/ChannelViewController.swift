@@ -17,6 +17,7 @@ final class ChannelViewController: UIViewController {
     private let miniPlayer = MiniPlayerBarView()
     private var cancellables = Set<AnyCancellable>()
 
+    private lazy var screenBar = ScreenBar(controller: self)
     private lazy var chatOnlyItem = UIBarButtonItem(
         title: String(localized: "Chat only"),
         image: UIImage(systemName: "bubble.left.and.bubble.right"),
@@ -53,22 +54,16 @@ final class ChannelViewController: UIViewController {
         favoriteItem.accessibilityLabel = isFavorite
             ? String(localized: "Remove from Favorites")
             : String(localized: "Add to Favorites")
+        playerChrome.setFavorite(isFavorite)
     }
 
     /// The foot of a vertical bar carries this page's own rooms and its one-press actions; without
-    /// a vertical bar the same items sit in the navigation bar, where iOS has always put them.
+    /// a vertical bar the same items sit in the navigation bar, and a page whose video holds the top
+    /// of the screen carries them in the chrome floated over the picture.
     private func applyScreenBar() {
-        let vertical = VerticalBar.isPresent(in: traitCollection)
-        if vertical {
-            navigationItem.rightBarButtonItems = []
-            setToolbarItems(
-                [chatOnlyItem, videosItem, UIBarButtonItem.flexibleSpace(), favoriteItem],
-                animated: false)
-        } else {
-            setToolbarItems(nil, animated: false)
-            navigationItem.rightBarButtonItems = [chatOnlyItem, videosItem, favoriteItem]
-        }
-        navigationController?.setToolbarHidden(!vertical, animated: false)
+        screenBar.set([chatOnlyItem, videosItem, favoriteItem])
+        screenBar.setKeyboardDismiss(true)
+        playerChrome.setShowsActions(!VerticalBar.isPresent(in: traitCollection))
     }
 
     private func observeFavorites() {
@@ -78,6 +73,41 @@ final class ChannelViewController: UIViewController {
                 MainActor.assumeIsolated { self?.updateFavoriteButton() }
             }
             .store(in: &cancellables)
+    }
+
+    /// The chrome over the picture stands in for the bar this page hides while the video has the top
+    /// of the screen: the way back, the channel's name and the page's own rooms.
+    private func setUpPlayerChrome() {
+        playerChrome.titleText = channel.broadcasterName
+        playerChrome.onBack = { [weak self] in self?.goBack() }
+        playerChrome.onFavorite = { [weak self] in self?.toggleFavorite() }
+        playerChrome.onVideos = { [weak self] in self?.showVideos() }
+        playerChrome.onChatOnly = { [weak self] in self?.toggleChatOnly() }
+    }
+
+    private func goBack() {
+        guard let navigationController else { return }
+        guard navigationController.viewControllers.first !== self else {
+            navigationController.dismiss(animated: true)
+            return
+        }
+        navigationController.popViewController(animated: true)
+    }
+
+    /// A hidden bar takes UIKit's swipe back with it, so the page lends the navigation controller a
+    /// delegate that allows the gesture on any page with somewhere to go back to, and gives the
+    /// system's own delegate back when the bar returns.
+    private func applySwipeBack(enabled: Bool) {
+        guard let gesture = navigationController?.interactivePopGestureRecognizer else { return }
+        if enabled {
+            guard gesture.delegate !== self else { return }
+            systemPopDelegate = gesture.delegate
+            gesture.delegate = self
+            gesture.isEnabled = true
+        } else if gesture.delegate === self, let systemPopDelegate {
+            gesture.delegate = systemPopDelegate
+            self.systemPopDelegate = nil
+        }
     }
 
     @objc private func showVideos() {
@@ -98,6 +128,8 @@ final class ChannelViewController: UIViewController {
     private let dividerHandle = ColumnDividerView()
     private let infoView = StreamInfoView()
     private let aboutView = ChannelAboutView()
+    private let playerChrome = PlayerChromeView()
+    private var systemPopDelegate: UIGestureRecognizerDelegate?
     private var gameToOpen: GameCategory?
 
     /// How the page is arranged: video above chat, video beside a chat column (iPad, wide
@@ -116,6 +148,7 @@ final class ChannelViewController: UIViewController {
         var showsOverlayBackButton: Bool
         var centersChatColumn: Bool
         var fold: FoldRegion?
+        var showsPlayerChrome: Bool
     }
 
     private static let sideBySideMinimumWidth: CGFloat = 600
@@ -196,6 +229,7 @@ final class ChannelViewController: UIViewController {
         super.viewWillAppear(animated)
         scheduleReviewWatchSuccess()
         navigationController?.setNavigationBarHidden(currentLayout.hidesNavigationBar, animated: animated)
+        applySwipeBack(enabled: currentLayout.hidesNavigationBar)
         applyScreenBar()
         (tabBarController as? RootTabBarController)?.beginPlayback()
         eventsPoller.start()
@@ -208,12 +242,20 @@ final class ChannelViewController: UIViewController {
         super.viewDidAppear(animated)
         MidgarSignals.noteScreen("channel", feature: true)
         view.window?.windowScene?.title = channel.broadcasterName
+        NowPlaying.shared.show(channel)
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        guard navigationController?.viewControllers.contains(where: { $0 === self }) != true else { return }
+        NowPlaying.shared.clear(channel.id)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         view.window?.windowScene?.title = nil
         cancelReviewWatchSuccess()
+        applySwipeBack(enabled: false)
         navigationController?.setNavigationBarHidden(false, animated: animated)
         if navigationController?.topViewController !== self {
             navigationController?.setToolbarHidden(true, animated: false)
@@ -257,6 +299,7 @@ final class ChannelViewController: UIViewController {
         view.backgroundColor = Theme.background
         title = channel.broadcasterName
         navigationItem.largeTitleDisplayMode = .never
+        setUpPlayerChrome()
         mode.chatOnly = store.current.chatOnly ?? false
         updateChatOnlyButton()
         updateFavoriteButton()
@@ -415,6 +458,7 @@ final class ChannelViewController: UIViewController {
         chatOnlyItem.accessibilityLabel = showingChatOnly
             ? String(localized: "Show Video")
             : String(localized: "Chat Only")
+        playerChrome.setShowingChatOnly(showingChatOnly)
     }
 
     /// Chat only hides the video and stops the stream, except on a TV that has the picture through AirPlay or a mirrored
@@ -523,14 +567,16 @@ final class ChannelViewController: UIViewController {
         let landscape = size.width > size.height
         if !OrientationCoordinator.usesTabletLayout(for: size) {
             let immersive = landscape && mode.showsVideo
+            let chrome = mode.showsVideo && !immersive
             return LayoutState(
                 arrangement: immersive ? .immersive : .stacked,
                 showsInfo: !landscape && mode.showsVideo,
-                hidesNavigationBar: immersive,
+                hidesNavigationBar: immersive || chrome,
                 hidesSystemChrome: landscape,
                 showsOverlayBackButton: landscape || navigationController == nil,
                 centersChatColumn: false,
-                fold: nil
+                fold: nil,
+                showsPlayerChrome: chrome
             )
         }
         let fold = isViewLoaded ? Fold.region(in: view) : nil
@@ -560,11 +606,12 @@ final class ChannelViewController: UIViewController {
         return LayoutState(
             arrangement: arrangement,
             showsInfo: (mode.showsVideo || detailsBesideChat) && arrangement != .immersive,
-            hidesNavigationBar: arrangement == .immersive,
+            hidesNavigationBar: arrangement == .immersive || (arrangement == .stacked && mode.showsVideo),
             hidesSystemChrome: arrangement == .immersive,
             showsOverlayBackButton: automaticFullscreen || navigationController == nil,
             centersChatColumn: !mode.showsVideo && size.width > Self.chatColumnMaximumWidth + 40 && foldInUse == nil,
-            fold: foldInUse
+            fold: foldInUse,
+            showsPlayerChrome: arrangement == .stacked && mode.showsVideo
         )
     }
 
@@ -613,6 +660,13 @@ final class ChannelViewController: UIViewController {
         containerStack.addArrangedSubview(mainColumn)
         containerStack.addArrangedSubview(chatContainer)
 
+        videoContainer.addSubview(playerChrome)
+        NSLayoutConstraint.activate([
+            playerChrome.topAnchor.constraint(equalTo: videoContainer.topAnchor),
+            playerChrome.leadingAnchor.constraint(equalTo: videoContainer.leadingAnchor),
+            playerChrome.trailingAnchor.constraint(equalTo: videoContainer.trailingAnchor)
+        ])
+
         dividerHandle.translatesAutoresizingMaskIntoConstraints = false
         dividerHandle.addGestureRecognizer(dividerPan)
         dividerHandle.onAccessibilityAdjust = { [weak self] delta in
@@ -655,7 +709,10 @@ final class ChannelViewController: UIViewController {
         appliedLayout = state
 
         navigationController?.setNavigationBarHidden(state.hidesNavigationBar, animated: true)
+        applySwipeBack(enabled: state.hidesNavigationBar)
         videoController?.setBackButtonHidden(!state.showsOverlayBackButton)
+        playerChrome.isHidden = !state.showsPlayerChrome
+        videoController?.setTopInset(state.showsPlayerChrome ? PlayerChromeView.bandHeight : 0)
         miniPlayer.setExternalRoute(mode.externalRoute)
         miniPlayer.place(atTopOf: state.arrangement == .sideBySide ? mainColumn : containerStack, shown: mode.showsMiniPlayer)
         videoContainer.isHidden = !mode.showsVideo
@@ -937,7 +994,7 @@ final class ChannelViewController: UIViewController {
         }
         addChild(video)
         video.view.translatesAutoresizingMaskIntoConstraints = false
-        videoContainer.addSubview(video.view)
+        videoContainer.insertSubview(video.view, belowSubview: playerChrome)
         NSLayoutConstraint.activate([
             video.view.topAnchor.constraint(equalTo: videoContainer.topAnchor),
             video.view.leadingAnchor.constraint(equalTo: videoContainer.leadingAnchor),
@@ -947,6 +1004,7 @@ final class ChannelViewController: UIViewController {
         video.didMove(toParent: self)
         videoController = video
         video.setBackButtonHidden(!currentLayout.showsOverlayBackButton)
+        video.setTopInset(currentLayout.showsPlayerChrome ? PlayerChromeView.bandHeight : 0)
 
         Task { [weak self] in
             guard let self else { return }
@@ -1000,7 +1058,9 @@ final class ChannelViewController: UIViewController {
 extension ChannelViewController: ChatViewControllerDelegate {
     func chatViewController(_ controller: ChatViewController, didTapUsername user: ChatUser) {
         Haptics.selection()
-        present(ProfileSheetViewController(login: user.login, navigator: navigationController), animated: true)
+        let profile = ProfileSheetViewController(login: user.login, navigator: navigationController)
+        SheetShape.prepare(profile, from: self)
+        present(profile, animated: true)
     }
 
     func chatViewController(_ controller: ChatViewController, didTapEmote emote: Emote) {
@@ -1050,5 +1110,12 @@ extension ChannelViewController: ChatViewControllerDelegate {
                 MidgarLog.notice("channel chat login failed: \(error)", category: .auth)
             }
         }
+    }
+}
+
+extension ChannelViewController: UIGestureRecognizerDelegate {
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard let navigationController else { return false }
+        return navigationController.viewControllers.count > 1 && !navigationController.isBeingDismissed
     }
 }

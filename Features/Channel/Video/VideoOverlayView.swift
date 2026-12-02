@@ -64,6 +64,9 @@ final class VideoOverlayView: UIView {
     private let bufferingDebounce: TimeInterval = 0.3
 
     private let reconnectPill = UIView()
+    private var reconnectTopConstraint: NSLayoutConstraint?
+    private var topBarTopConstraint: NSLayoutConstraint?
+    private var topInset: CGFloat = 0
     private let reconnectStack = UIStackView()
     private let reconnectSpinner = UIActivityIndicatorView(style: .medium)
     private let reconnectLabel = UILabel()
@@ -312,6 +315,14 @@ final class VideoOverlayView: UIView {
         backButton.isHidden = hidden
     }
 
+    /// Steps this overlay's own top row below chrome a hosting page floats over the top of the picture.
+    func setTopInset(_ inset: CGFloat) {
+        guard inset != topInset else { return }
+        topInset = inset
+        topBarTopConstraint?.constant = 8 + inset
+        reconnectTopConstraint?.constant = 52 + inset
+    }
+
     func updateAdCountdown(_ remaining: TimeInterval?) {
         guard let remaining else {
             setAdCoverVisible(false)
@@ -485,8 +496,13 @@ final class VideoOverlayView: UIView {
         buildReconnectPill()
         buildAdCover()
 
+        let reconnectTop = reconnectPill.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor, constant: 52)
+        reconnectTopConstraint = reconnectTop
+        let topBarTop = topBar.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor, constant: 8)
+        topBarTopConstraint = topBarTop
+
         NSLayoutConstraint.activate([
-            reconnectPill.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor, constant: 52),
+            reconnectTop,
             reconnectPill.centerXAnchor.constraint(equalTo: centerXAnchor),
             reconnectStack.topAnchor.constraint(equalTo: reconnectPill.topAnchor),
             reconnectStack.bottomAnchor.constraint(equalTo: reconnectPill.bottomAnchor),
@@ -510,7 +526,7 @@ final class VideoOverlayView: UIView {
             dimmingView.trailingAnchor.constraint(equalTo: trailingAnchor),
             dimmingView.bottomAnchor.constraint(equalTo: bottomAnchor),
 
-            topBar.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor, constant: 8),
+            topBarTop,
             topBar.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 12),
             topBar.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -12),
 

@@ -289,6 +289,10 @@ final class VideoViewController: UIViewController {
         overlay.setBackButtonHidden(hidden)
     }
 
+    func setTopInset(_ inset: CGFloat) {
+        overlay.setTopInset(inset)
+    }
+
     /// An inactive stream also drops a playlist lookup in flight, which would otherwise start the stream when it lands.
     func setStreamActive(_ active: Bool) {
         guard active != streamActive else { return }
