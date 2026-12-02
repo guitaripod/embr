@@ -79,6 +79,22 @@ final class PlayerChromeView: UIView {
         actionsGlass.isHidden = !shown
     }
 
+    /// The chrome keeps the player's own controls company: it stays for as long as they do, and a tap
+    /// on the picture brings both back.
+    func setVisible(_ visible: Bool, animated: Bool = true) {
+        isUserInteractionEnabled = visible
+        accessibilityElementsHidden = !visible
+        let target: CGFloat = visible ? 1 : 0
+        guard target != alpha else { return }
+        guard animated, !Motion.reduced else {
+            alpha = target
+            return
+        }
+        UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseInOut]) {
+            self.alpha = target
+        }
+    }
+
     private func buildHierarchy() {
         backGlass.isUserInteractionEnabled = false
         actionsGlass.isUserInteractionEnabled = false

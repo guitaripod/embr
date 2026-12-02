@@ -293,6 +293,13 @@ final class VideoViewController: UIViewController {
         overlay.setTopInset(inset)
     }
 
+    /// Told whenever the player's controls come and go, so chrome a page floats over the picture can
+    /// hide with them.
+    var onControlsVisibilityChanged: ((Bool) -> Void)? {
+        get { overlay.onControlsVisibilityChanged }
+        set { overlay.onControlsVisibilityChanged = newValue }
+    }
+
     /// An inactive stream also drops a playlist lookup in flight, which would otherwise start the stream when it lands.
     func setStreamActive(_ active: Bool) {
         guard active != streamActive else { return }
@@ -919,6 +926,7 @@ final class VideoViewController: UIViewController {
         case .began:
             dragStartCenter = player.view.center
             feedback.prepare()
+            onControlsVisibilityChanged?(false)
         case .changed:
             guard translation.y > 0 else { return }
             let damped = translation.y * 0.55
@@ -931,6 +939,7 @@ final class VideoViewController: UIViewController {
                 triggerPictureInPicture()
             }
             springBack()
+            onControlsVisibilityChanged?(overlay.controlsVisible)
         default:
             break
         }

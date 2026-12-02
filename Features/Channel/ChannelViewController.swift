@@ -730,6 +730,7 @@ final class ChannelViewController: UIViewController {
         applySwipeBack(enabled: state.hidesNavigationBar)
         videoController?.setBackButtonHidden(!state.showsOverlayBackButton)
         playerChrome.isHidden = !state.showsPlayerChrome
+        playerChrome.setVisible(videoController?.overlay.controlsVisible ?? true, animated: false)
         videoController?.setTopInset(state.showsPlayerChrome ? PlayerChromeView.bandHeight : 0)
         miniPlayer.setExternalRoute(mode.externalRoute)
         miniPlayer.place(atTopOf: state.arrangement == .sideBySide ? mainColumn : containerStack, shown: mode.showsMiniPlayer)
@@ -1001,6 +1002,9 @@ final class ChannelViewController: UIViewController {
         }
         video.onToggleFullscreen = { [weak self] in
             self?.toggleFullscreen()
+        }
+        video.onControlsVisibilityChanged = { [weak self] visible in
+            self?.playerChrome.setVisible(visible)
         }
         video.hostImmersiveState = { [weak self] in
             self?.isVideoFullscreen ?? false

@@ -23,6 +23,9 @@ final class VideoOverlayView: UIView {
 
     weak var delegate: VideoOverlayViewDelegate?
 
+    /// Told whenever the controls come and go, for chrome a hosting page floats over the picture.
+    var onControlsVisibilityChanged: ((Bool) -> Void)?
+
     private let autoHideInterval: TimeInterval = 5.0
     private var hideTimer: Timer?
     private(set) var controlsVisible = true
@@ -390,6 +393,7 @@ final class VideoOverlayView: UIView {
         } else {
             work()
         }
+        onControlsVisibilityChanged?(visible)
     }
 
     private func scheduleAutoHide() {
