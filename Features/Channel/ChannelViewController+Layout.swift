@@ -136,7 +136,7 @@ extension ChannelViewController {
             self?.adjustChatColumn(by: delta)
         }
 
-        chatOverlay.addGestureRecognizer(chatOverlayDoubleTap)
+        fullscreenStageView.addGestureRecognizer(chatOverlayDoubleTap)
 
         let safeArea = view.safeAreaLayoutGuide
         edgeConstraints = [
@@ -161,7 +161,31 @@ extension ChannelViewController {
         ])
 
         Fold.relayout(view)
+        setUpFullscreenChatControl()
         applyLayout()
+    }
+
+    private func setUpFullscreenChatControl() {
+        view.addSubview(fullscreenChatControl)
+        fullscreenChatControl.isHidden = true
+        fullscreenChatControl.onStep = { [weak self] in self?.stepFullscreenChatLayout() }
+        fullscreenChatControl.onSelect = { [weak self] layout in self?.setFullscreenChatLayout(layout) }
+        chatTicker.isHidden = true
+        chatTicker.onExpand = { [weak self] in self?.setFullscreenChatLayout(.glass) }
+        let dividerPan = UIPanGestureRecognizer(target: self, action: #selector(handleFullscreenDividerPan(_:)))
+        bandDivider.addGestureRecognizer(dividerPan)
+        bandDivider.onAccessibilityAdjust = { [weak self] delta in
+            self?.adjustChatBand(by: delta)
+        }
+        fullscreenPageDivider.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(handleFullscreenDividerPan(_:))))
+        fullscreenPageDivider.onAccessibilityAdjust = { [weak self] delta in
+            self?.adjustFullscreenChatWidth(by: delta)
+        }
+        fullscreenChatControlConstraints = [
+            fullscreenChatControl.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
+            fullscreenChatControl.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -10)
+        ]
+        NSLayoutConstraint.activate(fullscreenChatControlConstraints)
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -190,6 +214,7 @@ extension ChannelViewController {
         appliedLayout = state
 
         navigationController?.setNavigationBarHidden(state.hidesNavigationBar, animated: true)
+        screenBar.setSuppressed(state.arrangement == .immersive)
         applySwipeBack(enabled: state.hidesNavigationBar)
         videoController?.setBackButtonHidden(!state.showsOverlayBackButton)
         playerChrome.isHidden = !state.showsPlayerChrome
@@ -210,6 +235,7 @@ extension ChannelViewController {
         applyChatColumn(state, width: size.width)
         applyFold(state)
         applyImmersive(state.arrangement == .immersive)
+        applyFullscreenChat(state)
         let tabBar = tabBarController as? RootTabBarController
         if state.arrangement == .sideBySide {
             tabBar?.endPlayback()
@@ -244,7 +270,7 @@ extension ChannelViewController {
         NSLayoutConstraint.deactivate(edgeConstraints + safeAreaEdgeConstraints + centeredColumnConstraints)
         if state.centersChatColumn {
             NSLayoutConstraint.activate(centeredColumnConstraints)
-        } else if state.arrangement != .immersive {
+        } else if state.arrangement != .immersive || chosenFullscreenChatLayout.dividesTheWindow {
             NSLayoutConstraint.activate(safeAreaEdgeConstraints)
         } else {
             NSLayoutConstraint.activate(edgeConstraints)
@@ -394,15 +420,16 @@ extension ChannelViewController {
 
     func applyImmersive(_ immersive: Bool) {
         videoController?.setImmersiveState(immersive)
-        guard immersive != isVideoFullscreen, let chat = chatController else { return }
+        guard immersive != isVideoFullscreen else { return }
         isVideoFullscreen = immersive
         if immersive {
-            installChatOverlay(chat: chat)
+            fullscreenChatHidden = false
+            applyFullscreenChat(currentLayout)
         } else {
-            removeChatOverlay(chat: chat)
+            fullscreenChatHidden = false
+            removeFullscreenChatStage()
         }
     }
-
 
     @objc func handleOverlayDoubleTap() {
         toggleFullscreenChat()
@@ -410,56 +437,11 @@ extension ChannelViewController {
 
     func toggleFullscreenChat() {
         guard isVideoFullscreen else { return }
-        fullscreenChatHidden.toggle()
-        if fullscreenChatHidden { chatController?.endComposing() }
-        chatOverlay.isUserInteractionEnabled = !fullscreenChatHidden
-        Haptics.impact(.light)
-        UIView.animate(withDuration: 0.25) {
-            self.chatOverlay.alpha = self.fullscreenChatHidden ? 0 : 1
+        if chosenFullscreenChatLayout == .focus, !fullscreenChatHidden {
+            setFullscreenChatLayout(.page)
+            return
         }
-    }
-
-    /// Fullscreen chat floats over the right of the video. The phone shows it at once, since
-    /// turning sideways is how phone viewers watch with chat; an iPad asked for fullscreen
-    /// shows the video alone until chat is called up.
-    func installChatOverlay(chat: ChatViewController) {
-        chatContainer.isHidden = true
-        fullscreenChatHidden = OrientationCoordinator.usesTabletLayout(for: view.bounds.size)
-        chatOverlay.alpha = fullscreenChatHidden ? 0 : 1
-        chatOverlay.isUserInteractionEnabled = !fullscreenChatHidden
-        chatOverlay.translatesAutoresizingMaskIntoConstraints = false
-        chatOverlay.backgroundColor = Theme.background.withAlphaComponent(0.35)
-        videoContainer.addSubview(chatOverlay)
-        chat.view.removeFromSuperview()
-        chatOverlay.addSubview(chat.view)
-        let preferredWidth = chatOverlay.widthAnchor.constraint(equalTo: videoContainer.widthAnchor, multiplier: 0.34)
-        preferredWidth.priority = .defaultHigh
-        let roomyWidth = chatOverlay.widthAnchor.constraint(greaterThanOrEqualToConstant: 300)
-        roomyWidth.priority = UILayoutPriority(999)
-        NSLayoutConstraint.activate([
-            chatOverlay.topAnchor.constraint(equalTo: videoContainer.topAnchor),
-            chatOverlay.bottomAnchor.constraint(equalTo: videoContainer.bottomAnchor),
-            chatOverlay.trailingAnchor.constraint(equalTo: videoContainer.safeAreaLayoutGuide.trailingAnchor),
-            preferredWidth,
-            roomyWidth,
-            chatOverlay.widthAnchor.constraint(lessThanOrEqualTo: videoContainer.widthAnchor, multiplier: 0.45),
-            chat.view.topAnchor.constraint(equalTo: chatOverlay.topAnchor),
-            chat.view.leadingAnchor.constraint(equalTo: chatOverlay.leadingAnchor),
-            chat.view.trailingAnchor.constraint(equalTo: chatOverlay.trailingAnchor),
-            chat.view.bottomAnchor.constraint(equalTo: chatOverlay.bottomAnchor)
-        ])
-    }
-
-    func removeChatOverlay(chat: ChatViewController) {
-        chat.view.removeFromSuperview()
-        chatOverlay.removeFromSuperview()
-        chatContainer.isHidden = false
-        chatContainer.addSubview(chat.view)
-        NSLayoutConstraint.activate([
-            chat.view.topAnchor.constraint(equalTo: chatContainer.topAnchor),
-            chat.view.leadingAnchor.constraint(equalTo: chatContainer.leadingAnchor),
-            chat.view.trailingAnchor.constraint(equalTo: chatContainer.trailingAnchor),
-            chat.view.bottomAnchor.constraint(equalTo: chatContainer.bottomAnchor)
-        ])
+        setFullscreenChatChatHidden(!fullscreenChatHidden)
     }
 }
+

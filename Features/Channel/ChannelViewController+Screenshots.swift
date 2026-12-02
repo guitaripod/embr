@@ -26,7 +26,15 @@ extension ChannelViewController {
             case .fullscreen: self.videoController?.toggleFullscreen()
             case .fullscreenChat:
                 self.videoController?.toggleFullscreen()
-                if !self.isFullscreenChatVisible { self.toggleFullscreenChat() }
+                if let posed = ScreenshotRouter.option("FullscreenChat") {
+                    if posed == "hidden" {
+                        self.setFullscreenChatChatHidden(true)
+                    } else if let layout = FullscreenChatLayout(rawValue: posed) {
+                        self.setFullscreenChatLayout(layout)
+                    }
+                } else if !self.isFullscreenChatVisible {
+                    self.toggleFullscreenChat()
+                }
             case .normal: break
             }
         }

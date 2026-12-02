@@ -41,7 +41,7 @@ Protocols: `TwitchAPIProviding`, `ChatSource`, `ThirdPartyEmoteSource`, `EmoteEv
 
 - `final class` for reference types; `nonisolated struct: Sendable` for value types.
 - Swift 6 language mode, strict concurrency. Anything crossing actor boundaries is `Sendable`.
-- **Programmatic UIKit only.** No storyboards/XIB. `UIStackView` first, then Auto Layout anchors. Chat message cells are the ONE exception: manual frame layout from precomputed rects (Auto Layout is too slow for the chat firehose).
+- **Programmatic UIKit only.** No storyboards/XIB. `UIStackView` first, then Auto Layout anchors. Two exceptions lay out by frame: chat message cells (manual frames from precomputed rects, since Auto Layout is too slow for the chat firehose) and `FullscreenChatStageView` (the full-screen picture-and-chat division, whose panes are arithmetic against the safe area and the fold).
 - Every custom `UIView`/`UIViewController` subclass: `@available(*, unavailable) required init?(coder: NSCoder) { fatalError() }`.
 - **ViewModels expose `PassthroughSubject<T, Never>`** (never `@Published`). On the chat hot path the subject element is a **batch** (`[ChatRow]` / a snapshot), never one event per message.
 - View controllers are `@MainActor`, bind in `viewDidLoad`, hold `Set<AnyCancellable>`. Subjects produced off the main actor are delivered `.receive(on: DispatchQueue.main)` before binding.

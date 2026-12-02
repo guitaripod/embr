@@ -79,6 +79,13 @@ final class ChatViewController: UIViewController {
     private var lastLayoutWidth: CGFloat = 0
     private var lastHighlightAlert = Date.distantPast
 
+    /// Told the newest message as it lands, which the one-line ticker of a full-screen stream shows.
+    var onNewestMessage: ((ChatMessage) -> Void)?
+
+    var newestVisibleMessage: ChatMessage? {
+        appliedRows.last { $0.message.moderation == .visible }?.message
+    }
+
     init(
         viewModel: ChatViewModel,
         images: ImageLoading = AppContainer.shared.images,
@@ -206,6 +213,10 @@ final class ChatViewController: UIViewController {
         }
     }
     #endif
+
+    var debugLayout: String {
+        "\(collectionView.frame) off=\(collectionView.contentOffset) size=\(collectionView.contentSize) rows=\(appliedRows.count) guest=\(guestBar.frame) comp=\(composer.frame)"
+    }
 
     var isComposing: Bool {
         !isAnonymous && !isReadOnly && composer.isEditing
@@ -623,6 +634,9 @@ final class ChatViewController: UIViewController {
             chatterIndex[row.message.author.login.lowercased()] = row.message.author.displayName
         }
         detectModeratorIfNeeded(fresh)
+        if let newest = fresh.last(where: { $0.message.moderation == .visible })?.message {
+            onNewestMessage?(newest)
+        }
 
         var changed: [String] = []
         var next: [String: ChatRow] = [:]

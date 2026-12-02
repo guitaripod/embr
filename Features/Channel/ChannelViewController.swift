@@ -17,7 +17,7 @@ final class ChannelViewController: UIViewController {
     let miniPlayer = MiniPlayerBarView()
     private var cancellables = Set<AnyCancellable>()
 
-    private lazy var screenBar = ScreenBar(controller: self)
+    lazy var screenBar = ScreenBar(controller: self)
     private lazy var chatOnlyItem = UIBarButtonItem(
         title: String(localized: "Chat only"),
         image: UIImage(systemName: "bubble.left.and.bubble.right"),
@@ -114,7 +114,7 @@ final class ChannelViewController: UIViewController {
     /// Chat alone or audio alone both empty the player's face, so the menu says which one is on and
     /// leaves full screen to the windows that have it.
     private func chatMenu() -> UIMenu {
-        var items = [
+        var items: [UIMenuElement] = [
             UIAction(
                 title: mode.chatOnly ? String(localized: "Show Video") : String(localized: "Chat Only"),
                 image: UIImage(systemName: mode.chatOnly ? "tv" : "bubble.left.and.bubble.right"),
@@ -137,6 +137,13 @@ final class ChannelViewController: UIViewController {
             ) { [weak self] _ in
                 self?.toggleFullscreen()
             })
+        }
+        if mode.showsVideo, isVideoFullscreen {
+            items.append(UIMenu(
+                title: String(localized: "Full Screen Chat"),
+                image: UIImage(systemName: "bubble.left.and.text.bubble.right"),
+                children: fullscreenChatMenuActions
+            ))
         }
         items.append(UIAction(
             title: String(localized: "Open in Chats"),
@@ -249,7 +256,6 @@ final class ChannelViewController: UIViewController {
     var dividerStartWidth: CGFloat = 0
     lazy var dividerPan = UIPanGestureRecognizer(target: self, action: #selector(handleDividerPan(_:)))
     var isVideoFullscreen = false
-    let chatOverlay = UIView()
     lazy var chatOverlayDoubleTap: UITapGestureRecognizer = {
         let recognizer = UITapGestureRecognizer(target: self, action: #selector(handleOverlayDoubleTap))
         recognizer.numberOfTapsRequired = 2
@@ -257,8 +263,32 @@ final class ChannelViewController: UIViewController {
         return recognizer
     }()
 
+    static let chatBandHeightKey = "channel.chatBandHeight"
+    var fullscreenChatStage: FullscreenChatStage?
+    var fullscreenChatConstraints: [NSLayoutConstraint] = []
+    var fullscreenChatControlConstraints: [NSLayoutConstraint] = []
+    var chatTickerBottom: NSLayoutConstraint?
+    let fullscreenStageView = FullscreenChatStageView()
+    let fullscreenPageDivider = ColumnDividerView()
+    var glassBackdrop: UIVisualEffectView?
+    let fullscreenChatControl = FullscreenChatControl()
+    lazy var fullscreenFocusTap: UITapGestureRecognizer = {
+        let recognizer = UITapGestureRecognizer(target: self, action: #selector(expandFocusedPicture))
+        recognizer.cancelsTouchesInView = false
+        return recognizer
+    }()
+    let chatTicker = ChatTickerView()
+    let bandDivider = BandDividerView()
+    var videoPinConstraints: [NSLayoutConstraint] = []
+    var bandDragStart: CGFloat = 0
+    var chatBandHeight: CGFloat = {
+        let stored = UserDefaults.standard.double(forKey: chatBandHeightKey)
+        return stored > 0 ? CGFloat(stored) : 0
+    }()
+
     private let eventCard = ChannelEventCardView()
     private let eventBackdrop = UIView()
+    private var eventCardConstraints: [NSLayoutConstraint] = []
     private var eventCardHasContent = false
     var isChatComposing = false
     private lazy var eventsPoller = ChannelEventsPoller(login: channel.broadcasterLogin)
@@ -429,7 +459,6 @@ final class ChannelViewController: UIViewController {
         eventBackdrop.backgroundColor = Theme.background
         eventBackdrop.translatesAutoresizingMaskIntoConstraints = false
         eventBackdrop.isHidden = true
-        chatContainer.addSubview(eventBackdrop)
         eventCard.translatesAutoresizingMaskIntoConstraints = false
         eventCard.isHidden = true
         eventCard.onDismiss = { [weak self] in
@@ -438,16 +467,7 @@ final class ChannelViewController: UIViewController {
             self.eventCard.update(.empty)
             self.view.setNeedsLayout()
         }
-        chatContainer.addSubview(eventCard)
-        NSLayoutConstraint.activate([
-            eventCard.topAnchor.constraint(equalTo: chatContainer.safeAreaLayoutGuide.topAnchor, constant: 8),
-            eventCard.leadingAnchor.constraint(equalTo: chatContainer.leadingAnchor, constant: 8),
-            eventCard.trailingAnchor.constraint(equalTo: chatContainer.trailingAnchor, constant: -8),
-            eventBackdrop.topAnchor.constraint(equalTo: chatContainer.topAnchor),
-            eventBackdrop.leadingAnchor.constraint(equalTo: chatContainer.leadingAnchor),
-            eventBackdrop.trailingAnchor.constraint(equalTo: chatContainer.trailingAnchor),
-            eventBackdrop.bottomAnchor.constraint(equalTo: eventCard.bottomAnchor, constant: 8)
-        ])
+        placeEventCard(in: chatContainer)
         eventsPoller.events
             .receive(on: DispatchQueue.main)
             .sink { [weak self] events in
@@ -638,18 +658,40 @@ final class ChannelViewController: UIViewController {
         applyLayout(for: view.bounds.size)
     }
 
+    /// The poll or prediction card travels with the chat, so a full-screen stage keeps it too.
+    func placeEventCard(in host: UIView) {
+        guard eventCard.superview !== host else { return }
+        NSLayoutConstraint.deactivate(eventCardConstraints)
+        eventBackdrop.removeFromSuperview()
+        eventCard.removeFromSuperview()
+        host.addSubview(eventBackdrop)
+        host.addSubview(eventCard)
+        let trailing: CGFloat = host === fullscreenStageView.chatPane ? -56 : -8
+        eventCardConstraints = [
+            eventCard.topAnchor.constraint(equalTo: host.safeAreaLayoutGuide.topAnchor, constant: 8),
+            eventCard.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 8),
+            eventCard.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: trailing),
+            eventBackdrop.topAnchor.constraint(equalTo: host.topAnchor),
+            eventBackdrop.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+            eventBackdrop.trailingAnchor.constraint(equalTo: host.trailingAnchor),
+            eventBackdrop.bottomAnchor.constraint(equalTo: eventCard.bottomAnchor, constant: 8)
+        ]
+        NSLayoutConstraint.activate(eventCardConstraints)
+    }
+
     /// The poll or prediction card floats over the chat's top edge on an opaque strip, so a line
     /// of chat is never half hidden above it. A chat column too short to keep reading under the
     /// card goes without it: the conversation outranks the poll. The chat itself is attached after
     /// this page is built, so the card is put back on top on every pass.
     private func updateEventOverlayOrder() {
-        let hasRoom = chatContainer.bounds.height >= Self.minimumChatForEventCard
+        let host = eventCard.superview ?? chatContainer
+        let hasRoom = host.bounds.height >= Self.minimumChatForEventCard
         let shown = eventCardHasContent && hasRoom
         eventCard.isHidden = !shown
         eventBackdrop.isHidden = !shown
         guard shown else { return }
-        chatContainer.bringSubviewToFront(eventBackdrop)
-        chatContainer.bringSubviewToFront(eventCard)
+        host.bringSubviewToFront(eventBackdrop)
+        host.bringSubviewToFront(eventCard)
     }
 
 
@@ -684,6 +726,7 @@ final class ChannelViewController: UIViewController {
         }
         video.onControlsVisibilityChanged = { [weak self] visible in
             self?.playerChrome.setVisible(visible)
+            self?.updateFullscreenChatChromeVisibility(controlsVisible: visible)
         }
         video.hostImmersiveState = { [weak self] in
             self?.isVideoFullscreen ?? false
@@ -702,12 +745,13 @@ final class ChannelViewController: UIViewController {
         addChild(video)
         video.view.translatesAutoresizingMaskIntoConstraints = false
         videoContainer.insertSubview(video.view, belowSubview: playerChrome)
-        NSLayoutConstraint.activate([
+        videoPinConstraints = [
             video.view.topAnchor.constraint(equalTo: videoContainer.topAnchor),
             video.view.leadingAnchor.constraint(equalTo: videoContainer.leadingAnchor),
             video.view.trailingAnchor.constraint(equalTo: videoContainer.trailingAnchor),
             video.view.bottomAnchor.constraint(equalTo: videoContainer.bottomAnchor)
-        ])
+        ]
+        NSLayoutConstraint.activate(videoPinConstraints)
         video.didMove(toParent: self)
         videoController = video
         if !mode.streamPlays {
@@ -735,6 +779,9 @@ final class ChannelViewController: UIViewController {
         let viewModel = ChatViewModel(room: room, currentUserLogin: user?.login)
         let chat = ChatViewController(viewModel: viewModel, isAnonymous: !loggedIn, currentUserLogin: user?.login, broadcasterLogin: channel.broadcasterLogin)
         chat.delegate = self
+        chat.onNewestMessage = { [weak self] message in
+            self?.chatTicker.show(ChatTickerContent(message: message), animated: true)
+        }
         addChild(chat)
         chat.view.translatesAutoresizingMaskIntoConstraints = false
         chatContainer.addSubview(chat.view)
@@ -748,14 +795,12 @@ final class ChannelViewController: UIViewController {
         chatController = chat
         chatLoggedIn = loggedIn
         applyImmersive(currentLayout.arrangement == .immersive)
+        applyFullscreenChat(currentLayout)
     }
 
     private func reattachChat(user: AuthenticatedUser?) {
-        if isVideoFullscreen {
-            isVideoFullscreen = false
-            chatOverlay.removeFromSuperview()
-            chatContainer.isHidden = false
-        }
+        removeFullscreenChatStage()
+        isVideoFullscreen = false
         if let existing = chatController {
             existing.endSession()
             existing.willMove(toParent: nil)
@@ -809,6 +854,7 @@ extension ChannelViewController: ChatViewControllerDelegate {
             return
         }
         UIView.animate(withDuration: 0.42, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes)
+        applyFullscreenChat(state)
     }
 
     func chatViewControllerDidRequestLogin(_ controller: ChatViewController) {

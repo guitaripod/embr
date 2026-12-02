@@ -35,6 +35,7 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     var hapticsEnabled: Bool
 
     var chatOnly: Bool?
+    var fullscreenChat: String?
     var backgroundAudio: Bool?
     var showsRecentlyWatched: Bool?
     var favoritesOnlyTop: Bool?

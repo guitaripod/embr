@@ -31,7 +31,7 @@ See `CONTRACTS.md` for the authoritative architecture, type names, and module ma
 
 - `final class` for classes; `nonisolated struct: Sendable` for value types.
 - `@available(*, unavailable) required init?(coder: NSCoder) { fatalError() }` on every custom view/VC.
-- Programmatic only — no storyboards/XIB. `UIStackView` first, then anchors. Chat cells use manual frame layout (perf).
+- Programmatic only — no storyboards/XIB. `UIStackView` first, then anchors. Two places lay out by frame: chat cells (perf) and `FullscreenChatStageView`, which divides one rectangle between the picture and chat on every layout.
 - ViewModels expose `PassthroughSubject<T, Never>` (never `@Published`); chat hot path emits batches, not per-message. VCs are `@MainActor`, bind in `viewDidLoad`, hold `Set<AnyCancellable>`.
 - Service protocols in EmbrCore where platform-agnostic; concrete singletons (`.shared`) injected through inits with defaults.
 - GRDB: `nonisolated struct` records, `DatabaseMigrator.registerMigration("vN")`, never edited after release.

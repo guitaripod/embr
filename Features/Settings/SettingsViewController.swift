@@ -326,6 +326,9 @@ final class SettingsViewController: SettingsPageViewController {
                 toggle("backgroundAudio", String(localized: "Background Audio"), settings.backgroundAudio ?? true) { $0.backgroundAudio = $1 },
                 toggle("keepScreenAwake", String(localized: "Keep Screen Awake"), settings.keepScreenAwake) { $0.keepScreenAwake = $1 },
             ]),
+            SettingsSection(id: "video.fullscreen", header: String(localized: "Full Screen"), footer: String(localized: "How chat and the picture share the screen when you watch full screen. Tap the chat layout button over the picture, or press and hold the chat button there, to change it as you watch."), items: [
+                fullscreenChatItem(settings),
+            ]),
             SettingsSection(id: "video.latency", header: String(localized: "Live Latency"), footer: String(localized: "A Founding Member perk: plays live streams as little as 3 seconds behind the streamer instead of about 10, one quality at a time. Tap Experimental to read more."), items: [
                 hyperLatencyItem(settings),
             ]),
@@ -360,6 +363,27 @@ final class SettingsViewController: SettingsPageViewController {
         refresh.send()
         guard let presenter = navigationController?.topViewController else { return }
         push(SupporterViewController(placement: .feature), from: presenter)
+    }
+
+    /// How full-screen video and chat share the window, with Automatic leaving it to the room the window has.
+    private func fullscreenChatItem(_ settings: Settings) -> SettingsItem {
+        let chosen = settings.fullscreenChat.flatMap(FullscreenChatLayout.init(rawValue:))
+        let automatic = String(localized: "Automatic")
+        let choices = [
+            SettingsChoice(title: automatic, isSelected: chosen == nil) { [weak self] in
+                self?.store.update { $0.fullscreenChat = nil }
+            }
+        ] + FullscreenChatLayout.allCases.map { layout in
+            SettingsChoice(title: layout.title, isSelected: chosen == layout) { [weak self] in
+                self?.store.update { $0.fullscreenChat = layout.rawValue }
+            }
+        }
+        return SettingsItem(
+            id: "fullscreenChat",
+            title: String(localized: "Chat Layout"),
+            keywords: [String(localized: "Full Screen"), String(localized: "Chat"), String(localized: "Picture in Picture")],
+            kind: .menu(value: chosen?.title ?? automatic, choices: choices)
+        )
     }
 
     private func safetySections() -> [SettingsSection] {

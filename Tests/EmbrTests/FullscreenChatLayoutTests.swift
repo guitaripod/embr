@@ -1,0 +1,155 @@
+import Testing
+import UIKit
+import EmbrCore
+
+@testable import Embr
+
+@MainActor
+@Suite struct FullscreenChatLayoutTests {
+    @Test func aWideWindowPutsChatUnderThePictureAndATallOneBesideIt() {
+        #expect(FullscreenChatLayout.automatic(for: CGSize(width: 951, height: 669)) == .band)
+        #expect(FullscreenChatLayout.automatic(for: CGSize(width: 669, height: 951)) == .page)
+    }
+
+    @Test func aPhoneShapedWindowKeepsTheOverlayItAlwaysHad() {
+        #expect(FullscreenChatLayout.automatic(for: CGSize(width: 466, height: 678)) == .glass)
+        #expect(FullscreenChatLayout.automatic(for: CGSize(width: 678, height: 466)) == .glass)
+    }
+
+    @Test func theControlStepsThroughEveryLayoutAndComesBack() {
+        var seen: [FullscreenChatLayout] = []
+        var layout = FullscreenChatLayout.page
+        for _ in FullscreenChatLayout.allCases {
+            seen.append(layout)
+            layout = layout.next
+        }
+        #expect(seen == FullscreenChatLayout.allCases)
+        #expect(layout == .page)
+    }
+
+    @Test func onlyTheDividedLayoutsKeepClearOfTheBars() {
+        #expect(FullscreenChatLayout.page.dividesTheWindow)
+        #expect(FullscreenChatLayout.band.dividesTheWindow)
+        #expect(!FullscreenChatLayout.glass.dividesTheWindow)
+        #expect(!FullscreenChatLayout.focus.dividesTheWindow)
+        #expect(!FullscreenChatLayout.ticker.dividesTheWindow)
+    }
+
+    @Test func theChatColumnTakesAThirdOfTheWindowWithinBoundsThePictureCanLiveWith() {
+        #expect(FullscreenChatLayout.columnWidth(0, windowWidth: 1000) == 360)
+        #expect(FullscreenChatLayout.columnWidth(0, windowWidth: 700) == 294)
+        #expect(FullscreenChatLayout.columnWidth(900, windowWidth: 1000) == 620)
+        #expect(abs(FullscreenChatLayout.columnWidth(0, windowWidth: 460) - 193.2) < 0.01)
+    }
+
+    @Test func theBandTakesAThirdOfTheHeightWithinBounds() {
+        #expect(FullscreenChatLayout.bandHeight(for: 669) == 227.46)
+        #expect(FullscreenChatLayout.bandHeight(for: 300) == 190)
+        #expect(FullscreenChatLayout.bandHeight(for: 2000) == 430)
+    }
+
+    @Test func everyLayoutHasWordsForAMenu() {
+        for layout in FullscreenChatLayout.allCases {
+            #expect(!layout.title.isEmpty)
+            #expect(UIImage(systemName: layout.symbol) != nil)
+        }
+    }
+}
+
+@MainActor
+@Suite struct FullscreenChatStageViewTests {
+    private func stage(_ layout: FullscreenChatLayout, size: CGSize, band: CGFloat = 227, width: CGFloat = 340) -> FullscreenChatStageView {
+        let stage = FullscreenChatStageView()
+        stage.layout = layout
+        stage.band = band
+        stage.chatWidth = width
+        stage.frame = CGRect(origin: .zero, size: size)
+        stage.layoutIfNeeded()
+        return stage
+    }
+
+    @Test func besideCHatTakesTheTrailingPageAndThePictureTheRest() {
+        let view = stage(.page, size: CGSize(width: 951, height: 669))
+        #expect(view.chatPane.frame == CGRect(x: 611, y: 0, width: 340, height: 669))
+        #expect(view.videoPane.frame == CGRect(x: 0, y: 0, width: 611, height: 669))
+    }
+
+    @Test func besideATallWindowPutsThePictureOnTopAtItsOwnShape() {
+        let view = stage(.page, size: CGSize(width: 669, height: 951))
+        #expect(view.videoPane.frame == CGRect(x: 0, y: 0, width: 669, height: 376))
+        #expect(view.chatPane.frame.minY == view.videoPane.frame.maxY)
+        #expect(view.chatPane.frame.width == 669)
+        #expect(view.chatPane.frame.maxY == 951)
+    }
+
+    @Test func theBandSitsUnderThePictureAtTheHeightItWasGiven() {
+        let view = stage(.band, size: CGSize(width: 951, height: 669), band: 240)
+        #expect(view.chatPane.frame == CGRect(x: 0, y: 429, width: 951, height: 240))
+        #expect(view.videoPane.frame == CGRect(x: 0, y: 0, width: 951, height: 429))
+    }
+
+    @Test func overlayFloatsACardInsideTheSafeArea() {
+        let view = stage(.glass, size: CGSize(width: 951, height: 669))
+        #expect(view.videoPane.frame == CGRect(x: 0, y: 0, width: 951, height: 669))
+        #expect(view.chatPane.frame == CGRect(x: 599, y: 12, width: 340, height: 645))
+    }
+
+    @Test func chatFirstFloatsThePictureInACornerOverTheChat() {
+        let view = stage(.focus, size: CGSize(width: 951, height: 669))
+        #expect(view.chatPane.frame == CGRect(x: 0, y: 0, width: 951, height: 669))
+        #expect(view.videoPane.frame == CGRect(x: 12, y: 12, width: 399, height: 224))
+    }
+
+    @Test func theTickerLeavesTheWholeWindowToThePicture() {
+        let view = stage(.ticker, size: CGSize(width: 951, height: 669))
+        #expect(view.videoPane.frame == CGRect(x: 0, y: 0, width: 951, height: 669))
+        #expect(view.chatPane.frame == .zero)
+    }
+
+    @Test func hidingChatGivesTheWholeWindowToThePicture() {
+        let view = stage(.page, size: CGSize(width: 951, height: 669))
+        view.hidesChat = true
+        view.layoutIfNeeded()
+        #expect(view.chatPane.frame == .zero)
+        #expect(view.videoPane.frame == CGRect(x: 0, y: 0, width: 951, height: 669))
+    }
+
+}
+
+@Suite struct ChatTickerContentTests {
+    private func message(_ text: String, notice: ChannelNotice? = nil, isAction: Bool = false) -> ChatMessage {
+        ChatMessage(
+            id: "1",
+            channelID: "71001",
+            timestamp: Date(timeIntervalSince1970: 0),
+            author: ChatUser(id: "80000", login: "noodlecat77", displayName: "noodlecat77", color: ChatColor(red: 255, green: 154, blue: 168)),
+            fragments: [.text(text)],
+            isAction: isAction,
+            notice: notice
+        )
+    }
+
+    @Test func aMessageCarriesItsAuthorAndWords() {
+        let content = ChatTickerContent(message: message("that dodge was frame perfect"))
+        #expect(content.author == "noodlecat77")
+        #expect(content.text == "that dodge was frame perfect")
+        #expect(!content.isNotice)
+        #expect(content.authorColor?.hexString == "#FF9AA8")
+    }
+
+    @Test func aSubscriptionShowsTheSystemLineInsteadOfTheAuthor() {
+        let content = ChatTickerContent(message: message(
+            "sub",
+            notice: ChannelNotice(kind: .sub, systemMessage: "noodlecat77 subscribed with Prime.")
+        ))
+        #expect(content.author == nil)
+        #expect(content.text == "noodlecat77 subscribed with Prime.")
+        #expect(content.isNotice)
+    }
+
+    @Test func anActionKeepsItsAuthorInTheSameLine() {
+        let content = ChatTickerContent(message: message("slides into chat with snacks", isAction: true))
+        #expect(content.isAction)
+        #expect(content.author == "noodlecat77")
+    }
+}

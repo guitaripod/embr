@@ -1,0 +1,99 @@
+import UIKit
+
+/// The control that says how full-screen video and chat share the window, and changes it: a press
+/// steps to the next layout, a long press lists them all, and VoiceOver finds each one as an action.
+@MainActor
+final class FullscreenChatControl: UIButton {
+    static let side: CGFloat = 40
+
+    var onStep: (() -> Void)?
+    var onSelect: ((FullscreenChatLayout) -> Void)?
+
+    private(set) var layout: FullscreenChatLayout = .page
+    private var chatHidden = false
+
+    init() {
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        var configuration: UIButton.Configuration
+        if #available(iOS 26.0, *) {
+            configuration = .glass()
+        } else {
+            configuration = .plain()
+            backgroundColor = Theme.surface.withAlphaComponent(0.72)
+        }
+        configuration.baseForegroundColor = Theme.primaryText
+        configuration.contentInsets = .zero
+        configuration.cornerStyle = .capsule
+        self.configuration = configuration
+        layer.cornerRadius = Self.side / 2
+        layer.cornerCurve = .continuous
+        NSLayoutConstraint.activate([
+            widthAnchor.constraint(equalToConstant: Self.side),
+            heightAnchor.constraint(equalToConstant: Self.side)
+        ])
+        addAction(UIAction { [weak self] _ in
+            Haptics.selection()
+            self?.onStep?()
+        }, for: .primaryActionTriggered)
+        isPointerInteractionEnabled = true
+        showsMenuAsPrimaryAction = false
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func apply(layout: FullscreenChatLayout, chatHidden: Bool) {
+        self.layout = layout
+        self.chatHidden = chatHidden
+        setSymbol(chatHidden ? "bubble.left" : layout.symbol)
+        accessibilityLabel = String(localized: "Chat Layout")
+        accessibilityValue = chatHidden ? String(localized: "Chat hidden") : layout.title
+        accessibilityHint = chatHidden
+            ? String(localized: "Brings the chat back")
+            : String(localized: "Changes how chat and the picture share the screen. Press and hold to pick one.")
+        menu = makeMenu()
+        accessibilityCustomActions = FullscreenChatLayout.allCases.map { candidate in
+            UIAccessibilityCustomAction(name: candidate.title, image: UIImage(systemName: candidate.symbol)) { [weak self] _ in
+                self?.onSelect?(candidate)
+                return true
+            }
+        }
+    }
+
+    func setSymbol(_ symbol: String) {
+        var configuration = configuration ?? .plain()
+        configuration.image = UIImage(
+            systemName: symbol,
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
+        )
+        self.configuration = configuration
+    }
+
+    /// Appears with the page's chrome and leaves with it, taking no taps while it is away.
+    func setPresented(_ presented: Bool, animated: Bool) {
+        isUserInteractionEnabled = presented
+        accessibilityElementsHidden = !presented
+        let target: CGFloat = presented ? 1 : 0
+        guard target != alpha else { return }
+        guard animated, !Motion.reduced else {
+            alpha = target
+            return
+        }
+        UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseInOut]) {
+            self.alpha = target
+        }
+    }
+
+    private func makeMenu() -> UIMenu {
+        UIMenu(children: FullscreenChatLayout.allCases.map { candidate in
+            UIAction(
+                title: candidate.title,
+                image: UIImage(systemName: candidate.symbol),
+                state: !chatHidden && candidate == layout ? .on : .off
+            ) { [weak self] _ in
+                self?.onSelect?(candidate)
+            }
+        })
+    }
+}
