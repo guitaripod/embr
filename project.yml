@@ -219,6 +219,8 @@ targets:
         product: MidgarPortal
       - package: MidgarKit
         product: MidgarUI
+      - package: MidgarKit
+        product: MidgarStage
     entitlements:
       path: TV/EmbrTV.entitlements
       properties:

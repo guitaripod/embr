@@ -1,6 +1,7 @@
 import UIKit
 import EmbrCore
 import MidgarCore
+import MidgarStage
 
 @main
 final class TVAppDelegate: UIResponder, UIApplicationDelegate {
@@ -14,6 +15,7 @@ final class TVAppDelegate: UIResponder, UIApplicationDelegate {
         #endif
         _ = AppContainer.shared
         EmbrMidgar.shared.start()
+        MidgarHeroRenderer.prepare()
         NetworkMonitor.shared.start()
         RemoteConfigService.shared.start()
         SupporterStore.shared.start()

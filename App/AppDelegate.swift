@@ -23,6 +23,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         performFirstRunIfNeeded()
         _ = AppContainer.shared
         EmbrMidgar.shared.start()
+        MidgarHeroRenderer.prepare()
         ReviewPrompt.beginSession()
         NetworkMonitor.shared.start()
         RemoteConfigService.shared.start()

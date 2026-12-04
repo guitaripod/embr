@@ -2,12 +2,13 @@ import UIKit
 import Combine
 import EmbrCore
 import MidgarCommerce
+import MidgarStage
 
 /// Founding Member on the Apple TV. Before the purchase every look can be tried on with the remote, on this screen
 /// and in a chat preview drawn by the real chat, and the purchase keeps what was tried on. For a member the same
 /// rows change the app at once.
 final class TVSupporterViewController: UIViewController {
-    private let flame = UIImageView()
+    private let flame = MidgarHeroView(label: "Supporter hero", look: SupporterHeroStage.look(for: SupporterLookChoice.tryOn.badgeColor))
     private let preview = SupporterChatPreview()
     private let scrollView = UIScrollView()
     private let column = UIStackView()
@@ -24,6 +25,10 @@ final class TVSupporterViewController: UIViewController {
     private var cancellables = Set<AnyCancellable>()
     private var purchasing = false
     private var draft = SupporterLookChoice.tryOn
+
+    /// The stage around the flame, and how far its light reaches past it on a television.
+    private static let heroSize = CGSize(width: 480, height: 264)
+    private static let heroBleed = UIEdgeInsets(top: 70, left: 80, bottom: 80, right: 80)
     private var hasReportedShown = false
 
     override func viewDidAppear(_ animated: Bool) {
@@ -42,7 +47,7 @@ final class TVSupporterViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = Theme.background
-        flame.contentMode = .scaleAspectFit
+        flame.bleed = Self.heroBleed
 
         titleLabel.font = TVFont.screenTitle
         titleLabel.textColor = Theme.primaryText
@@ -118,8 +123,8 @@ final class TVSupporterViewController: UIViewController {
         NSLayoutConstraint.activate([
             flame.topAnchor.constraint(equalTo: view.topAnchor, constant: TVMetrics.tabBarClearance + 20),
             flame.centerXAnchor.constraint(equalTo: preview.centerXAnchor),
-            flame.widthAnchor.constraint(equalToConstant: 220),
-            flame.heightAnchor.constraint(equalToConstant: 220),
+            flame.widthAnchor.constraint(equalToConstant: Self.heroSize.width),
+            flame.heightAnchor.constraint(equalToConstant: Self.heroSize.height),
             preview.topAnchor.constraint(equalTo: flame.bottomAnchor, constant: 36),
             preview.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: TVMetrics.horizontalInset + 20),
             preview.widthAnchor.constraint(equalToConstant: 640),
@@ -158,6 +163,7 @@ final class TVSupporterViewController: UIViewController {
         var next = shown
         edit(&next)
         guard next != shown else { return }
+        flame.pulse()
         guard store.isSupporter else {
             draft = next
             render()
@@ -184,7 +190,8 @@ final class TVSupporterViewController: UIViewController {
             traitOverrides[SupporterThemeTrait.self] = look.theme
             view.tintColor = look.accent.color
         }
-        flame.image = look.badgeColor.flameImage
+        flame.look = SupporterHeroStage.look(for: look.badgeColor)
+        flame.show(SupporterHeroStage.card(for: look.badgeColor))
         preview.show(look, number: supporter ? store.number : nil)
 
         if supporter {
@@ -253,7 +260,7 @@ final class TVSupporterViewController: UIViewController {
             case .purchased:
                 self.render()
                 self.setNeedsFocusUpdate()
-                SupporterCelebration.play(from: self.flame, color: SupporterStore.shared.choice.badgeColor.color)
+                self.flame.celebrate()
                 UIAccessibility.post(notification: .announcement, argument: SupporterCopy.bought(number: SupporterStore.shared.number))
             case .pending:
                 self.render()

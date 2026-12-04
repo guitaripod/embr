@@ -3,6 +3,7 @@ import Combine
 import EmbrCore
 import MidgarCommerce
 import MidgarCore
+import MidgarStage
 
 /// Founding Member on iPhone and iPad. Before the purchase it is a fitting room: every look can be tried on, shown
 /// on this screen and in a chat preview drawn by the real chat, and the purchase keeps exactly what was tried on. For a
@@ -12,7 +13,7 @@ final class SupporterViewController: UIViewController {
     private var hasReportedShown = false
     private let scrollView = UIScrollView()
     private let stack = UIStackView()
-    private let flame = UIImageView()
+    private let flame = MidgarHeroView(label: "Supporter hero", look: SupporterHeroStage.look(for: SupporterLookChoice.tryOn.badgeColor))
     private let titleLabel = UILabel()
     private let bodyLabel = UILabel()
     private let preview = SupporterChatPreview()
@@ -26,6 +27,9 @@ final class SupporterViewController: UIViewController {
     private var cancellables = Set<AnyCancellable>()
     private var purchasing = false
     private var draft = SupporterLookChoice.tryOn
+
+    /// The stage's height: the flame at the size it always had, with room for its light.
+    private static let heroHeight: CGFloat = 146
 
     /// - Parameter placement: Where the page was opened from, as `paywall.view` reports it: `settings` for its own
     ///   row, `feature` for Hyper Low Latency, `moment` for the offer after a watched stream.
@@ -102,8 +106,7 @@ final class SupporterViewController: UIViewController {
         stack.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(stack)
 
-        flame.contentMode = .scaleAspectFit
-        flame.heightAnchor.constraint(equalToConstant: 112).isActive = true
+        flame.heightAnchor.constraint(equalToConstant: Self.heroHeight).isActive = true
         flame.accessibilityIgnoresInvertColors = true
 
         titleLabel.font = .preferredFont(forTextStyle: .title1).bold
@@ -131,7 +134,7 @@ final class SupporterViewController: UIViewController {
 
         let hyper = makeHyperPerk()
         [flame, titleLabel, bodyLabel, hyper, preview, badgeLabel, badgeRetry, controls, restoreButton].forEach(stack.addArrangedSubview)
-        stack.setCustomSpacing(10, after: flame)
+        stack.setCustomSpacing(4, after: flame)
         stack.setCustomSpacing(8, after: titleLabel)
         stack.setCustomSpacing(18, after: bodyLabel)
         stack.setCustomSpacing(22, after: hyper)
@@ -260,6 +263,7 @@ final class SupporterViewController: UIViewController {
     }
 
     private func choose(_ choice: SupporterLookChoice) {
+        flame.pulse()
         let store = SupporterStore.shared
         guard store.isSupporter else {
             draft = choice
@@ -293,7 +297,8 @@ final class SupporterViewController: UIViewController {
             view.tintColor = look.accent.color
         }
 
-        flame.image = look.badgeColor.flameImage
+        flame.look = SupporterHeroStage.look(for: look.badgeColor)
+        flame.show(SupporterHeroStage.card(for: look.badgeColor))
         if supporter {
             titleLabel.text = SupporterCopy.name(number: store.number)
             bodyLabel.text = SupporterCopy.ownerBody
@@ -375,14 +380,14 @@ final class SupporterViewController: UIViewController {
         }
     }
 
-    /// Brings the flame into view, then lets the sparks fly from where it now is.
+    /// Brings the flame into view, then lets its stage celebrate in the member's color.
     private func celebrate() {
         Haptics.notify(.success)
         UIAccessibility.post(notification: .announcement, argument: SupporterCopy.bought(number: SupporterStore.shared.number))
         let top = CGPoint(x: 0, y: -scrollView.adjustedContentInset.top)
         let play = { [weak self] in
             guard let self else { return }
-            SupporterCelebration.play(from: self.flame, color: SupporterStore.shared.choice.badgeColor.color)
+            self.flame.celebrate()
         }
         guard !UIAccessibility.isReduceMotionEnabled else {
             scrollView.setContentOffset(top, animated: false)
