@@ -15,6 +15,8 @@ final class FullscreenChatStageView: UIView {
     var hidesChat = false { didSet { setNeedsLayout() } }
 
     private static let inset: CGFloat = 12
+    /// Room kept beside the floating picture for the layout chip, which holds the window's top-right corner.
+    private static let chipClearance: CGFloat = 52
 
     init() {
         super.init(frame: .zero)
@@ -70,9 +72,9 @@ final class FullscreenChatStageView: UIView {
             chat = CGRect(x: bounds.minX, y: chatTop, width: bounds.width, height: max(0, bounds.maxY - chatTop))
         case .focus:
             chat = bounds
-            let width = atMost(min(430, bounds.width * 0.42), area.width - 2 * Self.inset).rounded(.down)
+            let width = atMost(Self.focusCardWidth(in: bounds.size, area: area), area.width - 2 * Self.inset).rounded(.down)
             video = CGRect(
-                x: area.minX + Self.inset,
+                x: max(area.minX + Self.inset, area.maxX - Self.inset - Self.chipClearance - width),
                 y: area.minY + Self.inset,
                 width: width,
                 height: (width * 9 / 16).rounded(.down)
@@ -88,6 +90,12 @@ final class FullscreenChatStageView: UIView {
         chatPane.frame = chat.integral
         videoPane.isHidden = video.isEmpty
         chatPane.isHidden = chat.isEmpty
+    }
+
+    /// The floating picture's width: up to 42 % of the window, and never taller than 40 % of the room, so a phone on
+    /// its side keeps most of its chat in view under a card instead of a half-screen picture over it.
+    static func focusCardWidth(in size: CGSize, area: CGRect) -> CGFloat {
+        min(430, size.width * 0.42, area.height * 0.4 * 16 / 9)
     }
 
     private func atMost(_ value: CGFloat, _ limit: CGFloat) -> CGFloat {

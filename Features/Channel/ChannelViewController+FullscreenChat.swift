@@ -149,7 +149,6 @@ extension ChannelViewController {
             fullscreenStageView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ]
         NSLayoutConstraint.activate(fullscreenChatConstraints)
-        chatContainer.isHidden = true
         containerStack.isHidden = true
         installVideo(in: fullscreenStageView.videoPane)
         let chatInset: CGFloat = stage.layout == .band ? 0 : 8
@@ -210,7 +209,6 @@ extension ChannelViewController {
         guard restoring else { return }
         fullscreenStageView.removeFromSuperview()
         containerStack.isHidden = false
-        chatContainer.isHidden = false
         restoreVideo()
         if let chat = chatController {
             installChat(chat, in: chatContainer)

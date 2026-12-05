@@ -366,7 +366,11 @@ enum ScreenshotRouter {
     /// that allows landscape is showing, hence the delay.
     static func requestLandscape(from tabBar: RootTabBarController, after delay: TimeInterval) {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak tabBar] in
-            guard let scene = tabBar?.view.window?.windowScene else { return }
+            guard let window = tabBar?.view.window, let scene = window.windowScene else { return }
+            if option("FakeTurn") == "1" {
+                fakeTurn(window, toLandscape: true)
+                return
+            }
             OrientationCoordinator.phoneMask = [.portrait, .landscapeLeft, .landscapeRight]
             OrientationCoordinator.rotate(scene, to: .landscapeRight) { error in
                 MidgarLog.notice("screenshot rotation refused: \(error.localizedDescription)", category: .app)
@@ -391,10 +395,26 @@ enum ScreenshotRouter {
     /// Turns the window back upright, for checking what a trip to landscape leaves behind.
     static func requestPortrait(from tabBar: RootTabBarController, after delay: TimeInterval) {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak tabBar] in
-            guard let scene = tabBar?.view.window?.windowScene else { return }
+            guard let window = tabBar?.view.window, let scene = window.windowScene else { return }
+            if option("FakeTurn") == "1" {
+                fakeTurn(window, toLandscape: false)
+                return
+            }
             OrientationCoordinator.rotate(scene, to: .portrait) { error in
                 MidgarLog.notice("screenshot rotation refused: \(error.localizedDescription)", category: .app)
             }
+        }
+    }
+
+    /// A headless simulator never turns its display, so `-screenshotFakeTurn 1` swaps the window's sides inside an
+    /// animation instead, which lays every page out at the turned size the way a rotation's animation does.
+    private static func fakeTurn(_ window: UIWindow, toLandscape landscape: Bool) {
+        let screen = window.screen.bounds.size
+        let long = max(screen.width, screen.height)
+        let short = min(screen.width, screen.height)
+        UIView.animate(withDuration: 0.3) {
+            window.frame = CGRect(origin: .zero, size: landscape ? CGSize(width: long, height: short) : CGSize(width: short, height: long))
+            window.layoutIfNeeded()
         }
     }
 

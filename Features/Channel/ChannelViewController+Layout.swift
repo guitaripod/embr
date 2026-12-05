@@ -17,9 +17,7 @@ extension ChannelViewController {
             let bar = miniPlayer.superview === mainColumn ? miniPlayer.bounds.height : 0
             fits = video + bar + info + about <= mainColumn.bounds.height
         }
-        if aboutView.isHidden == fits {
-            aboutView.isHidden = !fits
-        }
+        Self.setArranged(aboutView, hidden: !fits)
     }
 
     /// A phone-sized window keeps the phone rule: portrait stacks video over chat, landscape goes
@@ -82,6 +80,14 @@ extension ChannelViewController {
     /// few lines in view above the keyboard.
     func composingCollapsesInfo(_ state: LayoutState) -> Bool {
         isChatComposing && state.arrangement == .stacked
+    }
+
+    /// Changes a stack's arranged view only when its state really changes: a stack view counts a hide repeated inside
+    /// an animation, as a rotation or a full-screen layout switch makes it, and then keeps the view collapsed after it
+    /// is shown again, which left the chat a sliver under a stretched info card after full screen.
+    static func setArranged(_ view: UIView, hidden: Bool) {
+        guard view.isHidden != hidden else { return }
+        view.isHidden = hidden
     }
 
     static func isVertical(_ fold: FoldRegion) -> Bool {
@@ -222,12 +228,12 @@ extension ChannelViewController {
         videoController?.setTopInset(state.showsPlayerChrome ? PlayerChromeView.bandHeight : 0)
         miniPlayer.setExternalRoute(mode.externalRoute)
         miniPlayer.place(atTopOf: state.arrangement == .sideBySide ? mainColumn : containerStack, shown: mode.showsMiniPlayer)
-        videoContainer.isHidden = !mode.showsVideo
-        infoView.isHidden = !state.showsInfo || composingCollapsesInfo(state)
+        Self.setArranged(videoContainer, hidden: !mode.showsVideo)
+        Self.setArranged(infoView, hidden: !state.showsInfo || composingCollapsesInfo(state))
         infoView.alpha = infoView.isHidden ? 0 : 1
-        if state.arrangement != .sideBySide { aboutView.isHidden = true }
-        mainSpacer.isHidden = state.arrangement != .sideBySide
-        mainColumn.isHidden = !mode.showsVideo && state.arrangement != .sideBySide
+        if state.arrangement != .sideBySide { Self.setArranged(aboutView, hidden: true) }
+        Self.setArranged(mainSpacer, hidden: state.arrangement != .sideBySide)
+        Self.setArranged(mainColumn, hidden: !mode.showsVideo && state.arrangement != .sideBySide)
         containerStack.axis = state.arrangement == .stacked ? .vertical : .horizontal
 
         applyContainerEdges(state)
@@ -295,7 +301,7 @@ extension ChannelViewController {
     /// details, chat and the message field, starts below the crease.
     func applyFold(_ state: LayoutState) {
         foldGapHeight.constant = 0
-        foldGap.isHidden = true
+        Self.setArranged(foldGap, hidden: true)
         containerStack.spacing = 0
         videoHeightConstraint?.isActive = false
         videoHeightConstraint = nil
@@ -318,7 +324,7 @@ extension ChannelViewController {
             cap.isActive = true
             videoHeightConstraint = cap
             foldGapHeight.constant = max(0, maxY - (insets.top + videoHeight))
-            foldGap.isHidden = false
+            Self.setArranged(foldGap, hidden: false)
         }
     }
 

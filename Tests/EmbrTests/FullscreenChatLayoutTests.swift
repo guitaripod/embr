@@ -16,6 +16,46 @@ import EmbrCore
         #expect(FullscreenChatLayout.automatic(for: CGSize(width: 678, height: 466)) == .glass)
     }
 
+    @Test func aPhoneOnItsSideKeepsTheFocusedPictureToLessThanHalfItsHeight() {
+        let area = CGRect(x: 62, y: 0, width: 750, height: 399)
+        let width = FullscreenChatStageView.focusCardWidth(in: CGSize(width: 874, height: 420), area: area)
+        #expect(width * 9 / 16 <= area.height * 0.4 + 0.5)
+        #expect(width >= 260)
+    }
+
+    @Test func anIPadKeepsItsFullSizedFocusedPicture() {
+        let area = CGRect(x: 0, y: 24, width: 1194, height: 790)
+        #expect(FullscreenChatStageView.focusCardWidth(in: CGSize(width: 1194, height: 834), area: area) == 430)
+    }
+
+    /// A stack view counts a hide repeated inside an animation; showing the chat column again after a full-screen
+    /// stage was rebuilt twice must still give it its height back.
+    @Test func aColumnHiddenTwiceInsideAnimationsComesBackWhenShown() {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        let info = UIView()
+        let chat = UIView()
+        let stack = UIStackView(arrangedSubviews: [info, chat])
+        stack.axis = .vertical
+        stack.frame = window.bounds
+        info.heightAnchor.constraint(equalToConstant: 120).isActive = true
+        window.addSubview(stack)
+        window.isHidden = false
+        for _ in 0..<3 {
+            UIView.animate(withDuration: 0.3) {
+                ChannelViewController.setArranged(chat, hidden: true)
+                stack.layoutIfNeeded()
+            }
+        }
+        UIView.animate(withDuration: 0.3) {
+            ChannelViewController.setArranged(chat, hidden: false)
+            stack.layoutIfNeeded()
+        }
+        stack.layoutIfNeeded()
+        #expect(!chat.isHidden)
+        #expect(chat.frame.height == 680)
+        window.isHidden = true
+    }
+
     @Test func theControlStepsThroughEveryLayoutAndComesBack() {
         var seen: [FullscreenChatLayout] = []
         var layout = FullscreenChatLayout.page
@@ -94,10 +134,10 @@ import EmbrCore
         #expect(view.chatPane.frame == CGRect(x: 599, y: 12, width: 340, height: 645))
     }
 
-    @Test func chatFirstFloatsThePictureInACornerOverTheChat() {
+    @Test func chatFirstFloatsThePictureInTheTopRightBesideTheChipWhereChatLinesAreShort() {
         let view = stage(.focus, size: CGSize(width: 951, height: 669))
         #expect(view.chatPane.frame == CGRect(x: 0, y: 0, width: 951, height: 669))
-        #expect(view.videoPane.frame == CGRect(x: 12, y: 12, width: 399, height: 224))
+        #expect(view.videoPane.frame == CGRect(x: 488, y: 12, width: 399, height: 224))
     }
 
     @Test func theTickerLeavesTheWholeWindowToThePicture() {
