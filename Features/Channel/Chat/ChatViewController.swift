@@ -55,12 +55,12 @@ final class ChatViewController: UIViewController {
     private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
     private var rowsByID: [String: ChatRow] = [:]
     private var appliedRows: [ChatRow] = []
-    private lazy var composer = ChatInputView(images: images)
+    lazy var composer = ChatInputView(images: images)
     private lazy var guestBar = GuestChatBar()
     private let statusBar = ConnectionStatusBar()
     private let newMessagesPill = NewMessagesPill()
-    private let moderationBar = ModerationBar()
-    private var composerKeyboardBottom: NSLayoutConstraint?
+    let moderationBar = ModerationBar()
+    var composerKeyboardBottom: NSLayoutConstraint?
     private var moderationBarHeight: NSLayoutConstraint?
     private let searchField = UISearchTextField()
     private let emptyLabel = UILabel()
@@ -378,14 +378,7 @@ final class ChatViewController: UIViewController {
         composer.onEmoteKeyboardChanged = { [weak self] showing in
             self?.collectionView.keyboardDismissMode = showing ? .onDrag : .interactive
         }
-        composer.emoteKeyboardExpandedHeight = { [weak self] in
-            self?.roomForRaisedEmoteKeyboard() ?? 0
-        }
-        composer.onEmoteKeyboardLift = { [weak self] lift in
-            guard let self, let bottom = self.composerKeyboardBottom, bottom.constant != -lift else { return }
-            bottom.constant = -lift
-            self.view.layoutIfNeeded()
-        }
+        wireRaisableEmoteKeyboard()
         composerIfLoaded = composer
         view.addSubview(composer)
 
@@ -445,15 +438,6 @@ final class ChatViewController: UIViewController {
         floatingGeometry = next
         guard isViewLoaded else { return }
         applyComposerStyle()
-    }
-
-    /// The room a raised emote keyboard may take: everything under the top of the chat, which sits just under the
-    /// picture, except what the composer and the moderation bar need above the keyboard.
-    private func roomForRaisedEmoteKeyboard() -> CGFloat {
-        guard let window = view.window else { return 0 }
-        let chatTop = view.convert(CGPoint.zero, to: window).y
-        let bar = moderationBar.isHidden ? 0 : moderationBar.bounds.height
-        return window.bounds.height - chatTop - composer.bounds.height - bar
     }
 
     private func applyComposerStyle() {
