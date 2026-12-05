@@ -60,6 +60,7 @@ final class ChatViewController: UIViewController {
     private let statusBar = ConnectionStatusBar()
     private let newMessagesPill = NewMessagesPill()
     private let moderationBar = ModerationBar()
+    private var composerKeyboardBottom: NSLayoutConstraint?
     private var moderationBarHeight: NSLayoutConstraint?
     private let searchField = UISearchTextField()
     private let emptyLabel = UILabel()
@@ -204,10 +205,10 @@ final class ChatViewController: UIViewController {
     }
 
     /// Brings up the system keyboard, or the emote keyboard, for a screenshot of the composer.
-    func raiseKeyboardForScreenshot(emotes: Bool) {
+    func raiseKeyboardForScreenshot(emotes: Bool, raised: Bool = false) {
         guard !isAnonymous else { return }
         if emotes {
-            composer.showEmoteKeyboardForScreenshot()
+            composer.showEmoteKeyboardForScreenshot(raised: raised)
         } else {
             _ = composer.becomeFirstResponder()
         }
@@ -377,6 +378,14 @@ final class ChatViewController: UIViewController {
         composer.onEmoteKeyboardChanged = { [weak self] showing in
             self?.collectionView.keyboardDismissMode = showing ? .onDrag : .interactive
         }
+        composer.emoteKeyboardExpandedHeight = { [weak self] in
+            self?.roomForRaisedEmoteKeyboard() ?? 0
+        }
+        composer.onEmoteKeyboardLift = { [weak self] lift in
+            guard let self, let bottom = self.composerKeyboardBottom, bottom.constant != -lift else { return }
+            bottom.constant = -lift
+            self.view.layoutIfNeeded()
+        }
         composerIfLoaded = composer
         view.addSubview(composer)
 
@@ -392,10 +401,12 @@ final class ChatViewController: UIViewController {
         let docked = moderationBar.bottomAnchor.constraint(equalTo: composer.topAnchor)
         dockedBottom = docked
         foldedBottom = moderationBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
+        let keyboardBottom = composer.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
+        composerKeyboardBottom = keyboardBottom
         NSLayoutConstraint.activate([
             composer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             composer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            composer.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            keyboardBottom,
             moderationBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             moderationBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             docked,
@@ -434,6 +445,15 @@ final class ChatViewController: UIViewController {
         floatingGeometry = next
         guard isViewLoaded else { return }
         applyComposerStyle()
+    }
+
+    /// The room a raised emote keyboard may take: everything under the top of the chat, which sits just under the
+    /// picture, except what the composer and the moderation bar need above the keyboard.
+    private func roomForRaisedEmoteKeyboard() -> CGFloat {
+        guard let window = view.window else { return 0 }
+        let chatTop = view.convert(CGPoint.zero, to: window).y
+        let bar = moderationBar.isHidden ? 0 : moderationBar.bounds.height
+        return window.bounds.height - chatTop - composer.bounds.height - bar
     }
 
     private func applyComposerStyle() {

@@ -3,10 +3,16 @@ import SDWebImage
 import EmbrCore
 
 @MainActor
-final class EmoteKeyboardView: UIView {
+final class EmoteKeyboardView: UIInputView {
     var onInsert: ((String) -> Void)?
     var onBackspace: (() -> Void)?
     var onSwitchToKeyboard: (() -> Void)?
+    /// The tallest the keyboard may grow when pulled up: the room between the bottom of the window and the top of the
+    /// chat, less the composer, so a raised keyboard reaches the picture's bottom edge and no further.
+    var expandedHeight: (() -> CGFloat)?
+    /// Told how far above its resting height the keyboard stands. The system goes on reporting the height it took the
+    /// keyboard in at, so whatever sits on the keyboard's top edge is lifted by this much on top of that.
+    var onLiftChanged: ((CGFloat) -> Void)?
 
     private struct EmoteSection: Hashable { let title: String }
 
@@ -32,6 +38,18 @@ final class EmoteKeyboardView: UIView {
     private var repeatTimer: Timer?
     private var repeatTicks = 0
     private let pageGuide = UILayoutGuide()
+    private let grabberStrip = UIView()
+    private let grabber = UIView()
+    private(set) var isExpanded = false
+    private var dragHeight: CGFloat?
+    private var dragStartHeight: CGFloat = 0
+    private static let grabberHeight: CGFloat = 14
+    private lazy var heightConstraint: NSLayoutConstraint = {
+        let constraint = heightAnchor.constraint(equalToConstant: frame.height)
+        constraint.priority = UILayoutPriority(999)
+        constraint.isActive = true
+        return constraint
+    }()
     private var pageLeading: NSLayoutConstraint!
 
     /// Keeps the keyboard's content to the page beside the fold that the chat is on, so no emote
@@ -43,8 +61,36 @@ final class EmoteKeyboardView: UIView {
     }
 
     override var intrinsicContentSize: CGSize {
-        let height = preferredHeights[isLandscape] ?? Self.rememberedHeight(landscape: isLandscape) ?? typicalHeight
+        if let dragHeight { return CGSize(width: UIView.noIntrinsicMetric, height: dragHeight) }
+        let height = isExpanded ? tallHeight : restingHeight
         return CGSize(width: UIView.noIntrinsicMetric, height: height)
+    }
+
+    /// The keyboard's resting height, the system keyboard's, which it always opens at.
+    private var restingHeight: CGFloat {
+        preferredHeights[isLandscape] ?? Self.rememberedHeight(landscape: isLandscape) ?? typicalHeight
+    }
+
+    /// The height a pulled-up keyboard takes, never less than the resting one.
+    private var tallHeight: CGFloat {
+        max(restingHeight, (expandedHeight?() ?? 0).rounded(.down))
+    }
+
+    /// Whether pulling the keyboard up gives it meaningfully more room than it already has.
+    private var canExpand: Bool {
+        tallHeight - restingHeight >= 60
+    }
+
+    /// Puts the keyboard back at its resting height, which is where it opens every time.
+    func collapse() {
+        let raised = isExpanded || dragHeight != nil
+        dragHeight = nil
+        isExpanded = false
+        guard raised else { return }
+        heightConstraint.constant = restingHeight
+        hostHeightConstraints.forEach { $0.constant = self.restingHeight }
+        onLiftChanged?(0)
+        fitHeight(landscape: isLandscape)
     }
 
     /// The system keyboard's usual height with its suggestion bar, until the real one has been seen.
@@ -76,9 +122,93 @@ final class EmoteKeyboardView: UIView {
     func fitHeight(landscape: Bool) {
         isLandscape = landscape
         let height = intrinsicContentSize.height
-        guard abs(frame.height - height) > 0.5 else { return }
+        guard abs(heightConstraint.constant - height) > 0.5 || abs(frame.height - height) > 0.5 else { return }
         frame.size.height = height
+        heightConstraint.constant = height
         invalidateIntrinsicContentSize()
+    }
+
+    /// Resizes the keyboard where it stands, inside an animation when it settles, so the composer and the chat ride
+    /// along with it.
+    private func applyHeight(animated: Bool) {
+        let changes = {
+            let height = self.intrinsicContentSize.height
+            self.heightConstraint.constant = height
+            self.hostHeightConstraints.forEach { $0.constant = height }
+            self.invalidateIntrinsicContentSize()
+            self.onLiftChanged?(max(0, height - self.restingHeight))
+            self.window?.layoutIfNeeded()
+        }
+        guard animated, !Motion.reduced else {
+            changes()
+            return
+        }
+        UIView.animate(
+            withDuration: 0.42,
+            delay: 0,
+            usingSpringWithDamping: 0.88,
+            initialSpringVelocity: 0,
+            options: [.beginFromCurrentState, .allowUserInteraction],
+            animations: changes
+        )
+    }
+
+    /// The height the system pinned this keyboard to when it took it in. It reads the height once, so a keyboard that
+    /// grows while it is up moves that constraint itself.
+    private var hostHeightConstraints: [NSLayoutConstraint] {
+        constraints.filter { constraint in
+            constraint !== heightConstraint && constraint.firstItem === self && constraint.firstAttribute == .height
+                && constraint.secondItem == nil
+        }
+    }
+
+    private func setExpanded(_ expanded: Bool) {
+        dragHeight = nil
+        let changed = expanded != isExpanded
+        isExpanded = expanded
+        if changed { Haptics.selection() }
+        applyHeight(animated: true)
+    }
+
+    #if DEBUG
+    func raiseForScreenshot() {
+        setExpanded(true)
+    }
+    #endif
+
+    @objc private func toggleExpanded() {
+        guard canExpand || isExpanded else { return }
+        setExpanded(!isExpanded)
+    }
+
+    /// The grabber drags the keyboard between its resting height and the picture's bottom edge, following the finger
+    /// and settling on whichever end the drag was heading for.
+    @objc private func dragGrabber(_ recognizer: UIPanGestureRecognizer) {
+        let low = restingHeight
+        let high = tallHeight
+        guard high - low >= 60 || isExpanded else { return }
+        switch recognizer.state {
+        case .began:
+            dragStartHeight = frame.height
+        case .changed:
+            let proposed = dragStartHeight - recognizer.translation(in: window).y
+            dragHeight = Self.rubberBand(proposed, low: low, high: high)
+            applyHeight(animated: false)
+        case .ended, .cancelled, .failed:
+            let velocity = recognizer.velocity(in: window).y
+            let current = dragHeight ?? frame.height
+            let projected = current - velocity * 0.15
+            setExpanded(projected > (low + high) / 2)
+        default:
+            break
+        }
+    }
+
+    /// Lets a drag run a little past either end, resisting more the further it goes, like a sheet's detents.
+    private static func rubberBand(_ value: CGFloat, low: CGFloat, high: CGFloat) -> CGFloat {
+        if value < low { return low - (low - value) * 0.25 }
+        if value > high { return high + (value - high) * 0.25 }
+        return value
     }
 
     private static func heightKey(landscape: Bool) -> String {
@@ -94,6 +224,12 @@ final class EmoteKeyboardView: UIView {
         UserDefaults.standard.set(Double(height), forKey: heightKey(landscape: landscape))
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let shows = isExpanded || canExpand
+        if (grabber.alpha == 1) != shows { grabber.alpha = shows ? 1 : 0 }
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         let inset = window?.safeAreaInsets.bottom ?? 0
@@ -105,7 +241,8 @@ final class EmoteKeyboardView: UIView {
 
     init(images: ImageLoading) {
         self.images = images
-        super.init(frame: CGRect(x: 0, y: 0, width: 0, height: 320))
+        super.init(frame: CGRect(x: 0, y: 0, width: 0, height: 320), inputViewStyle: .default)
+        allowsSelfSizing = true
         autoresizingMask = .flexibleWidth
         backgroundColor = Theme.surface
         build()
@@ -194,6 +331,7 @@ final class EmoteKeyboardView: UIView {
 
     private func build() {
         addLayoutGuide(pageGuide)
+        buildGrabber()
         pageLeading = pageGuide.leadingAnchor.constraint(equalTo: leadingAnchor)
         NSLayoutConstraint.activate([
             pageLeading,
@@ -255,7 +393,7 @@ final class EmoteKeyboardView: UIView {
         bottomBarBottom = bottomBar.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -homeInset)
 
         NSLayoutConstraint.activate([
-            chipsScroll.topAnchor.constraint(equalTo: topAnchor),
+            chipsScroll.topAnchor.constraint(equalTo: grabberStrip.bottomAnchor),
             chipsScroll.leadingAnchor.constraint(equalTo: pageGuide.leadingAnchor),
             chipsScroll.trailingAnchor.constraint(equalTo: pageGuide.trailingAnchor),
             chipsScroll.heightAnchor.constraint(equalToConstant: 44),
@@ -282,6 +420,36 @@ final class EmoteKeyboardView: UIView {
             bottomBar.trailingAnchor.constraint(equalTo: pageGuide.trailingAnchor),
             bottomBar.heightAnchor.constraint(equalToConstant: 44),
             bottomBarBottom
+        ])
+    }
+
+    /// A grabber along the top edge, as on a sheet: drag it or tap it to raise the keyboard to the picture's bottom edge
+    /// and back.
+    private func buildGrabber() {
+        grabberStrip.translatesAutoresizingMaskIntoConstraints = false
+        grabberStrip.isAccessibilityElement = true
+        grabberStrip.accessibilityTraits = .button
+        grabberStrip.accessibilityLabel = String(localized: "Resize emote keyboard")
+        addSubview(grabberStrip)
+        grabber.translatesAutoresizingMaskIntoConstraints = false
+        grabber.backgroundColor = Theme.secondaryText.withAlphaComponent(0.45)
+        grabber.layer.cornerRadius = 2.5
+        grabber.isUserInteractionEnabled = false
+        grabberStrip.addSubview(grabber)
+        grabberStrip.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(dragGrabber(_:))))
+        let headerDrag = UIPanGestureRecognizer(target: self, action: #selector(dragGrabber(_:)))
+        headerDrag.delegate = self
+        chipsScroll.addGestureRecognizer(headerDrag)
+        grabberStrip.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(toggleExpanded)))
+        NSLayoutConstraint.activate([
+            grabberStrip.topAnchor.constraint(equalTo: topAnchor),
+            grabberStrip.leadingAnchor.constraint(equalTo: pageGuide.leadingAnchor),
+            grabberStrip.trailingAnchor.constraint(equalTo: pageGuide.trailingAnchor),
+            grabberStrip.heightAnchor.constraint(equalToConstant: Self.grabberHeight),
+            grabber.centerXAnchor.constraint(equalTo: grabberStrip.centerXAnchor),
+            grabber.bottomAnchor.constraint(equalTo: grabberStrip.bottomAnchor),
+            grabber.widthAnchor.constraint(equalToConstant: 36),
+            grabber.heightAnchor.constraint(equalToConstant: 5)
         ])
     }
 
@@ -396,6 +564,18 @@ final class EmoteKeyboardView: UIView {
             snapshot.appendItems(entry.emotes, toSection: entry.section)
         }
         dataSource.apply(snapshot, animatingDifferences: false)
+    }
+}
+
+extension EmoteKeyboardView: UIGestureRecognizerDelegate {
+    /// The section chips scroll sideways, so a drag on them resizes the keyboard only when it starts mostly upward or
+    /// downward.
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard let pan = gestureRecognizer as? UIPanGestureRecognizer, pan.view === chipsScroll else {
+            return super.gestureRecognizerShouldBegin(gestureRecognizer)
+        }
+        let velocity = pan.velocity(in: self)
+        return abs(velocity.y) > abs(velocity.x) * 1.2
     }
 }
 

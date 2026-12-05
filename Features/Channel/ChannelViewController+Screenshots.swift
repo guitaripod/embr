@@ -6,7 +6,7 @@ extension ChannelViewController {
     func applyScreenshotPose() {
         if let keyboard = ScreenshotRouter.option("Keyboard") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { [weak self] in
-                self?.chatController?.raiseKeyboardForScreenshot(emotes: keyboard == "emotes")
+                self?.chatController?.raiseKeyboardForScreenshot(emotes: keyboard.hasPrefix("emotes"), raised: keyboard == "emotesraised")
             }
             let draft = ScreenshotRouter.option("Draft")
             let replies = ScreenshotRouter.option("Reply") == "1"
@@ -14,6 +14,15 @@ extension ChannelViewController {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 4.5) { [weak self] in
                     self?.chatController?.composeForScreenshot(draft: draft, reply: replies)
                 }
+            }
+        }
+        stepFullscreenLayoutsForScreenshot()
+        if let seconds = ScreenshotRouter.option("LeaveFullscreenAt").flatMap(Double.init) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+                guard let self else { return }
+                self.videoController?.toggleFullscreen()
+                guard let scene = self.view.window?.windowScene else { return }
+                OrientationCoordinator.rotate(scene, to: .portrait)
             }
         }
         let pose = ScreenshotHarness.channelPose
@@ -36,6 +45,20 @@ extension ChannelViewController {
                     self.toggleFullscreenChat()
                 }
             case .normal: break
+            }
+        }
+    }
+
+    /// Walks the full-screen stage through the layouts named by `-screenshotStepLayouts glass,ticker,page`, one every
+    /// 0.7 s from `-screenshotStepAt <seconds>`, the way a viewer taps the chip, so a capture that turns the phone back
+    /// upright afterwards checks what every layout leaves behind.
+    private func stepFullscreenLayoutsForScreenshot() {
+        guard let names = ScreenshotRouter.option("StepLayouts") else { return }
+        let start = ScreenshotRouter.option("StepAt").flatMap(Double.init) ?? 6
+        let layouts = names.split(separator: ",").compactMap { FullscreenChatLayout(rawValue: String($0)) }
+        for (index, layout) in layouts.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + start + Double(index) * 0.7) { [weak self] in
+                self?.setFullscreenChatLayout(layout)
             }
         }
     }

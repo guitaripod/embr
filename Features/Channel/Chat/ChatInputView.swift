@@ -29,6 +29,14 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
     /// Told when the emote keyboard comes up or goes away, since dragging the chat cannot pull it down the way it
     /// pulls down the system keyboard.
     var onEmoteKeyboardChanged: ((Bool) -> Void)?
+    /// How tall the emote keyboard may grow when pulled up, measured by the chat that holds this composer.
+    var emoteKeyboardExpandedHeight: (() -> CGFloat)? {
+        didSet { emoteKeyboard.expandedHeight = emoteKeyboardExpandedHeight }
+    }
+    /// Told how far a raised emote keyboard stands above the height the system reports for it.
+    var onEmoteKeyboardLift: ((CGFloat) -> Void)? {
+        didSet { emoteKeyboard.onLiftChanged = onEmoteKeyboardLift }
+    }
 
     private let container = UIStackView()
     private let replyPreview = ReplyComposerBar()
@@ -185,8 +193,12 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
     }
 
     #if DEBUG
-    func showEmoteKeyboardForScreenshot() {
+    func showEmoteKeyboardForScreenshot(raised: Bool = false) {
         showEmoteKeyboard()
+        guard raised else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            self?.emoteKeyboard.raiseForScreenshot()
+        }
     }
 
     /// Taps the emote or send button the way a finger does, from the point at its center, and says whether the
@@ -220,6 +232,7 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
     private func showEmoteKeyboard() {
         showingEmoteKeyboard = true
         emoteKeyboard.setCatalog(catalog)
+        emoteKeyboard.collapse()
         emoteKeyboard.fitHeight(landscape: isLandscape)
         textView.inputView = emoteKeyboard
         emoteButton.setShowsKeyboard(true, animated: true)
@@ -234,6 +247,7 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
     private func switchToSystemKeyboard() {
         guard showingEmoteKeyboard else { return }
         showingEmoteKeyboard = false
+        emoteKeyboard.collapse()
         textView.inputView = nil
         emoteButton.setShowsKeyboard(false, animated: true)
         onEmoteKeyboardChanged?(false)
