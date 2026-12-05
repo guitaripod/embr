@@ -7,9 +7,9 @@
   "deepLink": "embr://studio",
   "purchaseRequirement": "NO_COST_ASSOCIATED",
   "schedule": {
-    "publishStart": "2026-12-03T09:00:00Z",
-    "eventStart": "2026-12-05T09:00:00Z",
-    "eventEnd": "2027-01-04T09:00:00Z"
+    "publishStart": "2026-12-07T09:00:00Z",
+    "eventStart": "2026-12-09T09:00:00Z",
+    "eventEnd": "2027-01-08T09:00:00Z"
   },
   "localizations": {
     "en-US": {
