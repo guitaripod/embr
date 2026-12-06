@@ -43,7 +43,10 @@ final class FullscreenChatControl: UIButton {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// Rebuilds the symbol and menu only when what they show changes, so a layout pass while the
+    /// menu is open leaves the button where it is.
     func apply(layout: FullscreenChatLayout, chatHidden: Bool) {
+        guard menu == nil || layout != self.layout || chatHidden != self.chatHidden else { return }
         self.layout = layout
         self.chatHidden = chatHidden
         setSymbol(chatHidden ? "bubble.left" : layout.symbol)

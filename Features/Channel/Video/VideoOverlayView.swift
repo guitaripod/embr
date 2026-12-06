@@ -364,6 +364,17 @@ final class VideoOverlayView: UIView {
         if thenHide { scheduleAutoHide() }
     }
 
+    /// Keeps the controls up while something tied to them is open, such as a menu from the page's
+    /// chrome, and lets them go on the usual timer once it closes.
+    func holdControls(_ held: Bool) {
+        if held {
+            cancelAutoHide()
+            if !controlsVisible { setControls(visible: true, animated: true) }
+        } else if controlsVisible {
+            scheduleAutoHide()
+        }
+    }
+
     func hideControls() {
         guard externalText == nil else { return }
         setControls(visible: false, animated: true)

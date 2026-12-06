@@ -96,6 +96,9 @@ final class ChannelViewController: UIViewController {
         }
         playerChrome.videosMenu = { [weak self] in self?.videosMenu() }
         playerChrome.chatMenu = { [weak self] in self?.chatMenu() }
+        playerChrome.onMenuPresented = { [weak self] presented in
+            self?.videoController?.overlay.holdControls(presented)
+        }
     }
 
     private func videosMenu() -> UIMenu {

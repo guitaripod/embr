@@ -18,6 +18,8 @@ final class PlayerChromeView: UIView {
     var favoriteMenu: (() -> UIMenu?)?
     var videosMenu: (() -> UIMenu?)?
     var chatMenu: (() -> UIMenu?)?
+    /// Told when one of the rooms' menus opens and closes, so the player's controls stay up under it.
+    var onMenuPresented: ((Bool) -> Void)?
 
     var titleText: String? {
         get { titleLabel.text }
@@ -120,7 +122,9 @@ final class PlayerChromeView: UIView {
         chatOnlyButton.addAction(UIAction { [weak self] _ in self?.onChatOnly?() }, for: .touchUpInside)
 
         for button in [favoriteButton, videosButton, chatOnlyButton] {
-            button.addInteraction(UIContextMenuInteraction(delegate: self))
+            button.menu = deferredMenu(for: button)
+            button.showsMenuAsPrimaryAction = false
+            button.onMenuPresented = { [weak self] presented in self?.onMenuPresented?(presented) }
         }
 
         actions.axis = .horizontal
@@ -160,7 +164,7 @@ final class PlayerChromeView: UIView {
         ])
     }
 
-    private static func makeButton(symbol: String) -> UIButton {
+    private static func makeButton(symbol: String) -> ChromeMenuButton {
         var configuration: UIButton.Configuration
         if #available(iOS 26.0, *) {
             configuration = .glass()
@@ -173,7 +177,7 @@ final class PlayerChromeView: UIView {
         )
         configuration.baseForegroundColor = .white
         configuration.contentInsets = .zero
-        let button = UIButton(configuration: configuration)
+        let button = ChromeMenuButton(configuration: configuration)
         button.translatesAutoresizingMaskIntoConstraints = false
         button.isPointerInteractionEnabled = true
         button.widthAnchor.constraint(equalToConstant: PlayerChromeView.itemSide).isActive = true
@@ -189,6 +193,20 @@ final class PlayerChromeView: UIView {
         button.configuration = configuration
     }
 
+    /// The button's own long-press menu, built when it opens so it always reflects the page, and
+    /// anchored to the button instead of lifting a copy of it off the bar.
+    private func deferredMenu(for button: UIButton) -> UIMenu {
+        UIMenu(children: [
+            UIDeferredMenuElement.uncached { [weak self, weak button] completion in
+                guard let self, let button, let menu = self.menu(for: button)?() else {
+                    completion([])
+                    return
+                }
+                completion(menu.children)
+            }
+        ])
+    }
+
     private func menu(for button: UIButton) -> (() -> UIMenu?)? {
         switch button {
         case favoriteButton: return favoriteMenu
@@ -199,12 +217,26 @@ final class PlayerChromeView: UIView {
     }
 }
 
-extension PlayerChromeView: UIContextMenuInteractionDelegate {
-    func contextMenuInteraction(
+/// A chrome button that says when its long-press menu comes and goes.
+@MainActor
+final class ChromeMenuButton: UIButton {
+    var onMenuPresented: ((Bool) -> Void)?
+
+    override func contextMenuInteraction(
         _ interaction: UIContextMenuInteraction,
-        configurationForMenuAtLocation location: CGPoint
-    ) -> UIContextMenuConfiguration? {
-        guard let button = interaction.view as? UIButton, let menu = menu(for: button) else { return nil }
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in menu() }
+        willDisplayMenuFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
+        onMenuPresented?(true)
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willEndFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+        onMenuPresented?(false)
     }
 }
