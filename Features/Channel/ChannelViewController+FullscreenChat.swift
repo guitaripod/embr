@@ -207,7 +207,6 @@ extension ChannelViewController {
         fullscreenStageView.chatPane.layer.borderWidth = 0
         videoController?.setMiniPlayerMode(false)
         guard restoring else { return }
-        fullscreenStageView.removeFromSuperview()
         containerStack.isHidden = false
         restoreVideo()
         if let chat = chatController {
@@ -215,6 +214,7 @@ extension ChannelViewController {
             chat.view.backgroundColor = Theme.background
         }
         placeEventCard(in: chatContainer)
+        fullscreenStageView.removeFromSuperview()
     }
 
     /// The chip holds the chat's own corner: over the chat's top-right where there is a chat pane,
@@ -234,7 +234,6 @@ extension ChannelViewController {
 
     private func installVideo(in host: UIView) {
         guard videoContainer.superview !== host else { return }
-        videoContainer.removeFromSuperview()
         host.addSubview(videoContainer)
         videoContainer.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
@@ -247,13 +246,11 @@ extension ChannelViewController {
 
     private func restoreVideo() {
         guard videoContainer.superview !== mainColumn else { return }
-        videoContainer.removeFromSuperview()
         mainColumn.insertArrangedSubview(videoContainer, at: 0)
     }
 
     private func installChat(_ chat: ChatViewController, in host: UIView, topInset: CGFloat = 0) {
         guard chat.view.superview !== host else { return }
-        chat.view.removeFromSuperview()
         host.addSubview(chat.view)
         chat.view.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
