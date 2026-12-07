@@ -90,14 +90,7 @@ enum KeyCommands {
     }
 
     private static func title(for tab: RootTabBarController.Tab) -> String {
-        switch tab {
-        case .following: return String(localized: "Following")
-        case .favorites: return String(localized: "Favorites")
-        case .top: return String(localized: "Top")
-        case .chats: return String(localized: "Chats")
-        case .search: return String(localized: "Search")
-        case .settings: return String(localized: "Settings")
-        }
+        EmbrSidebarOutline.title(of: tab)
     }
 
     private static func selector(for tab: RootTabBarController.Tab) -> Selector {

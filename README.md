@@ -15,6 +15,7 @@ Inspired by [chatsen](https://github.com/chatsen/chatsen) and [frosty](https://g
 - **Safety:** a content filter, report and block on every message.
 - **Following and favorites**, with favorites synced between iPhone and iPad through iCloud; search; browse by category.
 - **Settings** laid out like the Settings app, with search.
+- **Sidebar on iPhone.** A swipe from the left, or the button on each tab's first screen, brings the iPad's sidebar to the iPhone: a live channel to watch now, Following, Favorites, Top, Chats, Search, Settings, every channel live now, the channel on screen, your open chats, offline favorites, what you watched last, and Embr Studio.
 - **Founding Member:** themes, accent colors, chat fonts, app icons, and a flame badge with a founding number that other Embr viewers see. Every look can be tried on first.
 
 ## What's here

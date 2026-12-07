@@ -1,0 +1,161 @@
+import EmbrCore
+import MidgarUI
+import UIKit
+
+/// What the side of the window lists and in what order, read by the iPad's tab sidebar and the iPhone's sidebar alike,
+/// so the phone never lists less than the iPad, nor in another order or other words: the rooms, the channels live now,
+/// then the channel on screen, the open chats, the offline favorites and what was watched last. The phone adds the
+/// channel to watch now, Embr Studio, which the iPad reaches through Settings, and Founding Member.
+@MainActor
+enum EmbrSidebarOutline {
+    typealias Tab = RootTabBarController.Tab
+
+    enum Identifier {
+        static let lead = "lead"
+        static let places = "places"
+        static let live = "live"
+        static let more = "more"
+        static let studio = "studio"
+        static let cards = "cards"
+        static let member = "card.member"
+        static let avatarArt = "avatar."
+        static let thumbnailArt = "thumbnail."
+    }
+
+    /// Everything the iPhone's sidebar is made from, read from the same models the iPad's sidebar shows.
+    struct Facts {
+        var user: AuthenticatedUser?
+        var badges: [Tab: String] = [:]
+        var live: [LiveSidebarModel.Entry] = []
+        var avatars: Set<String> = []
+        var groups: [SidebarModel.Group] = []
+        var isMember = true
+    }
+
+    /// The sections under Live Now, in the order the sidebar shows them.
+    static let sections: [SidebarModel.Section] = [.nowPlaying, .chats, .favorites, .recent]
+
+    /// Signed in, Following leads and Favorites sits beside it. Signed out, Top leads, so a first launch opens on
+    /// something to watch rather than an empty Favorites list.
+    static func places(signedIn: Bool) -> [Tab] {
+        signedIn
+            ? [.following, .favorites, .top, .chats, .search, .settings]
+            : [.top, .favorites, .chats, .search, .settings]
+    }
+
+    static func title(of tab: Tab) -> String {
+        switch tab {
+        case .following: return String(localized: "Following")
+        case .favorites: return String(localized: "Favorites")
+        case .top: return String(localized: "Top")
+        case .chats: return String(localized: "Chats")
+        case .search: return String(localized: "Search")
+        case .settings: return String(localized: "Settings")
+        }
+    }
+
+    static func symbol(of tab: Tab) -> String {
+        switch tab {
+        case .following: return "heart"
+        case .favorites: return "star"
+        case .top: return "chart.line.uptrend.xyaxis"
+        case .chats: return "bubble.left.and.bubble.right"
+        case .search: return "magnifyingglass"
+        case .settings: return "gearshape"
+        }
+    }
+
+    static func selectedSymbol(of tab: Tab) -> String {
+        switch tab {
+        case .following, .favorites, .chats, .settings: return symbol(of: tab) + ".fill"
+        case .top, .search: return symbol(of: tab)
+        }
+    }
+
+    static var liveTitle: String { String(localized: "Live Now") }
+    static let liveSymbol = "dot.radiowaves.left.and.right"
+
+    static func liveID(_ stream: LiveStream) -> String { "live." + stream.userID }
+
+    static func sectionID(_ section: SidebarModel.Section) -> String { "section." + section.rawValue }
+
+    /// Who is browsing: the Twitch name, or the app's own while nobody is signed in.
+    static func accountName(_ user: AuthenticatedUser?) -> String {
+        user?.displayName ?? String(localized: "Embr")
+    }
+
+    static func accountLine(_ user: AuthenticatedUser?) -> String {
+        user.map { "@" + $0.login } ?? String(localized: "Not signed in")
+    }
+
+    static func liveLine(_ count: Int) -> String {
+        count == 0 ? String(localized: "No channels live right now") : String(localized: "\(count) live now")
+    }
+
+    /// The channel to watch now, every room and section the iPad lists, Embr Studio, and Founding Member while it is
+    /// not yours.
+    static func content(_ facts: Facts) -> MidgarSidebarContent {
+        var result: [MidgarSidebarSection] = []
+        if let first = facts.live.first {
+            result.append(MidgarSidebarSection(id: Identifier.lead, items: [MidgarSidebarItem(id: Identifier.lead, kind: .lead(lead(first.stream)))]))
+        }
+        let rooms = places(signedIn: facts.user != nil).map { tab in
+            MidgarSidebarItem.row(tab.rawValue, title: title(of: tab), symbol: symbol(of: tab), badge: facts.badges[tab])
+        }
+        result.append(MidgarSidebarSection(id: Identifier.places, items: rooms))
+        if !facts.live.isEmpty {
+            let rows = facts.live.map { liveRow($0.stream, hasAvatar: facts.avatars.contains($0.stream.userID)) }
+            result.append(MidgarSidebarSection(id: Identifier.live, title: liveTitle, items: rows))
+        }
+        for section in sections {
+            guard let group = facts.groups.first(where: { $0.section == section }), !group.rows.isEmpty else { continue }
+            result.append(MidgarSidebarSection(id: sectionID(section), title: group.title, items: group.rows.map(row)))
+        }
+        let studio = MidgarSidebarItem.row(Identifier.studio, title: String(localized: "Embr Studio", comment: "Settings row"), symbol: "sparkles.tv.fill")
+        result.append(MidgarSidebarSection(id: Identifier.more, items: [studio]))
+        if !facts.isMember {
+            result.append(MidgarSidebarSection(id: Identifier.cards, items: [MidgarSidebarItem(id: Identifier.member, kind: .offer(memberOffer))]))
+        }
+        let header = MidgarSidebarHeader(name: accountName(facts.user), subtitle: accountLine(facts.user))
+        let footer = MidgarSidebarFooter(text: liveLine(facts.live.count), symbol: liveSymbol)
+        return MidgarSidebarContent(header: header, sections: result, footer: footer)
+    }
+
+    /// The ids the iPhone lists from the outline, in order, without what only the phone adds: what a test holds to the
+    /// iPad's.
+    static func listedIDs(_ facts: Facts) -> [String] {
+        let cards: Set<String> = [Identifier.lead, Identifier.more, Identifier.cards]
+        return content(facts).sections.filter { !cards.contains($0.id) }.flatMap(\.items).map(\.id)
+    }
+
+    /// The user id an art key stands for, when it has `prefix`.
+    static func userID(in art: MidgarSidebarArt, prefix: String) -> String? {
+        art.key.hasPrefix(prefix) ? String(art.key.dropFirst(prefix.count)) : nil
+    }
+
+    private static func lead(_ stream: LiveStream) -> MidgarSidebarLead {
+        let viewers = String(localized: "\(ViewerFormat.string(stream.viewerCount)) viewers")
+        return MidgarSidebarLead(
+            action: String(localized: "Watch"), actionSymbol: "play.fill", title: stream.userName,
+            detail: stream.gameName.isEmpty ? viewers : "\(stream.gameName) · \(viewers)",
+            art: MidgarSidebarArt(Identifier.thumbnailArt + stream.userID), shape: .wide, placeholderSymbol: "play.rectangle.fill")
+    }
+
+    /// A live channel with its round avatar once it has loaded, so a row first drawn without one is drawn again with it.
+    private static func liveRow(_ stream: LiveStream, hasAvatar: Bool) -> MidgarSidebarItem {
+        .row(
+            liveID(stream), title: stream.userName, symbol: "person.crop.circle.fill", badge: ViewerFormat.string(stream.viewerCount),
+            art: hasAvatar ? MidgarSidebarArt(Identifier.avatarArt + stream.userID) : nil,
+            spokenLabel: stream.gameName.isEmpty ? stream.userName : "\(stream.userName), \(stream.gameName)")
+    }
+
+    private static func row(_ row: SidebarModel.Row) -> MidgarSidebarItem {
+        .row(row.id, title: row.title, symbol: row.symbol, badge: row.badge, spokenLabel: row.subtitle.map { "\(row.title), \($0)" })
+    }
+
+    private static var memberOffer: MidgarSidebarOffer {
+        MidgarSidebarOffer(
+            symbol: "flame.fill", title: SupporterCopy.invitation,
+            body: String(localized: "Themes, app icons, chat fonts and a badge everyone sees."), action: String(localized: "Try It On"))
+    }
+}

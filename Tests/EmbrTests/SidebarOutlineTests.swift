@@ -1,0 +1,119 @@
+import EmbrCore
+import Foundation
+import MidgarKit
+import Testing
+
+@testable import Embr
+
+/// The iPhone's sidebar lists every room, live channel and section the iPad's sidebar lists, in the same order, leads
+/// with a live channel to watch and offers Founding Member only to someone who does not have it.
+@MainActor
+struct SidebarOutlineTests {
+    private static let viewer = AuthenticatedUser(id: "1", login: "viewer", displayName: "Viewer", scopes: [])
+
+    private static func stream(_ id: String, _ name: String, game: String = "Just Chatting", viewers: Int = 1_200) -> LiveStream {
+        LiveStream(
+            id: "s" + id, userID: id, userLogin: name.lowercased(), userName: name, gameID: "", gameName: game, title: "",
+            viewerCount: viewers, startedAt: Date(timeIntervalSince1970: 1_760_000_000), language: "en",
+            thumbnailURLTemplate: "https://example.com/\(id)-{width}x{height}.jpg")
+    }
+
+    private static let live = [
+        LiveSidebarModel.Entry(stream: stream("10", "Ember"), isFavorite: true),
+        LiveSidebarModel.Entry(stream: stream("11", "Cinder", game: "", viewers: 48), isFavorite: false),
+    ]
+
+    private static func row(_ id: String, _ kind: SidebarModel.Kind, symbol: String = "star.fill") -> SidebarModel.Row {
+        SidebarModel.Row(id: id, title: id, subtitle: "@" + id, symbol: symbol, badge: nil, alerts: false, kind: kind)
+    }
+
+    private static let groups = [
+        SidebarModel.Group(section: .recent, title: "Recently Watched", rows: [
+            row("recent.30", .channel(id: "30", login: "ash", name: "Ash"), symbol: "clock"),
+        ]),
+        SidebarModel.Group(section: .nowPlaying, title: "Now Playing", rows: [
+            row("now.20", .channel(id: "20", login: "flare", name: "Flare"), symbol: "waveform"),
+        ]),
+        SidebarModel.Group(section: .chats, title: "Chats", rows: [
+            row("chat.21", .chat(id: "21", login: "spark", name: "Spark")),
+            row("chat.22", .chat(id: "22", login: "blaze", name: "Blaze")),
+        ]),
+        SidebarModel.Group(section: .favorites, title: "Favorites", rows: []),
+    ]
+
+    private static func iPadListing(signedIn: Bool, live: [LiveSidebarModel.Entry], groups: [SidebarModel.Group]) -> [String] {
+        RootTabBarController().tabletSidebarIDs(signedIn: signedIn, live: live, groups: groups)
+    }
+
+    @Test(arguments: [true, false], [true, false])
+    func thePhoneListsWhatTheIPadListsInItsOrder(signedIn: Bool, full: Bool) {
+        let live = full ? Self.live : []
+        let groups = full ? Self.groups : []
+        let iPad = Self.iPadListing(signedIn: signedIn, live: live, groups: groups)
+        let facts = EmbrSidebarOutline.Facts(user: signedIn ? Self.viewer : nil, live: live, groups: groups, isMember: false)
+        #expect(EmbrSidebarOutline.listedIDs(facts) == iPad)
+        #expect(iPad.first == (signedIn ? "following" : "top"))
+        #expect(iPad.contains("settings"))
+    }
+
+    @Test func aFullListingReachesEveryKindOfRowOnce() {
+        let ids = EmbrSidebarOutline.listedIDs(EmbrSidebarOutline.Facts(user: Self.viewer, live: Self.live, groups: Self.groups))
+        #expect(ids == ["following", "favorites", "top", "chats", "search", "settings", "live.10", "live.11",
+                        "now.20", "chat.21", "chat.22", "recent.30"])
+        #expect(Set(ids).count == ids.count)
+    }
+
+    @Test func aLiveChannelLeadsAndNothingLeadsWithoutOne() {
+        let content = EmbrSidebarOutline.content(EmbrSidebarOutline.Facts(live: Self.live))
+        guard case .lead(let lead)? = content.item(EmbrSidebarOutline.Identifier.lead)?.kind else {
+            Issue.record("no lead in \(content.structure)")
+            return
+        }
+        #expect(lead.title == "Ember")
+        #expect(lead.action == String(localized: "Watch"))
+        #expect(lead.detail?.hasPrefix("Just Chatting · ") == true)
+        #expect(content.sections.first?.id == EmbrSidebarOutline.Identifier.lead)
+        #expect(EmbrSidebarOutline.content(EmbrSidebarOutline.Facts()).item(EmbrSidebarOutline.Identifier.lead) == nil)
+    }
+
+    @Test func embrStudioIsAddedOpenAfterWhatTheIPadLists() {
+        let content = EmbrSidebarOutline.content(EmbrSidebarOutline.Facts(user: Self.viewer, live: Self.live, groups: Self.groups))
+        let ids = content.sections.flatMap(\.items).map(\.id)
+        #expect(ids.firstIndex(of: EmbrSidebarOutline.Identifier.studio) == ids.firstIndex(of: "recent.30").map { $0 + 1 })
+        #expect(content.item(EmbrSidebarOutline.Identifier.studio)?.access.isLocked == false)
+    }
+
+    @Test func foundingMemberIsOfferedLastAndOnlyToSomeoneWithoutIt() {
+        let offered = EmbrSidebarOutline.content(EmbrSidebarOutline.Facts(live: Self.live, isMember: false))
+        #expect(offered.sections.last?.items.map(\.id) == [EmbrSidebarOutline.Identifier.member])
+        let member = EmbrSidebarOutline.content(EmbrSidebarOutline.Facts(live: Self.live, isMember: true))
+        #expect(member.item(EmbrSidebarOutline.Identifier.member) == nil)
+        #expect(offered.sections.flatMap(\.items).allSatisfy { !$0.access.isLocked })
+    }
+
+    @Test func aLiveRowWearsItsAvatarOnlyOnceItHasLoaded() {
+        var facts = EmbrSidebarOutline.Facts(live: Self.live)
+        guard case .row(let bare)? = EmbrSidebarOutline.content(facts).item("live.10")?.kind else {
+            Issue.record("no live row")
+            return
+        }
+        #expect(bare.art == nil)
+        facts.avatars = ["10"]
+        guard case .row(let dressed)? = EmbrSidebarOutline.content(facts).item("live.10")?.kind, let art = dressed.art else {
+            Issue.record("no avatar art")
+            return
+        }
+        #expect(EmbrSidebarOutline.userID(in: art, prefix: EmbrSidebarOutline.Identifier.avatarArt) == "10")
+        #expect(dressed.badge == ViewerFormat.string(1_200))
+    }
+
+    @Test func theHeaderAndFooterSayWhatTheIPadsSay() {
+        let signedIn = EmbrSidebarOutline.content(EmbrSidebarOutline.Facts(user: Self.viewer, live: Self.live))
+        #expect(signedIn.header?.name == "Viewer")
+        #expect(signedIn.header?.subtitle == "@viewer")
+        #expect(signedIn.footer?.text == EmbrSidebarOutline.liveLine(2))
+        let signedOut = EmbrSidebarOutline.content(EmbrSidebarOutline.Facts())
+        #expect(signedOut.header?.subtitle == String(localized: "Not signed in"))
+        #expect(signedOut.footer?.text == String(localized: "No channels live right now"))
+    }
+}

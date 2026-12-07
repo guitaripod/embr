@@ -93,7 +93,9 @@ enum ScreenshotRouter {
     static func perform(_ route: String, on tabBar: RootTabBarController, deepLinks: DeepLinkRouter) {
         let channel = option("Channel")
         switch route {
-        case "top": tabBar.select(.top)
+        case "top":
+            tabBar.select(.top)
+            if let turn = option("TurnAt").flatMap(Double.init) { requestLandscape(from: tabBar, after: turn) }
         case "categories":
             tabBar.select(.top)
             after(0.5) {
