@@ -35,13 +35,17 @@ final class ClipFeedViewController: UIViewController {
     private var hasAppeared = false
     private var dismissing = false
     private var heldRate: Float?
-    private var topChromeVisible = true
 
     private static let neighbours = 1
     private static let lookahead = 3
     private static let dismissPull: CGFloat = 110
     private static let speeds: [Float] = [0.5, 1, 1.5, 2]
     private static let skipInterval: TimeInterval = 10
+    private static let chromeButtonSide: CGFloat = 44
+    private static let chromeGap: CGFloat = 8
+    private static var chromeSymbol: UIImage.SymbolConfiguration {
+        UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
+    }
 
     init(
         clips: [Clip],
@@ -179,22 +183,30 @@ final class ClipFeedViewController: UIViewController {
     }
 
     private func buildChrome() {
-        configureChromeButton(closeButton, symbol: "xmark", label: String(localized: "Close", comment: "Clip feed close button"))
-        closeButton.addTarget(self, action: #selector(close), for: .primaryActionTriggered)
-        configureChromeButton(muteButton, symbol: muteSymbol, label: muteLabel)
-        muteButton.addTarget(self, action: #selector(toggleMute), for: .primaryActionTriggered)
-        configureChromeButton(moreButton, symbol: "ellipsis.circle", label: String(localized: "More Options", comment: "Clip feed menu button"))
+        configureChromeButton(closeButton, symbol: "xmark", label: String(localized: "Close", comment: "Clip feed close button"), tint: .white)
+        closeButton.addTarget(self, action: #selector(close), for: .touchUpInside)
+        configureChromeButton(muteButton, symbol: muteSymbol, label: muteLabel, tint: muteTint)
+        muteButton.addTarget(self, action: #selector(toggleMute), for: .touchUpInside)
+        configureChromeButton(moreButton, symbol: "ellipsis", label: String(localized: "More Options", comment: "Clip feed menu button"), tint: .white)
         moreButton.showsMenuAsPrimaryAction = true
+        updateMoreMenu()
         titleLabel.text = String(localized: "Clips", comment: "Clip feed title")
         titleLabel.font = UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 17, weight: .bold))
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = .white
+        titleLabel.textAlignment = .center
+        titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.accessibilityTraits = .header
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        titleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        titleLabel.layer.shadowColor = UIColor.black.cgColor
+        titleLabel.layer.shadowOpacity = 0.55
+        titleLabel.layer.shadowRadius = 6
+        titleLabel.layer.shadowOffset = .zero
         [closeButton, muteButton, moreButton, titleLabel].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview($0)
         }
-        updateMoreMenu()
         let guide = view.safeAreaLayoutGuide
         let chromeGuide = UILayoutGuide()
         view.addLayoutGuide(chromeGuide)
@@ -204,35 +216,62 @@ final class ClipFeedViewController: UIViewController {
             chromeGuide.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
             chromeGuide.widthAnchor.constraint(lessThanOrEqualToConstant: ClipFeedCell.columnWidth),
             chromeWidth,
-            closeButton.topAnchor.constraint(equalTo: guide.topAnchor, constant: 6),
-            closeButton.leadingAnchor.constraint(equalTo: chromeGuide.leadingAnchor, constant: 4),
+            closeButton.topAnchor.constraint(equalTo: guide.topAnchor, constant: 8),
+            closeButton.leadingAnchor.constraint(equalTo: chromeGuide.leadingAnchor, constant: Self.chromeGap),
+            closeButton.widthAnchor.constraint(equalToConstant: Self.chromeButtonSide),
+            closeButton.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
             muteButton.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
-            muteButton.trailingAnchor.constraint(equalTo: chromeGuide.trailingAnchor, constant: -4),
+            muteButton.trailingAnchor.constraint(equalTo: moreButton.leadingAnchor, constant: -Self.chromeGap),
+            muteButton.widthAnchor.constraint(equalToConstant: Self.chromeButtonSide),
+            muteButton.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
             moreButton.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
-            moreButton.trailingAnchor.constraint(equalTo: muteButton.leadingAnchor, constant: 4),
+            moreButton.trailingAnchor.constraint(equalTo: chromeGuide.trailingAnchor, constant: -Self.chromeGap),
+            moreButton.widthAnchor.constraint(equalToConstant: Self.chromeButtonSide),
+            moreButton.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
             titleLabel.centerXAnchor.constraint(equalTo: chromeGuide.centerXAnchor),
             titleLabel.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
+            titleLabel.leadingAnchor.constraint(greaterThanOrEqualTo: closeButton.trailingAnchor, constant: Self.chromeGap),
+            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: muteButton.leadingAnchor, constant: -Self.chromeGap),
         ])
     }
 
-    private func configureChromeButton(_ button: UIButton, symbol: String, label: String) {
-        var configuration = UIButton.Configuration.plain()
-        configuration.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .semibold))
-        configuration.baseForegroundColor = .white
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12)
+    private func configureChromeButton(_ button: UIButton, symbol: String, label: String, tint: UIColor) {
+        var configuration: UIButton.Configuration
+        if #available(iOS 26.0, *) {
+            configuration = .glass()
+        } else {
+            configuration = .plain()
+            configuration.background.backgroundColor = UIColor.black.withAlphaComponent(0.38)
+            configuration.background.strokeColor = UIColor.white.withAlphaComponent(0.14)
+            configuration.background.strokeWidth = 0.5
+        }
+        configuration.image = UIImage(systemName: symbol, withConfiguration: Self.chromeSymbol)
+        configuration.baseForegroundColor = tint
+        configuration.contentInsets = .zero
+        configuration.cornerStyle = .capsule
         button.configuration = configuration
         button.accessibilityLabel = label
+        button.isPointerInteractionEnabled = true
         button.layer.shadowColor = UIColor.black.cgColor
-        button.layer.shadowOpacity = 0.35
-        button.layer.shadowRadius = 6
-        button.layer.shadowOffset = .zero
+        button.layer.shadowOpacity = 0.28
+        button.layer.shadowRadius = 8
+        button.layer.shadowOffset = CGSize(width: 0, height: 2)
     }
 
     private var muteSymbol: String { players.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill" }
+    private var muteTint: UIColor { players.isMuted ? Theme.accent : .white }
     private var muteLabel: String {
         players.isMuted
             ? String(localized: "Unmute", comment: "Clip feed sound button")
             : String(localized: "Mute", comment: "Clip feed sound button")
+    }
+
+    private func updateMuteButton() {
+        guard var configuration = muteButton.configuration else { return }
+        configuration.image = UIImage(systemName: muteSymbol, withConfiguration: Self.chromeSymbol)
+        configuration.baseForegroundColor = muteTint
+        muteButton.configuration = configuration
+        muteButton.accessibilityLabel = muteLabel
     }
 
     private func bind() {
@@ -286,6 +325,7 @@ final class ClipFeedViewController: UIViewController {
             emptyView.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor),
             emptyView.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor),
         ])
+        [closeButton, titleLabel].forEach { view.bringSubviewToFront($0) }
         UIAccessibility.post(notification: .screenChanged, argument: emptyView)
     }
 
@@ -300,7 +340,6 @@ final class ClipFeedViewController: UIViewController {
         let upcoming = Array(clips.dropFirst(index + 1).prefix(Self.lookahead))
         Task { await sources.prefetch(upcoming) }
         updateMoreMenu()
-        setTopChromeVisible(true)
         activationTask?.cancel()
         activationTask = Task { [weak self] in
             guard let self else { return }
@@ -420,7 +459,7 @@ final class ClipFeedViewController: UIViewController {
 
     @objc private func toggleMute() {
         players.setMuted(!players.isMuted)
-        configureChromeButton(muteButton, symbol: muteSymbol, label: muteLabel)
+        updateMuteButton()
         Haptics.impact(.light)
     }
 
@@ -430,22 +469,6 @@ final class ClipFeedViewController: UIViewController {
         restoreHeldRate()
         players.suspend()
         dismiss(animated: true)
-    }
-
-    private func setTopChromeVisible(_ visible: Bool) {
-        guard visible != topChromeVisible else { return }
-        topChromeVisible = visible
-        let views: [UIView] = [closeButton, muteButton, moreButton, titleLabel]
-        views.forEach {
-            $0.isUserInteractionEnabled = visible
-            $0.accessibilityElementsHidden = !visible
-        }
-        let changes = { views.forEach { $0.alpha = visible ? 1 : 0 } }
-        if Motion.reduced {
-            changes()
-        } else {
-            UIView.animate(withDuration: 0.2, animations: changes)
-        }
     }
 
     private func updateMoreMenu() {
@@ -651,11 +674,6 @@ extension ClipFeedViewController: ClipFeedCellDelegate {
 
     func clipCellDidEndHold(_ cell: ClipFeedCell, clip: Clip) {
         restoreHeldRate()
-    }
-
-    func clipCell(_ cell: ClipFeedCell, didChangeChromeVisible visible: Bool) {
-        guard let clip = cell.clip, clips.indices.contains(currentIndex), clips[currentIndex].id == clip.id else { return }
-        setTopChromeVisible(visible)
     }
 
     func clipCell(_ cell: ClipFeedCell, scrollBy direction: UIAccessibilityScrollDirection) -> Bool {

@@ -26,7 +26,6 @@ protocol ClipFeedCellDelegate: AnyObject {
     func clipCell(_ cell: ClipFeedCell, skipBy seconds: TimeInterval, clip: Clip)
     func clipCellDidBeginHold(_ cell: ClipFeedCell, clip: Clip)
     func clipCellDidEndHold(_ cell: ClipFeedCell, clip: Clip)
-    func clipCell(_ cell: ClipFeedCell, didChangeChromeVisible visible: Bool)
     func clipCell(_ cell: ClipFeedCell, scrollBy direction: UIAccessibilityScrollDirection) -> Bool
 }
 
@@ -67,6 +66,8 @@ final class ClipFeedCell: UICollectionViewCell {
     private let scrubArea = UIView()
     private let skipPill = ClipPill(frame: .zero)
     private let holdPill = ClipPill(frame: .zero)
+    private let errorCard = UIView()
+    private let errorGlass = Glass.view(cornerRadius: 22, tint: UIColor.black.withAlphaComponent(0.35))
     private let errorStack = UIStackView()
     private let errorLabel = UILabel()
     private let retryButton = UIButton(configuration: .filled())
@@ -213,13 +214,12 @@ final class ClipFeedCell: UICollectionViewCell {
         applySpinner()
     }
 
-    /// Fades the feed's own chrome away, or brings it back, without touching the feed's top buttons.
+    /// Fades the feed's own chrome away, or brings it back. The feed's top bar is not part of this.
     func setChromeVisible(_ visible: Bool, animated: Bool) {
         chromeVisible = visible
         chromeHideTimer?.invalidate()
         chromeHideTimer = nil
         applyChromeVisibility(visible, animated: animated)
-        delegate?.clipCell(self, didChangeChromeVisible: visible)
         if visible { scheduleChromeHideIfAllowed() }
     }
 
@@ -252,8 +252,7 @@ final class ClipFeedCell: UICollectionViewCell {
 
     func showError(_ visible: Bool) {
         errorVisible = visible
-        errorLabel.isHidden = !visible
-        retryButton.isHidden = !visible
+        errorCard.isHidden = !visible
         applySpinner()
     }
 
@@ -357,24 +356,26 @@ final class ClipFeedCell: UICollectionViewCell {
         }
 
         [elapsedLabel, durationLabel].forEach {
-            $0.font = .monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
-            $0.textColor = UIColor.white.withAlphaComponent(0.85)
+            $0.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+            $0.textColor = UIColor.white.withAlphaComponent(0.9)
             $0.setContentHuggingPriority(.required, for: .horizontal)
             $0.setContentCompressionResistancePriority(.required, for: .horizontal)
         }
         elapsedLabel.text = "0:00"
         durationLabel.textAlignment = .right
 
-        progressTrack.backgroundColor = UIColor.white.withAlphaComponent(0.25)
-        progressTrack.layer.cornerRadius = 1.5
+        progressTrack.backgroundColor = UIColor.white.withAlphaComponent(0.28)
+        progressTrack.layer.cornerRadius = 2
         progressFill.backgroundColor = .white
-        progressFill.layer.cornerRadius = 1.5
+        progressFill.layer.cornerRadius = 2
         progressKnob.backgroundColor = .white
-        progressKnob.layer.cornerRadius = 3.5
+        progressKnob.layer.cornerRadius = 5
+        progressKnob.layer.borderWidth = 0.5
+        progressKnob.layer.borderColor = UIColor.black.withAlphaComponent(0.5).cgColor
         progressKnob.isUserInteractionEnabled = false
         progressKnob.layer.shadowColor = UIColor.black.cgColor
-        progressKnob.layer.shadowOpacity = 0.4
-        progressKnob.layer.shadowRadius = 4
+        progressKnob.layer.shadowOpacity = 0.45
+        progressKnob.layer.shadowRadius = 5
         progressKnob.layer.shadowOffset = .zero
 
         errorLabel.text = String(localized: "This clip can't be played right now.", comment: "Clip feed error")
@@ -382,15 +383,19 @@ final class ClipFeedCell: UICollectionViewCell {
         errorLabel.font = .preferredFont(forTextStyle: .body)
         errorLabel.textAlignment = .center
         errorLabel.numberOfLines = 0
-        retryButton.configuration?.title = String(localized: "Try Again", comment: "Clip feed retry button")
-        retryButton.configuration?.baseBackgroundColor = UIColor.white.withAlphaComponent(0.2)
-        retryButton.configuration?.cornerStyle = .capsule
-        retryButton.addAction(UIAction { [weak self] _ in
-            guard let self, let clip = self.clip else { return }
-            self.showError(false)
-            self.spinner.startAnimating()
-            self.delegate?.clipCellDidRequestRetry(self, clip: clip)
-        }, for: .primaryActionTriggered)
+        var retryConfiguration = UIButton.Configuration.filled()
+        retryConfiguration.title = String(localized: "Try Again", comment: "Clip feed retry button")
+        retryConfiguration.image = UIImage(
+            systemName: "arrow.clockwise",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
+        )
+        retryConfiguration.imagePadding = 8
+        retryConfiguration.baseBackgroundColor = Theme.accent
+        retryConfiguration.baseForegroundColor = .white
+        retryConfiguration.cornerStyle = .capsule
+        retryConfiguration.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 24, bottom: 12, trailing: 24)
+        retryButton.configuration = retryConfiguration
+        retryButton.addTarget(self, action: #selector(retry), for: .touchUpInside)
         showError(false)
 
         shareButton.addAction(UIAction { [weak self] _ in
@@ -410,7 +415,7 @@ final class ClipFeedCell: UICollectionViewCell {
         rail.addArrangedSubview(shareButton)
         rail.addArrangedSubview(moreButton)
         rail.axis = .vertical
-        rail.spacing = 18
+        rail.spacing = 22
         rail.alignment = .center
 
         timeRow.addArrangedSubview(elapsedLabel)
@@ -420,19 +425,27 @@ final class ClipFeedCell: UICollectionViewCell {
         progressRow.addArrangedSubview(timeRow)
         progressRow.addArrangedSubview(progressTrack)
         progressRow.axis = .vertical
-        progressRow.spacing = 7
+        progressRow.spacing = 8
 
         errorStack.addArrangedSubview(errorLabel)
         errorStack.addArrangedSubview(retryButton)
         errorStack.axis = .vertical
-        errorStack.spacing = 14
+        errorStack.spacing = 18
         errorStack.alignment = .center
+
+        errorCard.translatesAutoresizingMaskIntoConstraints = false
+        errorGlass.translatesAutoresizingMaskIntoConstraints = false
+        errorGlass.layer.borderWidth = 0.5
+        errorGlass.layer.borderColor = UIColor.white.withAlphaComponent(0.12).cgColor
+        errorCard.addSubview(errorGlass)
+        errorCard.addSubview(errorStack)
+        errorStack.translatesAutoresizingMaskIntoConstraints = false
 
         [backdrop, backdropBlur, column].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             contentView.addSubview($0)
         }
-        let columnContents: [UIView] = [playerView, poster, topShade, bottomShade, spinner, pauseGlyph, skipPill, holdPill, infoStack, rail, progressRow, errorStack]
+        let columnContents: [UIView] = [playerView, poster, topShade, bottomShade, spinner, pauseGlyph, skipPill, holdPill, infoStack, rail, progressRow, errorCard]
         columnContents.forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             column.addSubview($0)
@@ -446,6 +459,8 @@ final class ClipFeedCell: UICollectionViewCell {
         progressFillWidth = progressFill.widthAnchor.constraint(equalToConstant: 0)
         skipPillLeading = skipPill.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 24)
         skipPillTrailing = skipPill.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -24)
+        let errorWidth = errorCard.widthAnchor.constraint(equalToConstant: 380)
+        errorWidth.priority = UILayoutPriority(749)
 
         let columnWidth = column.widthAnchor.constraint(equalTo: contentView.widthAnchor)
         columnWidth.priority = .defaultHigh
@@ -488,21 +503,34 @@ final class ClipFeedCell: UICollectionViewCell {
                 skipPillLeading,
                 holdPill.centerXAnchor.constraint(equalTo: column.centerXAnchor),
                 holdPill.topAnchor.constraint(equalTo: guide.topAnchor, constant: 64),
-                errorStack.centerYAnchor.constraint(equalTo: column.centerYAnchor),
-                errorStack.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 16),
-                errorStack.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -16),
+                errorCard.centerYAnchor.constraint(equalTo: column.centerYAnchor),
+                errorCard.centerXAnchor.constraint(equalTo: column.centerXAnchor),
+                errorWidth,
+                errorCard.widthAnchor.constraint(lessThanOrEqualToConstant: 380),
+                errorCard.leadingAnchor.constraint(greaterThanOrEqualTo: column.leadingAnchor, constant: 24),
+                errorCard.trailingAnchor.constraint(lessThanOrEqualTo: column.trailingAnchor, constant: -24),
+                errorGlass.topAnchor.constraint(equalTo: errorCard.topAnchor),
+                errorGlass.bottomAnchor.constraint(equalTo: errorCard.bottomAnchor),
+                errorGlass.leadingAnchor.constraint(equalTo: errorCard.leadingAnchor),
+                errorGlass.trailingAnchor.constraint(equalTo: errorCard.trailingAnchor),
+                errorStack.topAnchor.constraint(equalTo: errorCard.topAnchor, constant: 24),
+                errorStack.bottomAnchor.constraint(equalTo: errorCard.bottomAnchor, constant: -24),
+                errorStack.leadingAnchor.constraint(equalTo: errorCard.leadingAnchor, constant: 24),
+                errorStack.trailingAnchor.constraint(equalTo: errorCard.trailingAnchor, constant: -24),
+                errorLabel.widthAnchor.constraint(equalTo: errorStack.widthAnchor),
+                retryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
                 progressRow.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 16),
                 progressRow.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -16),
-                progressRow.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -10),
-                progressTrack.heightAnchor.constraint(equalToConstant: 3),
+                progressRow.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -16),
+                progressTrack.heightAnchor.constraint(equalToConstant: 4),
                 progressFill.leadingAnchor.constraint(equalTo: progressTrack.leadingAnchor),
                 progressFill.topAnchor.constraint(equalTo: progressTrack.topAnchor),
                 progressFill.bottomAnchor.constraint(equalTo: progressTrack.bottomAnchor),
                 progressFillWidth,
                 progressKnob.centerXAnchor.constraint(equalTo: progressFill.trailingAnchor),
                 progressKnob.centerYAnchor.constraint(equalTo: progressTrack.centerYAnchor),
-                progressKnob.widthAnchor.constraint(equalToConstant: 7),
-                progressKnob.heightAnchor.constraint(equalToConstant: 7),
+                progressKnob.widthAnchor.constraint(equalToConstant: 10),
+                progressKnob.heightAnchor.constraint(equalToConstant: 10),
                 infoStack.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 16),
                 infoStack.trailingAnchor.constraint(equalTo: rail.leadingAnchor, constant: -16),
                 infoStack.bottomAnchor.constraint(equalTo: progressRow.topAnchor, constant: -18),
@@ -532,6 +560,13 @@ final class ClipFeedCell: UICollectionViewCell {
         contentView.addGestureRecognizer(doubleTap)
         contentView.addGestureRecognizer(hold)
         scrubArea.addGestureRecognizer(scrub)
+    }
+
+    @objc private func retry() {
+        guard let clip = self.clip else { return }
+        showError(false)
+        spinner.startAnimating()
+        delegate?.clipCellDidRequestRetry(self, clip: clip)
     }
 
     @objc private func tapped() {
@@ -719,23 +754,28 @@ final class ClipPill: UIView {
 
 /// A round glass button with a caption under it, for the feed's side rail.
 final class ClipRailButton: UIControl {
-    private let circle = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
+    private let circle = Glass.view(cornerRadius: 26, interactive: true)
     private let icon = UIImageView()
     private let caption = UILabel()
 
     init(symbol: String, title: String) {
         super.init(frame: .zero)
-        icon.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold))
+        icon.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold))
         icon.tintColor = .white
         icon.contentMode = .center
-        circle.layer.cornerRadius = 24
-        circle.clipsToBounds = true
         circle.isUserInteractionEnabled = false
+        circle.layer.borderWidth = 0.5
+        circle.layer.borderColor = UIColor.white.withAlphaComponent(0.16).cgColor
         caption.text = title
-        caption.font = .preferredFont(forTextStyle: .caption2)
+        caption.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12, weight: .semibold))
         caption.adjustsFontForContentSizeCategory = true
-        caption.textColor = .white
+        caption.textColor = UIColor.white.withAlphaComponent(0.92)
         caption.textAlignment = .center
+        caption.numberOfLines = 1
+        caption.layer.shadowColor = UIColor.black.cgColor
+        caption.layer.shadowOpacity = 0.5
+        caption.layer.shadowRadius = 4
+        caption.layer.shadowOffset = .zero
         caption.isUserInteractionEnabled = false
         accessibilityLabel = title
         accessibilityTraits = .button
@@ -747,15 +787,15 @@ final class ClipRailButton: UIControl {
         NSLayoutConstraint.activate([
             circle.topAnchor.constraint(equalTo: topAnchor),
             circle.centerXAnchor.constraint(equalTo: centerXAnchor),
-            circle.widthAnchor.constraint(equalToConstant: 48),
-            circle.heightAnchor.constraint(equalToConstant: 48),
+            circle.widthAnchor.constraint(equalToConstant: 52),
+            circle.heightAnchor.constraint(equalToConstant: 52),
             icon.centerXAnchor.constraint(equalTo: circle.centerXAnchor),
             icon.centerYAnchor.constraint(equalTo: circle.centerYAnchor),
-            caption.topAnchor.constraint(equalTo: circle.bottomAnchor, constant: 4),
+            caption.topAnchor.constraint(equalTo: circle.bottomAnchor, constant: 6),
             caption.leadingAnchor.constraint(equalTo: leadingAnchor),
             caption.trailingAnchor.constraint(equalTo: trailingAnchor),
             caption.bottomAnchor.constraint(equalTo: bottomAnchor),
-            widthAnchor.constraint(greaterThanOrEqualToConstant: 56),
+            widthAnchor.constraint(greaterThanOrEqualToConstant: 60),
         ])
     }
 
@@ -763,7 +803,19 @@ final class ClipRailButton: UIControl {
     required init?(coder: NSCoder) { fatalError() }
 
     override var isHighlighted: Bool {
-        didSet { alpha = isHighlighted ? 0.6 : 1 }
+        didSet { applyPressed(isHighlighted) }
+    }
+
+    private func applyPressed(_ pressed: Bool) {
+        let changes = {
+            self.transform = pressed ? CGAffineTransform(scaleX: 0.92, y: 0.92) : .identity
+            self.alpha = pressed ? 0.85 : 1
+        }
+        if Motion.reduced {
+            changes()
+        } else {
+            UIView.animate(withDuration: 0.15, animations: changes)
+        }
     }
 
     /// A plain control fires only touch events, so VoiceOver's activation sends the same tap.

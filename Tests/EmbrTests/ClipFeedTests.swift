@@ -123,7 +123,6 @@ struct ClipPlayerWindowTests {
 struct ClipFeedCellTests {
     private final class Recorder: ClipFeedCellDelegate {
         var taps: [String] = []
-        var chrome: [Bool] = []
         func clipCellDidTogglePlayback(_ cell: ClipFeedCell) { taps.append("toggle") }
         func clipCellDidTapShare(_ cell: ClipFeedCell, clip: Clip) { taps.append("share \(clip.id)") }
         func clipCellDidTapMore(_ cell: ClipFeedCell, clip: Clip) { taps.append("more \(clip.id)") }
@@ -132,7 +131,6 @@ struct ClipFeedCellTests {
         func clipCell(_ cell: ClipFeedCell, skipBy seconds: TimeInterval, clip: Clip) { taps.append("skip \(Int(seconds))") }
         func clipCellDidBeginHold(_ cell: ClipFeedCell, clip: Clip) { taps.append("hold") }
         func clipCellDidEndHold(_ cell: ClipFeedCell, clip: Clip) { taps.append("release") }
-        func clipCell(_ cell: ClipFeedCell, didChangeChromeVisible visible: Bool) { chrome.append(visible) }
         func clipCell(_ cell: ClipFeedCell, scrollBy direction: UIAccessibilityScrollDirection) -> Bool { false }
     }
 
@@ -154,18 +152,26 @@ struct ClipFeedCellTests {
 
     @Test func chromeHidesAndComesBack() throws {
         let cell = ClipFeedCell(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
-        let recorder = Recorder()
-        cell.delegate = recorder
         cell.configure(with: Self.clip(), images: ImageLoader.shared, hidesTitle: false)
         cell.layoutIfNeeded()
         let title = try #require(cell.contentView.descendants(of: UILabel.self).first { $0.text == "A clip" })
         #expect(Self.effectiveAlpha(of: title) == 1)
         cell.setChromeVisible(false, animated: false)
         #expect(Self.effectiveAlpha(of: title) == 0)
-        #expect(recorder.chrome == [false])
         cell.showChromeTemporarily()
         #expect(Self.effectiveAlpha(of: title) == 1)
-        #expect(recorder.chrome == [false, true])
+    }
+
+    @Test func theRetryButtonTakesATap() throws {
+        let cell = ClipFeedCell(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let recorder = Recorder()
+        cell.delegate = recorder
+        cell.configure(with: Self.clip(), images: ImageLoader.shared, hidesTitle: false)
+        cell.showError(true)
+        let retry = try #require(cell.contentView.descendants(of: UIButton.self).first { $0.configuration?.title == "Try Again" })
+        #expect(retry.actions(forTarget: cell, forControlEvent: .touchUpInside)?.isEmpty == false)
+        retry.sendActions(for: .touchUpInside)
+        #expect(recorder.taps == ["retry"])
     }
 
     @Test func progressShowsTheClipPositionToVoiceOver() throws {
@@ -183,5 +189,62 @@ struct ClipFeedCellTests {
             current = view.superview
         }
         return alpha
+    }
+}
+
+@MainActor
+struct ClipFeedChromeTests {
+    private static func clip(_ id: String) -> Clip {
+        Clip(
+            id: id,
+            broadcasterID: "1",
+            broadcasterName: "Someone",
+            creatorName: "clipper",
+            title: "A clip",
+            viewCount: 10,
+            createdAt: Date(timeIntervalSince1970: 0),
+            thumbnailURL: nil
+        )
+    }
+
+    private static func feed() -> ClipFeedViewController {
+        let suite = "ClipFeedTests.chrome.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite) ?? .standard
+        return ClipFeedViewController(
+            clips: [clip("Calm"), clip("Bright")],
+            startIndex: 0,
+            pager: nil,
+            sources: ClipSourceCache { _ in throw URLError(.badServerResponse) },
+            hidden: HiddenClips(defaults: defaults)
+        )
+    }
+
+    @Test func theTopBarButtonsCarryRealTapActions() throws {
+        let feed = Self.feed()
+        feed.loadViewIfNeeded()
+        let buttons = feed.view.descendants(of: UIButton.self)
+        let close = try #require(buttons.first { $0.accessibilityLabel == "Close" })
+        let mute = try #require(buttons.first { $0.accessibilityLabel == "Mute" || $0.accessibilityLabel == "Unmute" })
+        let more = try #require(buttons.first { $0.accessibilityLabel == "More Options" })
+        #expect(close.actions(forTarget: feed, forControlEvent: .touchUpInside)?.isEmpty == false)
+        #expect(mute.actions(forTarget: feed, forControlEvent: .touchUpInside)?.isEmpty == false)
+        #expect(more.menu != nil)
+        #expect(more.showsMenuAsPrimaryAction)
+    }
+
+    @Test func tappingMuteFlipsItsLabelBothWays() throws {
+        let feed = Self.feed()
+        feed.loadViewIfNeeded()
+        let mute = try #require(feed.view.descendants(of: UIButton.self).first {
+            $0.accessibilityLabel == "Mute" || $0.accessibilityLabel == "Unmute"
+        })
+        let wasMuted = mute.accessibilityLabel == "Unmute"
+        if wasMuted { mute.sendActions(for: .touchUpInside) }
+        #expect(mute.accessibilityLabel == "Mute")
+        mute.sendActions(for: .touchUpInside)
+        #expect(mute.accessibilityLabel == "Unmute")
+        mute.sendActions(for: .touchUpInside)
+        #expect(mute.accessibilityLabel == "Mute")
+        if wasMuted { mute.sendActions(for: .touchUpInside) }
     }
 }
