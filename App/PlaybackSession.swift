@@ -35,8 +35,15 @@ final class PlaybackSession {
     /// Fires whenever the session starts, ends or changes hands, so the floating bar can catch up.
     let changes = PassthroughSubject<Void, Never>()
 
+    /// Fires true while another player (the clips feed) silences the stream and false when it ends,
+    /// so a channel page still in the stack can mute its own player too.
+    let suppression = PassthroughSubject<Bool, Never>()
+
     private(set) var channel: Channel?
     private(set) var player: VideoViewController?
+
+    /// Whether the clips feed is holding every live stream quiet, floated or still on its page.
+    private(set) var isSuppressedForClips: Bool = false
 
     private var pausedForOtherPlayer = false
 
@@ -90,6 +97,10 @@ final class PlaybackSession {
     /// Steps the stream's sound aside while another player owns the screen (the clips feed), and
     /// brings it back when that ends, without losing the session.
     func setSuppressed(_ suppressed: Bool) {
+        if suppressed != isSuppressedForClips {
+            isSuppressedForClips = suppressed
+            suppression.send(suppressed)
+        }
         guard let player else { return }
         if suppressed {
             guard player.currentState == .playing else { return }

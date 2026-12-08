@@ -41,8 +41,7 @@ extension VideoViewController: VideoOverlayViewDelegate {
     func videoOverlayDidTapMute(_ overlay: VideoOverlayView) {
         Haptics.impact(.light)
         isMuted.toggle()
-        player.setMuted(isMuted)
-        overlay.setMuted(isMuted)
+        applyMute()
     }
 
     func videoOverlayDidTapFullscreen(_ overlay: VideoOverlayView) {

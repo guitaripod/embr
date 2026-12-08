@@ -45,6 +45,7 @@ final class VideoViewController: UIViewController {
     private var isResolving = false
     private var resolveGeneration = 0
     var isMuted = false
+    private var clipSuppressed = false
     var lastProgress: PlaybackProgress = .empty
     var currentRate: Float = 1.0
     private var adActive = false
@@ -553,12 +554,30 @@ final class VideoViewController: UIViewController {
         bindPlayer()
         applyExternalRoute(nil)
 
-        web.setMuted(isMuted)
+        applyMute()
         overlay.setPictureInPictureEnabled(false)
         overlay.setAirPlayHidden(true)
-        overlay.setMuted(isMuted)
         overlay.clearError()
         overlay.setReconnecting(false)
+    }
+
+    /// Sound steps aside while the clips feed plays over this stream, on top of the viewer's own
+    /// choice, and comes back to exactly that choice when the feed closes.
+    func setSuppressedMute(_ suppressed: Bool) {
+        guard suppressed != clipSuppressed else { return }
+        clipSuppressed = suppressed
+        if !adActive { applyMute() }
+        MidgarLog.info(
+            suppressed ? "clip playback silenced the live stream" : "live stream sound restored after clips",
+            category: .playback
+        )
+    }
+
+    /// The one place sound is decided: the viewer's mute, plus whatever has the stream stepped aside.
+    func applyMute() {
+        let effective = isMuted || clipSuppressed
+        player.setMuted(effective)
+        overlay.setMuted(effective)
     }
 
     private func handleAdBreak(_ remaining: TimeInterval?) {
@@ -587,8 +606,7 @@ final class VideoViewController: UIViewController {
         guard adActive else { return }
         adActive = false
         overlay.updateAdCountdown(nil)
-        player.setMuted(isMuted)
-        overlay.setMuted(isMuted)
+        applyMute()
         MidgarLog.info("ad break ended", category: .playback)
         if case .live = source { player.seekToLive() }
     }

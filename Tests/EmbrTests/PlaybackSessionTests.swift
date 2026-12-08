@@ -1,3 +1,4 @@
+import Combine
 import Testing
 import UIKit
 
@@ -75,5 +76,20 @@ import UIKit
         #expect(info?.title == "New title")
         #expect(info?.isLive == true)
         session.stop()
+    }
+
+    @Test func clipsSuppressionIsAnnouncedEvenWithNoFloatingPlayer() {
+        let session = PlaybackSession.shared
+        session.stop()
+        session.setSuppressed(false)
+        let received = LockedBox<[Bool]>([])
+        let token = session.suppression.sink { received.value.append($0) }
+        session.setSuppressed(true)
+        session.setSuppressed(true)
+        session.setSuppressed(false)
+        session.setSuppressed(false)
+        token.cancel()
+        #expect(received.value == [true, false])
+        #expect(!session.isSuppressedForClips)
     }
 }

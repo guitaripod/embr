@@ -16,6 +16,7 @@ final class ChannelViewController: UIViewController {
     var mode = ChannelPlaybackMode()
     let miniPlayer = MiniPlayerBarView()
     private var cancellables = Set<AnyCancellable>()
+    private var clipsSuppressed = false
 
     lazy var screenBar = ScreenBar(controller: self)
     private lazy var chatOnlyItem = UIBarButtonItem(
@@ -71,6 +72,22 @@ final class ChannelViewController: UIViewController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 MainActor.assumeIsolated { self?.updateFavoriteButton() }
+            }
+            .store(in: &cancellables)
+    }
+
+    /// The clips feed silences every live stream under it, this page's own included: it stays in the
+    /// stack and keeps decoding while the feed is pushed on top.
+    private func observeClipSuppression() {
+        clipsSuppressed = PlaybackSession.shared.isSuppressedForClips
+        PlaybackSession.shared.suppression
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] suppressed in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.clipsSuppressed = suppressed
+                    self.videoController?.setSuppressedMute(suppressed)
+                }
             }
             .store(in: &cancellables)
     }
@@ -444,6 +461,7 @@ final class ChannelViewController: UIViewController {
         updateChatOnlyButton()
         updateFavoriteButton()
         observeFavorites()
+        observeClipSuppression()
         setUpLayout()
         applyScreenBar()
         VerticalBar.observe(self) { $0.applyScreenBar() }
@@ -757,6 +775,7 @@ final class ChannelViewController: UIViewController {
         NSLayoutConstraint.activate(videoPinConstraints)
         video.didMove(toParent: self)
         videoController = video
+        video.setSuppressedMute(clipsSuppressed)
         if !mode.streamPlays {
             video.setStreamActive(false)
         } else if video.isAudioOnly {
