@@ -4,10 +4,12 @@ import UIKit
 import EmbrCore
 import MidgarCore
 
-/// A channel's clips as a vertical feed: one clip fills the screen and plays on a loop, a swipe moves to the next one,
-/// which is already buffering. The feed starts on the clip that was tapped and keeps loading the channel's clips as the
-/// viewer nears the end. Sound remembers its last setting; a tap pauses; the line at the bottom scrubs; the sides skip
-/// ten seconds; holding speeds the clip up. Swiping down past the first clip, the close button or Escape leave.
+/// A channel's clips: on a phone one clip fills the screen in a vertical feed; on an iPad window the clips are a
+/// horizontal carousel of 16:9 cards with the neighbours peeking, so landscape uses the width it has instead of a
+/// narrow phone column. Either way the clip on screen plays on a loop, a swipe moves to the next one, which is already
+/// buffering, and the feed keeps loading the channel's clips as the viewer nears the end. Sound remembers its last
+/// setting; a tap pauses; the line at the bottom scrubs; the sides skip ten seconds; holding speeds the clip up. Swiping
+/// down past the first clip, the close button or Escape leave.
 @MainActor
 final class ClipFeedViewController: UIViewController {
     private var clips: [Clip]
@@ -24,12 +26,22 @@ final class ClipFeedViewController: UIViewController {
     private let muteButton = UIButton(type: .system)
     private let moreButton = UIButton(type: .system)
     private let titleLabel = UILabel()
+    private let stageBackdrop = UIImageView()
+    private let stageBlur = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
+    private let stageDim = UIView()
+    private let pagePill = Glass.view(cornerRadius: 16, tint: UIColor.black.withAlphaComponent(0.35))
+    private let pageLabel = UILabel()
+    private var pagePillTop: NSLayoutConstraint!
+    private var chromeMaxWidth: NSLayoutConstraint!
     private let emptyView = EmptyStateView(
         symbol: "film.stack",
         message: String(localized: "No clips here yet.", comment: "Clip feed with nothing left to show")
     )
     private var cancellables = Set<AnyCancellable>()
     private var lastLaidOutSize: CGSize = .zero
+    private var metrics = ClipFeedMetrics(bounds: .zero, tablet: false)
+    private var stageTask: Task<Void, Never>?
+    private var stageClipID: String?
     private var activationTask: Task<Void, Never>?
     private var loadingMore = false
     private var hasAppeared = false
@@ -43,6 +55,7 @@ final class ClipFeedViewController: UIViewController {
     private static let skipInterval: TimeInterval = 10
     private static let chromeButtonSide: CGFloat = 44
     private static let chromeGap: CGFloat = 8
+    private static let chromeMargin: CGFloat = 12
     private static var chromeSymbol: UIImage.SymbolConfiguration {
         UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
     }
@@ -76,6 +89,7 @@ final class ClipFeedViewController: UIViewController {
 
     isolated deinit {
         activationTask?.cancel()
+        stageTask?.cancel()
         players.tearDown()
     }
 
@@ -86,8 +100,10 @@ final class ClipFeedViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
+        buildStage()
         buildCollectionView()
         buildChrome()
+        buildPagePill()
         bind()
         guard !clips.isEmpty else {
             showEmptyState()
@@ -101,12 +117,12 @@ final class ClipFeedViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let size = collectionView.bounds.size
-        guard !clips.isEmpty, size != lastLaidOutSize, size.width > 0, size.height > 0 else { return }
+        guard size.width > 0, size.height > 0 else { return }
+        let next = ClipFeedMetrics(bounds: size, tablet: OrientationCoordinator.usesTabletLayout(for: size))
+        guard size != lastLaidOutSize || next != metrics else { return }
         lastLaidOutSize = size
-        layout.itemSize = size
-        layout.invalidateLayout()
-        collectionView.layoutIfNeeded()
-        collectionView.contentOffset = CGPoint(x: 0, y: CGFloat(currentIndex) * size.height)
+        metrics = next
+        applyMetrics(size)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -158,14 +174,37 @@ final class ClipFeedViewController: UIViewController {
         return [next, previous, pause, backward, forward, mute, close]
     }
 
+    private func buildStage() {
+        stageBackdrop.contentMode = .scaleAspectFill
+        stageBackdrop.clipsToBounds = true
+        stageBackdrop.alpha = 0.5
+        stageDim.backgroundColor = UIColor.black.withAlphaComponent(0.3)
+        [stageBackdrop, stageBlur, stageDim].forEach {
+            $0.translatesAutoresizingMaskIntoConstraints = false
+            $0.isHidden = true
+            view.addSubview($0)
+        }
+        NSLayoutConstraint.activate(
+            [stageBackdrop, stageBlur, stageDim].flatMap { stage in
+                [
+                    stage.topAnchor.constraint(equalTo: view.topAnchor),
+                    stage.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+                    stage.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                    stage.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                ]
+            }
+        )
+    }
+
     private func buildCollectionView() {
         layout.scrollDirection = .vertical
         layout.minimumLineSpacing = 0
         layout.minimumInteritemSpacing = 0
         collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
-        collectionView.backgroundColor = .black
+        collectionView.backgroundColor = .clear
         collectionView.isPagingEnabled = true
         collectionView.showsVerticalScrollIndicator = false
+        collectionView.showsHorizontalScrollIndicator = false
         collectionView.contentInsetAdjustmentBehavior = .never // duo-audit:ignore full-bleed paging clip player; its chrome is inset in the safe area
         collectionView.decelerationRate = .fast
         collectionView.register(ClipFeedCell.self, forCellWithReuseIdentifier: ClipFeedCell.reuseIdentifier)
@@ -180,6 +219,117 @@ final class ClipFeedViewController: UIViewController {
             collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
         ])
+    }
+
+    private func buildPagePill() {
+        pageLabel.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(
+            for: .monospacedDigitSystemFont(ofSize: 12, weight: .semibold), maximumPointSize: 18)
+        pageLabel.textColor = UIColor.white.withAlphaComponent(0.92)
+        pageLabel.textAlignment = .center
+        pageLabel.adjustsFontForContentSizeCategory = true
+        pageLabel.setContentHuggingPriority(.required, for: .vertical)
+        pageLabel.setContentCompressionResistancePriority(.required, for: .vertical)
+        pageLabel.translatesAutoresizingMaskIntoConstraints = false
+        pagePill.contentView.addSubview(pageLabel)
+        pagePill.isHidden = true
+        pagePill.isAccessibilityElement = false
+        pageLabel.isAccessibilityElement = false
+        view.addSubview(pagePill)
+        pagePillTop = pagePill.topAnchor.constraint(equalTo: view.topAnchor)
+        pagePillTop.priority = UILayoutPriority(999)
+        let pagePillBottom = pagePill.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -8)
+        pagePillBottom.priority = UILayoutPriority(998)
+        let content = pagePill.contentView
+        NSLayoutConstraint.activate([
+            pageLabel.topAnchor.constraint(equalTo: content.topAnchor, constant: 6),
+            pageLabel.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -6),
+            pageLabel.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
+            pageLabel.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
+            pagePill.heightAnchor.constraint(equalTo: pageLabel.heightAnchor, constant: 12),
+            pagePill.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
+            pagePillTop,
+            pagePillBottom,
+            pagePill.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -8),
+        ])
+    }
+
+    private func applyMetrics(_ size: CGSize) {
+        let carousel = metrics.isCarousel
+        layout.scrollDirection = carousel ? .horizontal : .vertical
+        layout.itemSize = carousel ? metrics.cardSize : size
+        layout.minimumLineSpacing = carousel ? metrics.spacing : 0
+        layout.sectionInset = carousel
+            ? UIEdgeInsets(top: metrics.topInset, left: metrics.sideInset, bottom: metrics.topInset, right: metrics.sideInset)
+            : .zero
+        layout.invalidateLayout()
+        collectionView.isPagingEnabled = !carousel
+        collectionView.alwaysBounceHorizontal = carousel
+        collectionView.alwaysBounceVertical = !carousel
+        stageBackdrop.isHidden = !carousel || clips.isEmpty
+        stageBlur.isHidden = !carousel || clips.isEmpty
+        stageDim.isHidden = !carousel || clips.isEmpty
+        pagePill.isHidden = !carousel || clips.isEmpty
+        pagePillTop.constant = metrics.topInset + metrics.cardSize.height + 20
+        chromeMaxWidth.constant = carousel ? size.width : ClipFeedCell.columnWidth
+        for case let cell as ClipFeedCell in collectionView.visibleCells {
+            cell.setCard(carousel)
+        }
+        collectionView.layoutIfNeeded()
+        if clips.indices.contains(currentIndex) {
+            center(on: currentIndex, animated: false)
+            updateStage(for: clips[currentIndex])
+        }
+        updateCarouselFocus()
+        updatePagePill()
+    }
+
+    private func center(on index: Int, animated: Bool) {
+        guard clips.indices.contains(index) else { return }
+        let offset = metrics.isCarousel
+            ? CGPoint(x: metrics.offset(for: index), y: 0)
+            : CGPoint(x: 0, y: CGFloat(index) * collectionView.bounds.height)
+        collectionView.setContentOffset(offset, animated: animated)
+    }
+
+    private func updateCarouselFocus() {
+        guard metrics.isCarousel else { return }
+        let step = metrics.step
+        guard step > 0 else { return }
+        let centre = collectionView.contentOffset.x + collectionView.bounds.width / 2
+        for case let cell as ClipFeedCell in collectionView.visibleCells {
+            cell.setCarouselDistance(abs(cell.center.x - centre) / step)
+        }
+    }
+
+    private func updatePagePill() {
+        guard metrics.isCarousel, clips.indices.contains(currentIndex) else {
+            pagePill.isHidden = true
+            return
+        }
+        pagePill.isHidden = false
+        pageLabel.text = String(localized: "Clip \(currentIndex + 1) of \(clips.count)", comment: "Clip feed page count")
+    }
+
+    private func updateStage(for clip: Clip) {
+        guard metrics.isCarousel else { return }
+        stageClipID = clip.id
+        stageTask?.cancel()
+        guard let url = clip.thumbnailURL else {
+            stageBackdrop.image = nil
+            return
+        }
+        if let cached = images.cachedImage(for: url) {
+            stageBackdrop.image = cached
+            return
+        }
+        let scale = traitCollection.displayScale > 0 ? traitCollection.displayScale : 2
+        stageTask = Task { [weak self] in
+            let image = await self?.images.image(for: url, targetScale: scale)
+            guard !Task.isCancelled, let self, self.stageClipID == clip.id, let image else { return }
+            UIView.transition(with: self.stageBackdrop, duration: 0.25, options: .transitionCrossDissolve) {
+                self.stageBackdrop.image = image
+            }
+        }
     }
 
     private func buildChrome() {
@@ -212,12 +362,15 @@ final class ClipFeedViewController: UIViewController {
         view.addLayoutGuide(chromeGuide)
         let chromeWidth = chromeGuide.widthAnchor.constraint(equalTo: guide.widthAnchor)
         chromeWidth.priority = .defaultHigh
+        chromeMaxWidth = chromeGuide.widthAnchor.constraint(lessThanOrEqualToConstant: ClipFeedCell.columnWidth)
         NSLayoutConstraint.activate([
+            chromeGuide.topAnchor.constraint(equalTo: guide.topAnchor),
             chromeGuide.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
-            chromeGuide.widthAnchor.constraint(lessThanOrEqualToConstant: ClipFeedCell.columnWidth),
             chromeWidth,
-            closeButton.topAnchor.constraint(equalTo: guide.topAnchor, constant: 8),
-            closeButton.leadingAnchor.constraint(equalTo: chromeGuide.leadingAnchor, constant: Self.chromeGap),
+            chromeMaxWidth,
+            chromeGuide.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
+            closeButton.topAnchor.constraint(equalTo: chromeGuide.topAnchor, constant: 8),
+            closeButton.leadingAnchor.constraint(equalTo: chromeGuide.leadingAnchor, constant: Self.chromeMargin),
             closeButton.widthAnchor.constraint(equalToConstant: Self.chromeButtonSide),
             closeButton.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
             muteButton.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
@@ -225,7 +378,7 @@ final class ClipFeedViewController: UIViewController {
             muteButton.widthAnchor.constraint(equalToConstant: Self.chromeButtonSide),
             muteButton.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
             moreButton.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
-            moreButton.trailingAnchor.constraint(equalTo: chromeGuide.trailingAnchor, constant: -Self.chromeGap),
+            moreButton.trailingAnchor.constraint(equalTo: chromeGuide.trailingAnchor, constant: -Self.chromeMargin),
             moreButton.widthAnchor.constraint(equalToConstant: Self.chromeButtonSide),
             moreButton.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
             titleLabel.centerXAnchor.constraint(equalTo: chromeGuide.centerXAnchor),
@@ -314,6 +467,7 @@ final class ClipFeedViewController: UIViewController {
         collectionView.isHidden = true
         muteButton.isHidden = true
         moreButton.isHidden = true
+        pagePill.isHidden = true
         emptyView.isAccessibilityElement = false
         emptyView.setAction(title: String(localized: "Close", comment: "Clip feed empty state button"), footnote: nil) { [weak self] in
             self?.close()
@@ -340,6 +494,9 @@ final class ClipFeedViewController: UIViewController {
         let upcoming = Array(clips.dropFirst(index + 1).prefix(Self.lookahead))
         Task { await sources.prefetch(upcoming) }
         updateMoreMenu()
+        updateStage(for: clip)
+        updatePagePill()
+        updateCarouselFocus()
         activationTask?.cancel()
         activationTask = Task { [weak self] in
             guard let self else { return }
@@ -398,6 +555,8 @@ final class ClipFeedViewController: UIViewController {
             self.clips.append(contentsOf: added)
             let paths = (start..<self.clips.count).map { IndexPath(item: $0, section: 0) }
             UIView.performWithoutAnimation { self.collectionView.insertItems(at: paths) }
+            self.updatePagePill()
+            self.updateCarouselFocus()
             MidgarLog.info("clip feed loaded \(added.count) more, \(self.clips.count) in all", category: .playback)
         }
     }
@@ -412,10 +571,19 @@ final class ClipFeedViewController: UIViewController {
     }
 
     private func settle() {
-        let height = collectionView.bounds.height
-        guard height > 0 else { return }
-        let index = Int((collectionView.contentOffset.y / height).rounded())
-        guard clips.indices.contains(index), index != currentIndex else { return }
+        let index: Int
+        if metrics.isCarousel {
+            guard metrics.step > 0 else { return }
+            index = min(max(metrics.index(for: collectionView.contentOffset.x), 0), clips.count - 1)
+        } else {
+            let height = collectionView.bounds.height
+            guard height > 0 else { return }
+            index = Int((collectionView.contentOffset.y / height).rounded())
+        }
+        guard clips.indices.contains(index), index != currentIndex else {
+            updateCarouselFocus()
+            return
+        }
         Haptics.selection()
         activate(index)
     }
@@ -423,7 +591,10 @@ final class ClipFeedViewController: UIViewController {
     private func move(by delta: Int) -> Bool {
         let target = currentIndex + delta
         guard clips.indices.contains(target) else { return false }
-        collectionView.setContentOffset(CGPoint(x: 0, y: CGFloat(target) * collectionView.bounds.height), animated: !UIAccessibility.isReduceMotionEnabled)
+        let offset = metrics.isCarousel
+            ? CGPoint(x: metrics.offset(for: target), y: 0)
+            : CGPoint(x: 0, y: CGFloat(target) * collectionView.bounds.height)
+        collectionView.setContentOffset(offset, animated: !UIAccessibility.isReduceMotionEnabled)
         if UIAccessibility.isReduceMotionEnabled { activate(target) }
         UIAccessibility.post(notification: .pageScrolled, argument: String(localized: "Clip \(target + 1) of \(clips.count)", comment: "VoiceOver page announcement in the clip feed"))
         return true
@@ -529,6 +700,7 @@ extension ClipFeedViewController: UICollectionViewDataSource, UICollectionViewDa
         }
         let clip = clips[indexPath.item]
         cell.delegate = self
+        cell.setCard(metrics.isCarousel)
         cell.configure(with: clip, images: images, hidesTitle: filter.shouldHide(clip.title))
         if let player = players.existingPlayer(for: clip.id) {
             cell.attach(player)
@@ -545,15 +717,22 @@ extension ClipFeedViewController: UICollectionViewDataSource, UICollectionViewDa
 extension ClipFeedViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
         guard let cell = cell as? ClipFeedCell, clips.indices.contains(indexPath.item) else { return }
+        cell.setCard(metrics.isCarousel)
         if !cell.hasPlayer, let player = players.existingPlayer(for: clips[indexPath.item].id) {
             cell.attach(player)
         }
+        updateCarouselFocus()
     }
 
     func collectionView(_ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
         guard let cell = cell as? ClipFeedCell else { return }
         cell.setBuffering(false)
         cell.attach(nil)
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        guard metrics.isCarousel else { return }
+        updateCarouselFocus()
     }
 
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
@@ -569,6 +748,17 @@ extension ClipFeedViewController: UICollectionViewDelegate {
     }
 
     func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) {
+        guard !metrics.isCarousel else {
+            guard metrics.step > 0 else { return }
+            let offset = scrollView.contentOffset.x
+            var index = Int((offset / metrics.step).rounded())
+            if abs(velocity.x) > 0.25 {
+                index = velocity.x > 0 ? Int(floor(offset / metrics.step)) + 1 : Int(ceil(offset / metrics.step)) - 1
+            }
+            index = min(max(index, 0), max(clips.count - 1, 0))
+            targetContentOffset.pointee = CGPoint(x: metrics.offset(for: index), y: 0)
+            return
+        }
         if currentIndex == 0, scrollView.contentOffset.y < -Self.dismissPull {
             close()
         }
@@ -577,10 +767,16 @@ extension ClipFeedViewController: UICollectionViewDelegate {
 
 extension ClipFeedViewController: ClipFeedCellDelegate {
     func clipCellDidTogglePlayback(_ cell: ClipFeedCell) {
-        guard let clip = cell.clip, clips.indices.contains(currentIndex), clips[currentIndex].id == clip.id else { return }
-        players.togglePlayback()
-        cell.showPaused(!players.isPlaying, animated: true)
-        Haptics.impact(.light)
+        guard let clip = cell.clip, let index = clips.firstIndex(of: clip) else { return }
+        guard metrics.isCarousel, index != currentIndex else {
+            guard clips.indices.contains(currentIndex), clips[currentIndex].id == clip.id else { return }
+            players.togglePlayback()
+            cell.showPaused(!players.isPlaying, animated: true)
+            Haptics.impact(.light)
+            return
+        }
+        collectionView.setContentOffset(CGPoint(x: metrics.offset(for: index), y: 0), animated: !Motion.reduced)
+        if Motion.reduced { activate(index) }
     }
 
     func clipCellDidTapShare(_ cell: ClipFeedCell, clip: Clip) {
@@ -640,7 +836,9 @@ extension ClipFeedViewController: ClipFeedCellDelegate {
         let next = min(index, clips.count - 1)
         currentIndex = -1
         collectionView.layoutIfNeeded()
-        collectionView.contentOffset = CGPoint(x: 0, y: CGFloat(next) * collectionView.bounds.height)
+        collectionView.contentOffset = metrics.isCarousel
+            ? CGPoint(x: metrics.offset(for: next), y: 0)
+            : CGPoint(x: 0, y: CGFloat(next) * collectionView.bounds.height)
         activate(next)
     }
 
@@ -711,5 +909,51 @@ final class ClipPager {
             MidgarLog.notice("clip feed page for \(broadcasterID) failed: \(error)", category: .api)
             return []
         }
+    }
+}
+
+/// How the clip feed lays out in a window: a tablet window gets a horizontal carousel of 16:9 cards with the next
+/// clip peeking at either side, and every narrower window keeps the phone's page-height vertical feed.
+struct ClipFeedMetrics: Equatable {
+    static let maximumCardWidth: CGFloat = 960
+    static let minimumSideInset: CGFloat = 48
+    static let cardSpacing: CGFloat = 20
+    static let minimumCarouselWidth: CGFloat = 700
+    static let verticalClearance: CGFloat = 160
+
+    let isCarousel: Bool
+    let cardSize: CGSize
+    let spacing: CGFloat
+    let sideInset: CGFloat
+    let topInset: CGFloat
+
+    init(bounds: CGSize, tablet: Bool) {
+        let carousel = tablet && bounds.width >= Self.minimumCarouselWidth && bounds.height > 0
+        isCarousel = carousel
+        guard carousel else {
+            cardSize = bounds
+            spacing = 0
+            sideInset = 0
+            topInset = 0
+            return
+        }
+        var width = min(Self.maximumCardWidth, max(0, bounds.width - 2 * Self.minimumSideInset))
+        let maximumCardHeight = max(0, bounds.height - Self.verticalClearance)
+        width = min(width, maximumCardHeight * 16 / 9)
+        cardSize = CGSize(width: width, height: width * 9 / 16)
+        spacing = Self.cardSpacing
+        sideInset = max(0, (bounds.width - width) / 2)
+        topInset = max(0, (bounds.height - cardSize.height) / 2)
+    }
+
+    var step: CGFloat { cardSize.width + spacing }
+
+    func offset(for index: Int) -> CGFloat {
+        CGFloat(max(0, index)) * step
+    }
+
+    func index(for offset: CGFloat) -> Int {
+        guard step > 0 else { return 0 }
+        return Int((offset / step).rounded())
     }
 }

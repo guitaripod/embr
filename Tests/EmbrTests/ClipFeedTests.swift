@@ -79,6 +79,51 @@ struct ClipFeedTests {
         #expect(ClipTime.string(3600) == "1:00:00")
         #expect(ClipTime.string(3665) == "1:01:05")
     }
+
+    @Test func everyTabletSizeGetsASixteenByNineCarouselCard() {
+        let sizes = [
+            CGSize(width: 1366, height: 1024),
+            CGSize(width: 1024, height: 1366),
+            CGSize(width: 1194, height: 834),
+            CGSize(width: 834, height: 1194),
+            CGSize(width: 1133, height: 744),
+            CGSize(width: 744, height: 1133),
+            CGSize(width: 820, height: 1180),
+            CGSize(width: 700, height: 700),
+        ]
+        for size in sizes {
+            let metrics = ClipFeedMetrics(bounds: size, tablet: true)
+            #expect(metrics.isCarousel, "\(size) is a tablet window")
+            #expect(abs(metrics.cardSize.width / metrics.cardSize.height - 16.0 / 9.0) < 0.001)
+            #expect(metrics.cardSize.width <= ClipFeedMetrics.maximumCardWidth + 0.001)
+            #expect(metrics.cardSize.height <= size.height - ClipFeedMetrics.verticalClearance + 0.001)
+            #expect(metrics.sideInset >= ClipFeedMetrics.minimumSideInset - 0.001)
+            #expect(metrics.spacing == ClipFeedMetrics.cardSpacing)
+            #expect(metrics.topInset >= 0)
+            #expect(metrics.step == metrics.cardSize.width + metrics.spacing)
+        }
+    }
+
+    @Test func narrowWindowsKeepTheVerticalFeed() {
+        #expect(!ClipFeedMetrics(bounds: CGSize(width: 390, height: 844), tablet: false).isCarousel)
+        #expect(!ClipFeedMetrics(bounds: CGSize(width: 844, height: 390), tablet: false).isCarousel)
+        #expect(!ClipFeedMetrics(bounds: CGSize(width: 600, height: 800), tablet: true).isCarousel)
+        #expect(!ClipFeedMetrics(bounds: CGSize(width: 700, height: 500), tablet: false).isCarousel)
+    }
+
+    @Test func carouselOffsetsRoundTripBetweenClips() {
+        let metrics = ClipFeedMetrics(bounds: CGSize(width: 1366, height: 1024), tablet: true)
+        #expect(metrics.cardSize == CGSize(width: 960, height: 540))
+        #expect(metrics.sideInset == 203)
+        #expect(metrics.offset(for: 0) == 0)
+        #expect(metrics.offset(for: 3) == 2940)
+        for index in 0..<20 {
+            #expect(metrics.index(for: metrics.offset(for: index)) == index)
+        }
+        #expect(metrics.index(for: 500) == 1)
+        #expect(metrics.index(for: 979) == 1)
+        #expect(metrics.index(for: 981) == 1)
+    }
 }
 
 @MainActor
@@ -181,6 +226,54 @@ struct ClipFeedCellTests {
         #expect(cell.accessibilityValue == "0:12 of 0:30")
     }
 
+    @Test func anErrorCardKeepsItsMarginsOnAPhoneAndACard() throws {
+        for (size, card) in [(CGSize(width: 390, height: 844), false), (CGSize(width: 960, height: 540), true)] {
+            let cell = ClipFeedCell(frame: CGRect(origin: .zero, size: size))
+            cell.setCard(card)
+            cell.configure(with: Self.clip(), images: ImageLoader.shared, hidesTitle: false)
+            cell.showError(true)
+            cell.layoutIfNeeded()
+            let retry = try #require(cell.contentView.descendants(of: UIButton.self).first { $0.configuration?.title == "Try Again" })
+            let errorCard = try #require(retry.superview?.superview)
+            let cardFrame = errorCard.convert(errorCard.bounds, to: cell.contentView)
+            #expect(cardFrame.minX >= 23.5)
+            #expect(cardFrame.maxX <= size.width - 23.5)
+            let elapsed = try #require(cell.contentView.descendants(of: UILabel.self).first { $0.text == "0:00" })
+            let timeFrame = elapsed.convert(elapsed.bounds, to: cell.contentView)
+            #expect(timeFrame.minX >= 15.5)
+        }
+    }
+
+    @Test func aCardPutsItsRailAgainstTheRightEdge() throws {
+        let cell = ClipFeedCell(frame: CGRect(x: 0, y: 0, width: 960, height: 540))
+        cell.setCard(true)
+        cell.configure(with: Self.clip(), images: ImageLoader.shared, hidesTitle: false)
+        cell.layoutIfNeeded()
+        let rail = try #require(cell.contentView.descendants(of: ClipRailButton.self).first { $0.accessibilityLabel == "Share" })
+        let frame = rail.convert(rail.bounds, to: cell.contentView)
+        #expect(frame.maxX > 860, "share button at \(frame) in \(cell.contentView.bounds)")
+        #expect(frame.width <= 96.5, "rail is \(frame.width) wide")
+    }
+
+    @Test func aCarouselCardIsRoundedAndDimsOffCentre() throws {
+        let cell = ClipFeedCell(frame: CGRect(x: 0, y: 0, width: 960, height: 540))
+        cell.configure(with: Self.clip(), images: ImageLoader.shared, hidesTitle: false)
+        cell.setCard(true)
+        let title = try #require(cell.contentView.descendants(of: UILabel.self).first { $0.text == "A clip" })
+        #expect(cell.isCard)
+        #expect(cell.contentView.layer.cornerRadius == ClipFeedCell.cardCornerRadius)
+        #expect(title.numberOfLines == 2)
+        cell.layoutIfNeeded()
+        #expect(cell.layer.shadowPath != nil)
+        cell.setCarouselDistance(1)
+        #expect(cell.contentView.alpha < 1)
+        cell.setCard(false)
+        #expect(!cell.isCard)
+        #expect(cell.contentView.layer.cornerRadius == 0)
+        #expect(cell.contentView.alpha == 1)
+        #expect(title.numberOfLines == 3)
+    }
+
     private static func effectiveAlpha(of view: UIView) -> CGFloat {
         var alpha: CGFloat = 1
         var current: UIView? = view
@@ -230,6 +323,41 @@ struct ClipFeedChromeTests {
         #expect(mute.actions(forTarget: feed, forControlEvent: .touchUpInside)?.isEmpty == false)
         #expect(more.menu != nil)
         #expect(more.showsMenuAsPrimaryAction)
+    }
+
+    @Test func aTabletWindowLaysTheFeedOutAsAHorizontalCarousel() throws {
+        let feed = Self.feed()
+        feed.loadViewIfNeeded()
+        feed.view.frame = CGRect(x: 0, y: 0, width: 1366, height: 1024)
+        feed.view.setNeedsLayout()
+        feed.view.layoutIfNeeded()
+        let collection = try #require(feed.view.descendants(of: UICollectionView.self).first)
+        let flow = try #require(collection.collectionViewLayout as? UICollectionViewFlowLayout)
+        #expect(flow.scrollDirection == .horizontal)
+        #expect(abs(flow.itemSize.width - 960) < 0.5)
+        #expect(abs(flow.itemSize.height - 540) < 0.5)
+        #expect(!collection.isPagingEnabled)
+        let close = try #require(feed.view.descendants(of: UIButton.self).first { $0.accessibilityLabel == "Close" })
+        let more = try #require(feed.view.descendants(of: UIButton.self).first { $0.accessibilityLabel == "More Options" })
+        #expect(abs(close.frame.minX - 12) < 1)
+        #expect(abs(more.frame.maxX - (1366 - 12)) < 1)
+        let cell = try #require(collection.cellForItem(at: IndexPath(item: 0, section: 0)) as? ClipFeedCell)
+        let share = try #require(cell.contentView.descendants(of: ClipRailButton.self).first { $0.accessibilityLabel == "Share" })
+        let railFrame = share.convert(share.bounds, to: cell.contentView)
+        #expect(railFrame.maxX > cell.contentView.bounds.width - 60, "share at \(railFrame) in \(cell.contentView.bounds)")
+    }
+
+    @Test func aPhoneWindowKeepsTheVerticalFeed() throws {
+        let feed = Self.feed()
+        feed.loadViewIfNeeded()
+        feed.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        feed.view.setNeedsLayout()
+        feed.view.layoutIfNeeded()
+        let collection = try #require(feed.view.descendants(of: UICollectionView.self).first)
+        let flow = try #require(collection.collectionViewLayout as? UICollectionViewFlowLayout)
+        #expect(flow.scrollDirection == .vertical)
+        #expect(flow.itemSize == CGSize(width: 390, height: 844))
+        #expect(collection.isPagingEnabled)
     }
 
     @Test func tappingMuteFlipsItsLabelBothWays() throws {

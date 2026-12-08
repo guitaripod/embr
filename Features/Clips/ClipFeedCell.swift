@@ -29,16 +29,19 @@ protocol ClipFeedCellDelegate: AnyObject {
     func clipCell(_ cell: ClipFeedCell, scrollBy direction: UIAccessibilityScrollDirection) -> Bool
 }
 
-/// One clip filling the screen: the video fitted to a column no wider than a tablet column over a blurred, enlarged
-/// copy of its thumbnail, the thumbnail itself until the first frame is ready, and what the clip is along the bottom
+/// One clip: on a phone it fills the screen in a column no wider than a tablet column, and on an iPad window it is a
+/// 16:9 card in the feed's horizontal carousel. Either way the video sits over a blurred, enlarged copy of its
+/// thumbnail, the thumbnail itself shows until the first frame is ready, and what the clip is runs along the bottom
 /// with a progress line that can be dragged. Tapping the sides skips, holding speeds the clip up, and the chrome steps
-/// aside while the clip plays.
+/// aside while a full-screen clip plays.
 @MainActor
 final class ClipFeedCell: UICollectionViewCell {
     static let reuseIdentifier = "ClipFeedCell"
+    static let cardCornerRadius: CGFloat = 20
 
     weak var delegate: ClipFeedCellDelegate?
     private(set) var clip: Clip?
+    private(set) var isCard = false
 
     private let backdrop = UIImageView()
     private let backdropBlur = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
@@ -74,6 +77,7 @@ final class ClipFeedCell: UICollectionViewCell {
     private var progressFillWidth: NSLayoutConstraint!
     private var skipPillLeading: NSLayoutConstraint!
     private var skipPillTrailing: NSLayoutConstraint!
+    private var columnMaxWidth: NSLayoutConstraint!
     private var readyObservation: NSKeyValueObservation?
     private var posterTask: Task<Void, Never>?
     private var skipPillTask: Task<Void, Never>?
@@ -100,6 +104,9 @@ final class ClipFeedCell: UICollectionViewCell {
         buildGestures()
         isAccessibilityElement = true
         accessibilityTraits = [.startsMediaSession]
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: ClipFeedCell, _) in
+            self.applyTextLineLimits()
+        }
     }
 
     @available(*, unavailable)
@@ -135,6 +142,7 @@ final class ClipFeedCell: UICollectionViewCell {
         errorVisible = false
         allowsAutoHide = false
         chromeVisible = true
+        applyCarouselDistance(0)
         applyChromeVisibility(true, animated: false)
         setProgress(0)
         showError(false)
@@ -183,6 +191,60 @@ final class ClipFeedCell: UICollectionViewCell {
         }
     }
 
+    /// Lays the clip out as a 16:9 card in the tablet carousel, or as the phone's full-screen page.
+    func setCard(_ card: Bool) {
+        guard card != isCard else { return }
+        isCard = card
+        columnMaxWidth.constant = card ? ClipFeedMetrics.maximumCardWidth : Self.columnWidth
+        contentView.layer.cornerRadius = card ? Self.cardCornerRadius : 0
+        contentView.layer.cornerCurve = .continuous
+        contentView.layer.borderWidth = card ? 1 : 0
+        contentView.layer.borderColor = UIColor.white.withAlphaComponent(0.1).cgColor
+        backdropBlur.isHidden = card
+        backdrop.alpha = card ? 0.45 : 1
+        rail.spacing = card ? 14 : 22
+        rail.isHidden = errorVisible
+        applyTextLineLimits()
+        hoverStyle = card ? UIHoverStyle(effect: .highlight, shape: .rect(cornerRadius: Self.cardCornerRadius)) : nil
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowRadius = card ? 26 : 0
+        layer.shadowOffset = CGSize(width: 0, height: 12)
+        layer.masksToBounds = false
+        applyCarouselDistance(0)
+        if card {
+            allowsAutoHide = false
+            setChromeVisible(true, animated: false)
+        }
+        setNeedsLayout()
+    }
+
+    /// Large type gets another line of a card's title, so the card stays legible instead of truncating the clip's name.
+    private func applyTextLineLimits() {
+        let accessibility = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        titleLabel.numberOfLines = isCard ? (accessibility ? 3 : 2) : 3
+    }
+
+    /// Dims and shrinks a card by how far its centre is from the carousel's centre, so the focused clip reads first.
+    func setCarouselDistance(_ distance: CGFloat) {
+        guard isCard else { return }
+        applyCarouselDistance(min(max(distance, 0), 1))
+    }
+
+    private func applyCarouselDistance(_ distance: CGFloat) {
+        guard isCard else {
+            contentView.transform = .identity
+            contentView.alpha = 1
+            layer.shadowOpacity = 0
+            return
+        }
+        let scale = Motion.reduced ? 1 : 1 - 0.05 * distance
+        contentView.transform = CGAffineTransform(scaleX: scale, y: scale)
+        contentView.alpha = 1 - 0.45 * distance
+        layer.shadowOpacity = Float(0.34 - 0.16 * distance)
+        contentView.layer.borderColor = UIColor.white.withAlphaComponent(0.1 + 0.06 * (1 - distance)).cgColor
+        rail.isHidden = errorVisible || distance > 0.2
+    }
+
     /// Puts a player on screen, or takes it off with nil. The thumbnail stays until the player has a frame to show.
     func attach(_ player: AVPlayer?) {
         readyObservation?.invalidate()
@@ -224,8 +286,9 @@ final class ClipFeedCell: UICollectionViewCell {
     }
 
     /// Brings the chrome back for a while, the way a tap on the video does, and arms the timer that hides it again.
+    /// A carousel card keeps its title and progress on screen.
     func showChromeTemporarily() {
-        allowsAutoHide = true
+        allowsAutoHide = !isCard
         setChromeVisible(true, animated: true)
     }
 
@@ -253,6 +316,8 @@ final class ClipFeedCell: UICollectionViewCell {
     func showError(_ visible: Bool) {
         errorVisible = visible
         errorCard.isHidden = !visible
+        infoStack.isHidden = visible
+        rail.isHidden = visible
         applySpinner()
     }
 
@@ -295,7 +360,7 @@ final class ClipFeedCell: UICollectionViewCell {
     private func scheduleChromeHideIfAllowed() {
         chromeHideTimer?.invalidate()
         chromeHideTimer = nil
-        guard allowsAutoHide, chromeVisible, !paused, !scrubbing, !holding else { return }
+        guard allowsAutoHide, !isCard, chromeVisible, !paused, !scrubbing, !holding else { return }
         let timer = Timer(timeInterval: Self.chromeHideDelay, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.setChromeVisible(false, animated: true) }
         }
@@ -321,6 +386,8 @@ final class ClipFeedCell: UICollectionViewCell {
     override func layoutSubviews() {
         super.layoutSubviews()
         progressFillWidth.constant = progressTrack.bounds.width * fraction
+        guard isCard else { return }
+        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: Self.cardCornerRadius).cgPath
     }
 
     private func buildViews() {
@@ -464,84 +531,95 @@ final class ClipFeedCell: UICollectionViewCell {
 
         let columnWidth = column.widthAnchor.constraint(equalTo: contentView.widthAnchor)
         columnWidth.priority = .defaultHigh
+        columnMaxWidth = column.widthAnchor.constraint(lessThanOrEqualToConstant: Self.columnWidth)
         let guide = column.safeAreaLayoutGuide
-        NSLayoutConstraint.activate(
-            [backdrop, backdropBlur].flatMap { view in
-                [
-                    view.topAnchor.constraint(equalTo: contentView.topAnchor),
-                    view.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
-                    view.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-                    view.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-                ]
-            } + [
-                column.topAnchor.constraint(equalTo: contentView.topAnchor),
-                column.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
-                column.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
-                columnWidth,
-                column.widthAnchor.constraint(lessThanOrEqualToConstant: Self.columnWidth),
-            ] + [playerView, poster].flatMap { view in
-                [
-                    view.topAnchor.constraint(equalTo: column.topAnchor),
-                    view.bottomAnchor.constraint(equalTo: column.bottomAnchor),
-                    view.leadingAnchor.constraint(equalTo: column.leadingAnchor),
-                    view.trailingAnchor.constraint(equalTo: column.trailingAnchor),
-                ]
-            } + [
-                topShade.topAnchor.constraint(equalTo: column.topAnchor),
-                topShade.leadingAnchor.constraint(equalTo: column.leadingAnchor),
-                topShade.trailingAnchor.constraint(equalTo: column.trailingAnchor),
-                topShade.heightAnchor.constraint(equalToConstant: 140),
-                bottomShade.bottomAnchor.constraint(equalTo: column.bottomAnchor),
-                bottomShade.leadingAnchor.constraint(equalTo: column.leadingAnchor),
-                bottomShade.trailingAnchor.constraint(equalTo: column.trailingAnchor),
-                bottomShade.topAnchor.constraint(equalTo: infoStack.topAnchor, constant: -80),
-                spinner.centerXAnchor.constraint(equalTo: column.centerXAnchor),
-                spinner.centerYAnchor.constraint(equalTo: column.centerYAnchor),
-                pauseGlyph.centerXAnchor.constraint(equalTo: column.centerXAnchor),
-                pauseGlyph.centerYAnchor.constraint(equalTo: column.centerYAnchor),
-                skipPill.centerYAnchor.constraint(equalTo: column.centerYAnchor),
-                skipPillLeading,
-                holdPill.centerXAnchor.constraint(equalTo: column.centerXAnchor),
-                holdPill.topAnchor.constraint(equalTo: guide.topAnchor, constant: 64),
-                errorCard.centerYAnchor.constraint(equalTo: column.centerYAnchor),
-                errorCard.centerXAnchor.constraint(equalTo: column.centerXAnchor),
-                errorWidth,
-                errorCard.widthAnchor.constraint(lessThanOrEqualToConstant: 380),
-                errorCard.leadingAnchor.constraint(greaterThanOrEqualTo: column.leadingAnchor, constant: 24),
-                errorCard.trailingAnchor.constraint(lessThanOrEqualTo: column.trailingAnchor, constant: -24),
-                errorGlass.topAnchor.constraint(equalTo: errorCard.topAnchor),
-                errorGlass.bottomAnchor.constraint(equalTo: errorCard.bottomAnchor),
-                errorGlass.leadingAnchor.constraint(equalTo: errorCard.leadingAnchor),
-                errorGlass.trailingAnchor.constraint(equalTo: errorCard.trailingAnchor),
-                errorStack.topAnchor.constraint(equalTo: errorCard.topAnchor, constant: 24),
-                errorStack.bottomAnchor.constraint(equalTo: errorCard.bottomAnchor, constant: -24),
-                errorStack.leadingAnchor.constraint(equalTo: errorCard.leadingAnchor, constant: 24),
-                errorStack.trailingAnchor.constraint(equalTo: errorCard.trailingAnchor, constant: -24),
-                errorLabel.widthAnchor.constraint(equalTo: errorStack.widthAnchor),
-                retryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-                progressRow.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 16),
-                progressRow.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -16),
-                progressRow.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -16),
-                progressTrack.heightAnchor.constraint(equalToConstant: 4),
-                progressFill.leadingAnchor.constraint(equalTo: progressTrack.leadingAnchor),
-                progressFill.topAnchor.constraint(equalTo: progressTrack.topAnchor),
-                progressFill.bottomAnchor.constraint(equalTo: progressTrack.bottomAnchor),
-                progressFillWidth,
-                progressKnob.centerXAnchor.constraint(equalTo: progressFill.trailingAnchor),
-                progressKnob.centerYAnchor.constraint(equalTo: progressTrack.centerYAnchor),
-                progressKnob.widthAnchor.constraint(equalToConstant: 10),
-                progressKnob.heightAnchor.constraint(equalToConstant: 10),
-                infoStack.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 16),
-                infoStack.trailingAnchor.constraint(equalTo: rail.leadingAnchor, constant: -16),
-                infoStack.bottomAnchor.constraint(equalTo: progressRow.topAnchor, constant: -18),
-                rail.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -16),
-                rail.bottomAnchor.constraint(equalTo: infoStack.bottomAnchor),
-                scrubArea.leadingAnchor.constraint(equalTo: progressTrack.leadingAnchor),
-                scrubArea.trailingAnchor.constraint(equalTo: progressTrack.trailingAnchor),
-                scrubArea.centerYAnchor.constraint(equalTo: progressTrack.centerYAnchor),
-                scrubArea.heightAnchor.constraint(equalToConstant: 36),
+        let pinned: [NSLayoutConstraint] = [backdrop, backdropBlur].flatMap { view in
+            [
+                view.topAnchor.constraint(equalTo: contentView.topAnchor),
+                view.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
+                view.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
             ]
-        )
+        } + [
+            column.topAnchor.constraint(equalTo: contentView.topAnchor),
+            column.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
+            column.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
+            columnWidth,
+            columnMaxWidth,
+        ]
+        NSLayoutConstraint.activate(pinned)
+
+        let media: [NSLayoutConstraint] = [playerView, poster].flatMap { view in
+            [
+                view.topAnchor.constraint(equalTo: column.topAnchor),
+                view.bottomAnchor.constraint(equalTo: column.bottomAnchor),
+                view.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+            ]
+        } + [
+            topShade.topAnchor.constraint(equalTo: column.topAnchor),
+            topShade.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+            topShade.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+            topShade.heightAnchor.constraint(equalToConstant: 140),
+            bottomShade.bottomAnchor.constraint(equalTo: column.bottomAnchor),
+            bottomShade.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+            bottomShade.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+            bottomShade.topAnchor.constraint(equalTo: infoStack.topAnchor, constant: -80),
+            spinner.centerXAnchor.constraint(equalTo: column.centerXAnchor),
+            spinner.centerYAnchor.constraint(equalTo: column.centerYAnchor),
+            pauseGlyph.centerXAnchor.constraint(equalTo: column.centerXAnchor),
+            pauseGlyph.centerYAnchor.constraint(equalTo: column.centerYAnchor),
+            skipPill.centerYAnchor.constraint(equalTo: column.centerYAnchor),
+            skipPillLeading,
+            holdPill.centerXAnchor.constraint(equalTo: column.centerXAnchor),
+            holdPill.topAnchor.constraint(equalTo: guide.topAnchor, constant: 64),
+        ]
+        NSLayoutConstraint.activate(media)
+
+        let details: [NSLayoutConstraint] = [
+            errorCard.centerYAnchor.constraint(equalTo: column.centerYAnchor),
+            errorCard.centerXAnchor.constraint(equalTo: column.centerXAnchor),
+            errorWidth,
+            errorCard.widthAnchor.constraint(lessThanOrEqualToConstant: 380),
+            errorCard.leadingAnchor.constraint(greaterThanOrEqualTo: column.leadingAnchor, constant: 24),
+            errorCard.trailingAnchor.constraint(lessThanOrEqualTo: column.trailingAnchor, constant: -24),
+            errorGlass.topAnchor.constraint(equalTo: errorCard.topAnchor),
+            errorGlass.bottomAnchor.constraint(equalTo: errorCard.bottomAnchor),
+            errorGlass.leadingAnchor.constraint(equalTo: errorCard.leadingAnchor),
+            errorGlass.trailingAnchor.constraint(equalTo: errorCard.trailingAnchor),
+            errorStack.topAnchor.constraint(equalTo: errorCard.topAnchor, constant: 24),
+            errorStack.bottomAnchor.constraint(equalTo: errorCard.bottomAnchor, constant: -24),
+            errorStack.leadingAnchor.constraint(equalTo: errorCard.leadingAnchor, constant: 24),
+            errorStack.trailingAnchor.constraint(equalTo: errorCard.trailingAnchor, constant: -24),
+            errorLabel.widthAnchor.constraint(equalTo: errorStack.widthAnchor),
+            retryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            progressRow.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 16),
+            progressRow.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -16),
+            progressRow.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -16),
+            progressTrack.heightAnchor.constraint(equalToConstant: 4),
+            progressFill.leadingAnchor.constraint(equalTo: progressTrack.leadingAnchor),
+            progressFill.topAnchor.constraint(equalTo: progressTrack.topAnchor),
+            progressFill.bottomAnchor.constraint(equalTo: progressTrack.bottomAnchor),
+            progressFillWidth,
+            progressKnob.centerXAnchor.constraint(equalTo: progressFill.trailingAnchor),
+            progressKnob.centerYAnchor.constraint(equalTo: progressTrack.centerYAnchor),
+            progressKnob.widthAnchor.constraint(equalToConstant: 10),
+            progressKnob.heightAnchor.constraint(equalToConstant: 10),
+            infoStack.topAnchor.constraint(greaterThanOrEqualTo: column.topAnchor, constant: 64),
+            infoStack.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 16),
+            infoStack.trailingAnchor.constraint(equalTo: rail.leadingAnchor, constant: -16),
+            infoStack.bottomAnchor.constraint(equalTo: progressRow.topAnchor, constant: -18),
+            rail.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -16),
+            rail.bottomAnchor.constraint(equalTo: infoStack.bottomAnchor),
+            rail.widthAnchor.constraint(equalTo: shareButton.widthAnchor),
+            rail.widthAnchor.constraint(lessThanOrEqualToConstant: 96),
+            shareButton.widthAnchor.constraint(equalTo: moreButton.widthAnchor),
+            scrubArea.leadingAnchor.constraint(equalTo: progressTrack.leadingAnchor),
+            scrubArea.trailingAnchor.constraint(equalTo: progressTrack.trailingAnchor),
+            scrubArea.centerYAnchor.constraint(equalTo: progressTrack.centerYAnchor),
+            scrubArea.heightAnchor.constraint(equalToConstant: 36),
+        ]
+        NSLayoutConstraint.activate(details)
     }
 
     private func buildGestures() {
@@ -767,7 +845,8 @@ final class ClipRailButton: UIControl {
         circle.layer.borderWidth = 0.5
         circle.layer.borderColor = UIColor.white.withAlphaComponent(0.16).cgColor
         caption.text = title
-        caption.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12, weight: .semibold))
+        caption.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(
+            for: .systemFont(ofSize: 12, weight: .semibold), maximumPointSize: 18)
         caption.adjustsFontForContentSizeCategory = true
         caption.textColor = UIColor.white.withAlphaComponent(0.92)
         caption.textAlignment = .center
