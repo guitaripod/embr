@@ -23,10 +23,7 @@ final class ClipFeedViewController: UIViewController {
     private let room: ClipRoomChrome?
     private let modeButton = UIButton(type: .system)
     private let freshnessLabel = UILabel()
-    private let trailerCard = Glass.view(cornerRadius: 22, tint: UIColor.black.withAlphaComponent(0.55))
-    private let trailerTitle = UILabel()
-    private let trailerMessage = UILabel()
-    private let trailerActions = UIStackView()
+    private var trailerView: ClipFeedTrailerView?
     private var roomMode: ClipFeedMode?
     private let layout = UICollectionViewFlowLayout()
     private var collectionView: UICollectionView!
@@ -238,67 +235,27 @@ final class ClipFeedViewController: UIViewController {
 
     private func buildTrailer() {
         guard let trailer = room?.trailer else { return }
-        trailerCard.translatesAutoresizingMaskIntoConstraints = false
-        trailerCard.isHidden = true
-        view.addSubview(trailerCard)
-
-        trailerTitle.text = trailer.title
-        trailerTitle.font = UIFontMetrics(forTextStyle: .title3).scaledFont(for: .systemFont(ofSize: 20, weight: .bold))
-        trailerTitle.adjustsFontForContentSizeCategory = true
-        trailerTitle.textColor = .white
-        trailerTitle.textAlignment = .center
-        trailerTitle.numberOfLines = 0
-        trailerTitle.accessibilityTraits = .header
-
-        trailerMessage.text = trailer.message
-        trailerMessage.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: 13))
-        trailerMessage.adjustsFontForContentSizeCategory = true
-        trailerMessage.textColor = UIColor.white.withAlphaComponent(0.75)
-        trailerMessage.textAlignment = .center
-        trailerMessage.numberOfLines = 0
-
-        trailerActions.axis = .vertical
-        trailerActions.spacing = 8
-        trailerActions.alignment = .fill
-        for action in trailer.actions {
-            var configuration = UIButton.Configuration.filled()
-            configuration.title = action.title
-            configuration.cornerStyle = .large
-            configuration.baseBackgroundColor = UIColor.white.withAlphaComponent(0.16)
-            configuration.baseForegroundColor = .white
-            configuration.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 18, bottom: 12, trailing: 18)
-            let button = UIButton(configuration: configuration)
-            button.addAction(UIAction { _ in action.handler() }, for: .touchUpInside)
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-            trailerActions.addArrangedSubview(button)
-        }
-
-        let stack = UIStackView(arrangedSubviews: [trailerTitle, trailerMessage, trailerActions])
-        stack.axis = .vertical
-        stack.spacing = 10
-        stack.setCustomSpacing(16, after: trailerMessage)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        trailerCard.contentView.addSubview(stack)
-        let content = trailerCard.contentView
+        let card = ClipFeedTrailerView(trailer: trailer)
+        card.translatesAutoresizingMaskIntoConstraints = false
+        card.isHidden = true
+        view.addSubview(card)
+        let guide = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 22),
-            stack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -22),
-            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 22),
-            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -22),
-            trailerCard.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
-            trailerCard.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor),
-            trailerCard.widthAnchor.constraint(lessThanOrEqualToConstant: 380),
-            trailerCard.leadingAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 24),
-            trailerCard.trailingAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -24),
+            card.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
+            card.centerYAnchor.constraint(equalTo: guide.centerYAnchor),
+            card.widthAnchor.constraint(lessThanOrEqualToConstant: 380),
+            card.leadingAnchor.constraint(greaterThanOrEqualTo: guide.leadingAnchor, constant: 24),
+            card.trailingAnchor.constraint(lessThanOrEqualTo: guide.trailingAnchor, constant: -24),
         ])
+        trailerView = card
     }
 
     /// Shows the end of the tape on its last clip, and only there.
     private func updateTrailer() {
-        guard room?.trailer != nil else { return }
+        guard let trailerView else { return }
         let atEnd = currentIndex >= clips.count - 1 && (exhausted || !(pager?.hasMore ?? false))
-        guard trailerCard.isHidden == atEnd else { return }
-        trailerCard.isHidden = !atEnd
+        guard trailerView.isHidden != atEnd else { return }
+        trailerView.isHidden = !atEnd
         if atEnd { Haptics.impact(.light) }
     }
 
@@ -788,19 +745,6 @@ final class ClipFeedViewController: UIViewController {
         dismiss(animated: true)
     }
 
-    private func makeModeMenu(_ room: ClipRoomChrome) -> UIMenu {
-        UIMenu(title: String(localized: "Order", comment: "Clip feed order menu"), children: ClipFeedMode.allCases.map { mode in
-            UIAction(
-                title: mode.title,
-                subtitle: mode.explanation,
-                image: UIImage(systemName: mode.symbol),
-                state: mode == room.mode ? .on : .off
-            ) { _ in
-                room.onMode(mode)
-            }
-        })
-    }
-
     private func updateMoreMenu() {
         moreButton.menu = makeMoreMenu()
     }
@@ -1043,89 +987,3 @@ extension ClipFeedViewController: ClipFeedCellDelegate {
 }
 
 /// The rest of a channel's clips, a page at a time, for the feed to keep going past what the list had loaded.
-/// The rest of a feed, a page at a time: what the pager asks for when the viewer nears the end.
-@MainActor
-protocol ClipPaging: AnyObject {
-    var hasMore: Bool { get }
-    func next() async -> [Clip]
-}
-
-@MainActor
-final class ClipPager: ClipPaging {
-    private let api: TwitchAPIProviding
-    private let broadcasterID: String
-    private var cursor: String?
-    private(set) var hasMore: Bool
-
-    init(api: TwitchAPIProviding, broadcasterID: String, cursor: String?, hasMore: Bool) {
-        self.api = api
-        self.broadcasterID = broadcasterID
-        self.cursor = cursor
-        self.hasMore = hasMore && cursor != nil
-    }
-
-    func next() async -> [Clip] {
-        guard hasMore else { return [] }
-        do {
-            let page = try await api.clips(broadcasterID: broadcasterID, after: cursor, first: 20)
-            cursor = page.cursor
-            hasMore = page.cursor != nil
-            return page.items
-        } catch {
-            MidgarLog.notice("clip feed page for \(broadcasterID) failed: \(error)", category: .api)
-            return []
-        }
-    }
-}
-
-/// How the clip feed lays out in a window: any window at least 700 points wide that is either a
-/// tablet window or wider than it is tall gets a horizontal carousel of 16:9 cards with the next
-/// clip peeking at either side — a phone on its side lays out like a tablet because the clip is
-/// horizontal and the window finally has the width for it. Every narrower or taller window keeps
-/// the phone's page-height vertical feed.
-struct ClipFeedMetrics: Equatable {
-    static let maximumCardWidth: CGFloat = 960
-    static let minimumSideInset: CGFloat = 48
-    static let cardSpacing: CGFloat = 20
-    static let minimumCarouselWidth: CGFloat = 700
-    static let verticalClearance: CGFloat = 160
-    static let sidewaysClearance: CGFloat = 130
-
-    let isCarousel: Bool
-    let cardSize: CGSize
-    let spacing: CGFloat
-    let sideInset: CGFloat
-    let topInset: CGFloat
-
-    init(bounds: CGSize, tablet: Bool) {
-        let carousel = bounds.width >= Self.minimumCarouselWidth && bounds.height > 0
-            && (tablet || bounds.width > bounds.height)
-        isCarousel = carousel
-        guard carousel else {
-            cardSize = bounds
-            spacing = 0
-            sideInset = 0
-            topInset = 0
-            return
-        }
-        let clearance = bounds.height < 520 ? Self.sidewaysClearance : Self.verticalClearance
-        var width = min(Self.maximumCardWidth, max(0, bounds.width - 2 * Self.minimumSideInset))
-        let maximumCardHeight = max(0, bounds.height - clearance)
-        width = min(width, maximumCardHeight * 16 / 9)
-        cardSize = CGSize(width: width, height: width * 9 / 16)
-        spacing = Self.cardSpacing
-        sideInset = max(0, (bounds.width - width) / 2)
-        topInset = max(0, (bounds.height - cardSize.height) / 2)
-    }
-
-    var step: CGFloat { cardSize.width + spacing }
-
-    func offset(for index: Int) -> CGFloat {
-        CGFloat(max(0, index)) * step
-    }
-
-    func index(for offset: CGFloat) -> Int {
-        guard step > 0 else { return 0 }
-        return Int((offset / step).rounded())
-    }
-}

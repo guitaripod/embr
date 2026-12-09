@@ -19,6 +19,22 @@ struct ClipFeedTrailer {
     let actions: [(title: String, handler: () -> Void)]
 }
 
+extension ClipFeedViewController {
+    /// The order control's menu: one action per mode, with the sentence that mode answers.
+    func makeModeMenu(_ room: ClipRoomChrome) -> UIMenu {
+        UIMenu(title: String(localized: "Order", comment: "Clip feed order menu"), children: ClipFeedMode.allCases.map { mode in
+            UIAction(
+                title: mode.title,
+                subtitle: mode.explanation,
+                image: UIImage(systemName: mode.symbol),
+                state: mode == room.mode ? .on : .off
+            ) { _ in
+                room.onMode(mode)
+            }
+        })
+    }
+}
+
 extension ClipFeedMode {
     var title: String {
         switch self {
