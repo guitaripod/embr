@@ -69,7 +69,7 @@ final class ChatsViewController: UIViewController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.scheduleRender() }
             .store(in: &cancellables)
-        registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: ChatsViewController, _) in
+        registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (controller: ChatsViewController, _) in
             controller.render()
         }
         Task { [weak self] in
@@ -206,8 +206,13 @@ final class ChatsViewController: UIViewController {
         NSLayoutConstraint.activate(constraints)
     }
 
-    /// How many chats fit side by side: one on a phone or a narrow window, up to three at about 330 points each.
+    /// How many chats fit side by side: one on a phone, two in a sideways phone window (where two
+    /// conversations are the whole screen and one column would run 700-point lines), and up to three
+    /// at about 330 points each on a tablet.
     private var columnCapacity: Int {
+        if OrientationCoordinator.isSideways(traitCollection) {
+            return max(1, min(2, Int(view.bounds.width / 360)))
+        }
         guard traitCollection.horizontalSizeClass == .regular else { return 1 }
         return max(1, min(3, Int(view.bounds.width / 330)))
     }

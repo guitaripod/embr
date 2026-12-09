@@ -391,7 +391,8 @@ extension SettingsPageViewController: UISearchResultsUpdating {
     }
 
     /// A window wide enough for the readable measure centres the field in its bar instead of
-    /// stretching it across a foldable's inner display or an iPad held sideways.
+    /// stretching it across a foldable's inner display or an iPad held sideways; a sideways phone
+    /// window has 291 points of height and cannot spend 52 of them on a bar under the title.
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateSearchPlacement()
@@ -400,7 +401,13 @@ extension SettingsPageViewController: UISearchResultsUpdating {
     private func updateSearchPlacement() {
         guard navigationItem.searchController != nil else { return }
         let placement: UINavigationItem.SearchBarPlacement
-        if #available(iOS 26.0, *), view.bounds.width > StreamListLayout.readableMeasure + 120 {
+        if OrientationCoordinator.isSideways(view.bounds.size) {
+            if #available(iOS 26.0, *) {
+                placement = .integrated
+            } else {
+                placement = .inline
+            }
+        } else if #available(iOS 26.0, *), view.bounds.width > StreamListLayout.readableMeasure + 120 {
             placement = .integratedCentered
         } else {
             placement = .stacked

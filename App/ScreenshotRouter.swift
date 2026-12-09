@@ -368,7 +368,7 @@ enum ScreenshotRouter {
     /// that allows landscape is showing, hence the delay.
     static func requestLandscape(from tabBar: RootTabBarController, after delay: TimeInterval) {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak tabBar] in
-            guard let window = tabBar?.view.window, let scene = window.windowScene else { return }
+            guard let tabBar, let window = shotWindow(of: tabBar), let scene = window.windowScene else { return }
             if option("FakeTurn") == "1" {
                 fakeTurn(window, toLandscape: true)
                 return
@@ -380,10 +380,20 @@ enum ScreenshotRouter {
         }
     }
 
+    /// The window a capture draws, which is not always the tab bar's: a full-screen route covers it,
+    /// and then the tab bar's view has no window at all.
+    private static func shotWindow(of tabBar: RootTabBarController) -> UIWindow? {
+        if let window = tabBar.view.window { return window }
+        if let window = tabBar.presentedViewController?.view.window { return window }
+        return UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow }
+            .first
+    }
+
     /// Draws the window into Library/Logs/<name>.png, beside the log `devicectl ... copy from` brings back. The frame
     /// watch reports the stretch up to here first and leaves the drawing out of the next one.
     private static func snapshotWindow(of tabBar: RootTabBarController, named name: String) {
-        guard let window = tabBar.view.window,
+        guard let window = shotWindow(of: tabBar),
               let logs = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first?.appending(path: "Logs") else { return }
         MidgarFrameWatch.shared.report("until snapshot \(name)")
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in

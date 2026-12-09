@@ -261,6 +261,14 @@ final class ChannelViewController: UIViewController {
     private static let minimumChatForEventCard: CGFloat = 320
     static let chatColumnWidthKey = "channel.chatColumnWidth"
     static let chatColumnMaximumWidth: CGFloat = 720
+    static let sidewaysChatMaximumWidth: CGFloat = 560
+
+    /// Chat alone is centred at a readable measure rather than stretched across the window. A
+    /// sideways phone has 734 points of width and 291 of height, so it takes the tighter measure:
+    /// 720-point lines at 15-point type are a document, not a chat.
+    static func chatMeasure(for size: CGSize) -> CGFloat {
+        OrientationCoordinator.isSideways(size) ? sidewaysChatMaximumWidth : chatColumnMaximumWidth
+    }
 
     var appliedLayout: LayoutState?
     var isApplyingLayout = false
@@ -268,6 +276,7 @@ final class ChannelViewController: UIViewController {
     var edgeConstraints: [NSLayoutConstraint] = []
     var safeAreaEdgeConstraints: [NSLayoutConstraint] = []
     var centeredColumnConstraints: [NSLayoutConstraint] = []
+    var centeredColumnWidth: NSLayoutConstraint!
     var chatWidthConstraint: NSLayoutConstraint?
     var chatColumnWidth: CGFloat = {
         let stored = UserDefaults.standard.double(forKey: chatColumnWidthKey)

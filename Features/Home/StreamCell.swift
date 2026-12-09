@@ -6,6 +6,12 @@ final class StreamCell: UICollectionViewCell {
     static let reuseID = "StreamCell"
     static let thumbnailWidth: CGFloat = 148
 
+    /// A sideways window is 80 points a row, so its thumbnail shrinks to keep three rows of text
+    /// legible instead of pushing the third one under the tab bar.
+    static func thumbnailWidth(for traits: UITraitCollection) -> CGFloat {
+        OrientationCoordinator.isSideways(traits) ? 128 : thumbnailWidth
+    }
+
     private let thumbnail = UIImageView()
     private let liveBadge = LiveBadgeView()
     private let uptimeBadge = UptimeBadgeView()
@@ -20,11 +26,16 @@ final class StreamCell: UICollectionViewCell {
     private var thumbTask: Task<Void, Never>?
     private var avatarTask: Task<Void, Never>?
     private var currentStreamID: String?
+    private var currentStream: LiveStream?
+    private var thumbnailWidthConstraint: NSLayoutConstraint!
 
     override init(frame: CGRect) {
         self.images = AppContainer.shared.images
         super.init(frame: frame)
         setUp()
+        registerForTraitChanges([UITraitVerticalSizeClass.self]) { (cell: StreamCell, _) in
+            cell.applyThumbnailWidth()
+        }
     }
 
     @available(*, unavailable)
@@ -43,12 +54,14 @@ final class StreamCell: UICollectionViewCell {
         thumbTask?.cancel(); thumbTask = nil
         avatarTask?.cancel(); avatarTask = nil
         currentStreamID = nil
+        currentStream = nil
         thumbnail.image = nil
         avatar.image = nil
     }
 
     func configure(with stream: LiveStream, avatarURL: URL? = nil) {
         currentStreamID = stream.id
+        currentStream = stream
         nameLabel.text = stream.userName
         titleLabel.text = stream.title.isEmpty ? " " : stream.title
         let category = stream.gameName
@@ -128,7 +141,8 @@ final class StreamCell: UICollectionViewCell {
 
     private func loadThumbnail(_ stream: LiveStream) {
         let scale = traitCollection.displayScale
-        guard let url = stream.thumbnailURL(width: Int(Self.thumbnailWidth * scale), height: Int(Self.thumbnailWidth * scale * 9 / 16)) else { return }
+        let width = thumbnailWidthConstraint?.constant ?? Self.thumbnailWidth
+        guard let url = stream.thumbnailURL(width: Int(width * scale), height: Int(width * scale * 9 / 16)) else { return }
         if let cached = images.cachedImage(for: url) { thumbnail.image = cached; return }
         let targetID = stream.id
         thumbTask?.cancel()
@@ -137,6 +151,15 @@ final class StreamCell: UICollectionViewCell {
             guard let self, !Task.isCancelled, self.currentStreamID == targetID else { return }
             self.thumbnail.image = image
         }
+    }
+
+    /// The thumbnail follows the window's shape: a sideways row is 80 points tall, which a
+    /// 148-point thumbnail would overflow.
+    private func applyThumbnailWidth() {
+        let width = Self.thumbnailWidth(for: traitCollection)
+        guard thumbnailWidthConstraint.constant != width else { return }
+        thumbnailWidthConstraint.constant = width
+        if let currentStream { loadThumbnail(currentStream) }
     }
 
     private func loadAvatar(_ url: URL?) {
@@ -155,7 +178,6 @@ final class StreamCell: UICollectionViewCell {
     private func setUp() {
         contentView.backgroundColor = .clear
         hoverStyle = UIHoverStyle(effect: .highlight, shape: .rect(cornerRadius: 14))
-
         thumbnail.translatesAutoresizingMaskIntoConstraints = false
         thumbnail.contentMode = .scaleAspectFill
         thumbnail.clipsToBounds = true
@@ -215,10 +237,11 @@ final class StreamCell: UICollectionViewCell {
         thumbnail.addSubview(uptimeBadge)
         contentView.addSubview(textColumn)
 
+        thumbnailWidthConstraint = thumbnail.widthAnchor.constraint(equalToConstant: Self.thumbnailWidth)
         NSLayoutConstraint.activate([
             thumbnail.topAnchor.constraint(equalTo: contentView.topAnchor),
             thumbnail.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            thumbnail.widthAnchor.constraint(equalToConstant: Self.thumbnailWidth),
+            thumbnailWidthConstraint,
             thumbnail.heightAnchor.constraint(equalTo: thumbnail.widthAnchor, multiplier: 9.0 / 16.0),
             thumbnail.bottomAnchor.constraint(lessThanOrEqualTo: contentView.bottomAnchor),
 

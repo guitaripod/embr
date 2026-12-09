@@ -75,21 +75,45 @@ enum StreamListLayout {
         if usesCards(environment.traitCollection) {
             return cardSection(environment: environment, fold: fold)
         }
-        let columns = environment.container.effectiveContentSize.width > 700 ? 2 : 1
+        let sideways = OrientationCoordinator.isSideways(environment.traitCollection)
+        let width = environment.container.effectiveContentSize.width
+        let columns = sideways ? Self.sidewaysColumns(width: width) : (width > 700 ? 2 : 1)
+        let height = Self.rowHeight(sideways: sideways)
+        let gutter: CGFloat = sideways ? 8 : 14
         let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(
             widthDimension: .fractionalWidth(1.0 / CGFloat(columns)),
-            heightDimension: .estimated(96)
+            heightDimension: .estimated(height)
         ))
-        item.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14)
+        item.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: gutter, bottom: 0, trailing: gutter)
         let group = NSCollectionLayoutGroup.horizontal(
-            layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0), heightDimension: .estimated(96)),
+            layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0), heightDimension: .estimated(height)),
             repeatingSubitem: item,
             count: columns
         )
         let section = NSCollectionLayoutSection(group: group)
-        section.interGroupSpacing = 14
-        section.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 0, bottom: 10, trailing: 0)
+        section.interGroupSpacing = sideways ? 6 : 14
+        section.contentInsets = NSDirectionalEdgeInsets(top: sideways ? 4 : 10, leading: 0, bottom: sideways ? 4 : 10, trailing: 0)
         return section
+    }
+
+    /// A sideways window keeps three rows of streams in view by shortening each one and spending its
+    /// width on columns: a third at 980 points and up, a half above 620, one below that.
+    static func sidewaysColumns(width: CGFloat) -> Int {
+        width >= 980 ? 3 : width >= 620 ? 2 : 1
+    }
+
+    static let portraitRowHeight: CGFloat = 96
+    static let sidewaysRowHeight: CGFloat = 80
+
+    static func rowHeight(sideways: Bool) -> CGFloat {
+        sideways ? sidewaysRowHeight : portraitRowHeight
+    }
+
+    static let portraitHeaderHeight: CGFloat = 34
+    static let sidewaysHeaderHeight: CGFloat = 24
+
+    static func headerHeight(_ traits: UITraitCollection) -> CGFloat {
+        OrientationCoordinator.isSideways(traits) ? sidewaysHeaderHeight : portraitHeaderHeight
     }
 
     /// Cards at least 220 points wide on a phone-sized window and 280 on a wider one, as many to a
@@ -174,14 +198,14 @@ enum StreamListLayout {
         return section
     }
 
-    /// Box art for categories: three across on the phone, as many as fit at 150 points or more
-    /// on iPad.
+    /// Box art for categories: three across on the phone, as many as fit at 100 points or more on a
+    /// window with no room to waste, and at least 150 on iPad.
     static func categoriesSection(environment: NSCollectionLayoutEnvironment, fold: FoldGrid? = nil) -> NSCollectionLayoutSection {
         guard usesCards(environment.traitCollection) else {
-            let columns = 3
             let contentWidth = environment.container.effectiveContentSize.width
+            let columns = max(3, min(8, Int((contentWidth - 18) / 100)))
             let itemWidth = (contentWidth - 18 - CGFloat(columns * 10)) / CGFloat(columns)
-            let height = (itemWidth * 4.0 / 3.0 + 58).rounded(.up)
+            let height = (itemWidth * 4.0 / 3.0 + 52).rounded(.up)
             let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(
                 widthDimension: .fractionalWidth(1.0 / CGFloat(columns)),
                 heightDimension: .absolute(height)
@@ -214,9 +238,11 @@ enum StreamListLayout {
     }
 
     /// Channel rows (offline follows and favorites, search results): one list on the phone,
-    /// side-by-side columns at least 300 points wide on iPad.
+    /// side-by-side columns at least 300 points wide on iPad, and two columns in a sideways phone
+    /// window, where the list is a grid with room for eight names.
     static func channelRowsSection(environment: NSCollectionLayoutEnvironment, estimatedHeight: CGFloat, fold: FoldGrid? = nil) -> NSCollectionLayoutSection {
-        guard usesCards(environment.traitCollection) else {
+        let multiColumn = usesCards(environment.traitCollection) || OrientationCoordinator.isSideways(environment.traitCollection)
+        guard multiColumn else {
             let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(
                 widthDimension: .fractionalWidth(1.0), heightDimension: .estimated(estimatedHeight)))
             let group = NSCollectionLayoutGroup.vertical(
@@ -251,16 +277,19 @@ enum StreamListLayout {
 
     /// A form keeps to a readable measure on every canvas wide enough to stretch it, whatever its
     /// size class: a foldable's inner display held sideways and an iPad in landscape both have more
-    /// room than a row of settings should use.
+    /// room than a row of settings should use. A sideways phone window has 734 points of content and
+    /// no height to spare, so it takes the tighter measure rather than a row that runs edge to edge.
     static func applyReadableMeasure(to section: NSCollectionLayoutSection, environment: NSCollectionLayoutEnvironment) {
         let width = environment.container.effectiveContentSize.width
-        guard width > readableMeasure + 120 else { return }
-        let side = ((width - readableMeasure) / 2).rounded(.down)
+        let measure = OrientationCoordinator.isSideways(environment.traitCollection) ? sidewaysReadableMeasure : readableMeasure
+        guard width > measure + 120 else { return }
+        let side = ((width - measure) / 2).rounded(.down)
         section.contentInsetsReference = .safeArea
         section.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: side, bottom: 0, trailing: side)
     }
 
     static let readableMeasure: CGFloat = 700
+    static let sidewaysReadableMeasure: CGFloat = 560
 
     /// Headers follow the section's content insets, so a grid's negative gutter insets are
     /// handed back to the header and its title lines up with the first column.

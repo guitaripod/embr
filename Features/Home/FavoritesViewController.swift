@@ -53,7 +53,7 @@ final class FavoritesViewController: UIViewController {
         setUpCollectionView()
         setUpDataSource()
         setUpStates()
-        registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: FavoritesViewController, _) in
+        registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (controller: FavoritesViewController, _) in
             controller.reloadForWidthClass()
         }
         bind()
@@ -75,6 +75,7 @@ final class FavoritesViewController: UIViewController {
     /// Crossing between compact and regular width swaps rows for cards, so every cell is
     /// dequeued again from the other registration.
     private func reloadForWidthClass() {
+        collectionView.collectionViewLayout.invalidateLayout()
         var snapshot = dataSource.snapshot()
         guard !snapshot.sectionIdentifiers.isEmpty else { return }
         snapshot.reloadSections(snapshot.sectionIdentifiers)
@@ -133,9 +134,9 @@ final class FavoritesViewController: UIViewController {
         }
     }
 
-    private static func headerItem() -> NSCollectionLayoutBoundarySupplementaryItem {
+    private static func headerItem(_ traits: UITraitCollection) -> NSCollectionLayoutBoundarySupplementaryItem {
         NSCollectionLayoutBoundarySupplementaryItem(
-            layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0), heightDimension: .absolute(34)),
+            layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0), heightDimension: .absolute(StreamListLayout.headerHeight(traits))),
             elementKind: SectionHeaderView.elementKind, alignment: .top)
     }
 
@@ -146,7 +147,7 @@ final class FavoritesViewController: UIViewController {
         let cards = StreamListLayout.usesCards(environment.traitCollection)
         section.contentInsets.top = 6
         section.contentInsets.bottom = cards ? 24 : 10
-        StreamListLayout.attachHeader(headerItem(), to: section)
+        StreamListLayout.attachHeader(headerItem(environment.traitCollection), to: section)
         return section
     }
 
@@ -154,7 +155,7 @@ final class FavoritesViewController: UIViewController {
         let section = StreamListLayout.channelRowsSection(environment: environment, estimatedHeight: 56, fold: fold)
         section.contentInsets.top = 4
         section.contentInsets.bottom = 16
-        StreamListLayout.attachHeader(headerItem(), to: section)
+        StreamListLayout.attachHeader(headerItem(environment.traitCollection), to: section)
         return section
     }
 

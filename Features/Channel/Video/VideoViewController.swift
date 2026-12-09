@@ -254,9 +254,6 @@ final class VideoViewController: UIViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         OrientationCoordinator.phoneMask = [.portrait, .landscapeLeft, .landscapeRight]
-        if !usesTabletLayout, isLandscape, let scene = view.window?.windowScene {
-            OrientationCoordinator.rotate(scene, to: .portrait)
-        }
         if isStandaloneFullscreen {
             isStandaloneFullscreen = false
             navigationController?.setNavigationBarHidden(false, animated: animated)
@@ -392,10 +389,10 @@ final class VideoViewController: UIViewController {
             return
         }
         let goFullscreen = !OrientationCoordinator.isLandscape(view.window?.windowScene)
-        OrientationCoordinator.phoneMask = goFullscreen ? .landscape : [.portrait, .landscapeLeft, .landscapeRight]
+        OrientationCoordinator.phoneMask = [.portrait, .landscapeLeft, .landscapeRight]
         guard let scene = view.window?.windowScene else { return }
         view.window?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
-        let target: UIInterfaceOrientationMask = goFullscreen ? .landscapeRight : [.portrait, .landscapeLeft, .landscapeRight]
+        let target: UIInterfaceOrientationMask = goFullscreen ? .landscapeRight : .portrait
         OrientationCoordinator.rotate(scene, to: target) { error in
             MidgarLog.notice("fullscreen rotate failed: \(error.localizedDescription)", category: .ui)
         }

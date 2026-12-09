@@ -114,7 +114,7 @@ final class TopViewController: UIViewController {
         bindFavorites()
         streamsViewModel.load()
         foregroundRefresh.noteRefreshed()
-        registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: TopViewController, _) in
+        registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (controller: TopViewController, _) in
             controller.reloadForWidthClass()
         }
     }
@@ -140,6 +140,7 @@ final class TopViewController: UIViewController {
     /// Crossing between compact and regular width swaps rows for cards, so every cell is
     /// dequeued again from the other registration.
     private func reloadForWidthClass() {
+        collectionView.collectionViewLayout.invalidateLayout()
         var snapshot = dataSource.snapshot()
         guard !snapshot.sectionIdentifiers.isEmpty else { return }
         snapshot.reloadSections(snapshot.sectionIdentifiers)
@@ -279,7 +280,7 @@ final class TopViewController: UIViewController {
     }
 
     private static func recentRailSection(environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
-        if StreamListLayout.usesCards(environment.traitCollection) {
+        if StreamListLayout.usesCards(environment.traitCollection) || OrientationCoordinator.isSideways(environment.traitCollection) {
             return recentScrollingRail(environment: environment)
         }
         return recentWrappingRows()

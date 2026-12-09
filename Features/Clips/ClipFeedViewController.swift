@@ -912,14 +912,18 @@ final class ClipPager {
     }
 }
 
-/// How the clip feed lays out in a window: a tablet window gets a horizontal carousel of 16:9 cards with the next
-/// clip peeking at either side, and every narrower window keeps the phone's page-height vertical feed.
+/// How the clip feed lays out in a window: any window at least 700 points wide that is either a
+/// tablet window or wider than it is tall gets a horizontal carousel of 16:9 cards with the next
+/// clip peeking at either side — a phone on its side lays out like a tablet because the clip is
+/// horizontal and the window finally has the width for it. Every narrower or taller window keeps
+/// the phone's page-height vertical feed.
 struct ClipFeedMetrics: Equatable {
     static let maximumCardWidth: CGFloat = 960
     static let minimumSideInset: CGFloat = 48
     static let cardSpacing: CGFloat = 20
     static let minimumCarouselWidth: CGFloat = 700
     static let verticalClearance: CGFloat = 160
+    static let sidewaysClearance: CGFloat = 130
 
     let isCarousel: Bool
     let cardSize: CGSize
@@ -928,7 +932,8 @@ struct ClipFeedMetrics: Equatable {
     let topInset: CGFloat
 
     init(bounds: CGSize, tablet: Bool) {
-        let carousel = tablet && bounds.width >= Self.minimumCarouselWidth && bounds.height > 0
+        let carousel = bounds.width >= Self.minimumCarouselWidth && bounds.height > 0
+            && (tablet || bounds.width > bounds.height)
         isCarousel = carousel
         guard carousel else {
             cardSize = bounds
@@ -937,8 +942,9 @@ struct ClipFeedMetrics: Equatable {
             topInset = 0
             return
         }
+        let clearance = bounds.height < 520 ? Self.sidewaysClearance : Self.verticalClearance
         var width = min(Self.maximumCardWidth, max(0, bounds.width - 2 * Self.minimumSideInset))
-        let maximumCardHeight = max(0, bounds.height - Self.verticalClearance)
+        let maximumCardHeight = max(0, bounds.height - clearance)
         width = min(width, maximumCardHeight * 16 / 9)
         cardSize = CGSize(width: width, height: width * 9 / 16)
         spacing = Self.cardSpacing

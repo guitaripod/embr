@@ -106,9 +106,21 @@ struct ClipFeedTests {
 
     @Test func narrowWindowsKeepTheVerticalFeed() {
         #expect(!ClipFeedMetrics(bounds: CGSize(width: 390, height: 844), tablet: false).isCarousel)
-        #expect(!ClipFeedMetrics(bounds: CGSize(width: 844, height: 390), tablet: false).isCarousel)
         #expect(!ClipFeedMetrics(bounds: CGSize(width: 600, height: 800), tablet: true).isCarousel)
-        #expect(!ClipFeedMetrics(bounds: CGSize(width: 700, height: 500), tablet: false).isCarousel)
+        #expect(!ClipFeedMetrics(bounds: CGSize(width: 640, height: 1200), tablet: true).isCarousel)
+    }
+
+    /// A phone on its side is wide and short, and its clip is horizontal: the same 16:9 card the iPad
+    /// gets beats a 221-point clip in a 560-point column with 146 points of black either side.
+    @Test func aSidewaysWindowTurnsTheFeedIntoACarousel() {
+        let phone = ClipFeedMetrics(bounds: CGSize(width: 812, height: 375), tablet: false)
+        #expect(phone.isCarousel)
+        #expect(abs(phone.cardSize.width / phone.cardSize.height - 16.0 / 9.0) < 0.001)
+        #expect(phone.cardSize.height <= 375 - ClipFeedMetrics.sidewaysClearance + 0.001)
+        #expect(phone.cardSize.width > 375)
+        #expect(phone.topInset >= 0)
+        #expect(ClipFeedMetrics(bounds: CGSize(width: 700, height: 500), tablet: false).isCarousel)
+        #expect(!ClipFeedMetrics(bounds: CGSize(width: 500, height: 700), tablet: false).isCarousel)
     }
 
     @Test func carouselOffsetsRoundTripBetweenClips() {

@@ -63,7 +63,7 @@ final class FollowingViewController: UIViewController {
         setUpDataSource()
         setUpStates()
         setUpSignInAction()
-        registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: FollowingViewController, _) in
+        registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (controller: FollowingViewController, _) in
             controller.reloadForWidthClass()
         }
         bootstrap()
@@ -89,6 +89,7 @@ final class FollowingViewController: UIViewController {
     /// Crossing between compact and regular width swaps rows for cards, so every cell is
     /// dequeued again from the other registration.
     private func reloadForWidthClass() {
+        collectionView.collectionViewLayout.invalidateLayout()
         var snapshot = dataSource.snapshot()
         guard !snapshot.sectionIdentifiers.isEmpty else { return }
         snapshot.reloadSections(snapshot.sectionIdentifiers)
@@ -266,9 +267,9 @@ final class FollowingViewController: UIViewController {
         }
     }
 
-    private static func headerItem() -> NSCollectionLayoutBoundarySupplementaryItem {
+    private static func headerItem(_ traits: UITraitCollection) -> NSCollectionLayoutBoundarySupplementaryItem {
         NSCollectionLayoutBoundarySupplementaryItem(
-            layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0), heightDimension: .absolute(34)),
+            layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0), heightDimension: .absolute(StreamListLayout.headerHeight(traits))),
             elementKind: SectionHeaderView.elementKind, alignment: .top)
     }
 
@@ -279,7 +280,7 @@ final class FollowingViewController: UIViewController {
         let cards = StreamListLayout.usesCards(environment.traitCollection)
         section.contentInsets.top = 6
         section.contentInsets.bottom = cards ? 24 : 10
-        StreamListLayout.attachHeader(headerItem(), to: section)
+        StreamListLayout.attachHeader(headerItem(environment.traitCollection), to: section)
         return section
     }
 
@@ -287,7 +288,7 @@ final class FollowingViewController: UIViewController {
         let section = StreamListLayout.channelRowsSection(environment: environment, estimatedHeight: 56, fold: fold)
         section.contentInsets.top = 4
         section.contentInsets.bottom = 16
-        StreamListLayout.attachHeader(headerItem(), to: section)
+        StreamListLayout.attachHeader(headerItem(environment.traitCollection), to: section)
         return section
     }
 

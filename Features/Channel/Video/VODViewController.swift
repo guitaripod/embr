@@ -51,7 +51,7 @@ final class VODViewController: UIViewController {
         setUpChatContainer()
         attachChat()
         updateLayout(force: true)
-        registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: VODViewController, _) in
+        registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (controller: VODViewController, _) in
             controller.updateLayout(force: true)
         }
     }

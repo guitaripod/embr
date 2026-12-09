@@ -72,7 +72,8 @@ final class ChannelVideosViewController: UIViewController {
         setUpDataSource()
         setUpStates()
         load()
-        registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: ChannelVideosViewController, _) in
+        registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (controller: ChannelVideosViewController, _) in
+            controller.collectionView.collectionViewLayout.invalidateLayout()
             var snapshot = controller.dataSource.snapshot()
             guard !snapshot.sectionIdentifiers.isEmpty else { return }
             snapshot.reloadSections(snapshot.sectionIdentifiers)

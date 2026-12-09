@@ -11,8 +11,9 @@ enum SheetShape {
         guard let presentation = sheet.sheetPresentationController else { return }
         let vertical = VerticalBar.isPresent(in: host.traitCollection)
         let folded = host.isViewLoaded && Fold.region(in: host.view) != nil
+        let sideways = OrientationCoordinator.isSideways(host.view.bounds.size)
         presentation.prefersGrabberVisible = true
-        if vertical || folded {
+        if vertical || folded || (sideways && !keepsMediumDetent) {
             presentation.detents = [.large()]
             presentation.largestUndimmedDetentIdentifier = nil
         } else if !keepsMediumDetent {

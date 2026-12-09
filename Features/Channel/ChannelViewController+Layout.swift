@@ -70,7 +70,7 @@ extension ChannelViewController {
             hidesNavigationBar: arrangement == .immersive || (arrangement == .stacked && mode.showsVideo),
             hidesSystemChrome: arrangement == .immersive,
             showsOverlayBackButton: automaticFullscreen || navigationController == nil,
-            centersChatColumn: !mode.showsVideo && size.width > Self.chatColumnMaximumWidth + 40 && foldInUse == nil,
+            centersChatColumn: !mode.showsVideo && size.width > Self.chatMeasure(for: size) + 40 && foldInUse == nil,
             fold: foldInUse,
             showsPlayerChrome: arrangement == .stacked && mode.showsVideo
         )
@@ -155,9 +155,10 @@ extension ChannelViewController {
         ]
         let fullWidth = containerStack.widthAnchor.constraint(equalTo: safeArea.widthAnchor)
         fullWidth.priority = .defaultHigh
+        centeredColumnWidth = containerStack.widthAnchor.constraint(lessThanOrEqualToConstant: Self.chatColumnMaximumWidth)
         centeredColumnConstraints = [
             containerStack.centerXAnchor.constraint(equalTo: safeArea.centerXAnchor),
-            containerStack.widthAnchor.constraint(lessThanOrEqualToConstant: Self.chatColumnMaximumWidth),
+            centeredColumnWidth,
             containerStack.widthAnchor.constraint(lessThanOrEqualTo: safeArea.widthAnchor),
             fullWidth
         ]
@@ -275,6 +276,7 @@ extension ChannelViewController {
     func applyContainerEdges(_ state: LayoutState) {
         NSLayoutConstraint.deactivate(edgeConstraints + safeAreaEdgeConstraints + centeredColumnConstraints)
         if state.centersChatColumn {
+            centeredColumnWidth.constant = Self.chatMeasure(for: view.bounds.size)
             NSLayoutConstraint.activate(centeredColumnConstraints)
         } else if state.arrangement != .immersive || chosenFullscreenChatLayout.dividesTheWindow {
             NSLayoutConstraint.activate(safeAreaEdgeConstraints)

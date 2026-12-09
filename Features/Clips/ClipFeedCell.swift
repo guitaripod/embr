@@ -78,6 +78,8 @@ final class ClipFeedCell: UICollectionViewCell {
     private var skipPillLeading: NSLayoutConstraint!
     private var skipPillTrailing: NSLayoutConstraint!
     private var columnMaxWidth: NSLayoutConstraint!
+    private var topShadeHeight: NSLayoutConstraint!
+    private var bottomShadeGap: NSLayoutConstraint!
     private var readyObservation: NSKeyValueObservation?
     private var posterTask: Task<Void, Never>?
     private var skipPillTask: Task<Void, Never>?
@@ -95,6 +97,10 @@ final class ClipFeedCell: UICollectionViewCell {
 
     private static let chromeHideDelay: TimeInterval = 4
     static let columnWidth: CGFloat = 560
+    private static let shadeTop: CGFloat = 140
+    private static let shadeBottom: CGFloat = 80
+    private static let cardShadeTop: CGFloat = 72
+    private static let cardShadeBottom: CGFloat = 48
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -196,6 +202,8 @@ final class ClipFeedCell: UICollectionViewCell {
         guard card != isCard else { return }
         isCard = card
         columnMaxWidth.constant = card ? ClipFeedMetrics.maximumCardWidth : Self.columnWidth
+        topShadeHeight.constant = card ? Self.cardShadeTop : Self.shadeTop
+        bottomShadeGap.constant = card ? -Self.cardShadeBottom : -Self.shadeBottom
         contentView.layer.cornerRadius = card ? Self.cardCornerRadius : 0
         contentView.layer.cornerCurve = .continuous
         contentView.layer.borderWidth = card ? 1 : 0
@@ -420,6 +428,7 @@ final class ClipFeedCell: UICollectionViewCell {
             $0.layer.shadowOpacity = 0.35
             $0.layer.shadowRadius = 4
             $0.layer.shadowOffset = .zero
+            $0.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         }
 
         [elapsedLabel, durationLabel].forEach {
@@ -549,6 +558,8 @@ final class ClipFeedCell: UICollectionViewCell {
         ]
         NSLayoutConstraint.activate(pinned)
 
+        topShadeHeight = topShade.heightAnchor.constraint(equalToConstant: Self.shadeTop)
+        bottomShadeGap = bottomShade.topAnchor.constraint(equalTo: infoStack.topAnchor, constant: -Self.shadeBottom)
         let media: [NSLayoutConstraint] = [playerView, poster].flatMap { view in
             [
                 view.topAnchor.constraint(equalTo: column.topAnchor),
@@ -560,11 +571,11 @@ final class ClipFeedCell: UICollectionViewCell {
             topShade.topAnchor.constraint(equalTo: column.topAnchor),
             topShade.leadingAnchor.constraint(equalTo: column.leadingAnchor),
             topShade.trailingAnchor.constraint(equalTo: column.trailingAnchor),
-            topShade.heightAnchor.constraint(equalToConstant: 140),
+            topShadeHeight,
             bottomShade.bottomAnchor.constraint(equalTo: column.bottomAnchor),
             bottomShade.leadingAnchor.constraint(equalTo: column.leadingAnchor),
             bottomShade.trailingAnchor.constraint(equalTo: column.trailingAnchor),
-            bottomShade.topAnchor.constraint(equalTo: infoStack.topAnchor, constant: -80),
+            bottomShadeGap,
             spinner.centerXAnchor.constraint(equalTo: column.centerXAnchor),
             spinner.centerYAnchor.constraint(equalTo: column.centerYAnchor),
             pauseGlyph.centerXAnchor.constraint(equalTo: column.centerXAnchor),

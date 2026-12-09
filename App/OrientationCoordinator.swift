@@ -1,8 +1,10 @@
 import UIKit
 
-/// The phone browses in portrait and turns to landscape only while a video is on screen. iPad
-/// windows resize freely, so every orientation is always allowed there. Everything that depends on
-/// the idiom or the scene's orientation lives in this file, so layout code can ask for room instead.
+/// Every orientation is allowed on every device, and every screen is built for the shape of the
+/// window it lands in. A phone on its side is a wide, short window: it keeps the tab bar and the
+/// phone's navigation, lays its lists out in columns and turns pages that were vertical into
+/// horizontal ones. Everything that depends on the idiom or the scene's orientation lives in this
+/// file, so layout code can ask for room instead.
 @MainActor
 enum OrientationCoordinator {
     static var phoneMask: UIInterfaceOrientationMask = [.portrait, .landscapeLeft, .landscapeRight]
@@ -12,6 +14,9 @@ enum OrientationCoordinator {
     private static let tabletMinimumSide: CGFloat = 600
     /// A window this wide keeps a live-channel sidebar and enough content column beside it.
     private static let sidebarMinimumWidth: CGFloat = 780
+    /// A window shorter than this has no page worth stacking: a phone on its side, and a foldable's
+    /// outer display held the same way. Rows shorten, headers shrink and one column becomes several.
+    static let compactHeight: CGFloat = 520
 
     static var mask: UIInterfaceOrientationMask {
         isPhone ? phoneMask : .all
@@ -39,6 +44,19 @@ enum OrientationCoordinator {
 
     static func isLandscape(_ scene: UIWindowScene?) -> Bool {
         scene?.interfaceOrientation.isLandscape ?? false // duo-audit:ignore orientation policy
+    }
+
+    /// A window built sideways: wider than it is tall, and too short for a page that was designed
+    /// upright. Read from the window's size, never from the device, so a split, a fold or a turn all
+    /// land in the same answer.
+    static func isSideways(_ size: CGSize) -> Bool {
+        size.width > size.height && size.height < compactHeight
+    }
+
+    /// The same question asked of a trait collection, for layout closures that have nothing but
+    /// traits to go on.
+    static func isSideways(_ traits: UITraitCollection) -> Bool {
+        traits.verticalSizeClass == .compact
     }
 
     static func rotate(_ scene: UIWindowScene, to orientations: UIInterfaceOrientationMask, onFailure: ((Error) -> Void)? = nil) {

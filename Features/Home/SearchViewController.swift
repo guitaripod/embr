@@ -63,7 +63,9 @@ final class SearchViewController: UIViewController {
         setUpCollectionView()
         setUpDataSource()
         setUpEmptyState()
-        registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: SearchViewController, _) in
+        registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (controller: SearchViewController, _) in
+            controller.applySearchPlacement()
+            controller.collectionView.collectionViewLayout.invalidateLayout()
             var snapshot = controller.dataSource.snapshot()
             guard !snapshot.sectionIdentifiers.isEmpty else { return }
             snapshot.reloadSections(snapshot.sectionIdentifiers)
@@ -141,8 +143,22 @@ final class SearchViewController: UIViewController {
         searchController.searchBar.scopeButtonTitles = [String(localized: "All"), String(localized: "Live")]
         navigationItem.searchController = searchController
         navigationItem.hidesSearchBarWhenScrolling = false
-        navigationItem.preferredSearchBarPlacement = .stacked
+        applySearchPlacement()
         definesPresentationContext = true
+    }
+
+    /// A sideways window has 291 points of height and cannot spend 52 of them on a search bar that
+    /// sits under the title, so the field moves into the navigation bar there.
+    private func applySearchPlacement() {
+        guard OrientationCoordinator.isSideways(traitCollection) else {
+            navigationItem.preferredSearchBarPlacement = .stacked
+            return
+        }
+        if #available(iOS 26.0, *) {
+            navigationItem.preferredSearchBarPlacement = .integrated
+        } else {
+            navigationItem.preferredSearchBarPlacement = .inline
+        }
     }
 
     private func setUpCollectionView() {
