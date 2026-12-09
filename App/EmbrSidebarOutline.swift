@@ -39,12 +39,21 @@ enum EmbrSidebarOutline {
     /// something to watch rather than an empty Favorites list.
     static func places(signedIn: Bool) -> [Tab] {
         signedIn
-            ? [.following, .favorites, .top, .chats, .search, .settings]
+            ? [.clips, .following, .favorites, .top, .chats, .search, .settings]
             : [.top, .favorites, .chats, .search, .settings]
+    }
+
+    /// The five a phone's tab bar carries, in thumb order. Search is a tool rather than a room, so it
+    /// lives behind the magnifier in every room's bar and in the sidebar, which still lists every room.
+    static func barPlaces(signedIn: Bool) -> [Tab] {
+        signedIn
+            ? [.clips, .following, .favorites, .top, .chats]
+            : [.top, .favorites, .chats, .search]
     }
 
     static func title(of tab: Tab) -> String {
         switch tab {
+        case .clips: return String(localized: "Clips")
         case .following: return String(localized: "Following")
         case .favorites: return String(localized: "Favorites")
         case .top: return String(localized: "Top")
@@ -56,6 +65,7 @@ enum EmbrSidebarOutline {
 
     static func symbol(of tab: Tab) -> String {
         switch tab {
+        case .clips: return "play.square.stack"
         case .following: return "heart"
         case .favorites: return "star"
         case .top: return "chart.line.uptrend.xyaxis"
@@ -68,6 +78,7 @@ enum EmbrSidebarOutline {
     static func selectedSymbol(of tab: Tab) -> String {
         switch tab {
         case .following, .favorites, .chats, .settings: return symbol(of: tab) + ".fill"
+        case .clips: return "play.square.stack.fill"
         case .top, .search: return symbol(of: tab)
         }
     }

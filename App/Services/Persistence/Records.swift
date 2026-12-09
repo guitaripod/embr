@@ -70,3 +70,37 @@ nonisolated struct AccountRecord: Codable, Equatable, FetchableRecord, Persistab
         static let displayName = Column("displayName")
     }
 }
+
+/// A clip the viewer has been shown. The tape never plays one twice, so this table is what keeps the
+/// feed from repeating itself across launches.
+nonisolated struct ClipSeenRecord: Codable, Equatable, FetchableRecord, PersistableRecord {
+    var clipID: String
+    var broadcasterID: String
+    var firstSeen: Date
+    var watched: Double
+    var completed: Bool
+
+    static let databaseTableName = "clipSeen"
+
+    enum Columns {
+        static let clipID = Column("clipID")
+        static let broadcasterID = Column("broadcasterID")
+        static let firstSeen = Column("firstSeen")
+        static let watched = Column("watched")
+        static let completed = Column("completed")
+    }
+}
+
+/// When a followed channel was last asked for clips, so a sweep spends its twenty requests on the
+/// channels that have waited longest.
+nonisolated struct ClipSweepRecord: Codable, Equatable, FetchableRecord, PersistableRecord {
+    var broadcasterID: String
+    var sweptAt: Date
+
+    static let databaseTableName = "clipSweep"
+
+    enum Columns {
+        static let broadcasterID = Column("broadcasterID")
+        static let sweptAt = Column("sweptAt")
+    }
+}

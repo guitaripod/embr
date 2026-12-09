@@ -52,13 +52,13 @@ struct SidebarOutlineTests {
         let iPad = Self.iPadListing(signedIn: signedIn, live: live, groups: groups)
         let facts = EmbrSidebarOutline.Facts(user: signedIn ? Self.viewer : nil, live: live, groups: groups, isMember: false)
         #expect(EmbrSidebarOutline.listedIDs(facts) == iPad)
-        #expect(iPad.first == (signedIn ? "following" : "top"))
+        #expect(iPad.first == (signedIn ? "clips" : "top"))
         #expect(iPad.contains("settings"))
     }
 
     @Test func aFullListingReachesEveryKindOfRowOnce() {
         let ids = EmbrSidebarOutline.listedIDs(EmbrSidebarOutline.Facts(user: Self.viewer, live: Self.live, groups: Self.groups))
-        #expect(ids == ["following", "favorites", "top", "chats", "search", "settings", "live.10", "live.11",
+        #expect(ids == ["clips", "following", "favorites", "top", "chats", "search", "settings", "live.10", "live.11",
                         "now.20", "chat.21", "chat.22", "recent.30"])
         #expect(Set(ids).count == ids.count)
     }

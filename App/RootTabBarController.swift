@@ -13,6 +13,7 @@ final class RootTabBarController: UITabBarController {
     private var hasUserSelectedTab = false
 
     enum Tab: String, CaseIterable {
+        case clips
         case following
         case favorites
         case top
@@ -21,6 +22,7 @@ final class RootTabBarController: UITabBarController {
         case settings
     }
 
+    private lazy var clipsNav = wrap(ClipsViewController())
     private lazy var topNav = wrap(TopViewController())
     private lazy var favoritesNav = wrap(FavoritesViewController())
     private lazy var chatsNav = wrap(ChatsViewController())
@@ -28,6 +30,7 @@ final class RootTabBarController: UITabBarController {
     private lazy var settingsNav = wrap(SettingsViewController())
     private var followingNav: UINavigationController?
 
+    private lazy var clipsTab = makeTab(.clips, navigation: clipsNav)
     private lazy var topTab = makeTab(.top, navigation: topNav)
     private lazy var favoritesTab = makeTab(.favorites, navigation: favoritesNav)
     private lazy var chatsTab = makeTab(.chats, navigation: chatsNav)
@@ -271,13 +274,23 @@ final class RootTabBarController: UITabBarController {
 
     /// The gear that opens Settings on a phone, where Settings is not a tab. A tablet window shows
     /// Settings in the bar instead, so the gear goes away there and comes back when it folds down.
+    /// The gear opens Settings where Settings is not a tab, and the magnifier opens Search where
+    /// Search is not on the bar: both are tools reached from wherever the viewer already is.
     private func updateSettingsButtons() {
-        for controller in [topNav, favoritesNav, chatsNav, searchNav] {
-            controller.viewControllers.first?.navigationItem.leftBarButtonItem =
-                settingsIsTab ? nil : settingsButton()
+        for controller in [topNav, favoritesNav, chatsNav, searchNav, clipsNav] {
+            applyRoomButtons(to: controller.viewControllers.first)
         }
-        followingNav?.viewControllers.first?.navigationItem.leftBarButtonItem =
-            settingsIsTab ? nil : settingsButton()
+        applyRoomButtons(to: followingNav?.viewControllers.first)
+    }
+
+    private func applyRoomButtons(to controller: UIViewController?) {
+        guard let controller else { return }
+        let search = searchButton()
+        switch (settingsIsTab, controller is SearchViewController) {
+        case (true, false): controller.navigationItem.leftBarButtonItems = [search]
+        case (false, false): controller.navigationItem.leftBarButtonItems = [settingsButton(), search]
+        default: controller.navigationItem.leftBarButtonItem = settingsIsTab ? nil : settingsButton()
+        }
     }
 
     func setFollowingBadge(_ count: Int) {
@@ -350,6 +363,7 @@ final class RootTabBarController: UITabBarController {
 
     private func uiTab(for tab: Tab) -> UITab? {
         switch tab {
+        case .clips: return clipsTab
         case .following: return followingTab
         case .favorites: return favoritesTab
         case .top: return topTab
@@ -461,7 +475,10 @@ final class RootTabBarController: UITabBarController {
             followingTab = nil
             followingNav = nil
         }
-        var tabs = EmbrSidebarOutline.places(signedIn: isLoggedIn)
+        let rooms = usesSidebar
+            ? EmbrSidebarOutline.places(signedIn: isLoggedIn)
+            : EmbrSidebarOutline.barPlaces(signedIn: isLoggedIn)
+        var tabs = rooms
             .filter { $0 != .settings || settingsIsTab }
             .compactMap(uiTab(for:))
         if usesSidebar {
@@ -473,7 +490,7 @@ final class RootTabBarController: UITabBarController {
 
     /// The navigation stack of every room on the phone's tab bar.
     private var roomStacks: [UINavigationController] {
-        [followingNav, favoritesNav, topNav, chatsNav, searchNav].compactMap { $0 }
+        [clipsNav, followingNav, favoritesNav, topNav, chatsNav, searchNav].compactMap { $0 }
     }
 
     private var preferredStartTab: UITab? {
@@ -522,6 +539,13 @@ final class RootTabBarController: UITabBarController {
             ? .fullScreen
             : .pageSheet
         (presentedViewController ?? self).present(settingsNav, animated: true)
+    }
+
+    private func searchButton() -> UIBarButtonItem {
+        UIBarButtonItem(image: UIImage(systemName: "magnifyingglass"), primaryAction: UIAction(title: String(localized: "Search")) { [weak self] _ in
+            self?.select(.search)
+            (self?.searchNav.viewControllers.first as? SearchViewController)?.focusSearchField()
+        })
     }
 
     private func settingsButton() -> UIBarButtonItem {

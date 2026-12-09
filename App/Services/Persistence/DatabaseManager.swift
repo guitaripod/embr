@@ -8,6 +8,7 @@ final class DatabaseManager: Sendable {
 
     private let queue: DatabaseQueue
     private let recentEmoteCap = 48
+    private let clipSeenCap = 5_000
 
     init(queue: DatabaseQueue? = nil) {
         if let queue {
@@ -76,6 +77,20 @@ final class DatabaseManager: Sendable {
                 t.column("userID", .text).primaryKey()
                 t.column("login", .text).notNull()
                 t.column("displayName", .text).notNull()
+            }
+        }
+        migrator.registerMigration("v2") { db in
+            try db.create(table: ClipSeenRecord.databaseTableName) { t in
+                t.column("clipID", .text).primaryKey()
+                t.column("broadcasterID", .text).notNull()
+                t.column("firstSeen", .datetime).notNull()
+                t.column("watched", .double).notNull().defaults(to: 0)
+                t.column("completed", .boolean).notNull().defaults(to: false)
+            }
+            try db.create(indexOn: ClipSeenRecord.databaseTableName, columns: ["firstSeen"])
+            try db.create(table: ClipSweepRecord.databaseTableName) { t in
+                t.column("broadcasterID", .text).primaryKey()
+                t.column("sweptAt", .datetime).notNull()
             }
         }
         return migrator
@@ -170,6 +185,63 @@ final class DatabaseManager: Sendable {
         }
     }
 
+    func clipSeenIDs() async -> Set<String> {
+        await read { db in try Set(String.fetchAll(db, sql: "SELECT clipID FROM clipSeen")) } ?? []
+    }
+
+    /// Records that a clip was shown, and how much of it was watched. The store is trimmed to the
+    /// newest `clipSeenCap` entries so it cannot grow forever.
+    func recordClipSeen(clipID: String, broadcasterID: String, watched: Double, completed: Bool) async {
+        let record = ClipSeenRecord(
+            clipID: clipID, broadcasterID: broadcasterID, firstSeen: Date(), watched: watched, completed: completed)
+        await write { db in
+            try record.save(db)
+            let keep = try ClipSeenRecord
+                .order(ClipSeenRecord.Columns.firstSeen.desc)
+                .limit(self.clipSeenCap)
+                .fetchAll(db)
+                .map(\.clipID)
+            if !keep.isEmpty {
+                try ClipSeenRecord.filter(!keep.contains(ClipSeenRecord.Columns.clipID)).deleteAll(db)
+            }
+        }
+    }
+
+    /// The channels of the last `limit` clips shown, newest last, for the tape's fairness rule.
+    func recentlyShownBroadcasters(limit: Int) async -> [String] {
+        await read { db in
+            try ClipSeenRecord
+                .order(ClipSeenRecord.Columns.firstSeen.desc)
+                .limit(limit)
+                .fetchAll(db)
+                .reversed()
+                .map(\.broadcasterID)
+        } ?? []
+    }
+
+    func clipSweepDates() async -> [String: Date] {
+        await read { db in
+            let records = try ClipSweepRecord.fetchAll(db)
+            return Dictionary(uniqueKeysWithValues: records.map { ($0.broadcasterID, $0.sweptAt) })
+        } ?? [:]
+    }
+
+    func recordClipSweep(broadcasterIDs: [String]) async {
+        let now = Date()
+        await write { db in
+            for id in broadcasterIDs {
+                try ClipSweepRecord(broadcasterID: id, sweptAt: now).save(db)
+            }
+        }
+    }
+
+    func clearClipSeen() async {
+        await write { db in
+            try ClipSeenRecord.deleteAll(db)
+            try ClipSweepRecord.deleteAll(db)
+        }
+    }
+
     func saveAccount(_ record: AccountRecord) async {
         await write { db in
             try AccountRecord.deleteAll(db)
@@ -190,6 +262,8 @@ final class DatabaseManager: Sendable {
             try AccountRecord.deleteAll(db)
             try BlockedUserRecord.deleteAll(db)
             try RecentEmoteRecord.deleteAll(db)
+            try ClipSeenRecord.deleteAll(db)
+            try ClipSweepRecord.deleteAll(db)
         }
     }
 

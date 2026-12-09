@@ -12,6 +12,7 @@ protocol ScrollsToTop: AnyObject {
     func scrollToTop()
 }
 
+extension ClipsViewController: ScrollsToTop {}
 extension FollowingViewController: ScrollsToTop {}
 extension FavoritesViewController: ScrollsToTop {}
 extension TopViewController: ScrollsToTop {}

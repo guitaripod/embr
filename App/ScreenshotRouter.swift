@@ -183,6 +183,16 @@ enum ScreenshotRouter {
         case "studiopro":
             ScreenshotHarness.previewStudioPrices = true
             tabBar.present(UINavigationController(rootViewController: StudioProViewController()), animated: false)
+        case "clipsroom":
+            tabBar.select(.clips)
+            if let seconds = option("End").flatMap(Double.init) {
+                for offset in [0.0, 2.5] {
+                    after(seconds + offset) {
+                        (tabBar.selectedNavigationController?.viewControllers.first as? ClipsViewController)?
+                            .showTrailerForScreenshot()
+                    }
+                }
+            }
         case "clips":
             guard let channel else { return }
             Task {

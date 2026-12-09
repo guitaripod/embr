@@ -95,6 +95,7 @@ enum KeyCommands {
 
     private static func selector(for tab: RootTabBarController.Tab) -> Selector {
         switch tab {
+        case .clips: return #selector(AppDelegate.goToClips(_:))
         case .following: return #selector(AppDelegate.goToFollowing(_:))
         case .favorites: return #selector(AppDelegate.goToFavorites(_:))
         case .top: return #selector(AppDelegate.goToTop(_:))
@@ -186,6 +187,7 @@ enum KeyCommands {
 }
 
 extension AppDelegate {
+    @objc func goToClips(_ sender: Any?) { KeyCommands.activeRoot?.select(.clips) }
     @objc func goToFollowing(_ sender: Any?) { KeyCommands.activeRoot?.select(.following) }
     @objc func goToFavorites(_ sender: Any?) { KeyCommands.activeRoot?.select(.favorites) }
     @objc func goToTop(_ sender: Any?) { KeyCommands.activeRoot?.select(.top) }
