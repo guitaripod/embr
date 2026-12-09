@@ -27,7 +27,9 @@ public struct ClipTapeRules: Sendable, Equatable {
     /// is the only fairness a small channel gets against a large one.
     public var quietAfter = 30
     public var catchUpWindow: TimeInterval = 90 * 24 * 60 * 60
-    public var topWindow: TimeInterval = 7 * 24 * 60 * 60
+    /// What "this week" means, widened until something is found: a follow list that clips rarely
+    /// should still have a Top rather than an empty screen. The narrowest window with clips wins.
+    public var topWindows: [TimeInterval] = [7, 30, 90].map { Double($0) * 24 * 60 * 60 }
 
     public init() {}
 }
@@ -97,8 +99,11 @@ public enum ClipTape {
                 return left.id < right.id
             }
         case .top:
-            return unique
-                .filter { within($0, now: now, window: rules.topWindow) }
+            let inWindow = rules.topWindows
+                .lazy
+                .map { window in unique.filter { within($0, now: now, window: window) } }
+                .first { !$0.isEmpty } ?? []
+            return inWindow
                 .sorted { left, right in
                     if left.viewCount != right.viewCount { return left.viewCount > right.viewCount }
                     if left.createdAt != right.createdAt { return left.createdAt > right.createdAt }

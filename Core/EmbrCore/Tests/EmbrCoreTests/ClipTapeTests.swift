@@ -102,6 +102,16 @@ struct ClipTapeTests {
         #expect(tape.map(\.id) == ["most", "fewer"])
     }
 
+    @Test func topWidensTheWindowRatherThanShowingNothing() {
+        let clips = [
+            clip("lastMonth", channel: "a", days: 40, views: 9_000),
+            clip("twoMonths", channel: "b", days: 70, views: 100),
+            clip("ancient", channel: "c", days: 400, views: 50_000)
+        ]
+        let tape = ClipTape.compose(mode: .top, pool: clips, seen: [], now: now)
+        #expect(tape.map(\.id) == ["lastMonth", "twoMonths"])
+    }
+
     @Test func catchUpIsOldestUnseenInsideNinetyDays() {
         let clips = [
             clip("ancient", channel: "a", days: 120),

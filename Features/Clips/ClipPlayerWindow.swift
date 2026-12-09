@@ -272,7 +272,7 @@ final class ClipPlayerWindow {
     private func observeTime() {
         removeTimeObserver()
         guard let activeID, let player = slots[activeID]?.player else { return }
-        let interval = CMTime(value: 1, timescale: 20)
+        let interval = CMTime(value: 1, timescale: 8)
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
             MainActor.assumeIsolated {
                 guard let self, time.seconds.isFinite,

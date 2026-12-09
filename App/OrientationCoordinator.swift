@@ -16,7 +16,7 @@ enum OrientationCoordinator {
     private static let sidebarMinimumWidth: CGFloat = 780
     /// A window shorter than this has no page worth stacking: a phone on its side, and a foldable's
     /// outer display held the same way. Rows shorten, headers shrink and one column becomes several.
-    static let compactHeight: CGFloat = 520
+    nonisolated static let compactHeight: CGFloat = 520
 
     static var mask: UIInterfaceOrientationMask {
         isPhone ? phoneMask : .all

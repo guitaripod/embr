@@ -194,8 +194,11 @@ final class DatabaseManager: Sendable {
     func recordClipSeen(clipID: String, broadcasterID: String, watched: Double, completed: Bool) async {
         let record = ClipSeenRecord(
             clipID: clipID, broadcasterID: broadcasterID, firstSeen: Date(), watched: watched, completed: completed)
-        await write { db in
+        await write { [weak self] db in
             try record.save(db)
+            guard let self else { return }
+            let count = try ClipSeenRecord.fetchCount(db)
+            guard count > self.clipSeenCap, count % 20 == 0 else { return }
             let keep = try ClipSeenRecord
                 .order(ClipSeenRecord.Columns.firstSeen.desc)
                 .limit(self.clipSeenCap)

@@ -53,6 +53,9 @@ final class ClipsViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         navigationController?.setNavigationBarHidden(true, animated: animated)
+        if traitCollection.horizontalSizeClass == .compact {
+            tabBarController?.setTabBarHidden(true, animated: animated)
+        }
         guard !started else { return }
         started = true
         Task { [weak self] in await self?.model.start() }
@@ -61,6 +64,7 @@ final class ClipsViewController: UIViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         navigationController?.setNavigationBarHidden(false, animated: animated)
+        tabBarController?.setTabBarHidden(false, animated: animated)
     }
 
     /// The room has no list to scroll to the top: it goes back to the first clip of the tape.
@@ -71,6 +75,19 @@ final class ClipsViewController: UIViewController {
     #if DEBUG
     func showTrailerForScreenshot() {
         feed?.goToEndForScreenshot()
+    }
+
+    func showModeForScreenshot(_ mode: ClipFeedMode) {
+        model.setMode(mode)
+    }
+
+    func runSwipeLoopForScreenshot(count: Int, interval: TimeInterval) {
+        feed?.runSwipeLoopForScreenshot(count: count, interval: interval)
+    }
+
+    /// Poses the room with nothing fetched, for a capture of its empty state.
+    func poseEmptyForScreenshot() {
+        model.poseEmptyForScreenshot()
     }
     #endif
 
@@ -130,30 +147,70 @@ final class ClipsViewController: UIViewController {
     }
 
     private func show(_ state: ClipsFeedModel.State) {
-        let ready = state == .ready
+        let ready = state == .ready || state == .checking
         loadingIndicator.isHidden = ready
         if state == .loading { loadingIndicator.startAnimating() } else { loadingIndicator.stopAnimating() }
         if !ready { feed?.view.isHidden = true }
         signInView.isHidden = state != .signedOut
         failedView.isHidden = state != .failed
         if ready {
-            let empty = model.tape.isEmpty
-            emptyView.isHidden = !empty
-            feed?.view.isHidden = empty
-            if feed == nil, !empty { showFeed(model.tape) }
+            if model.tape.isEmpty {
+                showEmptyForOrder(checking: state == .checking)
+            } else {
+                emptyView.isHidden = true
+                feed?.view.isHidden = false
+                if feed == nil { showFeed(model.tape) }
+            }
         } else {
             emptyView.isHidden = true
         }
-        if state == .signedOut {
-            MidgarLog.info("clips room: signed out", category: .playback)
-        }
     }
 
-    /// A tape only replaces the feed when the order changed: a sweep that grows the pool while the
-    /// viewer is watching appends through the pager instead of tearing the player down.
+    /// The order has nothing to play. Saying which order, and whether the sweep is still looking,
+    /// is the difference between a room that is thinking and a room that is broken.
+    private func showEmptyForOrder(checking: Bool) {
+        feed?.view.isHidden = true
+        emptyView.isHidden = false
+        let message: String
+        if model.poolIsEmpty {
+            message = String(localized: "No clips from the channels you follow yet.", comment: "Clips room, nothing fetched")
+        } else if checking {
+            message = String(localized: "Looking further down your follows…", comment: "Clips room, sweeping for this order")
+        } else {
+            switch model.mode {
+            case .fresh: message = String(localized: "Nothing new since you last looked.", comment: "Clips room, fresh empty")
+            case .top: message = String(localized: "No clips from this week yet.", comment: "Clips room, top empty")
+            case .catchUp: message = String(localized: "You have seen the last three months.", comment: "Clips room, catch up empty")
+            }
+        }
+        emptyView.setMessage(message)
+        emptyView.setAction(
+            title: String(localized: "Check again", comment: "Clips room, sweep again"),
+            footnote: model.unswept > 0
+                ? String(localized: "\(model.unswept) channels still to look through.", comment: "Clips room, unswept channels")
+                : nil
+        ) { [weak self] in self?.model.checkAgain() }
+    }
+
+    /// A tape replaces the feed when the order changed, and an empty one replaces it too: the room
+    /// says which order came up empty rather than leaving the old tape playing under a control that
+    /// no longer matches it.
     private func adopt(_ tape: [Clip]) {
-        guard !tape.isEmpty, feed != nil, feedMode != model.mode else { return }
+        guard feedMode != model.mode || feed == nil else { return }
+        guard !tape.isEmpty else {
+            teardownFeed()
+            showEmptyForOrder(checking: false)
+            return
+        }
         showFeed(tape)
+    }
+
+    private func teardownFeed() {
+        feed?.willMove(toParent: nil)
+        feed?.view.removeFromSuperview()
+        feed?.removeFromParent()
+        feed = nil
+        feedMode = nil
     }
 
     private func showFeed(_ tape: [Clip]) {
@@ -188,6 +245,9 @@ final class ClipsViewController: UIViewController {
             mode: model.mode,
             freshness: freshnessLine(),
             onMode: { [weak self] mode in self?.model.setMode(mode) },
+            onExit: { [weak self] in
+                (self?.tabBarController as? RootTabBarController)?.leaveClipsRoom()
+            },
             trailer: trailer()
         )
         let feed = ClipFeedViewController(

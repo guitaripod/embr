@@ -12,25 +12,27 @@ import MidgarCore
 /// down past the first clip, the close button or Escape leave.
 @MainActor
 final class ClipFeedViewController: UIViewController {
-    private var clips: [Clip]
-    private var currentIndex: Int
-    private let pager: (any ClipPaging)?
+    var clips: [Clip]
+    var currentIndex: Int
+    let pager: (any ClipPaging)?
     private let images: ImageLoading
     private let sources: ClipSourceCache
     private let hidden: HiddenClips
     private let filter: ContentFilter
     private let players = ClipPlayerWindow()
-    private let room: ClipRoomChrome?
-    private let modeButton = UIButton(type: .system)
-    private let freshnessLabel = UILabel()
-    private var trailerView: ClipFeedTrailerView?
-    private var roomMode: ClipFeedMode?
+    let room: ClipRoomChrome?
+    let exitButton = UIButton(type: .system)
+    let orderControl = UISegmentedControl(items: ClipFeedMode.allCases.map(\.title))
+    let freshnessLabel = UILabel()
+    var trailerView: ClipFeedTrailerView?
+    /// How much of the page's bottom the room's own control takes, so the scrubber steps over it.
+    var roomBottomReserve: CGFloat { room == nil ? 0 : 52 }
     private let layout = UICollectionViewFlowLayout()
     private var collectionView: UICollectionView!
     private let closeButton = UIButton(type: .system)
-    private let muteButton = UIButton(type: .system)
-    private let moreButton = UIButton(type: .system)
-    private let titleLabel = UILabel()
+    let muteButton = UIButton(type: .system)
+    let moreButton = UIButton(type: .system)
+    let titleLabel = UILabel()
     private let stageBackdrop = UIImageView()
     private let stageBlur = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
     private let stageDim = UIView()
@@ -52,7 +54,7 @@ final class ClipFeedViewController: UIViewController {
     /// Called once a clip has been on screen long enough to count as seen.
     var onShown: ((Clip) -> Void)?
     private var loadingMore = false
-    private var exhausted = false
+    var exhausted = false
     private var hasAppeared = false
     private var dismissing = false
     private var heldRate: Float?
@@ -130,7 +132,10 @@ final class ClipFeedViewController: UIViewController {
         super.viewDidLayoutSubviews()
         let size = collectionView.bounds.size
         guard size.width > 0, size.height > 0 else { return }
-        let next = ClipFeedMetrics(bounds: size, tablet: OrientationCoordinator.usesTabletLayout(for: size))
+        let next = ClipFeedMetrics(
+            bounds: size,
+            safeInsets: view.safeAreaInsets,
+            tablet: OrientationCoordinator.usesTabletLayout(for: size))
         guard size != lastLaidOutSize || next != metrics else { return }
         lastLaidOutSize = size
         metrics = next
@@ -233,32 +238,6 @@ final class ClipFeedViewController: UIViewController {
         ])
     }
 
-    private func buildTrailer() {
-        guard let trailer = room?.trailer else { return }
-        let card = ClipFeedTrailerView(trailer: trailer)
-        card.translatesAutoresizingMaskIntoConstraints = false
-        card.isHidden = true
-        view.addSubview(card)
-        let guide = view.safeAreaLayoutGuide
-        NSLayoutConstraint.activate([
-            card.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
-            card.centerYAnchor.constraint(equalTo: guide.centerYAnchor),
-            card.widthAnchor.constraint(lessThanOrEqualToConstant: 380),
-            card.leadingAnchor.constraint(greaterThanOrEqualTo: guide.leadingAnchor, constant: 24),
-            card.trailingAnchor.constraint(lessThanOrEqualTo: guide.trailingAnchor, constant: -24),
-        ])
-        trailerView = card
-    }
-
-    /// Shows the end of the tape on its last clip, and only there.
-    private func updateTrailer() {
-        guard let trailerView else { return }
-        let atEnd = currentIndex >= clips.count - 1 && (exhausted || !(pager?.hasMore ?? false))
-        guard trailerView.isHidden != atEnd else { return }
-        trailerView.isHidden = !atEnd
-        if atEnd { Haptics.impact(.light) }
-    }
-
     private func buildPagePill() {
         pageLabel.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(
             for: .monospacedDigitSystemFont(ofSize: 12, weight: .semibold), maximumPointSize: 18)
@@ -292,6 +271,11 @@ final class ClipFeedViewController: UIViewController {
     }
 
     private func applyMetrics(_ size: CGSize) {
+        let started = CFAbsoluteTimeGetCurrent()
+        defer {
+            let ms = Int((CFAbsoluteTimeGetCurrent() - started) * 1000)
+            if ms >= 8 { MidgarLog.info("clips metrics \(Int(size.width))x\(Int(size.height)) took \(ms) ms", category: .playback) }
+        }
         let carousel = metrics.isCarousel
         layout.scrollDirection = carousel ? .horizontal : .vertical
         layout.itemSize = carousel ? metrics.cardSize : size
@@ -303,14 +287,16 @@ final class ClipFeedViewController: UIViewController {
         collectionView.isPagingEnabled = !carousel
         collectionView.alwaysBounceHorizontal = carousel
         collectionView.alwaysBounceVertical = !carousel
-        stageBackdrop.isHidden = !carousel || clips.isEmpty
-        stageBlur.isHidden = !carousel || clips.isEmpty
-        stageDim.isHidden = !carousel || clips.isEmpty
+        stageBackdrop.isHidden = !carousel || clips.isEmpty || metrics.isStage
+        stageBlur.isHidden = !carousel || clips.isEmpty || metrics.isStage
+        stageDim.isHidden = !carousel || clips.isEmpty || metrics.isStage
         pagePill.isHidden = !carousel || clips.isEmpty
         pagePillTop.constant = metrics.topInset + metrics.cardSize.height + 20
+        pagePill.isHidden = pagePill.isHidden || metrics.isStage
         chromeMaxWidth.constant = carousel ? size.width : ClipFeedCell.columnWidth
         for case let cell as ClipFeedCell in collectionView.visibleCells {
             cell.setCard(carousel)
+            cell.setBottomReserve(roomBottomReserve)
         }
         collectionView.layoutIfNeeded()
         if clips.indices.contains(currentIndex) {
@@ -321,16 +307,6 @@ final class ClipFeedViewController: UIViewController {
         updatePagePill()
     }
 
-    #if DEBUG
-    /// Jumps to the last clip of the tape for a capture of the end card.
-    func goToEndForScreenshot() {
-        guard !clips.isEmpty else { return }
-        let last = clips.count - 1
-        center(on: last, animated: false)
-        activate(last)
-    }
-    #endif
-
     /// Goes back to the first clip of the tape, for a scroll-to-top from the room.
     func restart() {
         guard !clips.isEmpty else { return }
@@ -338,7 +314,7 @@ final class ClipFeedViewController: UIViewController {
         activate(0)
     }
 
-    private func center(on index: Int, animated: Bool) {
+    func center(on index: Int, animated: Bool) {
         guard clips.indices.contains(index) else { return }
         let offset = metrics.isCarousel
             ? CGPoint(x: metrics.offset(for: index), y: 0)
@@ -352,12 +328,15 @@ final class ClipFeedViewController: UIViewController {
         guard step > 0 else { return }
         let centre = collectionView.contentOffset.x + collectionView.bounds.width / 2
         for case let cell as ClipFeedCell in collectionView.visibleCells {
-            cell.setCarouselDistance(abs(cell.center.x - centre) / step)
+            let distance = abs(cell.center.x - centre) / step
+            if abs(cell.carouselDistance - distance) > 0.01 {
+                cell.setCarouselDistance(distance)
+            }
         }
     }
 
     private func updatePagePill() {
-        guard metrics.isCarousel, clips.indices.contains(currentIndex) else {
+        guard metrics.isCarousel, !metrics.isStage, clips.indices.contains(currentIndex) else {
             pagePill.isHidden = true
             return
         }
@@ -397,11 +376,20 @@ final class ClipFeedViewController: UIViewController {
         updateMoreMenu()
         if let room {
             closeButton.isHidden = true
-            configureChromeButton(modeButton, symbol: room.mode.symbol, label: room.mode.title, tint: .white)
-            modeButton.menu = makeModeMenu(room)
-            modeButton.showsMenuAsPrimaryAction = true
-            modeButton.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(modeButton)
+            configureChromeButton(exitButton, symbol: "chevron.left", label: String(localized: "Back"), tint: .white)
+            exitButton.addAction(UIAction { _ in room.onExit() }, for: .touchUpInside)
+            exitButton.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(exitButton)
+            orderControl.selectedSegmentIndex = ClipFeedMode.allCases.firstIndex(of: room.mode) ?? 0
+            orderControl.addAction(UIAction { [weak self] _ in
+                guard let self else { return }
+                let index = self.orderControl.selectedSegmentIndex
+                guard ClipFeedMode.allCases.indices.contains(index) else { return }
+                room.onMode(ClipFeedMode.allCases[index])
+            }, for: .valueChanged)
+            orderControl.selectedSegmentTintColor = UIColor.white.withAlphaComponent(0.22)
+            orderControl.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(orderControl)
         }
         freshnessLabel.text = room?.freshness
         freshnessLabel.font = UIFontMetrics(forTextStyle: .caption2).scaledFont(for: .systemFont(ofSize: 11, weight: .semibold))
@@ -465,10 +453,15 @@ final class ClipFeedViewController: UIViewController {
         ])
         if room != nil {
             NSLayoutConstraint.activate([
-                modeButton.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
-                modeButton.leadingAnchor.constraint(equalTo: chromeGuide.leadingAnchor, constant: Self.chromeMargin),
-                modeButton.widthAnchor.constraint(equalToConstant: Self.chromeButtonSide),
-                modeButton.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
+                exitButton.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
+                exitButton.leadingAnchor.constraint(equalTo: chromeGuide.leadingAnchor, constant: Self.chromeMargin),
+                exitButton.widthAnchor.constraint(equalToConstant: Self.chromeButtonSide),
+                exitButton.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
+                orderControl.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
+                orderControl.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -10),
+                orderControl.widthAnchor.constraint(lessThanOrEqualToConstant: 360),
+                orderControl.widthAnchor.constraint(greaterThanOrEqualToConstant: 260),
+                orderControl.heightAnchor.constraint(equalToConstant: 32),
             ])
         }
     }
@@ -570,7 +563,7 @@ final class ClipFeedViewController: UIViewController {
 
     /// Makes the clip at `index` the one on screen: it plays, its neighbours get players and start buffering, the next
     /// few resolve their addresses, and every other player is let go.
-    private func activate(_ index: Int) {
+    func activate(_ index: Int) {
         guard clips.indices.contains(index) else { return }
         currentIndex = index
         let clip = clips[index]
@@ -609,6 +602,11 @@ final class ClipFeedViewController: UIViewController {
     }
 
     private func preparePlayer(for clip: Clip, makeActive: Bool) async {
+        let started = CFAbsoluteTimeGetCurrent()
+        defer {
+            let ms = Int((CFAbsoluteTimeGetCurrent() - started) * 1000)
+            if ms >= 12 { MidgarLog.info("clip prepare \(clip.id) active \(makeActive) took \(ms) ms", category: .playback) }
+        }
         guard let url = await sources.url(for: clip) else {
             cell(for: clip.id)?.showError(true)
             return
@@ -691,7 +689,7 @@ final class ClipFeedViewController: UIViewController {
         activate(index)
     }
 
-    private func move(by delta: Int) -> Bool {
+    func move(by delta: Int) -> Bool {
         let target = currentIndex + delta
         guard clips.indices.contains(target) else { return false }
         let offset = metrics.isCarousel
@@ -803,7 +801,9 @@ extension ClipFeedViewController: UICollectionViewDataSource, UICollectionViewDa
         }
         let clip = clips[indexPath.item]
         cell.delegate = self
+        cell.isRoom = room != nil
         cell.setCard(metrics.isCarousel)
+        cell.setBottomReserve(roomBottomReserve)
         cell.configure(with: clip, images: images, hidesTitle: filter.shouldHide(clip.title))
         if let player = players.existingPlayer(for: clip.id) {
             cell.attach(player)
@@ -975,6 +975,11 @@ extension ClipFeedViewController: ClipFeedCellDelegate {
 
     func clipCellDidEndHold(_ cell: ClipFeedCell, clip: Clip) {
         restoreHeldRate()
+    }
+
+    func clipCell(_ cell: ClipFeedCell, didChangeChrome visible: Bool) {
+        guard room != nil else { return }
+        setRoomChromeVisible(visible)
     }
 
     func clipCell(_ cell: ClipFeedCell, scrollBy direction: UIAccessibilityScrollDirection) -> Bool {

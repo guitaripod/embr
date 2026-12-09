@@ -15,6 +15,8 @@ final class ClipsFeedModel {
         case signedOut
         case loading
         case ready
+        /// The room has nothing to play in this order and is asking the next channels for clips.
+        case checking
         case failed
     }
 
@@ -28,6 +30,9 @@ final class ClipsFeedModel {
     private(set) var newCount = 0
     private(set) var channelCount = 0
     private(set) var hasMore = false
+    /// Channels the sweep has not asked since this session started, so the room can say whether
+    /// looking again could find anything.
+    private(set) var unswept = 0
 
     private let api: TwitchAPIProviding
     private let auth: AuthService
@@ -88,6 +93,7 @@ final class ClipsFeedModel {
         sweepTask?.cancel()
         if follows.isEmpty { await loadFollows(userID: userID) }
         let order = await sweepOrder(userID: userID)
+        unswept = max(0, follows.count - swept.count)
         guard !order.isEmpty else {
             state = .ready
             stateSubject.send(.ready)
@@ -111,11 +117,56 @@ final class ClipsFeedModel {
         hasMore = pool.count > tape.count
     }
 
+    /// Changes the order and, when that order has nothing to play in what has already been fetched,
+    /// asks the next channels before saying so: a viewer who switches to Top expects Top, not an
+    /// empty screen because the last sweep happened to cover the wrong twenty channels.
     func setMode(_ mode: ClipFeedMode) {
         guard self.mode != mode else { return }
         self.mode = mode
         recompose(publishing: true)
+        guard tape.isEmpty else { return }
+        state = .checking
+        stateSubject.send(.checking)
+        Task { [weak self] in
+            guard let self else { return }
+            await self.sweep()
+            if self.state == .checking {
+                self.state = .ready
+                self.stateSubject.send(.ready)
+            }
+            self.recompose(publishing: true)
+        }
     }
+
+    /// Looks for clips again, for the button under an empty order and for the end card.
+    func checkAgain() {
+        state = .checking
+        stateSubject.send(.checking)
+        Task { [weak self] in
+            guard let self else { return }
+            await self.sweep()
+            if self.state == .checking {
+                self.state = .ready
+                self.stateSubject.send(.ready)
+            }
+            self.recompose(publishing: true)
+        }
+    }
+
+    /// Whether anything has been fetched for this order at all, which separates "you have seen
+    /// everything" from "there is nothing in this window".
+    var poolIsEmpty: Bool { pool.isEmpty }
+
+    #if DEBUG
+    func poseEmptyForScreenshot() {
+        pool = []
+        tape = []
+        newCount = 0
+        state = .ready
+        stateSubject.send(.ready)
+        tapeSubject.send([])
+    }
+    #endif
 
     /// Records that a clip has been on screen long enough to count, which is what keeps it from
     /// coming back on any device that has this store.

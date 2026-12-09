@@ -184,7 +184,28 @@ enum ScreenshotRouter {
             ScreenshotHarness.previewStudioPrices = true
             tabBar.present(UINavigationController(rootViewController: StudioProViewController()), animated: false)
         case "clipsroom":
+            if option("ResetClips") != nil {
+                Task { await DatabaseManager.shared.clearClipSeen() }
+            }
             tabBar.select(.clips)
+            if let mode = option("ClipMode"), let seconds = option("ModeAt").flatMap(Double.init) ?? 8.0 as Double? {
+                after(seconds) {
+                    (tabBar.selectedNavigationController?.viewControllers.first as? ClipsViewController)?
+                        .showModeForScreenshot(ClipFeedMode(rawValue: mode) ?? .top)
+                }
+            }
+            if option("ClipsEmpty") != nil {
+                after(9) {
+                    (tabBar.selectedNavigationController?.viewControllers.first as? ClipsViewController)?
+                        .poseEmptyForScreenshot()
+                }
+            }
+            if let loop = option("SwipeLoop").flatMap(Int.init) {
+                after(option("SwipeAt").flatMap(Double.init) ?? 9) {
+                    (tabBar.selectedNavigationController?.viewControllers.first as? ClipsViewController)?
+                        .runSwipeLoopForScreenshot(count: loop, interval: 0.8)
+                }
+            }
             if let seconds = option("End").flatMap(Double.init) {
                 for offset in [0.0, 2.5] {
                     after(seconds + offset) {
@@ -195,6 +216,12 @@ enum ScreenshotRouter {
             }
         case "clips":
             guard let channel else { return }
+            if let loop = option("SwipeLoop").flatMap(Int.init) {
+                after(option("SwipeAt").flatMap(Double.init) ?? 8) {
+                    let feed = (tabBar.presentedViewController as? ClipFeedViewController)
+                    feed?.runSwipeLoopForScreenshot(count: loop, interval: 0.8)
+                }
+            }
             Task {
                 guard let user = try? await AppContainer.shared.api.user(login: channel),
                       let page = try? await AppContainer.shared.api.clips(broadcasterID: user.id, after: nil, first: 20),

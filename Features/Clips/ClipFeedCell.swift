@@ -27,6 +27,8 @@ protocol ClipFeedCellDelegate: AnyObject {
     func clipCellDidBeginHold(_ cell: ClipFeedCell, clip: Clip)
     func clipCellDidEndHold(_ cell: ClipFeedCell, clip: Clip)
     func clipCell(_ cell: ClipFeedCell, scrollBy direction: UIAccessibilityScrollDirection) -> Bool
+    /// The page's own chrome faded or came back, so the room's bar can follow it.
+    func clipCell(_ cell: ClipFeedCell, didChangeChrome visible: Bool)
 }
 
 /// One clip: on a phone it fills the screen in a column no wider than a tablet column, and on an iPad window it is a
@@ -42,6 +44,7 @@ final class ClipFeedCell: UICollectionViewCell {
     weak var delegate: ClipFeedCellDelegate?
     private(set) var clip: Clip?
     private(set) var isCard = false
+    private(set) var carouselDistance: CGFloat = 0
 
     private let backdrop = UIImageView()
     private let backdropBlur = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
@@ -78,6 +81,8 @@ final class ClipFeedCell: UICollectionViewCell {
     private var skipPillLeading: NSLayoutConstraint!
     private var skipPillTrailing: NSLayoutConstraint!
     private var columnMaxWidth: NSLayoutConstraint!
+    private var progressBottom: NSLayoutConstraint!
+    private var shadowPathFor: CGSize = .zero
     private var topShadeHeight: NSLayoutConstraint!
     private var bottomShadeGap: NSLayoutConstraint!
     private var readyObservation: NSKeyValueObservation?
@@ -186,18 +191,42 @@ final class ClipFeedCell: UICollectionViewCell {
         guard let url = clip.thumbnailURL else { return }
         if let cached = images.cachedImage(for: url) {
             poster.image = cached
-            backdrop.image = cached
+            backdrop.image = Self.blurredBackdrop(cached) ?? cached
             return
         }
         posterTask = Task { [weak self] in
             let image = await images.image(for: url, targetScale: 1)
             guard !Task.isCancelled, let self, self.clip?.id == clip.id else { return }
             self.poster.image = image
-            self.backdrop.image = image
+            self.backdrop.image = image.flatMap { Self.blurredBackdrop($0) } ?? image
         }
     }
 
+    /// The blurred letterbox picture, made once per image and kept: a live blur view under a
+    /// running player is a full-screen re-composite every frame.
+    private static let blurredCache: NSCache<NSNumber, UIImage> = {
+        let cache = NSCache<NSNumber, UIImage>()
+        cache.countLimit = 48
+        return cache
+    }()
+
+    private static func blurredBackdrop(_ image: UIImage) -> UIImage? {
+        let key = NSNumber(value: image.hashValue)
+        if let cached = blurredCache.object(forKey: key) { return cached }
+        guard let blurred = ClipBackdrop.blurred(image) else { return nil }
+        blurredCache.setObject(blurred, forKey: key)
+        return blurred
+    }
+
     /// Lays the clip out as a 16:9 card in the tablet carousel, or as the phone's full-screen page.
+    /// Room chrome sits under the page (the order control), so the scrubber and its labels step up
+    /// out of its way rather than sharing the last few points.
+    func setBottomReserve(_ points: CGFloat) {
+        guard progressBottom.constant != -16 - points else { return }
+        progressBottom.constant = -16 - points
+        setNeedsLayout()
+    }
+
     func setCard(_ card: Bool) {
         guard card != isCard else { return }
         isCard = card
@@ -208,7 +237,7 @@ final class ClipFeedCell: UICollectionViewCell {
         contentView.layer.cornerCurve = .continuous
         contentView.layer.borderWidth = card ? 1 : 0
         contentView.layer.borderColor = UIColor.white.withAlphaComponent(0.1).cgColor
-        backdropBlur.isHidden = card
+        backdropBlur.isHidden = true
         backdrop.alpha = card ? 0.45 : 1
         rail.spacing = card ? 14 : 22
         rail.isHidden = errorVisible
@@ -239,6 +268,7 @@ final class ClipFeedCell: UICollectionViewCell {
     }
 
     private func applyCarouselDistance(_ distance: CGFloat) {
+        carouselDistance = distance
         guard isCard else {
             contentView.transform = .identity
             contentView.alpha = 1
@@ -284,19 +314,25 @@ final class ClipFeedCell: UICollectionViewCell {
         applySpinner()
     }
 
-    /// Fades the feed's own chrome away, or brings it back. The feed's top bar is not part of this.
+    /// Whether the page belongs to the Clips room, where the chrome hides on a timer even on a card
+    /// so the picture can have the whole window.
+    var isRoom = false
+
+    /// Fades the feed's own chrome away, or brings it back, and tells the room so its bar can do the
+    /// same. The feed's top bar is not part of this.
     func setChromeVisible(_ visible: Bool, animated: Bool) {
         chromeVisible = visible
         chromeHideTimer?.invalidate()
         chromeHideTimer = nil
         applyChromeVisibility(visible, animated: animated)
         if visible { scheduleChromeHideIfAllowed() }
+        delegate?.clipCell(self, didChangeChrome: visible)
     }
 
     /// Brings the chrome back for a while, the way a tap on the video does, and arms the timer that hides it again.
     /// A carousel card keeps its title and progress on screen.
     func showChromeTemporarily() {
-        allowsAutoHide = !isCard
+        allowsAutoHide = !isCard || isRoom
         setChromeVisible(true, animated: true)
     }
 
@@ -384,8 +420,10 @@ final class ClipFeedCell: UICollectionViewCell {
     }
 
     private func updateTimeLabels(position: TimeInterval) {
-        elapsedLabel.text = ClipTime.string(position)
-        durationLabel.text = duration > 0 ? ClipTime.string(duration) : ""
+        let elapsed = ClipTime.string(position)
+        if elapsedLabel.text != elapsed { elapsedLabel.text = elapsed }
+        let length = duration > 0 ? ClipTime.string(duration) : ""
+        if durationLabel.text != length { durationLabel.text = length }
         accessibilityValue = duration > 0
             ? String(localized: "\(ClipTime.string(position)) of \(ClipTime.string(duration))", comment: "VoiceOver: how far into a clip and how long it is")
             : metaLabel.text
@@ -394,7 +432,8 @@ final class ClipFeedCell: UICollectionViewCell {
     override func layoutSubviews() {
         super.layoutSubviews()
         progressFillWidth.constant = progressTrack.bounds.width * fraction
-        guard isCard else { return }
+        guard isCard, shadowPathFor != bounds.size else { return }
+        shadowPathFor = bounds.size
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: Self.cardCornerRadius).cgPath
     }
 
@@ -558,6 +597,7 @@ final class ClipFeedCell: UICollectionViewCell {
         ]
         NSLayoutConstraint.activate(pinned)
 
+        progressBottom = progressRow.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -16)
         topShadeHeight = topShade.heightAnchor.constraint(equalToConstant: Self.shadeTop)
         bottomShadeGap = bottomShade.topAnchor.constraint(equalTo: infoStack.topAnchor, constant: -Self.shadeBottom)
         let media: [NSLayoutConstraint] = [playerView, poster].flatMap { view in
@@ -606,7 +646,7 @@ final class ClipFeedCell: UICollectionViewCell {
             retryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
             progressRow.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 16),
             progressRow.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -16),
-            progressRow.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -16),
+            progressBottom,
             progressTrack.heightAnchor.constraint(equalToConstant: 4),
             progressFill.leadingAnchor.constraint(equalTo: progressTrack.leadingAnchor),
             progressFill.topAnchor.constraint(equalTo: progressTrack.topAnchor),

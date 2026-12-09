@@ -9,15 +9,32 @@ struct ClipFeedMetrics: Equatable {
     static let sidewaysClearance: CGFloat = 130
 
     let isCarousel: Bool
+    /// A sideways phone window: the clip is the window, edge to edge, and the chrome floats over it.
+    let isStage: Bool
     let cardSize: CGSize
     let spacing: CGFloat
     let sideInset: CGFloat
     let topInset: CGFloat
 
-    init(bounds: CGSize, tablet: Bool) {
+    init(bounds: CGSize, safeInsets: UIEdgeInsets = .zero, tablet: Bool) {
+        let sideways = bounds.width > bounds.height && bounds.height < OrientationCoordinator.compactHeight
+        if sideways {
+            isCarousel = true
+            isStage = true
+            let safeWidth = max(0, bounds.width - safeInsets.left - safeInsets.right)
+            let safeHeight = max(0, bounds.height - safeInsets.top - safeInsets.bottom)
+            let width = min(safeWidth, safeHeight * 16 / 9)
+            let height = width * 9 / 16
+            cardSize = CGSize(width: width, height: height)
+            spacing = 0
+            sideInset = max(0, (bounds.width - width) / 2)
+            topInset = max(0, safeInsets.top + (safeHeight - height) / 2)
+            return
+        }
         let carousel = bounds.width >= Self.minimumCarouselWidth && bounds.height > 0
             && (tablet || bounds.width > bounds.height)
         isCarousel = carousel
+        isStage = false
         guard carousel else {
             cardSize = bounds
             spacing = 0

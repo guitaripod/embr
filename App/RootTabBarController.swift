@@ -7,7 +7,7 @@ final class RootTabBarController: UITabBarController {
     private let auth: AuthService
     private let settings: SettingsStore
     private var cancellables = Set<AnyCancellable>()
-    private var isLoggedIn = false
+    var isLoggedIn = false
     private var hasBuiltTabs = false
     private var hasChosenInitialTab = false
     private var hasUserSelectedTab = false
@@ -22,13 +22,13 @@ final class RootTabBarController: UITabBarController {
         case settings
     }
 
-    private lazy var clipsNav = wrap(ClipsViewController())
-    private lazy var topNav = wrap(TopViewController())
-    private lazy var favoritesNav = wrap(FavoritesViewController())
-    private lazy var chatsNav = wrap(ChatsViewController())
-    private lazy var searchNav = wrap(SearchViewController())
+    lazy var clipsNav = wrap(ClipsViewController())
+    lazy var topNav = wrap(TopViewController())
+    lazy var favoritesNav = wrap(FavoritesViewController())
+    lazy var chatsNav = wrap(ChatsViewController())
+    lazy var searchNav = wrap(SearchViewController())
     private lazy var settingsNav = wrap(SettingsViewController())
-    private var followingNav: UINavigationController?
+    var followingNav: UINavigationController?
 
     private lazy var clipsTab = makeTab(.clips, navigation: clipsNav)
     private lazy var topTab = makeTab(.top, navigation: topNav)
@@ -74,7 +74,7 @@ final class RootTabBarController: UITabBarController {
 
     /// A tablet-shaped window shows every room as a tab, including Settings: there is no five-tab
     /// limit on a vertical bar, and Settings as a sheet would hang over the fold.
-    private var settingsIsTab = false
+    var settingsIsTab = false
 
     private var sidebarLeftInset: CGFloat = 0
     private var sidebarRightInset: CGFloat = 0
@@ -274,25 +274,6 @@ final class RootTabBarController: UITabBarController {
 
     /// The gear that opens Settings on a phone, where Settings is not a tab. A tablet window shows
     /// Settings in the bar instead, so the gear goes away there and comes back when it folds down.
-    /// The gear opens Settings where Settings is not a tab, and the magnifier opens Search where
-    /// Search is not on the bar: both are tools reached from wherever the viewer already is.
-    private func updateSettingsButtons() {
-        for controller in [topNav, favoritesNav, chatsNav, searchNav, clipsNav] {
-            applyRoomButtons(to: controller.viewControllers.first)
-        }
-        applyRoomButtons(to: followingNav?.viewControllers.first)
-    }
-
-    private func applyRoomButtons(to controller: UIViewController?) {
-        guard let controller else { return }
-        let search = searchButton()
-        switch (settingsIsTab, controller is SearchViewController) {
-        case (true, false): controller.navigationItem.leftBarButtonItems = [search]
-        case (false, false): controller.navigationItem.leftBarButtonItems = [settingsButton(), search]
-        default: controller.navigationItem.leftBarButtonItem = settingsIsTab ? nil : settingsButton()
-        }
-    }
-
     func setFollowingBadge(_ count: Int) {
         followingTab?.badgeValue = count > 0 ? "\(count)" : nil
     }
@@ -317,6 +298,9 @@ final class RootTabBarController: UITabBarController {
         navigation.popToRootViewController(animated: false)
     }
 
+    /// The room the viewer was in before this one, so the Clips room can hand the window back
+    /// when its own tab bar is hidden behind the tape.
+    private(set) var lastRoom: Tab?
     private var hidesChromeForPlayback = false
     private var restoresSidebar = false
 
@@ -548,7 +532,7 @@ final class RootTabBarController: UITabBarController {
         })
     }
 
-    private func settingsButton() -> UIBarButtonItem {
+    func settingsButton() -> UIBarButtonItem {
         let item = UIBarButtonItem(image: UIImage(systemName: "gearshape"), primaryAction: UIAction(title: String(localized: "Settings")) { [weak self] _ in
             self?.presentSettings()
         })
@@ -766,6 +750,9 @@ extension RootTabBarController: UITabBarControllerDelegate {
     /// Reached only if UIKit selects a sidebar row without first asking `shouldSelectTab`: the
     /// previous tab comes back and the row opens in it all the same.
     func tabBarController(_ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?) {
+        if let previous = previousTab.flatMap(tab(of:)) {
+            lastRoom = previous
+        }
         let restore = previousTab.flatMap { candidate in
             tabs.contains(where: { $0 === candidate }) ? candidate : self.selectedTab
         }

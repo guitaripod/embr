@@ -110,17 +110,27 @@ struct ClipFeedTests {
         #expect(!ClipFeedMetrics(bounds: CGSize(width: 640, height: 1200), tablet: true).isCarousel)
     }
 
-    /// A phone on its side is wide and short, and its clip is horizontal: the same 16:9 card the iPad
-    /// gets beats a 221-point clip in a 560-point column with 146 points of black either side.
-    @Test func aSidewaysWindowTurnsTheFeedIntoACarousel() {
-        let phone = ClipFeedMetrics(bounds: CGSize(width: 812, height: 375), tablet: false)
+    /// A phone on its side is a stage: the clip is horizontal, the window is horizontal, and the
+    /// picture takes the whole safe height instead of floating in a band of black.
+    @Test func aSidewaysWindowMakesTheClipTheStage() {
+        let insets = UIEdgeInsets(top: 0, left: 44, bottom: 21, right: 44)
+        let phone = ClipFeedMetrics(bounds: CGSize(width: 812, height: 375), safeInsets: insets, tablet: false)
         #expect(phone.isCarousel)
+        #expect(phone.isStage)
         #expect(abs(phone.cardSize.width / phone.cardSize.height - 16.0 / 9.0) < 0.001)
-        #expect(phone.cardSize.height <= 375 - ClipFeedMetrics.sidewaysClearance + 0.001)
-        #expect(phone.cardSize.width > 375)
-        #expect(phone.topInset >= 0)
-        #expect(ClipFeedMetrics(bounds: CGSize(width: 700, height: 500), tablet: false).isCarousel)
+        #expect(abs(phone.cardSize.height - 354) < 0.001, "the picture fills the safe height")
+        #expect(abs(phone.cardSize.width - 629.33) < 1, "16:9 inside 724 points of safe width")
+        #expect(phone.sideInset > 90)
+        #expect(phone.topInset == 0)
         #expect(!ClipFeedMetrics(bounds: CGSize(width: 500, height: 700), tablet: false).isCarousel)
+        #expect(!ClipFeedMetrics(bounds: CGSize(width: 1180, height: 820), tablet: true).isStage)
+    }
+
+    @Test func aSidewaysWindowWithNoInsetsStillCapsAtSixteenByNine() {
+        let wide = ClipFeedMetrics(bounds: CGSize(width: 1000, height: 400), tablet: false)
+        #expect(wide.isStage)
+        #expect(abs(wide.cardSize.width - 711.11) < 1)
+        #expect(wide.sideInset > 140)
     }
 
     @Test func carouselOffsetsRoundTripBetweenClips() {
@@ -189,6 +199,7 @@ struct ClipFeedCellTests {
         func clipCellDidBeginHold(_ cell: ClipFeedCell, clip: Clip) { taps.append("hold") }
         func clipCellDidEndHold(_ cell: ClipFeedCell, clip: Clip) { taps.append("release") }
         func clipCell(_ cell: ClipFeedCell, scrollBy direction: UIAccessibilityScrollDirection) -> Bool { false }
+        func clipCell(_ cell: ClipFeedCell, didChangeChrome visible: Bool) {}
     }
 
     private static func clip() -> Clip {

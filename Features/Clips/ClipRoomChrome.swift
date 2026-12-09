@@ -8,6 +8,8 @@ struct ClipRoomChrome {
     let mode: ClipFeedMode
     let freshness: String?
     let onMode: (ClipFeedMode) -> Void
+    /// Leaves the room for the one the viewer came from, since the tape hides the tab bar.
+    let onExit: () -> Void
     /// What the feed offers when the tape runs out. This is the one screen the platforms that ship
     /// endless feeds cannot have, so it says the feed is over and offers a way back in.
     let trailer: ClipFeedTrailer?
