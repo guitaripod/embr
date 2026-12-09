@@ -5,6 +5,12 @@ never repeats and always has a visible end.
 
 This document is the design. It is written to be argued with.
 
+**Built so far.** `ClipsViewController` and `ClipsFeedModel` in `Features/Clips`, `ClipTape` in
+`EmbrCore`, the seen store and sweep bookkeeping as migration v2 of the app's GRDB database, and the
+tab wiring. That is slices 1–3 below plus the end card of slice 4. Not built yet: the sheet that
+lists what is new by channel behind the header, resume markers inside that sheet, and the `games`
+shelf, which needs its own cached `game_id` queries.
+
 ---
 
 ## 1. The one decision everything else follows
@@ -336,11 +342,11 @@ Each slice is shippable on its own and has a verification.
 
 | Slice | Content | Verified by |
 |---|---|---|
-| 1 | Sweep + pool + tape composer in EmbrCore, no UI | `swift test --filter ClipTape` on Linux, with a seeded pool proving rules 1–6 |
-| 2 | The room: pager, chrome, modes, end card, seen store | Demo launch route `SHOT_ROUTE=clips`, both orientations, frame watch ≤ 3 late frames |
-| 3 | Landscape carousel + fold + rotation without a poster flash | A turn mid-clip keeps the frame; no black flash |
-| 4 | The freshness header, the caught-up sheet, resume markers | Screenshots; the count matches the pool |
-| 5 | The `games` shelf | A signed-in launch with 3 follows still fills the tape |
+| 1 | Sweep + pool + tape composer in EmbrCore, no UI | `swift test --filter ClipTape` — **done**, 12 tests |
+| 2 | The room: pager, chrome, modes, end card, seen store | `SHOT_ROUTE=clipsroom` with `SHOT_AUTH=1` and the demo world — **done** |
+| 3 | Landscape carousel, fold, rotation without a poster flash | **done** for the carousel; the fold is still untested on a Duo |
+| 4 | The freshness header (done), the caught-up sheet, resume markers | The header is built; the sheet and resume markers are not |
+| 5 | The `games` shelf | Not built: the tape is follow-graph only today |
 
 ---
 
