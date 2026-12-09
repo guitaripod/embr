@@ -29,10 +29,15 @@ final class ClipsViewController: UIViewController {
     /// Caught up is an achievement, not a failure: this state says which order is finished and
     /// offers the next real thing to do, where nothing is left to retry.
     private let caughtUpView = EmptyStateView(symbol: "checkmark.circle", message: "")
+    /// The room still searching its follow list, which is neither an ending nor a failure and so
+    /// borrows neither the checkmark nor the warning sign.
+    private let lookingView = EmptyStateView(symbol: "magnifyingglass", message: "")
 
     private var feed: ClipFeedViewController?
     private var feedMode: ClipFeedMode?
     private var feedGeneration = 0
+    /// Whether the room has taken the tab bar away, so every state change does not animate it again.
+    private var roomBarHidden: Bool?
     private var caughtUpAction: CaughtUpAction?
     private var loadingCenter: NSLayoutConstraint!
     private var cancellables = Set<AnyCancellable>()
@@ -45,7 +50,7 @@ final class ClipsViewController: UIViewController {
         case nothing
     }
 
-    private var emptyStates: [EmptyStateView] { [emptyView, signInView, failedView, caughtUpView] }
+    private var emptyStates: [EmptyStateView] { [emptyView, signInView, failedView, caughtUpView, lookingView] }
 
     init(model: ClipsFeedModel = ClipsFeedModel(), auth: AuthService = .shared, images: ImageLoading = ImageLoader.shared) {
         self.model = model
@@ -68,9 +73,7 @@ final class ClipsViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         navigationController?.setNavigationBarHidden(true, animated: animated)
-        if traitCollection.horizontalSizeClass == .compact {
-            tabBarController?.setTabBarHidden(true, animated: animated)
-        }
+        setRoomBarHidden(!model.tape.isEmpty, animated: animated)
         guard !started else { return }
         started = true
         Task { [weak self] in await self?.model.start() }
@@ -79,7 +82,18 @@ final class ClipsViewController: UIViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         navigationController?.setNavigationBarHidden(false, animated: animated)
-        tabBarController?.setTabBarHidden(false, animated: animated)
+        setRoomBarHidden(false, animated: animated)
+        roomBarHidden = nil
+    }
+
+    /// The tab bar belongs to every other room, so it leaves only while a tape is playing. An empty
+    /// Clips room that hid it too was a room with no way out: the only exit lives in the feed's own
+    /// bar, and that bar goes away with the feed.
+    private func setRoomBarHidden(_ hidden: Bool, animated: Bool) {
+        guard roomBarHidden != hidden else { return }
+        roomBarHidden = hidden
+        guard traitCollection.horizontalSizeClass == .compact else { return }
+        tabBarController?.setTabBarHidden(hidden, animated: animated)
     }
 
     /// The room has no list to scroll to the top: it goes back to the first clip of the tape.
@@ -200,6 +214,7 @@ final class ClipsViewController: UIViewController {
         hideEmptyLayer()
         feed?.view.isHidden = true
         stateView.isHidden = false
+        setRoomBarHidden(false, animated: true)
         guard loading else { return }
         loadingIndicator.isHidden = false
         loadingIndicator.startAnimating()
@@ -209,6 +224,7 @@ final class ClipsViewController: UIViewController {
     private func showThinking() {
         hideEmptyLayer()
         feed?.view.isHidden = true
+        setRoomBarHidden(false, animated: true)
         loadingIndicator.isHidden = false
         loadingIndicator.startAnimating()
     }
@@ -217,6 +233,7 @@ final class ClipsViewController: UIViewController {
     /// built the first time around.
     private func showTape() {
         hideEmptyLayer()
+        setRoomBarHidden(true, animated: true)
         guard let feed else {
             showFeed(model.tape)
             return
@@ -259,10 +276,14 @@ final class ClipsViewController: UIViewController {
     /// The room is still searching rather than finished: the copy says so and the spinner shows it,
     /// with no action, because the only useful thing here is the sweep already running.
     private func showLooking() {
-        caughtUpView.setMessage(String(
+        lookingView.setMessage(String(
             localized: "Looking further down your follows…", comment: "Clips room, sweeping for this order"))
-        apply(.nothing)
-        showOnly(caughtUpView, loading: true)
+        lookingView.setFootnote(model.unswept > 0
+            ? String(
+                localized: "\(model.unswept) channels left to check.",
+                comment: "Clips room, how many channels the sweep has not asked yet while it runs")
+            : nil)
+        showOnly(lookingView, loading: true)
         placeSpinnerBelowCopy(true)
     }
 
@@ -289,7 +310,7 @@ final class ClipsViewController: UIViewController {
     /// than the sweep has reached, so the room says which half of that is true.
     private func channelsMessage() -> String {
         String(
-            localized: "You've seen everything from the channels checked so far.",
+            localized: "You've seen every clip from the channels checked so far.",
             comment: "Clips room, caught up on the channels swept, more still to look through")
     }
 
@@ -310,10 +331,8 @@ final class ClipsViewController: UIViewController {
         switch action {
         case .lookThrough(let count):
             caughtUpView.setAction(
-                title: String(
-                    localized: "Look through \(count) more channels",
-                    comment: "Clips room, caught up, look through the channels the sweep has not asked"),
-                footnote: nil
+                title: nextCheckTitle(for: count),
+                footnote: nextCheckFootnote(for: count)
             ) { [weak self] in self?.runCaughtUpAction() }
         case .replay:
             caughtUpView.setAction(
@@ -323,6 +342,27 @@ final class ClipsViewController: UIViewController {
         case .nothing:
             caughtUpView.hideAction()
         }
+    }
+
+    /// What the next check will really do, said once so the caught-up card and the end card cannot
+    /// promise different amounts of work: one check asks `channelsPerCheck` channels, never the
+    /// whole unchecked list at once.
+    private func nextCheckTitle(for count: Int) -> String {
+        let next = min(count, max(1, model.channelsPerCheck))
+        return next < count
+            ? String(
+                localized: "Check \(next) more channels",
+                comment: "Clips room, ask the next batch of followed channels for clips")
+            : String(
+                localized: "Check the remaining \(count) channels",
+                comment: "Clips room, ask every followed channel still unchecked")
+    }
+
+    private func nextCheckFootnote(for count: Int) -> String? {
+        guard count > max(1, model.channelsPerCheck) else { return nil }
+        return String(
+            localized: "\(count) channels not checked yet.",
+            comment: "Clips room, how many followed channels have never been asked for clips")
     }
 
     /// Runs whichever action the caught-up button offered when it was tapped: the title moves on as
@@ -362,6 +402,7 @@ final class ClipsViewController: UIViewController {
             show(.ready)
             return
         }
+        setRoomBarHidden(true, animated: true)
         feed?.willMove(toParent: nil)
         feed?.view.removeFromSuperview()
         feed?.removeFromParent()
@@ -420,9 +461,7 @@ final class ClipsViewController: UIViewController {
         var actions: [(title: String, handler: () -> Void)] = []
         if model.unswept > 0 {
             actions.append((
-                title: String(
-                    localized: "Look through \(model.unswept) more channels",
-                    comment: "Clips room, end of the tape with channels still to ask"),
+                title: nextCheckTitle(for: model.unswept),
                 handler: { [weak self] in self?.model.checkAgain() }
             ))
         } else if model.mode != .catchUp {

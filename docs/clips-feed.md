@@ -227,8 +227,8 @@ supply state decides which card appears when the tape has nothing to play:
 | Supply | Meaning | The room shows |
 |---|---|---|
 | `noClips` | Nothing ever fetched for these follows | "No clips from the channels you follow yet." + Find channels |
-| `filling` | A fill is running and the tape is still empty | "Looking further down your follows…" + spinner |
-| `channels` | Everything asked for has been seen, channels remain | "You've seen everything from the channels checked so far." + **Look through N more channels** |
+| `filling` | A fill is running and the tape is still empty | Magnifier, "Looking further down your follows…", "N channels left to check" + spinner |
+| `channels` | Everything asked for has been seen, channels remain | "You've seen every clip from the channels checked so far." + **Check N more channels**, "M channels not checked yet" |
 | `caughtUp` | Every channel covered for this order and every clip seen | "You've seen the last three months of clips." + **Watch these again** |
 | `failed` | Every request in the last fill failed, or the follow list could not be read, with nothing left to play | "Couldn't load clips — try again." + Retry |
 
@@ -237,9 +237,15 @@ wider than the four batches one fill covers, presented as if the room were finis
 how many channels are left, and the room fills up to three more times on its own while the tape is
 empty before it hands the action back.
 
-The feed's own end card follows the same rule: it offers "Look through N more channels" whenever the
+The feed's own end card follows the same rule: it offers **Check N more channels** whenever the
 follow graph is wider than the sweep, and only says "You're caught up" when every channel has been
-asked for this order and every clip has been seen.
+asked for this order and every clip has been seen. A check asks four batches (up to 80 channels), so
+the button says what it will really do and the note says how many are still unchecked — one check
+never silently promises the whole list.
+
+An empty room keeps the tab bar. The bar leaves only while a tape is playing, because the feed's own
+close button is the exit then and that button goes away with the feed: a caught-up card over a hidden
+tab bar left no way to reach another room without relaunching the app.
 
 ### 4.5 Resume
 

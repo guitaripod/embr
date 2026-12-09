@@ -430,6 +430,13 @@ final class EmptyStateView: UIView {
         label.text = message
         accessibilityLabel = message
     }
+
+    /// A small note under the message with no button, for a state that is still working and wants to
+    /// say how much is left rather than offer an action.
+    func setFootnote(_ text: String?) {
+        footnoteLabel.text = text
+        footnoteLabel.isHidden = text == nil
+    }
 }
 
 @MainActor

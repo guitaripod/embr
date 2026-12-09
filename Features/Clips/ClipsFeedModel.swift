@@ -226,6 +226,12 @@ final class ClipsFeedModel {
         }
     }
 
+    /// How many channels one check asks, which is what the room's "Check N more channels" promises:
+    /// four batches of twenty, bounded by the follow list itself.
+    var channelsPerCheck: Int {
+        min(follows.count, Self.sweepBatch * Self.sweepBatchesPerFill)
+    }
+
     /// Whether the store holds anything this order can play again, the only honest condition for
     /// offering the best of what has been fetched a second time. A pool of clips older than the
     /// order's window replays to nothing, so the offer has to look through the same window the tape
