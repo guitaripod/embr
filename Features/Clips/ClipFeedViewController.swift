@@ -25,6 +25,9 @@ final class ClipFeedViewController: UIViewController {
     let orderControl = UISegmentedControl(items: ClipFeedMode.allCases.map(\.title))
     let freshnessLabel = UILabel()
     var trailerView: ClipFeedTrailerView?
+    /// What the end card says when it next appears. The room answers from its current supply, so a
+    /// tape that ends with channels still to look through does not tell the viewer they are caught up.
+    var trailerProvider: (() -> ClipFeedTrailer?)?
     /// How much of the page's bottom the room's own control takes, so the scrubber steps over it.
     var roomBottomReserve: CGFloat { room == nil ? 0 : 52 }
     private let layout = UICollectionViewFlowLayout()
@@ -632,7 +635,7 @@ final class ClipFeedViewController: UIViewController {
     }
 
     private func loadMoreIfNeeded(near index: Int) {
-        guard let pager, !loadingMore, index >= clips.count - 4 else { return }
+        guard let pager, !loadingMore, !exhausted, index >= clips.count - 4 else { return }
         guard pager.hasMore else {
             exhausted = true
             updateTrailer()

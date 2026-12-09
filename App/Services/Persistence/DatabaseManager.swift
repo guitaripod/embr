@@ -108,7 +108,6 @@ final class DatabaseManager: Sendable {
                 t.column("thumbnailURL", .text)
                 t.column("duration", .double).notNull()
                 t.column("url", .text)
-                t.column("fetchedAt", .datetime).notNull()
             }
             try db.create(indexOn: ClipRecord.databaseTableName, columns: ["createdAt"])
             try db.create(indexOn: ClipRecord.databaseTableName, columns: ["broadcasterID"])
@@ -265,22 +264,30 @@ final class DatabaseManager: Sendable {
         } ?? [:]
     }
 
-    /// Records that a channel was just asked for clips, and the oldest clip creation date the ask
-    /// covered. `since` defaults to now, which marks no coverage: a caller that does not say how far
-    /// back it looked cannot have its older clips counted as fetched.
+    /// Records that a channel was just asked for clips and the oldest clip creation date the ask
+    /// covered, keeping the deepest reach the channel has ever had: a narrow sweep after a wide one
+    /// must not make the wide order pay for the same clips again. `since` defaults to now, which marks
+    /// no coverage: a caller that does not say how far back it looked cannot count older clips as
+    /// fetched.
     func recordClipSweep(broadcasterIDs: [String], since: Date = Date()) async {
         let now = Date()
         await write { db in
             for id in broadcasterIDs {
-                try ClipSweepRecord(broadcasterID: id, sweptAt: now, sweptSince: since).save(db)
+                guard var record = try ClipSweepRecord.fetchOne(db, key: id) else {
+                    try ClipSweepRecord(broadcasterID: id, sweptAt: now, sweptSince: since).save(db)
+                    continue
+                }
+                record.sweptAt = now
+                record.sweptSince = min(record.sweptSince ?? .distantFuture, since)
+                try record.save(db)
             }
         }
     }
 
     /// Stores fetched clips, replacing any row of the same id, in one write so a sweep either lands
     /// whole or not at all.
-    func saveClips(_ clips: [Clip], now: Date = Date()) async {
-        let records = clips.map { ClipRecord(clip: $0, now: now) }
+    func saveClips(_ clips: [Clip]) async {
+        let records = clips.map(ClipRecord.init(clip:))
         await write { db in
             for record in records {
                 try record.save(db)

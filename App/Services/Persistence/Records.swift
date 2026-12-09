@@ -112,8 +112,7 @@ nonisolated struct ClipSweepRecord: Codable, Equatable, FetchableRecord, Persist
 }
 
 /// A clip the sweep has fetched, kept between launches so the Clips room opens with content and
-/// never asks Twitch again for a clip it already has. `fetchedAt` is when the row was last written,
-/// so a clip a later sweep sees again is not the first the pool prunes.
+/// never asks Twitch again for a clip it already has.
 nonisolated struct ClipRecord: Codable, Equatable, FetchableRecord, PersistableRecord {
     var id: String
     var broadcasterID: String
@@ -126,7 +125,6 @@ nonisolated struct ClipRecord: Codable, Equatable, FetchableRecord, PersistableR
     var thumbnailURL: String?
     var duration: Double
     var url: String?
-    var fetchedAt: Date
 
     static let databaseTableName = "clip"
 
@@ -142,10 +140,9 @@ nonisolated struct ClipRecord: Codable, Equatable, FetchableRecord, PersistableR
         static let thumbnailURL = Column("thumbnailURL")
         static let duration = Column("duration")
         static let url = Column("url")
-        static let fetchedAt = Column("fetchedAt")
     }
 
-    init(clip: Clip, now: Date) {
+    init(clip: Clip) {
         id = clip.id
         broadcasterID = clip.broadcasterID
         broadcasterName = clip.broadcasterName
@@ -157,7 +154,6 @@ nonisolated struct ClipRecord: Codable, Equatable, FetchableRecord, PersistableR
         thumbnailURL = clip.thumbnailURL?.absoluteString
         duration = clip.duration
         url = clip.url?.absoluteString
-        fetchedAt = now
     }
 
     /// The clip as Twitch reported it. A stored address that no longer parses comes back nil, which

@@ -230,11 +230,16 @@ supply state decides which card appears when the tape has nothing to play:
 | `filling` | A fill is running and the tape is still empty | "Looking further down your follows…" + spinner |
 | `channels` | Everything asked for has been seen, channels remain | "You've seen everything from the channels checked so far." + **Look through N more channels** |
 | `caughtUp` | Every channel covered for this order and every clip seen | "You've seen the last three months of clips." + **Watch these again** |
-| `failed` | Every request in the last fill failed and the pool is empty | "Couldn't load clips — try again." + Retry |
+| `failed` | Every request in the last fill failed, or the follow list could not be read, with nothing left to play | "Couldn't load clips — try again." + Retry |
 
 Only `failed` offers a retry. `channels` is the state that used to be a dead end: a follow list
 wider than the four batches one fill covers, presented as if the room were finished. It now says
-how many channels are left and keeps filling on its own while the room is empty.
+how many channels are left, and the room fills up to three more times on its own while the tape is
+empty before it hands the action back.
+
+The feed's own end card follows the same rule: it offers "Look through N more channels" whenever the
+follow graph is wider than the sweep, and only says "You're caught up" when every channel has been
+asked for this order and every clip has been seen.
 
 ### 4.5 Resume
 
@@ -270,14 +275,17 @@ Do not query every follow on every open. Query a rolling window:
 - `clipSweep` remembers both when a channel was last asked and **how far back** that ask reached
   (`sweptSince`), so coverage is per order: a channel asked for Fresh's week is still due for Top's
   month and Catch up's ninety days.
-- Each fill queries up to **20 channels that are least covered** for the current order, live ones
-  first, five at a time, with `first = 60`. A channel already covered is not asked again for six
-  hours, so a full sweep of 100 follows costs 20 points (2.5% of the bucket) and takes five fills.
+- A fill is up to **four batches of 20 channels that are least covered** for the current order, live
+  ones first, five requests at a time, with `first = 60` — 80 points, 10% of the bucket. A channel
+  already covered is not asked again for six hours, so a full sweep of 100 follows costs 100 points
+  and takes two fills.
 - A fill starts when the order has fewer than **12 unseen clips** left and stops as soon as it has
-  12 again. Only when the room is empty does it continue through the follow graph, one fill at a
-  time, until something plays or every channel is covered. This is what replaced the dead end where
-  a large follow list stopped after one sweep and offered "Check again".
-- Pull-to-refresh ignores the six-hour interval and asks the 20 longest-waiting channels, because
+  12 again. When the room is empty it runs up to **three more fills** on its own (320 channels at the
+  most), and only continues while every request in the previous fill succeeded. This is what replaced
+  the dead end where a large follow list stopped after one sweep and offered "Check again"; a graph
+  wider than that, or one flaky request, leaves the honest "Look through N more channels" action
+  instead of a spinner that never ends.
+- Pull-to-refresh ignores the six-hour interval and asks the 80 longest-waiting channels, because
   asking on purpose is the point of the gesture.
 - `game_id` queries (the `games` shelf) are shared across all follows who play that game and are
   cached for 10 minutes.

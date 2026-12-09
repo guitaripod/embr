@@ -449,7 +449,7 @@ struct ClipStoreTests {
             duration: 27.5,
             url: URL(string: "https://clips.twitch.tv/FancySlug")
         )
-        await database.saveClips([clip], now: Self.now)
+        await database.saveClips([clip])
         let pool = await database.clipPool(since: Self.now.addingTimeInterval(-1))
         #expect(pool == [clip])
     }
@@ -459,18 +459,15 @@ struct ClipStoreTests {
         let old = Self.clip("Old", createdAt: Self.now.addingTimeInterval(-Self.days(40)))
         let middle = Self.clip("Middle", createdAt: Self.now.addingTimeInterval(-Self.days(20)))
         let new = Self.clip("New", createdAt: Self.now.addingTimeInterval(-Self.days(1)))
-        await database.saveClips([middle, old, new], now: Self.now)
+        await database.saveClips([middle, old, new])
         let pool = await database.clipPool(since: Self.now.addingTimeInterval(-Self.days(30)))
         #expect(pool.map(\.id) == ["New", "Middle"])
     }
 
     @Test func savingTheSameClipTwiceKeepsOneRow() async throws {
         let database = try Self.database()
-        await database.saveClips([Self.clip("Twice", title: "Before", createdAt: Self.now)], now: Self.now)
-        await database.saveClips(
-            [Self.clip("Twice", title: "After", createdAt: Self.now)],
-            now: Self.now.addingTimeInterval(Self.days(1))
-        )
+        await database.saveClips([Self.clip("Twice", title: "Before", createdAt: Self.now)])
+        await database.saveClips([Self.clip("Twice", title: "After", createdAt: Self.now)])
         let pool = await database.clipPool(since: .distantPast)
         #expect(pool.count == 1)
         #expect(pool.first?.title == "After")
@@ -482,7 +479,7 @@ struct ClipStoreTests {
         let oldest = Self.clip("Oldest", createdAt: Self.now.addingTimeInterval(-Self.days(3)))
         let middle = Self.clip("Middle", createdAt: Self.now.addingTimeInterval(-Self.days(2)))
         let newest = Self.clip("Newest", createdAt: Self.now.addingTimeInterval(-Self.days(1)))
-        await database.saveClips([ancient, oldest, middle, newest], now: Self.now)
+        await database.saveClips([ancient, oldest, middle, newest])
         await database.pruneClips(olderThan: Self.now.addingTimeInterval(-Self.days(30)), keepingAtMost: 2)
         let pool = await database.clipPool(since: .distantPast)
         #expect(pool.map(\.id) == ["Newest", "Middle"])
@@ -501,7 +498,7 @@ struct ClipStoreTests {
 
     @Test func startingOverClearsThePoolAndTheSweepCalendar() async throws {
         let database = try Self.database()
-        await database.saveClips([Self.clip("Gone", createdAt: Self.now)], now: Self.now)
+        await database.saveClips([Self.clip("Gone", createdAt: Self.now)])
         await database.recordClipSweep(broadcasterIDs: ["1"], since: Self.now)
         await database.recordClipSeen(clipID: "Gone", broadcasterID: "1", watched: 1, completed: true)
         await database.clearClipSeen()

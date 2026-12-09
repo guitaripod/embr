@@ -222,6 +222,7 @@ final class ClipsViewController: UIViewController {
             return
         }
         feed.view.isHidden = false
+        feed.updateTrailer()
     }
 
     /// Hides everything that answers "why is there nothing to watch", and parks the spinner back
@@ -401,6 +402,7 @@ final class ClipsViewController: UIViewController {
             images: images,
             room: chrome
         )
+        feed.trailerProvider = { [weak self] in self?.trailer() }
         feed.onShown = { [weak self] clip in
             guard let self else { return }
             Task { [weak self] in
@@ -410,11 +412,20 @@ final class ClipsViewController: UIViewController {
         return feed
     }
 
-    /// The end of the tape, where the feed stops rather than serving the same forty clips again. An
-    /// end card in Catch up offers no switch to the order it is already in.
+    /// The end of the tape, where the feed stops rather than serving the same forty clips again. It
+    /// is built from the supply every time it appears: a tape that ended with channels still to look
+    /// through says so and offers them, and only a fully covered graph says "caught up". An end card
+    /// in Catch up also offers no switch to the order it is already in.
     private func trailer() -> ClipFeedTrailer {
         var actions: [(title: String, handler: () -> Void)] = []
-        if model.mode != .catchUp {
+        if model.unswept > 0 {
+            actions.append((
+                title: String(
+                    localized: "Look through \(model.unswept) more channels",
+                    comment: "Clips room, end of the tape with channels still to ask"),
+                handler: { [weak self] in self?.model.checkAgain() }
+            ))
+        } else if model.mode != .catchUp {
             actions.append((
                 title: String(localized: "Catch up on what I missed", comment: "Clips room, switch to catch up"),
                 handler: { [weak self] in self?.model.setMode(.catchUp) }
@@ -424,13 +435,17 @@ final class ClipsViewController: UIViewController {
             title: String(localized: "Back to the top", comment: "Clips room, replay the tape"),
             handler: { [weak self] in self?.feed?.restart() }
         ))
-        return ClipFeedTrailer(
-            title: String(localized: "You're caught up", comment: "Clips room, end of the tape"),
-            message: String(
+        let title = model.unswept > 0
+            ? String(localized: "That's everything so far", comment: "Clips room, end of the tape with channels left")
+            : String(localized: "You're caught up", comment: "Clips room, end of the tape")
+        let message = model.unswept > 0
+            ? String(
+                localized: "\(model.unswept) channels are still waiting to be checked.",
+                comment: "Clips room, end of the tape, how many channels are left")
+            : String(
                 localized: "\(model.tape.count) clips from \(model.channelCount) channels you follow.",
-                comment: "Clips room, end of the tape summary"),
-            actions: actions
-        )
+                comment: "Clips room, end of the tape summary")
+        return ClipFeedTrailer(title: title, message: message, actions: actions)
     }
 
     /// How much this order has, said in the terms of the order: what is new, what is top, or what

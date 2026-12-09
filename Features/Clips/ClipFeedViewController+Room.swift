@@ -22,10 +22,14 @@ extension ClipFeedViewController {
         trailerView = card
     }
 
-    /// Shows the end of the tape on its last clip, and only there.
+    /// Shows the end of the tape on its last clip, and only there. The card is reworded every time it
+    /// appears, because what the room can offer next changes as the sweep covers more channels.
     func updateTrailer() {
         guard let trailerView else { return }
         let atEnd = currentIndex >= clips.count - 1 && (exhausted || !(pager?.hasMore ?? false))
+        if atEnd, let trailer = trailerProvider?() {
+            trailerView.apply(trailer)
+        }
         guard trailerView.isHidden != atEnd else { return }
         trailerView.isHidden = !atEnd
         if atEnd { Haptics.impact(.light) }
@@ -61,9 +65,10 @@ extension ClipFeedViewController {
         }
     }
 
-    /// Jumps to the last clip of the tape for a capture of the end card.
+    /// Jumps to the last clip of the tape with paging closed for a capture of the end card.
     func goToEndForScreenshot() {
         guard !clips.isEmpty else { return }
+        exhausted = true
         let last = clips.count - 1
         center(on: last, animated: false)
         activate(last)

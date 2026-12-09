@@ -214,7 +214,7 @@ final class ClipsFeedModel {
                 _ = await self.fill(maxBatches: Self.sweepBatchesPerFill)
             }
         } else {
-            settleSupply(filling: false)
+            settleSupply()
             sendTape()
         }
     }
@@ -242,7 +242,7 @@ final class ClipsFeedModel {
         let now = Date()
         let replay = ClipTape.replay(mode: mode, pool: pool, now: now, limit: Self.tapeLimit, rules: ClipTapeRules())
         guard !replay.isEmpty else {
-            settleSupply(filling: false)
+            settleSupply()
             return
         }
         replayGeneration += 1
@@ -359,7 +359,7 @@ final class ClipsFeedModel {
         publishedMode = mode
         publishedTapeIDs = tape.map(\.id)
         refreshCounts(now: now)
-        supply = resolveSupply(filling: false)
+        supply = resolveSupply()
         state = .ready
         stateSubject.send(.ready)
         tapeSubject.send(tape)
@@ -503,7 +503,7 @@ final class ClipsFeedModel {
             found = sendTape()
         }
         refreshCounts(now: now)
-        settleSupply(filling: false)
+        settleSupply()
         if (found || outcome.added > 0) && hasMore {
             moreSubject.send(tape)
         }
@@ -518,8 +518,8 @@ final class ClipsFeedModel {
 
     /// Sets the supply and the room's state from it, so every path that ends a fill says the same
     /// thing about what is left.
-    private func settleSupply(filling: Bool) {
-        supply = resolveSupply(filling: filling)
+    private func settleSupply() {
+        supply = resolveSupply()
         state = supply == .failed ? .failed : .ready
         stateSubject.send(state)
     }
@@ -527,10 +527,9 @@ final class ClipsFeedModel {
     /// The answer to "is there anything to play, and if not, why not". Nothing unseen with channels
     /// still to ask is its own state, not a caught-up room: that combination was the dead end where a
     /// large follow list stopped after four batches and offered a retry.
-    private func resolveSupply(filling: Bool) -> Supply {
+    private func resolveSupply() -> Supply {
         let now = Date()
         let unseen = unseenCount(now: now)
-        if filling, unseen < Self.supplyFloor { return .filling }
         guard !pool.isEmpty else { return lastFillAllFailed ? .failed : .noClips }
         guard followsLoaded else { return unseen == 0 ? .failed : .plenty }
         if unseen == 0 {
@@ -678,10 +677,12 @@ final class ClipsFeedModel {
         return added
     }
 
+    /// Notes when a channel was asked and how far back, keeping the deepest reach it has ever had: a
+    /// narrow sweep of a channel already covered for a wider order must not make that order ask again.
     private func recordSweeps(_ broadcasterIDs: [String], since: Date, at when: Date) {
         for id in broadcasterIDs {
             swept[id] = when
-            sweptSince[id] = since
+            sweptSince[id] = min(sweptSince[id] ?? .distantFuture, since)
         }
     }
 
