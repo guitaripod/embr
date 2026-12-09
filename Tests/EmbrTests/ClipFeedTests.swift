@@ -1,5 +1,6 @@
 import EmbrCore
 import Foundation
+import GRDB
 import Testing
 import UIKit
 
@@ -397,5 +398,116 @@ struct ClipFeedChromeTests {
         mute.sendActions(for: .touchUpInside)
         #expect(mute.accessibilityLabel == "Mute")
         if wasMuted { mute.sendActions(for: .touchUpInside) }
+    }
+}
+
+struct ClipStoreTests {
+    private static let now = Date(timeIntervalSince1970: 1_700_000_000)
+
+    private static func database() throws -> DatabaseManager {
+        DatabaseManager(queue: try DatabaseQueue())
+    }
+
+    private static func clip(
+        _ id: String,
+        broadcasterID: String = "1",
+        title: String = "A clip",
+        gameID: String = "",
+        createdAt: Date,
+        thumbnailURL: URL? = nil,
+        duration: Double = 0,
+        url: URL? = nil
+    ) -> Clip {
+        Clip(
+            id: id,
+            broadcasterID: broadcasterID,
+            broadcasterName: "Someone \(broadcasterID)",
+            creatorName: "clipper",
+            title: title,
+            gameID: gameID,
+            viewCount: 4_321,
+            createdAt: createdAt,
+            thumbnailURL: thumbnailURL,
+            duration: duration,
+            url: url
+        )
+    }
+
+    private static func days(_ count: Double) -> TimeInterval {
+        count * 24 * 60 * 60
+    }
+
+    @Test func aSavedClipComesBackWithEveryField() async throws {
+        let database = try Self.database()
+        let clip = Self.clip(
+            "EveryField",
+            broadcasterID: "19",
+            title: "A clip with every field",
+            gameID: "509658",
+            createdAt: Self.now,
+            thumbnailURL: URL(string: "https://clips-media-assets2.twitch.tv/123-preview-480x272.jpg"),
+            duration: 27.5,
+            url: URL(string: "https://clips.twitch.tv/FancySlug")
+        )
+        await database.saveClips([clip], now: Self.now)
+        let pool = await database.clipPool(since: Self.now.addingTimeInterval(-1))
+        #expect(pool == [clip])
+    }
+
+    @Test func thePoolDropsClipsOlderThanItsWindowAndSortsNewestFirst() async throws {
+        let database = try Self.database()
+        let old = Self.clip("Old", createdAt: Self.now.addingTimeInterval(-Self.days(40)))
+        let middle = Self.clip("Middle", createdAt: Self.now.addingTimeInterval(-Self.days(20)))
+        let new = Self.clip("New", createdAt: Self.now.addingTimeInterval(-Self.days(1)))
+        await database.saveClips([middle, old, new], now: Self.now)
+        let pool = await database.clipPool(since: Self.now.addingTimeInterval(-Self.days(30)))
+        #expect(pool.map(\.id) == ["New", "Middle"])
+    }
+
+    @Test func savingTheSameClipTwiceKeepsOneRow() async throws {
+        let database = try Self.database()
+        await database.saveClips([Self.clip("Twice", title: "Before", createdAt: Self.now)], now: Self.now)
+        await database.saveClips(
+            [Self.clip("Twice", title: "After", createdAt: Self.now)],
+            now: Self.now.addingTimeInterval(Self.days(1))
+        )
+        let pool = await database.clipPool(since: .distantPast)
+        #expect(pool.count == 1)
+        #expect(pool.first?.title == "After")
+    }
+
+    @Test func aPruneDropsTheOldWindowAndTheOldestBeyondTheCap() async throws {
+        let database = try Self.database()
+        let ancient = Self.clip("Ancient", createdAt: Self.now.addingTimeInterval(-Self.days(100)))
+        let oldest = Self.clip("Oldest", createdAt: Self.now.addingTimeInterval(-Self.days(3)))
+        let middle = Self.clip("Middle", createdAt: Self.now.addingTimeInterval(-Self.days(2)))
+        let newest = Self.clip("Newest", createdAt: Self.now.addingTimeInterval(-Self.days(1)))
+        await database.saveClips([ancient, oldest, middle, newest], now: Self.now)
+        await database.pruneClips(olderThan: Self.now.addingTimeInterval(-Self.days(30)), keepingAtMost: 2)
+        let pool = await database.clipPool(since: .distantPast)
+        #expect(pool.map(\.id) == ["Newest", "Middle"])
+    }
+
+    @Test func aSweepRemembersWhenItRanAndHowFarBackItReached() async throws {
+        let database = try Self.database()
+        let since = Self.now.addingTimeInterval(-Self.days(7))
+        await database.recordClipSweep(broadcasterIDs: ["1", "2"], since: since)
+        #expect(await database.clipSweepWindows() == ["1": since, "2": since])
+        let dates = await database.clipSweepDates()
+        #expect(dates.keys.sorted() == ["1", "2"])
+        let sweptAt = try #require(dates["1"])
+        #expect(abs(sweptAt.timeIntervalSinceNow) < 60)
+    }
+
+    @Test func startingOverClearsThePoolAndTheSweepCalendar() async throws {
+        let database = try Self.database()
+        await database.saveClips([Self.clip("Gone", createdAt: Self.now)], now: Self.now)
+        await database.recordClipSweep(broadcasterIDs: ["1"], since: Self.now)
+        await database.recordClipSeen(clipID: "Gone", broadcasterID: "1", watched: 1, completed: true)
+        await database.clearClipSeen()
+        #expect(await database.clipPool(since: .distantPast).isEmpty)
+        #expect(await database.clipSweepDates().isEmpty)
+        #expect(await database.clipSweepWindows().isEmpty)
+        #expect(await database.clipSeenIDs().isEmpty)
     }
 }

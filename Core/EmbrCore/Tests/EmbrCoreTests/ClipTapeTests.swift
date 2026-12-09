@@ -30,6 +30,13 @@ private func pool(_ count: Int, channels: [String] = ["a", "b", "c", "d"], game:
 }
 
 struct ClipTapeTests {
+    @Test func everyModeFetchesExactlyTheRangeItCanCompose() {
+        let rules = ClipTapeRules()
+        #expect(rules.fetchWindow(for: .fresh) == 7 * 24 * 60 * 60)
+        #expect(rules.fetchWindow(for: .top) == 30 * 24 * 60 * 60)
+        #expect(rules.fetchWindow(for: .catchUp) == 90 * 24 * 60 * 60)
+    }
+
     @Test func aSeenClipNeverComesBack() {
         let clips = pool(12)
         let seen: Set<String> = ["c0", "c3", "c7"]
@@ -43,6 +50,20 @@ struct ClipTapeTests {
     @Test func noTwoPicksInARowComeFromOneChannel() {
         let tape = ClipTape.compose(mode: .fresh, pool: pool(24), seen: [], now: now)
         #expect(tape.count == 24)
+        for (previous, next) in zip(tape, tape.dropFirst()) {
+            #expect(previous.broadcasterID != next.broadcasterID)
+        }
+    }
+
+    @Test func twentyChannelsOfTwentyClipsFillSixtyPicksWithoutARepeatedChannel() {
+        let clips = (0..<20).flatMap { channel in
+            (0..<20).map { day in
+                clip("channel\(channel)-day\(day)", channel: "channel\(channel)", game: "game\(day % 5)", days: Double(day))
+            }
+        }
+        #expect(clips.count == 400)
+        let tape = ClipTape.compose(mode: .fresh, pool: clips, seen: [], now: now, limit: 60)
+        #expect(tape.count == 60)
         for (previous, next) in zip(tape, tape.dropFirst()) {
             #expect(previous.broadcasterID != next.broadcasterID)
         }
@@ -102,14 +123,21 @@ struct ClipTapeTests {
         #expect(tape.map(\.id) == ["most", "fewer"])
     }
 
-    @Test func topWidensTheWindowRatherThanShowingNothing() {
+    @Test func topWidensPastAWeekRatherThanShowingNothing() {
         let clips = [
-            clip("lastMonth", channel: "a", days: 40, views: 9_000),
-            clip("twoMonths", channel: "b", days: 70, views: 100),
-            clip("ancient", channel: "c", days: 400, views: 50_000)
+            clip("twoWeeks", channel: "a", days: 20, views: 9_000)
         ]
         let tape = ClipTape.compose(mode: .top, pool: clips, seen: [], now: now)
-        #expect(tape.map(\.id) == ["lastMonth", "twoMonths"])
+        #expect(tape.map(\.id) == ["twoWeeks"])
+    }
+
+    @Test func topStopsWideningAtThirtyDays() {
+        let clips = [
+            clip("sixWeeks", channel: "a", days: 45, views: 9_000),
+            clip("ancient", channel: "b", days: 400, views: 50_000)
+        ]
+        let tape = ClipTape.compose(mode: .top, pool: clips, seen: [], now: now)
+        #expect(tape.isEmpty)
     }
 
     @Test func catchUpIsOldestUnseenInsideNinetyDays() {
@@ -120,6 +148,17 @@ struct ClipTapeTests {
         ]
         let tape = ClipTape.compose(mode: .catchUp, pool: clips, seen: [], now: now)
         #expect(tape.map(\.id) == ["january", "february"])
+    }
+
+    @Test func catchUpIncludesAClipExactlyNinetyDaysOld() {
+        let clips = [
+            clip("ninetyOne", channel: "a", days: 91),
+            clip("ninety", channel: "b", days: 90),
+            clip("twenty", channel: "c", days: 20),
+            clip("one", channel: "d", days: 1)
+        ]
+        let tape = ClipTape.compose(mode: .catchUp, pool: clips, seen: [], now: now)
+        #expect(tape.map(\.id) == ["ninety", "twenty", "one"])
     }
 
     @Test func aQuietChannelGoesBeforeOneThatJustPlayed() {
@@ -143,6 +182,26 @@ struct ClipTapeTests {
         let tape = ClipTape.compose(mode: .fresh, pool: pool(50), seen: [], now: now, limit: 8)
         #expect(tape.count == 8)
         #expect(ClipTape.compose(mode: .fresh, pool: pool(50), seen: [], now: now, limit: 0).isEmpty)
+    }
+
+    @Test func replayPlaysTheWholePoolAgainInTheModesOwnOrder() {
+        let clips = [
+            clip("older", channel: "a", days: 6, views: 50),
+            clip("newest", channel: "b", days: 1, views: 10),
+            clip("loved", channel: "c", days: 3, views: 9_000)
+        ]
+        #expect(ClipTape.replay(mode: .fresh, pool: clips, now: now).map(\.id) == ["newest", "loved", "older"])
+        #expect(ClipTape.replay(mode: .top, pool: clips, now: now).map(\.id) == ["loved", "older", "newest"])
+        #expect(ClipTape.replay(mode: .catchUp, pool: clips, now: now).map(\.id) == ["older", "loved", "newest"])
+    }
+
+    @Test func replayOfAWhollySeenPoolFillsATapeWhileComposeReturnsNothing() {
+        let clips = pool(12)
+        let seen = Set(clips.map(\.id))
+        for mode in ClipFeedMode.allCases {
+            #expect(ClipTape.replay(mode: mode, pool: clips, now: now).count == clips.count, "\(mode) did not replay the pool")
+            #expect(ClipTape.compose(mode: mode, pool: clips, seen: seen, now: now).isEmpty, "\(mode) repeated a seen clip")
+        }
     }
 
     @Test func theUnseenCountMatchesWhatTheModeWouldPlay() {

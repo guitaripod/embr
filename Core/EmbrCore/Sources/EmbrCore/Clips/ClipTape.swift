@@ -28,10 +28,30 @@ public struct ClipTapeRules: Sendable, Equatable {
     public var quietAfter = 30
     public var catchUpWindow: TimeInterval = 90 * 24 * 60 * 60
     /// What "this week" means, widened until something is found: a follow list that clips rarely
-    /// should still have a Top rather than an empty screen. The narrowest window with clips wins.
-    public var topWindows: [TimeInterval] = [7, 30, 90].map { Double($0) * 24 * 60 * 60 }
+    /// should still have a Top rather than an empty screen. The narrowest window with clips wins, and
+    /// the widest is a month — the 90-day shelf belongs to Catch up, and a Top fed by a 30-day sweep
+    /// could never fill a quarter of clips.
+    public var topWindows: [TimeInterval] = [7, 30].map { Double($0) * 24 * 60 * 60 }
 
     public init() {}
+
+    /// The deepest range a network sweep must fetch for `mode`: as far back as that order's own
+    /// shelves ask. Fresh sweeps a week because it is answering "since I last looked", Top a month
+    /// because that is as wide as its ladder goes, and Catch up the full three-month window. Fetching
+    /// less would leave the mode with clips it would have taken; fetching more downloads clips only
+    /// another order can hold.
+    public func fetchWindow(for mode: ClipFeedMode) -> TimeInterval {
+        switch mode {
+        case .fresh: return Self.days(7)
+        case .top: return Self.days(30)
+        case .catchUp: return Self.days(90)
+        }
+    }
+
+    /// A number of days as a `TimeInterval`, the unit every window above is measured in.
+    private static func days(_ count: Int) -> TimeInterval {
+        Double(count) * 24 * 60 * 60
+    }
 }
 
 /// Turns a pool of clips into a tape: unseen, ordered by the mode's question, then interleaved so no
@@ -66,6 +86,22 @@ public enum ClipTape {
             picks.append(remaining.remove(at: index))
         }
         return picks
+    }
+
+    /// The tape `mode` would compose from `pool` as if the viewer had seen nothing, in the mode's own
+    /// order and under the same interleaving rules.
+    ///
+    /// A normal tape still never repeats a seen clip; this is the explicit replay only, for a viewer
+    /// who has watched everything and asked to see the best again. `compose` with the same arguments
+    /// keeps that promise and returns nothing.
+    public static func replay(
+        mode: ClipFeedMode,
+        pool: [Clip],
+        now: Date,
+        limit: Int = 60,
+        rules: ClipTapeRules = ClipTapeRules()
+    ) -> [Clip] {
+        compose(mode: mode, pool: pool, seen: [], now: now, limit: limit, rules: rules)
     }
 
     /// How many clips in `pool` the viewer has not been shown, filtered the way `mode` filters. What

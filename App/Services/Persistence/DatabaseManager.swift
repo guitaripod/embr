@@ -8,7 +8,9 @@ final class DatabaseManager: Sendable {
 
     private let queue: DatabaseQueue
     private let recentEmoteCap = 48
-    private let clipSeenCap = 5_000
+    /// Above the clip pool's own cap, so a clip cannot fall out of the seen store while it is still
+    /// in the pool and come back to the tape as if it had never been watched.
+    private let clipSeenCap = 8_000
 
     init(queue: DatabaseQueue? = nil) {
         if let queue {
@@ -91,6 +93,27 @@ final class DatabaseManager: Sendable {
             try db.create(table: ClipSweepRecord.databaseTableName) { t in
                 t.column("broadcasterID", .text).primaryKey()
                 t.column("sweptAt", .datetime).notNull()
+            }
+        }
+        migrator.registerMigration("v3") { db in
+            try db.create(table: ClipRecord.databaseTableName) { t in
+                t.column("id", .text).primaryKey()
+                t.column("broadcasterID", .text).notNull()
+                t.column("broadcasterName", .text).notNull()
+                t.column("creatorName", .text).notNull()
+                t.column("title", .text).notNull()
+                t.column("gameID", .text).notNull().defaults(to: "")
+                t.column("viewCount", .integer).notNull()
+                t.column("createdAt", .datetime).notNull()
+                t.column("thumbnailURL", .text)
+                t.column("duration", .double).notNull()
+                t.column("url", .text)
+                t.column("fetchedAt", .datetime).notNull()
+            }
+            try db.create(indexOn: ClipRecord.databaseTableName, columns: ["createdAt"])
+            try db.create(indexOn: ClipRecord.databaseTableName, columns: ["broadcasterID"])
+            try db.alter(table: ClipSweepRecord.databaseTableName) { t in
+                t.add(column: "sweptSince", .datetime)
             }
         }
         return migrator
@@ -229,19 +252,80 @@ final class DatabaseManager: Sendable {
         } ?? [:]
     }
 
-    func recordClipSweep(broadcasterIDs: [String]) async {
+    /// How far back each channel's last sweep asked, for the channels whose sweep recorded it. A
+    /// broadcaster missing here was swept only by a build that kept no window, so the pool cannot
+    /// tell which of its older clips that sweep already covered.
+    func clipSweepWindows() async -> [String: Date] {
+        await read { db in
+            let records = try ClipSweepRecord.fetchAll(db)
+            return records.reduce(into: [String: Date]()) { windows, record in
+                guard let sweptSince = record.sweptSince else { return }
+                windows[record.broadcasterID] = sweptSince
+            }
+        } ?? [:]
+    }
+
+    /// Records that a channel was just asked for clips, and the oldest clip creation date the ask
+    /// covered. `since` defaults to now, which marks no coverage: a caller that does not say how far
+    /// back it looked cannot have its older clips counted as fetched.
+    func recordClipSweep(broadcasterIDs: [String], since: Date = Date()) async {
         let now = Date()
         await write { db in
             for id in broadcasterIDs {
-                try ClipSweepRecord(broadcasterID: id, sweptAt: now).save(db)
+                try ClipSweepRecord(broadcasterID: id, sweptAt: now, sweptSince: since).save(db)
             }
         }
     }
 
+    /// Stores fetched clips, replacing any row of the same id, in one write so a sweep either lands
+    /// whole or not at all.
+    func saveClips(_ clips: [Clip], now: Date = Date()) async {
+        let records = clips.map { ClipRecord(clip: $0, now: now) }
+        await write { db in
+            for record in records {
+                try record.save(db)
+            }
+        }
+    }
+
+    /// The clips already fetched, newest creation first, cut at `since` so the pool carries nothing
+    /// outside the widest window a mode asks for, and at `limit` so it stays bounded.
+    func clipPool(since: Date, limit: Int = 6_000) async -> [Clip] {
+        await read { db in
+            try ClipRecord
+                .filter(ClipRecord.Columns.createdAt >= since)
+                .order(ClipRecord.Columns.createdAt.desc)
+                .limit(limit)
+                .fetchAll(db)
+                .map(\.clip)
+        } ?? []
+    }
+
+    /// Drops clips created before `olderThan`, then the oldest of what remains beyond `keepingAtMost`,
+    /// in one write so the pool is never left half-pruned.
+    func pruneClips(olderThan: Date, keepingAtMost: Int) async {
+        await write { db in
+            try ClipRecord.filter(ClipRecord.Columns.createdAt < olderThan).deleteAll(db)
+            let keep = try ClipRecord
+                .order(ClipRecord.Columns.createdAt.desc)
+                .limit(max(0, keepingAtMost))
+                .fetchAll(db)
+                .map(\.id)
+            if keep.isEmpty {
+                try ClipRecord.deleteAll(db)
+            } else {
+                try ClipRecord.filter(!keep.contains(ClipRecord.Columns.id)).deleteAll(db)
+            }
+        }
+    }
+
+    /// The "start over" reset: the tape's history, the sweep calendar and the stored pool all go, so
+    /// the next launch begins as a first launch.
     func clearClipSeen() async {
         await write { db in
             try ClipSeenRecord.deleteAll(db)
             try ClipSweepRecord.deleteAll(db)
+            try ClipRecord.deleteAll(db)
         }
     }
 
@@ -267,6 +351,7 @@ final class DatabaseManager: Sendable {
             try RecentEmoteRecord.deleteAll(db)
             try ClipSeenRecord.deleteAll(db)
             try ClipSweepRecord.deleteAll(db)
+            try ClipRecord.deleteAll(db)
         }
     }
 

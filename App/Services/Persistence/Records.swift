@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import EmbrCore
 
 /// A row of the Favorites list. The table was created in v1 for joined chat rooms and never
 /// used; Favorites adopted it as-is so the shipped migration stays untouched.
@@ -91,16 +92,89 @@ nonisolated struct ClipSeenRecord: Codable, Equatable, FetchableRecord, Persista
     }
 }
 
-/// When a followed channel was last asked for clips, so a sweep spends its twenty requests on the
-/// channels that have waited longest.
+/// When a followed channel was last asked for clips and how far back that ask reached, so a sweep
+/// spends its twenty requests on the channels that have waited longest and the stored pool knows
+/// which earlier clips it is still missing.
 nonisolated struct ClipSweepRecord: Codable, Equatable, FetchableRecord, PersistableRecord {
     var broadcasterID: String
     var sweptAt: Date
+    /// The oldest clip creation date the sweep asked for. Rows written before the pool existed have
+    /// none, because nothing says how far back those sweeps looked.
+    var sweptSince: Date? = nil
 
     static let databaseTableName = "clipSweep"
 
     enum Columns {
         static let broadcasterID = Column("broadcasterID")
         static let sweptAt = Column("sweptAt")
+        static let sweptSince = Column("sweptSince")
+    }
+}
+
+/// A clip the sweep has fetched, kept between launches so the Clips room opens with content and
+/// never asks Twitch again for a clip it already has. `fetchedAt` is when the row was last written,
+/// so a clip a later sweep sees again is not the first the pool prunes.
+nonisolated struct ClipRecord: Codable, Equatable, FetchableRecord, PersistableRecord {
+    var id: String
+    var broadcasterID: String
+    var broadcasterName: String
+    var creatorName: String
+    var title: String
+    var gameID: String
+    var viewCount: Int
+    var createdAt: Date
+    var thumbnailURL: String?
+    var duration: Double
+    var url: String?
+    var fetchedAt: Date
+
+    static let databaseTableName = "clip"
+
+    enum Columns {
+        static let id = Column("id")
+        static let broadcasterID = Column("broadcasterID")
+        static let broadcasterName = Column("broadcasterName")
+        static let creatorName = Column("creatorName")
+        static let title = Column("title")
+        static let gameID = Column("gameID")
+        static let viewCount = Column("viewCount")
+        static let createdAt = Column("createdAt")
+        static let thumbnailURL = Column("thumbnailURL")
+        static let duration = Column("duration")
+        static let url = Column("url")
+        static let fetchedAt = Column("fetchedAt")
+    }
+
+    init(clip: Clip, now: Date) {
+        id = clip.id
+        broadcasterID = clip.broadcasterID
+        broadcasterName = clip.broadcasterName
+        creatorName = clip.creatorName
+        title = clip.title
+        gameID = clip.gameID
+        viewCount = clip.viewCount
+        createdAt = clip.createdAt
+        thumbnailURL = clip.thumbnailURL?.absoluteString
+        duration = clip.duration
+        url = clip.url?.absoluteString
+        fetchedAt = now
+    }
+
+    /// The clip as Twitch reported it. A stored address that no longer parses comes back nil, which
+    /// every reader treats the same as a clip Twitch never gave one for.
+    var clip: Clip {
+        Clip(
+            id: id,
+            broadcasterID: broadcasterID,
+            broadcasterName: broadcasterName,
+            creatorName: creatorName,
+            title: title,
+            gameID: gameID,
+            viewCount: viewCount,
+            createdAt: createdAt,
+            thumbnailURL: thumbnailURL.flatMap(URL.init(string:)),
+            duration: duration,
+            url: url.flatMap(URL.init(string:))
+        )
     }
 }
