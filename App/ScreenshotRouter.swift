@@ -200,6 +200,12 @@ enum ScreenshotRouter {
                         .poseEmptyForScreenshot()
                 }
             }
+            if option("ClipsCaughtUp") != nil {
+                after(9) {
+                    (tabBar.selectedNavigationController?.viewControllers.first as? ClipsViewController)?
+                        .poseCaughtUpForScreenshot()
+                }
+            }
             if let loop = option("SwipeLoop").flatMap(Int.init) {
                 after(option("SwipeAt").flatMap(Double.init) ?? 9) {
                     (tabBar.selectedNavigationController?.viewControllers.first as? ClipsViewController)?

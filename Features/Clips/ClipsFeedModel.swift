@@ -3,11 +3,40 @@ import EmbrCore
 import Foundation
 import MidgarCore
 
+/// What one fill did, for the log and for telling a total failure apart from a follow graph that
+/// simply has no clips in the window.
+private struct ClipFillOutcome: Sendable {
+    var batches = 0
+    var channels = 0
+    var requests = 0
+    var failures = 0
+    var added = 0
+    var elapsedMs = 0
+    /// The follow list could not be read, which leaves the sweep with no channels to ask at all.
+    var followsFailed = false
+
+    /// Every request that left this fill failed, which is the difference between nothing to fetch
+    /// and nothing answering. A fill that never got as far as a channel because the follow list did
+    /// not load failed too.
+    var allRequestsFailed: Bool {
+        if followsFailed && requests == 0 { return true }
+        return requests > 0 && failures == requests
+    }
+}
+
+/// One channel's answer inside a fill, kept with whether the request worked so that a failed ask is
+/// never mistaken for a channel with no clips.
+private struct ClipRequest: Sendable {
+    let broadcasterID: String
+    let clips: [Clip]
+    let succeeded: Bool
+}
+
 /// What the Clips room knows: the channels someone follows, the clips fetched from a rolling sweep
 /// of them, and the tape those clips compose into. The sweep exists because Twitch has no clips
-/// endpoint that spans channels — it takes one broadcaster at a time — so the room asks the twenty
-/// channels that have waited longest, live ones first, and the whole follow list comes round every
-/// few minutes of viewing.
+/// endpoint that spans channels — it takes one broadcaster at a time — so the room keeps a pool of
+/// everything it has ever fetched, asks the channels that are least covered for the current order,
+/// and fills the tape up again before the viewer reaches the end of it.
 @MainActor
 final class ClipsFeedModel {
     enum State: Equatable {
@@ -20,6 +49,24 @@ final class ClipsFeedModel {
         case failed
     }
 
+    /// How much playable material this order has left, which is what the room says when the tape runs
+    /// out: an honest answer instead of a retry button that looks like an error.
+    enum Supply: Equatable {
+        /// Nothing has ever been fetched for the channels someone follows.
+        case noClips
+        /// A fill is running and the tape has less than the floor of unseen clips.
+        case filling
+        /// Everything fetched for this order has been seen, but channels are still waiting to be
+        /// asked: the room offers to look through them instead of calling itself finished.
+        case channels
+        /// Every followed channel has been asked for this order's window and every clip has been seen.
+        case caughtUp
+        /// Every request in the last fill failed and there is nothing in the pool to play.
+        case failed
+        /// There is unseen content, or channels this order has not asked yet.
+        case plenty
+    }
+
     let tapeSubject = PassthroughSubject<[Clip], Never>()
     let stateSubject = PassthroughSubject<State, Never>()
     let moreSubject = PassthroughSubject<[Clip], Never>()
@@ -27,32 +74,75 @@ final class ClipsFeedModel {
     private(set) var tape: [Clip] = []
     private(set) var mode: ClipFeedMode = .fresh
     private(set) var state: State = .idle
+    private(set) var supply: Supply = .noClips
+    private(set) var replayGeneration = 0
     private(set) var newCount = 0
     private(set) var channelCount = 0
     private(set) var hasMore = false
-    /// Channels the sweep has not asked since this session started, so the room can say whether
-    /// looking again could find anything.
+    /// How many followed channels this order still has to ask, so the room can offer the next real
+    /// action rather than another attempt at nothing.
     private(set) var unswept = 0
 
     private let api: TwitchAPIProviding
     private let auth: AuthService
     private let database: DatabaseManager
 
+    /// Everything fetched for the followed channels, persisted between sessions and the only source
+    /// the tape composes from.
     private var pool: [Clip] = []
     private var seen: Set<String> = []
+    /// When each channel was last asked, and how far back that ask reached, which together say
+    /// whether the channel is covered for an order's window.
     private var swept: [String: Date] = [:]
+    private var sweptSince: [String: Date] = [:]
     private var recent: [String] = []
     private var follows: [FollowedChannel] = []
+    /// Whether the follow list was read this session, which tells an account that follows nobody
+    /// apart from a follow list that never loaded.
+    private var followsLoaded = false
+    private var liveIDs: Set<String> = []
+    private var liveIDsFetchedAt: Date?
     private var userID: String?
-    private var sweepTask: Task<Void, Never>?
+    private var fillTask: Task<ClipFillOutcome, Never>?
+    private var fillID = 0
     private var generation = 0
+    /// Every clip the feed has been handed: the tape it adopted and every page since, so a page never
+    /// repeats one.
+    private var issued: Set<String> = []
+    private var publishedTapeIDs: [String] = []
+    private var publishedMode: ClipFeedMode?
+    private var lastFillAllFailed = false
+    /// How many fills in a row have run automatically to refill an empty room.
+    private var automaticFills = 0
+    /// Whether what is on screen is a replay, which a fill must not replace with the unseen pile.
+    private var replaying = false
 
+    /// The sweep's shape: twenty channels a batch and five requests in flight, which keeps a fill
+    /// inside a small fraction of Twitch's points bucket.
     private static let sweepBatch = 20
     private static let sweepParallel = 5
-    private static let sweepWindow: TimeInterval = 7 * 24 * 60 * 60
+    /// One channel's page is as large as Helix allows, so a single request fills as much of the pool
+    /// as it can.
+    private static let clipPageSize = 60
+    /// Below this many unseen clips the tape is short enough that a fill starts topping it up.
+    private static let supplyFloor = 12
+    /// One fill asks at most four batches, which covers eighty channels in a pull-to-refresh.
+    private static let sweepBatchesPerFill = 4
+    private static let poolCap = 6_000
+    private static let poolAge: TimeInterval = 120 * 24 * 60 * 60
+    /// A channel already covered for an order's window is not asked again until this long has passed.
+    private static let refreshInterval: TimeInterval = 6 * 60 * 60
+    private static let pageSize = 20
+    private static let pageFillBatches = 3
+    /// How many fills in a row the room runs on its own while it has nothing to play, which leaves a
+    /// sparse graph searched rather than merely reported, without sweeping the whole follow list
+    /// again and again behind a spinner.
+    private static let automaticFillLimit = 3
+    /// Who is live moves quickly, but not quickly enough to re-ask on every batch.
+    private static let liveCacheInterval: TimeInterval = 5 * 60
     private static let followPages = 3
     private static let followPageSize = 100
-    private static let clipPageSize = 20
+    private static let tapeLimit = 60
 
     init(
         api: TwitchAPIProviding = TwitchAPIClient.shared,
@@ -64,15 +154,21 @@ final class ClipsFeedModel {
         self.database = database
     }
 
-    /// Reads what the last sessions remembered and fills the tape. Cheap when the pool is already
-    /// warm: only the compose runs, and the sweep continues in the background.
+    /// Reads what the last sessions left behind and fills the tape. Cheap when the pool is already
+    /// warm: the stored clips play at once and the sweep continues behind them.
     func start() async {
-        guard state == .idle || state == .failed else { return }
+        guard state == .idle || state == .failed || state == .signedOut else { return }
+        if state == .signedOut {
+            follows = []
+            followsLoaded = false
+            liveIDs = []
+            liveIDsFetchedAt = nil
+        }
+        replaying = false
+        automaticFills = 0
         state = .loading
         stateSubject.send(.loading)
-        seen = await database.clipSeenIDs()
-        swept = await database.clipSweepDates()
-        recent = await database.recentlyShownBroadcasters(limit: ClipTapeRules().quietAfter)
+        await loadStoredState()
         guard let user = await auth.currentUser() else {
             userID = nil
             state = .signedOut
@@ -80,88 +176,121 @@ final class ClipsFeedModel {
             return
         }
         userID = user.id
-        await loadFollows(userID: user.id)
-        await sweep()
+        publishWarmTape()
+        _ = await fill(maxBatches: Self.sweepBatchesPerFill)
     }
 
-    /// Pull-to-refresh, and the second half of a first launch: the channels that have waited longest
-    /// go first, so a sweep never spends its twenty requests on the same twenty channels.
+    /// Pull-to-refresh, and the retry under a failure: asks the channels this order has waited
+    /// longest for, replacing whatever fill was already running. A person who asks on purpose may
+    /// ask again inside the refresh interval, so a pull always spends its requests.
     func sweep() async {
-        guard let userID else { return }
+        guard userID != nil else { return }
         generation += 1
-        let generation = generation
-        sweepTask?.cancel()
-        if follows.isEmpty { await loadFollows(userID: userID) }
-        let order = await sweepOrder(userID: userID)
-        unswept = max(0, follows.count - swept.count)
-        guard !order.isEmpty else {
-            state = .ready
-            stateSubject.send(.ready)
-            return
-        }
-        for chunk in stride(from: 0, to: order.count, by: Self.sweepParallel).map({ start in
-            Array(order[start..<min(start + Self.sweepParallel, order.count)])
-        }) {
-            guard !Task.isCancelled, generation == self.generation else { return }
-            let pages = await clips(for: chunk, now: Date())
-            guard !Task.isCancelled, generation == self.generation else { return }
-            absorb(pages)
-            await database.recordClipSweep(broadcasterIDs: chunk)
-            for id in chunk { swept[id] = Date() }
-            recompose(publishing: false)
-            if state != .ready {
-                state = .ready
-                stateSubject.send(.ready)
-            }
-        }
-        hasMore = pool.count > tape.count
+        automaticFills = 0
+        cancelFill()
+        _ = await fill(maxBatches: Self.sweepBatchesPerFill, forceRefresh: true)
     }
 
-    /// Changes the order and, when that order has nothing to play in what has already been fetched,
-    /// asks the next channels before saying so: a viewer who switches to Top expects Top, not an
-    /// empty screen because the last sweep happened to cover the wrong twenty channels.
+    /// Changes the order and shows what the stored pool already holds for it, which on a warm store is
+    /// clips rather than an empty screen. Only an order the pool cannot serve at all asks the network.
     func setMode(_ mode: ClipFeedMode) {
         guard self.mode != mode else { return }
         self.mode = mode
-        recompose(publishing: true)
-        guard tape.isEmpty else { return }
-        state = .checking
-        stateSubject.send(.checking)
-        Task { [weak self] in
-            guard let self else { return }
-            await self.sweep()
-            if self.state == .checking {
-                self.state = .ready
-                self.stateSubject.send(.ready)
+        replaying = false
+        generation += 1
+        automaticFills = 0
+        cancelFill()
+        let now = Date()
+        tape = composeTape(now: now)
+        issued = Set(tape.map(\.id))
+        refreshCounts(now: now)
+        if tape.isEmpty, userID != nil {
+            supply = .filling
+            state = .checking
+            stateSubject.send(.checking)
+            sendTape()
+            Task { [weak self] in
+                guard let self else { return }
+                _ = await self.fill(maxBatches: Self.sweepBatchesPerFill)
             }
-            self.recompose(publishing: true)
+        } else {
+            settleSupply(filling: false)
+            sendTape()
         }
     }
 
-    /// Looks for clips again, for the button under an empty order and for the end card.
+    /// Looks for clips again, for the action under an empty order and for the end card.
     func checkAgain() {
-        state = .checking
-        stateSubject.send(.checking)
         Task { [weak self] in
-            guard let self else { return }
-            await self.sweep()
-            if self.state == .checking {
-                self.state = .ready
-                self.stateSubject.send(.ready)
-            }
-            self.recompose(publishing: true)
+            await self?.sweep()
         }
     }
 
-    /// Whether anything has been fetched for this order at all, which separates "you have seen
-    /// everything" from "there is nothing in this window".
-    var poolIsEmpty: Bool { pool.isEmpty }
+    /// Whether the store holds anything this order can play again, the only honest condition for
+    /// offering the best of what has been fetched a second time. A pool of clips older than the
+    /// order's window replays to nothing, so the offer has to look through the same window the tape
+    /// does rather than at the pool alone.
+    var canReplay: Bool {
+        guard !pool.isEmpty else { return false }
+        return ClipTape.unseenCount(mode: mode, pool: pool, seen: [], now: Date(), rules: ClipTapeRules()) > 0
+    }
+
+    /// Replays the pool as if nothing had been watched, in the current order and without touching the
+    /// seen store. An order whose window holds nothing leaves the room where it was: an empty replay
+    /// would tear the room down and offer the same button again.
+    func replayTape() {
+        let now = Date()
+        let replay = ClipTape.replay(mode: mode, pool: pool, now: now, limit: Self.tapeLimit, rules: ClipTapeRules())
+        guard !replay.isEmpty else {
+            settleSupply(filling: false)
+            return
+        }
+        replayGeneration += 1
+        replaying = true
+        generation += 1
+        automaticFills = 0
+        cancelFill()
+        tape = replay
+        issued = Set(tape.map(\.id))
+        refreshCounts(now: now)
+        supply = .plenty
+        state = .ready
+        stateSubject.send(.ready)
+        sendTape(force: true)
+    }
 
     #if DEBUG
+    /// Poses the room with nothing fetched, for a capture of its empty state.
     func poseEmptyForScreenshot() {
         pool = []
         tape = []
+        issued = []
+        replaying = false
         newCount = 0
+        channelCount = 0
+        unswept = 0
+        hasMore = false
+        supply = .noClips
+        publishedMode = mode
+        publishedTapeIDs = []
+        state = .ready
+        stateSubject.send(.ready)
+        tapeSubject.send([])
+    }
+
+    /// Poses the room as if everything fetched had been watched, for a capture of its caught-up state.
+    func poseCaughtUpForScreenshot() {
+        seen.formUnion(pool.map(\.id))
+        tape = []
+        issued = []
+        replaying = false
+        newCount = 0
+        channelCount = 0
+        unswept = 0
+        hasMore = false
+        supply = .caughtUp
+        publishedMode = mode
+        publishedTapeIDs = []
         state = .ready
         stateSubject.send(.ready)
         tapeSubject.send([])
@@ -169,7 +298,8 @@ final class ClipsFeedModel {
     #endif
 
     /// Records that a clip has been on screen long enough to count, which is what keeps it from
-    /// coming back on any device that has this store.
+    /// coming back on any device that has this store, and starts a background fill when the unseen
+    /// pile has run down to the floor.
     func markShown(_ clip: Clip, watched: Double, completed: Bool) async {
         guard seen.insert(clip.id).inserted else { return }
         await database.recordClipSeen(
@@ -178,38 +308,280 @@ final class ClipsFeedModel {
         if recent.count > ClipTapeRules().quietAfter * 2 {
             recent.removeFirst(recent.count - ClipTapeRules().quietAfter)
         }
+        let now = Date()
+        refreshCounts(now: now)
+        if unseenCount(now: now) <= Self.supplyFloor {
+            topUp()
+        }
     }
 
-    /// More clips once the tape runs out: the next twenty channels of the sweep, composed the same
-    /// way, returned as the page the pager appends.
+    /// More clips once the tape runs out: the next twenty from the whole pool for this order,
+    /// excluding everything the feed already holds. A short page keeps asking before it admits the
+    /// order is exhausted, and `hasMore` stays truthful either way.
     func page() async -> [Clip] {
-        let before = Set(pool.map(\.id))
-        await sweep()
-        let fresh = pool.filter { !before.contains($0.id) }
-        let tapeIDs = Set(tape.map(\.id))
-        return ClipTape
-            .compose(mode: mode, pool: fresh, seen: seen, recent: recent, now: Date(), limit: fresh.count)
-            .filter { !tapeIDs.contains($0.id) }
+        var next = composePage(now: Date())
+        var batches = 0
+        while next.count < Self.pageSize, batches < Self.pageFillBatches {
+            let outcome = await fill(maxBatches: 1)
+            batches += 1
+            guard outcome.batches > 0 else { break }
+            next = composePage(now: Date())
+        }
+        guard !next.isEmpty else {
+            refreshCounts(now: Date())
+            return []
+        }
+        issued.formUnion(next.map(\.id))
+        refreshCounts(now: Date())
+        return next
     }
 
-    private func loadFollows(userID: String) async {
-        var collected: [FollowedChannel] = []
-        var cursor: String?
-        var pages = 0
-        repeat {
-            guard let page = try? await api.followedChannels(userID: userID, after: cursor, first: Self.followPageSize) else { break }
-            collected.append(contentsOf: page.items)
-            cursor = page.cursor
-            pages += 1
-        } while cursor != nil && pages < Self.followPages
-        follows = collected
-        channelCount = collected.count
+    /// Reads the seen store, the sweep calendar, the recent broadcasters and the stored pool before a
+    /// single network call, then composes what they can play.
+    private func loadStoredState() async {
+        let rules = ClipTapeRules()
+        seen = await database.clipSeenIDs()
+        swept = await database.clipSweepDates()
+        sweptSince = await database.clipSweepWindows()
+        recent = await database.recentlyShownBroadcasters(limit: rules.quietAfter)
+        let now = Date()
+        pool = await database.clipPool(since: now.addingTimeInterval(-Self.poolAge), limit: Self.poolCap)
+        tape = composeTape(now: Date())
+        refreshCounts(now: Date())
     }
 
-    private func sweepOrder(userID: String) async -> [String] {
-        let liveIDs = Set(((try? await api.followedStreams(userID: userID, after: nil, first: 100))?.items ?? []).map(\.userID))
-        return follows
+    /// Hands the room the tape the stored pool already composes, so a warm launch plays at once
+    /// instead of waiting for a sweep.
+    private func publishWarmTape() {
+        guard !tape.isEmpty else { return }
+        let now = Date()
+        issued = Set(tape.map(\.id))
+        publishedMode = mode
+        publishedTapeIDs = tape.map(\.id)
+        refreshCounts(now: now)
+        supply = resolveSupply(filling: false)
+        state = .ready
+        stateSubject.send(.ready)
+        tapeSubject.send(tape)
+    }
+
+    /// Runs one fill, or joins the one already running so two never overlap. `maxBatches` bounds the
+    /// fill this call starts; a joined fill answers with what that one did.
+    private func fill(maxBatches: Int, forceRefresh: Bool = false) async -> ClipFillOutcome {
+        if let running = fillTask {
+            return await running.value
+        }
+        return await startFill(maxBatches: maxBatches, forceRefresh: forceRefresh).value
+    }
+
+    private func startFill(maxBatches: Int, forceRefresh: Bool = false) -> Task<ClipFillOutcome, Never> {
+        fillID += 1
+        let id = fillID
+        let task = Task { [weak self] in
+            guard let self else { return ClipFillOutcome() }
+            let outcome = await self.runFill(maxBatches: maxBatches, forceRefresh: forceRefresh)
+            if self.fillID == id {
+                self.fillTask = nil
+                self.continueFillIfNeeded(outcome)
+            }
+            return outcome
+        }
+        fillTask = task
+        return task
+    }
+
+    /// Keeps asking while the room has nothing on screen and channels are left: a follow graph is
+    /// wider than one fill, and a viewer looking at an empty room wants it searched rather than told
+    /// to wait. A fill whose requests all failed, or a tape with something on it, stops the chain.
+    private func continueFillIfNeeded(_ outcome: ClipFillOutcome) {
+        guard tape.isEmpty, state != .failed else {
+            automaticFills = 0
+            return
+        }
+        guard automaticFills < Self.automaticFillLimit else { return }
+        guard outcome.batches > 0, outcome.failures == 0 else { return }
+        guard !followsLoaded || unswept > 0 else { return }
+        automaticFills += 1
+        _ = startFill(maxBatches: Self.sweepBatchesPerFill)
+    }
+
+    /// Keeps the tape ahead of the viewer with a background fill the room and the pager can join
+    /// rather than race.
+    private func topUp() {
+        guard fillTask == nil else { return }
+        _ = startFill(maxBatches: Self.sweepBatchesPerFill)
+    }
+
+    private func cancelFill() {
+        fillTask?.cancel()
+        fillTask = nil
+        fillID += 1
+    }
+
+    /// The single fill path: asks up to `maxBatches` batches of the channels this order still needs,
+    /// stops as soon as enough unseen clips are waiting, and never publishes results that a mode
+    /// change has made stale.
+    private func runFill(maxBatches: Int, forceRefresh: Bool) async -> ClipFillOutcome {
+        let started = Date()
+        let generation = generation
+        var outcome = ClipFillOutcome()
+        guard let userID else { return outcome }
+        guard isCurrent(generation) else { return outcome }
+        announceFilling()
+        if !followsLoaded {
+            outcome.followsFailed = !(await loadFollows(userID: userID))
+        }
+        guard isCurrent(generation) else { return outcome }
+        await refreshLiveIDs(userID: userID)
+        guard isCurrent(generation) else { return outcome }
+        let window = ClipTapeRules().fetchWindow(for: mode)
+        var attempted: Set<String> = []
+        while outcome.batches < maxBatches {
+            guard isCurrent(generation) else { return outcome }
+            let now = Date()
+            let order = sweepOrder(window: window, now: now, forceRefresh: forceRefresh)
+                .filter { !attempted.contains($0) }
+            guard !order.isEmpty else { break }
+            attempted.formUnion(order)
+            let since = now.addingTimeInterval(-window)
+            let answers = await clips(for: order, since: since)
+            guard isCurrent(generation) else { return outcome }
+            outcome.batches += 1
+            outcome.channels += order.count
+            outcome.requests += answers.count
+            outcome.failures += answers.filter { !$0.succeeded }.count
+            let added = absorb(answers)
+            outcome.added += added.count
+            let sweptIDs = answers.filter(\.succeeded).map(\.broadcasterID)
+            if !added.isEmpty {
+                await database.saveClips(added)
+            }
+            if !sweptIDs.isEmpty {
+                await database.recordClipSweep(broadcasterIDs: sweptIDs, since: since)
+            }
+            guard isCurrent(generation) else { return outcome }
+            recordSweeps(sweptIDs, since: since, at: now)
+            recompose(now: Date())
+            if unseenCount(now: Date()) >= Self.supplyFloor { break }
+        }
+        guard isCurrent(generation) else { return outcome }
+        if outcome.batches > 0 {
+            let now = Date()
+            await database.pruneClips(olderThan: now.addingTimeInterval(-Self.poolAge), keepingAtMost: Self.poolCap)
+            trimPool(now: now)
+        }
+        guard isCurrent(generation) else { return outcome }
+        outcome.elapsedMs = Int(Date().timeIntervalSince(started) * 1000)
+        settle(outcome)
+        return outcome
+    }
+
+    /// Whether the fill that started at `generation` is still the one the room wants: a mode change or
+    /// a new sweep bumps the counter and turns every later step of the old fill into a no-op.
+    private func isCurrent(_ generation: Int) -> Bool {
+        !Task.isCancelled && generation == self.generation
+    }
+
+    /// Tells the room a fill has begun, but only when the tape is short enough that it has nothing to
+    /// watch in the meantime.
+    private func announceFilling() {
+        guard unseenCount(now: Date()) < Self.supplyFloor else { return }
+        supply = .filling
+        guard tape.isEmpty, state != .checking else { return }
+        state = .checking
+        stateSubject.send(.checking)
+    }
+
+    /// Ends a fill: the tape is recomposed from everything fetched, the counts and `hasMore` are made
+    /// current, and the room is told what it now has.
+    private func settle(_ outcome: ClipFillOutcome) {
+        let now = Date()
+        lastFillAllFailed = outcome.allRequestsFailed
+        var found = false
+        if !replaying {
+            tape = composeTape(now: now)
+            found = sendTape()
+        }
+        refreshCounts(now: now)
+        settleSupply(filling: false)
+        if (found || outcome.added > 0) && hasMore {
+            moreSubject.send(tape)
+        }
+        MidgarLog.info(
+            "clips fill \(mode.rawValue): \(outcome.batches) batches, \(outcome.channels) channels, \(outcome.added) clips, \(outcome.elapsedMs) ms, \(pool.count) in the pool, \(unswept) channels left, supply \(supply)",
+            category: .playback)
+        if outcome.failures > 0 {
+            MidgarLog.notice(
+                "clips fill: \(outcome.failures) of \(outcome.requests) requests failed", category: .api)
+        }
+    }
+
+    /// Sets the supply and the room's state from it, so every path that ends a fill says the same
+    /// thing about what is left.
+    private func settleSupply(filling: Bool) {
+        supply = resolveSupply(filling: filling)
+        state = supply == .failed ? .failed : .ready
+        stateSubject.send(state)
+    }
+
+    /// The answer to "is there anything to play, and if not, why not". Nothing unseen with channels
+    /// still to ask is its own state, not a caught-up room: that combination was the dead end where a
+    /// large follow list stopped after four batches and offered a retry.
+    private func resolveSupply(filling: Bool) -> Supply {
+        let now = Date()
+        let unseen = unseenCount(now: now)
+        if filling, unseen < Self.supplyFloor { return .filling }
+        guard !pool.isEmpty else { return lastFillAllFailed ? .failed : .noClips }
+        guard followsLoaded else { return unseen == 0 ? .failed : .plenty }
+        if unseen == 0 {
+            return unsweptCount(now: now) > 0 ? .channels : .caughtUp
+        }
+        return .plenty
+    }
+
+    /// Makes everything the room reads about the tape agree with the pool and the order.
+    private func refreshCounts(now: Date) {
+        let rules = ClipTapeRules()
+        newCount = ClipTape.unseenCount(mode: mode, pool: pool, seen: seen, now: now, rules: rules)
+        channelCount = Set(tape.map(\.broadcasterID)).count
+        unswept = unsweptCount(now: now)
+        hasMore = unseenBeyondIssued(now: now, rules: rules) > 0 || unswept > 0
+    }
+
+    /// How many clips in the pool this order has not shown yet.
+    private func unseenCount(now: Date, rules: ClipTapeRules = ClipTapeRules()) -> Int {
+        ClipTape.unseenCount(mode: mode, pool: pool, seen: seen, now: now, rules: rules)
+    }
+
+    /// How many unseen clips are left beyond everything the feed has already been handed.
+    private func unseenBeyondIssued(now: Date, rules: ClipTapeRules = ClipTapeRules()) -> Int {
+        ClipTape.unseenCount(
+            mode: mode, pool: pool.filter { !issued.contains($0.id) }, seen: seen, now: now, rules: rules)
+    }
+
+    /// How many followed channels this order still has to ask.
+    private func unsweptCount(now: Date) -> Int {
+        let window = ClipTapeRules().fetchWindow(for: mode)
+        return follows.reduce(into: 0) { count, channel in
+            if !isCovered(channel.id, window: window, now: now) { count += 1 }
+        }
+    }
+
+    /// Whether a channel's stored sweep already asked as far back as `window` needs, recently enough
+    /// that asking again would only spend a request.
+    private func isCovered(_ broadcasterID: String, window: TimeInterval, now: Date) -> Bool {
+        guard let since = sweptSince[broadcasterID], let askedAt = swept[broadcasterID] else { return false }
+        return since <= now.addingTimeInterval(-window) && askedAt > now.addingTimeInterval(-Self.refreshInterval)
+    }
+
+    /// The twenty channels that need asking most for `window`: live ones first, then the longest since
+    /// anyone asked, and never one already covered inside the refresh interval. A pull-to-refresh
+    /// looks at the channels that waited longest whatever the interval says, because asking on purpose
+    /// is the point of the gesture.
+    private func sweepOrder(window: TimeInterval, now: Date, forceRefresh: Bool) -> [String] {
+        follows
             .map(\.id)
+            .filter { forceRefresh || !isCovered($0, window: window, now: now) }
             .sorted { left, right in
                 let leftLive = liveIDs.contains(left)
                 let rightLive = liveIDs.contains(right)
@@ -223,43 +595,133 @@ final class ClipsFeedModel {
             .map { $0 }
     }
 
-    private func clips(for broadcasterIDs: [String], now: Date) async -> [(String, [Clip])] {
+    /// The follow list for the session, three pages at most. A failed load leaves the list this
+    /// session already had rather than replacing it with nothing, and says so: an offline launch that
+    /// cannot read the list has to look like a failure to retry, not like an account that follows
+    /// nobody.
+    @discardableResult
+    private func loadFollows(userID: String) async -> Bool {
+        var collected: [FollowedChannel] = []
+        var cursor: String?
+        var pages = 0
+        var succeeded = false
+        repeat {
+            do {
+                let page = try await api.followedChannels(userID: userID, after: cursor, first: Self.followPageSize)
+                succeeded = true
+                collected.append(contentsOf: page.items)
+                cursor = page.cursor
+                pages += 1
+            } catch {
+                break
+            }
+        } while cursor != nil && pages < Self.followPages
+        guard succeeded else { return false }
+        follows = collected
+        followsLoaded = true
+        return true
+    }
+
+    /// The live channels among the follows, cached in memory so sorting a batch does not cost a
+    /// request of its own.
+    private func refreshLiveIDs(userID: String) async {
+        if let fetched = liveIDsFetchedAt, Date().timeIntervalSince(fetched) < Self.liveCacheInterval { return }
+        let page = try? await api.followedStreams(userID: userID, after: nil, first: 100)
+        liveIDs = Set((page?.items ?? []).map(\.userID))
+        liveIDsFetchedAt = Date()
+    }
+
+    /// Asks five channels at a time as far back as the order needs, keeping every answer, failure
+    /// included, so a fill can tell "no clips" from "no network".
+    private func clips(for broadcasterIDs: [String], since: Date) async -> [ClipRequest] {
         let api = self.api
-        let since = now.addingTimeInterval(-Self.sweepWindow)
         let pageSize = Self.clipPageSize
-        return await withTaskGroup(of: (String, [Clip]).self) { group in
-            for id in broadcasterIDs {
-                group.addTask {
-                    let page = try? await api.clips(
-                        broadcasterID: id, after: nil, first: pageSize, since: since, until: nil)
-                    return (id, page?.items ?? [])
+        let parallel = Self.sweepParallel
+        var answers: [ClipRequest] = []
+        for start in stride(from: 0, to: broadcasterIDs.count, by: parallel) {
+            guard !Task.isCancelled else { break }
+            let chunk = Array(broadcasterIDs[start..<min(start + parallel, broadcasterIDs.count)])
+            let pages = await withTaskGroup(of: ClipRequest.self) { group in
+                for id in chunk {
+                    group.addTask {
+                        do {
+                            let page = try await api.clips(
+                                broadcasterID: id, after: nil, first: pageSize, since: since, until: nil)
+                            return ClipRequest(broadcasterID: id, clips: page.items, succeeded: true)
+                        } catch {
+                            return ClipRequest(broadcasterID: id, clips: [], succeeded: false)
+                        }
+                    }
                 }
+                var collected: [ClipRequest] = []
+                for await answer in group {
+                    collected.append(answer)
+                }
+                return collected
             }
-            var collected: [(String, [Clip])] = []
-            for await result in group { collected.append(result) }
-            return collected
+            answers.append(contentsOf: pages)
         }
+        return answers
     }
 
-    private func absorb(_ pages: [(String, [Clip])]) {
+    /// Adds everything the pool does not already hold, returning only what arrived so a fill can
+    /// persist exactly that.
+    private func absorb(_ answers: [ClipRequest]) -> [Clip] {
         var known = Set(pool.map(\.id))
-        for (_, clips) in pages {
-            for clip in clips where known.insert(clip.id).inserted {
+        var added: [Clip] = []
+        for answer in answers where answer.succeeded {
+            for clip in answer.clips where known.insert(clip.id).inserted {
                 pool.append(clip)
+                added.append(clip)
             }
+        }
+        return added
+    }
+
+    private func recordSweeps(_ broadcasterIDs: [String], since: Date, at when: Date) {
+        for id in broadcasterIDs {
+            swept[id] = when
+            sweptSince[id] = since
         }
     }
 
-    private func recompose(publishing: Bool) {
-        let wasEmpty = tape.isEmpty
-        let rules = ClipTapeRules()
-        tape = ClipTape.compose(mode: mode, pool: pool, seen: seen, recent: recent, now: Date(), limit: 60, rules: rules)
-        newCount = ClipTape.unseenCount(mode: mode, pool: pool, seen: seen, now: Date(), rules: rules)
-        hasMore = tape.count < newCount
-        if publishing {
-            tapeSubject.send(tape)
-        } else if wasEmpty, !tape.isEmpty, state == .ready {
-            stateSubject.send(.ready)
-        }
+    /// Keeps the in-memory pool inside the same age and size bounds as the store.
+    private func trimPool(now: Date) {
+        pool.removeAll { $0.createdAt < now.addingTimeInterval(-Self.poolAge) }
+        guard pool.count > Self.poolCap else { return }
+        pool = Array(pool.sorted { $0.createdAt > $1.createdAt }.prefix(Self.poolCap))
+    }
+
+    private func composeTape(now: Date) -> [Clip] {
+        ClipTape.compose(
+            mode: mode, pool: pool, seen: seen, recent: recent, now: now, limit: Self.tapeLimit,
+            rules: ClipTapeRules())
+    }
+
+    /// Up to twenty clips from the whole pool that nobody has seen and the feed does not already hold.
+    private func composePage(now: Date) -> [Clip] {
+        ClipTape.compose(
+            mode: mode, pool: pool.filter { !issued.contains($0.id) }, seen: seen, recent: recent,
+            now: now, limit: Self.pageSize, rules: ClipTapeRules())
+    }
+
+    /// Rebuilds the tape between the batches of a fill without telling the room: a fill changes what
+    /// could be composed without changing what is playing.
+    private func recompose(now: Date) {
+        tape = composeTape(now: now)
+        refreshCounts(now: now)
+    }
+
+    /// Announces the tape when it or the order actually changed. A fill that adds clips nobody has
+    /// reached yet must not rebuild a feed that is mid-tape.
+    @discardableResult
+    private func sendTape(force: Bool = false) -> Bool {
+        let ids = tape.map(\.id)
+        let changed = publishedMode != mode || publishedTapeIDs != ids
+        publishedMode = mode
+        publishedTapeIDs = ids
+        guard force || changed else { return false }
+        tapeSubject.send(tape)
+        return true
     }
 }

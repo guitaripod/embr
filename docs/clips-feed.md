@@ -212,7 +212,7 @@ CREATE INDEX clip_seen_first_seen ON clip_seen(first_seen);
         14 clips from 9 channels you follow.
 
         [ 42 older clips you haven't seen ]     ← Catch up
-        [ Watch marcus  ·  live now ]           ← the one channel that is live
+        [ Back to the top ]                     ← the tape again
 ```
 
 This is the single most important screen in the feature, because it is the only one TikTok and
@@ -220,6 +220,21 @@ Twitch's Discovery Feed do not have. The research is unambiguous: the bad feelin
 before it arrives as guilt, and every escape hatch the big platforms shipped is a factory reset
 because they have nothing better. A follow graph has something better: it ends, and then it offers
 the live stream, which is the product.
+
+Being caught up is five different situations, and the room must not show one for another. The
+supply state decides which card appears when the tape has nothing to play:
+
+| Supply | Meaning | The room shows |
+|---|---|---|
+| `noClips` | Nothing ever fetched for these follows | "No clips from the channels you follow yet." + Find channels |
+| `filling` | A fill is running and the tape is still empty | "Looking further down your follows…" + spinner |
+| `channels` | Everything asked for has been seen, channels remain | "You've seen everything from the channels checked so far." + **Look through N more channels** |
+| `caughtUp` | Every channel covered for this order and every clip seen | "You've seen the last three months of clips." + **Watch these again** |
+| `failed` | Every request in the last fill failed and the pool is empty | "Couldn't load clips — try again." + Retry |
+
+Only `failed` offers a retry. `channels` is the state that used to be a dead end: a follow list
+wider than the four batches one fill covers, presented as if the room were finished. It now says
+how many channels are left and keeps filling on its own while the room is empty.
 
 ### 4.5 Resume
 
@@ -249,18 +264,31 @@ So "clips from the people I follow" is N calls, one per channel. That fact decid
 
 Do not query every follow on every open. Query a rolling window:
 
-- A local pool (`clip_pool` in GRDB) holds everything fetched, with `fetched_at` per channel.
-- Each session refresh queries the **20 least-recently-swept** followed channels, live ones first,
-  five at a time, with `started_at = last sweep − 7 days` so the page is mostly new.
-- A full sweep of 100 follows therefore takes five refreshes, or about 30 seconds of scrolling, and
-  costs 20 points (2.5% of the bucket).
-- Pull-to-refresh sweeps the 20 channels whose clips were most recently viewed, because that is
-  where the next clip is most likely to come from.
+- A local pool (`clip` in GRDB) holds every fetched clip, so a launch plays from it before a single
+  request and a clip already fetched is never downloaded twice. It is pruned at 120 days and 6,000
+  rows.
+- `clipSweep` remembers both when a channel was last asked and **how far back** that ask reached
+  (`sweptSince`), so coverage is per order: a channel asked for Fresh's week is still due for Top's
+  month and Catch up's ninety days.
+- Each fill queries up to **20 channels that are least covered** for the current order, live ones
+  first, five at a time, with `first = 60`. A channel already covered is not asked again for six
+  hours, so a full sweep of 100 follows costs 20 points (2.5% of the bucket) and takes five fills.
+- A fill starts when the order has fewer than **12 unseen clips** left and stops as soon as it has
+  12 again. Only when the room is empty does it continue through the follow graph, one fill at a
+  time, until something plays or every channel is covered. This is what replaced the dead end where
+  a large follow list stopped after one sweep and offered "Check again".
+- Pull-to-refresh ignores the six-hour interval and asks the 20 longest-waiting channels, because
+  asking on purpose is the point of the gesture.
 - `game_id` queries (the `games` shelf) are shared across all follows who play that game and are
   cached for 10 minutes.
 
-A cold start with no pool: sweep the 20 most recently followed channels, show the spinner on the
-first page only, and open on whatever arrives first rather than waiting for the whole sweep.
+A cold start with no pool: read the stored follow list and the pool, sweep the 20 least-covered
+channels, and open on whatever arrives first rather than waiting for the whole sweep.
+
+The fetch window is one definition, `ClipTapeRules.fetchWindow(for:)`: a week for Fresh, a month for
+Top (as wide as its ladder goes), three months for Catch up. Fetching more than the narrowest order
+would only download clips that order cannot hold; fetching less is how Top and Catch up used to run
+out after a single tape.
 
 ### 5.3 Clip → pixels
 
@@ -345,7 +373,7 @@ Each slice is shippable on its own and has a verification.
 | 1 | Sweep + pool + tape composer in EmbrCore, no UI | `swift test --filter ClipTape` — **done**, 12 tests |
 | 2 | The room: pager, chrome, modes, end card, seen store | `SHOT_ROUTE=clipsroom` with `SHOT_AUTH=1` and the demo world — **done** |
 | 3 | Landscape carousel, fold, rotation without a poster flash | **done** for the carousel; the fold is still untested on a Duo |
-| 4 | The freshness header (done), the caught-up sheet, resume markers | The header is built; the sheet and resume markers are not |
+| 4 | The freshness header (done), the supply states and caught-up card (done), resume markers | The header and every supply state are built and captured; resume markers are not |
 | 5 | The `games` shelf | Not built: the tape is follow-graph only today |
 
 ---

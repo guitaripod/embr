@@ -328,6 +328,7 @@ final class EmptyStateView: UIView {
     private let retryButton = UIButton(type: .system)
     private let footnoteLabel = UILabel()
     private let actionButton = UIButton(type: .system)
+    private var actionIdentifier: UIAction.Identifier?
 
     var onRetry: (() -> Void)? {
         didSet { retryButton.isHidden = onRetry == nil }
@@ -393,7 +394,12 @@ final class EmptyStateView: UIView {
         configuration.baseForegroundColor = .white
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 14, leading: 28, bottom: 14, trailing: 28)
         actionButton.configuration = configuration
-        actionButton.addAction(UIAction { _ in handler() }, for: .touchUpInside)
+        if let actionIdentifier {
+            actionButton.removeAction(identifiedBy: actionIdentifier, for: .touchUpInside)
+        }
+        let identifier = UIAction.Identifier(UUID().uuidString)
+        actionIdentifier = identifier
+        actionButton.addAction(UIAction(identifier: identifier) { _ in handler() }, for: .touchUpInside)
         actionButton.isHidden = false
         footnoteLabel.text = footnote
         footnoteLabel.isHidden = footnote == nil
@@ -411,6 +417,13 @@ final class EmptyStateView: UIView {
 
     func setActionEnabled(_ enabled: Bool) {
         actionButton.isEnabled = enabled
+    }
+
+    /// Takes the action and the note beneath it away, for a state whose point is that there is
+    /// nothing left to do rather than one that offers a way out.
+    func hideAction() {
+        actionButton.isHidden = true
+        footnoteLabel.isHidden = true
     }
 
     func setMessage(_ message: String) {

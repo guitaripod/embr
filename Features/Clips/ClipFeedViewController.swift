@@ -662,6 +662,13 @@ final class ClipFeedViewController: UIViewController {
         }
     }
 
+    /// Asks for the next page when the room found clips after the tape ran out.
+    func topUp() {
+        guard clips.indices.contains(currentIndex) else { return }
+        exhausted = false
+        loadMoreIfNeeded(near: currentIndex)
+    }
+
     private func cell(for clipID: String) -> ClipFeedCell? {
         guard let index = clips.firstIndex(where: { $0.id == clipID }) else { return nil }
         return collectionView.cellForItem(at: IndexPath(item: index, section: 0)) as? ClipFeedCell

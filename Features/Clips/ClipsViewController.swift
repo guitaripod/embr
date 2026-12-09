@@ -26,11 +26,26 @@ final class ClipsViewController: UIViewController {
         symbol: "wifi.exclamationmark",
         message: String(localized: "Couldn't load clips — try again.", comment: "Clips room, load failed")
     )
+    /// Caught up is an achievement, not a failure: this state says which order is finished and
+    /// offers the next real thing to do, where nothing is left to retry.
+    private let caughtUpView = EmptyStateView(symbol: "checkmark.circle", message: "")
 
     private var feed: ClipFeedViewController?
     private var feedMode: ClipFeedMode?
+    private var feedGeneration = 0
+    private var caughtUpAction: CaughtUpAction?
+    private var loadingCenter: NSLayoutConstraint!
     private var cancellables = Set<AnyCancellable>()
     private var started = false
+
+    /// What the caught-up button offers, which decides its title and whether it exists at all.
+    private enum CaughtUpAction: Equatable {
+        case lookThrough(Int)
+        case replay
+        case nothing
+    }
+
+    private var emptyStates: [EmptyStateView] { [emptyView, signInView, failedView, caughtUpView] }
 
     init(model: ClipsFeedModel = ClipsFeedModel(), auth: AuthService = .shared, images: ImageLoading = ImageLoader.shared) {
         self.model = model
@@ -89,6 +104,11 @@ final class ClipsViewController: UIViewController {
     func poseEmptyForScreenshot() {
         model.poseEmptyForScreenshot()
     }
+
+    /// Poses the room caught up on this order, for a capture of its end-of-the-tape state.
+    func poseCaughtUpForScreenshot() {
+        model.poseCaughtUpForScreenshot()
+    }
     #endif
 
     func refresh() async {
@@ -99,7 +119,7 @@ final class ClipsViewController: UIViewController {
         loadingIndicator.translatesAutoresizingMaskIntoConstraints = false
         loadingIndicator.color = .white
         view.addSubview(loadingIndicator)
-        for state in [emptyView, signInView, failedView] {
+        for state in emptyStates {
             state.translatesAutoresizingMaskIntoConstraints = false
             state.isHidden = true
             view.addSubview(state)
@@ -109,9 +129,10 @@ final class ClipsViewController: UIViewController {
                 state.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor)
             ])
         }
+        loadingCenter = loadingIndicator.centerYAnchor.constraint(equalTo: view.centerYAnchor)
         NSLayoutConstraint.activate([
             loadingIndicator.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            loadingIndicator.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+            loadingCenter
         ])
     }
 
@@ -144,64 +165,185 @@ final class ClipsViewController: UIViewController {
                 MainActor.assumeIsolated { self?.adopt(tape) }
             }
             .store(in: &cancellables)
+        model.moreSubject
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.feed?.topUp() }
+            }
+            .store(in: &cancellables)
     }
 
     private func show(_ state: ClipsFeedModel.State) {
-        let ready = state == .ready || state == .checking
-        loadingIndicator.isHidden = ready
-        if state == .loading { loadingIndicator.startAnimating() } else { loadingIndicator.stopAnimating() }
-        if !ready { feed?.view.isHidden = true }
-        signInView.isHidden = state != .signedOut
-        failedView.isHidden = state != .failed
-        if ready {
-            if model.tape.isEmpty {
-                showEmptyForOrder(checking: state == .checking)
-            } else {
-                emptyView.isHidden = true
-                feed?.view.isHidden = false
-                if feed == nil { showFeed(model.tape) }
+        switch state {
+        case .signedOut:
+            showOnly(signInView)
+        case .failed:
+            showOnly(failedView)
+        case .idle, .loading:
+            guard model.tape.isEmpty else {
+                showTape()
+                return
             }
-        } else {
-            emptyView.isHidden = true
+            showThinking()
+        case .ready, .checking:
+            guard model.tape.isEmpty else {
+                showTape()
+                return
+            }
+            showEmptyForOrder()
         }
     }
 
-    /// The order has nothing to play. Saying which order, and whether the sweep is still looking,
-    /// is the difference between a room that is thinking and a room that is broken.
-    private func showEmptyForOrder(checking: Bool) {
+    /// Shows one answer to "why is there nothing to watch" and hides every other: two explanations
+    /// at once read as a bug, and a spinner over a failure reads as still working.
+    private func showOnly(_ stateView: EmptyStateView, loading: Bool = false) {
+        hideEmptyLayer()
         feed?.view.isHidden = true
-        emptyView.isHidden = false
-        let message: String
-        if model.poolIsEmpty {
-            message = String(localized: "No clips from the channels you follow yet.", comment: "Clips room, nothing fetched")
-        } else if checking {
-            message = String(localized: "Looking further down your follows…", comment: "Clips room, sweeping for this order")
-        } else {
-            switch model.mode {
-            case .fresh: message = String(localized: "Nothing new since you last looked.", comment: "Clips room, fresh empty")
-            case .top: message = String(localized: "No clips from this week yet.", comment: "Clips room, top empty")
-            case .catchUp: message = String(localized: "You have seen the last three months.", comment: "Clips room, catch up empty")
-            }
-        }
-        emptyView.setMessage(message)
-        emptyView.setAction(
-            title: String(localized: "Check again", comment: "Clips room, sweep again"),
-            footnote: model.unswept > 0
-                ? String(localized: "\(model.unswept) channels still to look through.", comment: "Clips room, unswept channels")
-                : nil
-        ) { [weak self] in self?.model.checkAgain() }
+        stateView.isHidden = false
+        guard loading else { return }
+        loadingIndicator.isHidden = false
+        loadingIndicator.startAnimating()
     }
 
-    /// A tape replaces the feed when the order changed, and an empty one replaces it too: the room
-    /// says which order came up empty rather than leaving the old tape playing under a control that
-    /// no longer matches it.
-    private func adopt(_ tape: [Clip]) {
-        guard feedMode != model.mode || feed == nil else { return }
-        guard !tape.isEmpty else {
-            teardownFeed()
-            showEmptyForOrder(checking: false)
+    /// The first load, with nothing to say yet: the room shows it is working and nothing else.
+    private func showThinking() {
+        hideEmptyLayer()
+        feed?.view.isHidden = true
+        loadingIndicator.isHidden = false
+        loadingIndicator.startAnimating()
+    }
+
+    /// The tape has something to play: every explanation and the spinner go away, and the feed is
+    /// built the first time around.
+    private func showTape() {
+        hideEmptyLayer()
+        guard let feed else {
+            showFeed(model.tape)
             return
         }
+        feed.view.isHidden = false
+    }
+
+    /// Hides everything that answers "why is there nothing to watch", and parks the spinner back
+    /// on the centre line for the next state that needs it.
+    private func hideEmptyLayer() {
+        for state in emptyStates { state.isHidden = true }
+        loadingIndicator.stopAnimating()
+        loadingIndicator.isHidden = true
+        placeSpinnerBelowCopy(false)
+    }
+
+    /// Drops the spinner under the caught-up copy while a fill is still running, where the room
+    /// reads as working instead of as two states stacked on one centre line.
+    private func placeSpinnerBelowCopy(_ belowCopy: Bool) {
+        loadingCenter.constant = belowCopy ? 88 : 0
+    }
+
+    /// The order has nothing to play, and why is the whole message: caught up is an achievement
+    /// with a next step, a fill still running is the room working with the spinner to show it, and
+    /// a failed fill is the only one that asks to try again.
+    private func showEmptyForOrder() {
+        switch model.supply {
+        case .noClips:
+            showOnly(emptyView)
+        case .failed:
+            showOnly(failedView)
+        case .filling, .plenty:
+            showLooking()
+        case .channels, .caughtUp:
+            showCaughtUp()
+        }
+    }
+
+    /// The room is still searching rather than finished: the copy says so and the spinner shows it,
+    /// with no action, because the only useful thing here is the sweep already running.
+    private func showLooking() {
+        caughtUpView.setMessage(String(
+            localized: "Looking further down your follows…", comment: "Clips room, sweeping for this order"))
+        apply(.nothing)
+        showOnly(caughtUpView, loading: true)
+        placeSpinnerBelowCopy(true)
+    }
+
+    private func showCaughtUp() {
+        caughtUpView.setMessage(model.supply == .channels ? channelsMessage() : caughtUpMessage())
+        apply(caughtUpOffer)
+        showOnly(caughtUpView)
+    }
+
+    /// What caught up means in this order, since having seen everything is a different
+    /// achievement in each one.
+    private func caughtUpMessage() -> String {
+        switch model.mode {
+        case .fresh:
+            return String(localized: "You're caught up on everything new.", comment: "Clips room, caught up on fresh")
+        case .top:
+            return String(localized: "You've seen the top clips from the channels you follow.", comment: "Clips room, caught up on top")
+        case .catchUp:
+            return String(localized: "You've seen the last three months of clips.", comment: "Clips room, caught up on catch up")
+        }
+    }
+
+    /// The honest middle state: everything asked for has been watched, but the follow list is wider
+    /// than the sweep has reached, so the room says which half of that is true.
+    private func channelsMessage() -> String {
+        String(
+            localized: "You've seen everything from the channels checked so far.",
+            comment: "Clips room, caught up on the channels swept, more still to look through")
+    }
+
+    /// The next real thing to do, in the order the room can actually do it: the channels the sweep
+    /// has not asked, then the tape again, then nothing at all, because a retry here would turn an
+    /// achievement back into a failure.
+    private var caughtUpOffer: CaughtUpAction {
+        if model.unswept > 0 { return .lookThrough(model.unswept) }
+        if model.canReplay { return .replay }
+        return .nothing
+    }
+
+    /// Gives the caught-up view its action, and only touches it when the offer changed: rewriting a
+    /// button on every render makes a stable card look like it is churning.
+    private func apply(_ action: CaughtUpAction) {
+        guard action != caughtUpAction else { return }
+        caughtUpAction = action
+        switch action {
+        case .lookThrough(let count):
+            caughtUpView.setAction(
+                title: String(
+                    localized: "Look through \(count) more channels",
+                    comment: "Clips room, caught up, look through the channels the sweep has not asked"),
+                footnote: nil
+            ) { [weak self] in self?.runCaughtUpAction() }
+        case .replay:
+            caughtUpView.setAction(
+                title: String(localized: "Watch these again", comment: "Clips room, caught up, replay the tape"),
+                footnote: nil
+            ) { [weak self] in self?.runCaughtUpAction() }
+        case .nothing:
+            caughtUpView.hideAction()
+        }
+    }
+
+    /// Runs whichever action the caught-up button offered when it was tapped: the title moves on as
+    /// the sweep covers more channels, so the handler reads the room rather than a captured plan.
+    private func runCaughtUpAction() {
+        if model.unswept > 0 {
+            model.checkAgain()
+        } else if model.canReplay {
+            model.replayTape()
+        }
+    }
+
+    /// A tape replaces the feed when the order changed, when a replay restarted it, and when it ran
+    /// dry: an empty tape must put the old feed away rather than leave it playing under a control
+    /// that no longer matches it.
+    private func adopt(_ tape: [Clip]) {
+        guard !tape.isEmpty else {
+            teardownFeed()
+            show(model.state)
+            return
+        }
+        guard feed == nil || feedMode != model.mode || feedGeneration != model.replayGeneration else { return }
         showFeed(tape)
     }
 
@@ -211,6 +353,7 @@ final class ClipsViewController: UIViewController {
         feed?.removeFromParent()
         feed = nil
         feedMode = nil
+        feedGeneration = 0
     }
 
     private func showFeed(_ tape: [Clip]) {
@@ -224,6 +367,7 @@ final class ClipsViewController: UIViewController {
         let feed = makeFeed(tape)
         self.feed = feed
         feedMode = model.mode
+        feedGeneration = model.replayGeneration
         addChild(feed)
         feed.view.translatesAutoresizingMaskIntoConstraints = false
         view.insertSubview(feed.view, at: 0)
@@ -234,7 +378,7 @@ final class ClipsViewController: UIViewController {
             feed.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         feed.didMove(toParent: self)
-        emptyView.isHidden = true
+        hideEmptyLayer()
         MidgarLog.info(
             "clips room: \(tape.count) on the tape in \(model.mode.rawValue), \(model.newCount) unseen, \(model.channelCount) channels",
             category: .playback)
@@ -266,28 +410,42 @@ final class ClipsViewController: UIViewController {
         return feed
     }
 
-    /// The end of the tape, where the feed stops rather than serving the same forty clips again.
+    /// The end of the tape, where the feed stops rather than serving the same forty clips again. An
+    /// end card in Catch up offers no switch to the order it is already in.
     private func trailer() -> ClipFeedTrailer {
-        ClipFeedTrailer(
+        var actions: [(title: String, handler: () -> Void)] = []
+        if model.mode != .catchUp {
+            actions.append((
+                title: String(localized: "Catch up on what I missed", comment: "Clips room, switch to catch up"),
+                handler: { [weak self] in self?.model.setMode(.catchUp) }
+            ))
+        }
+        actions.append((
+            title: String(localized: "Back to the top", comment: "Clips room, replay the tape"),
+            handler: { [weak self] in self?.feed?.restart() }
+        ))
+        return ClipFeedTrailer(
             title: String(localized: "You're caught up", comment: "Clips room, end of the tape"),
             message: String(
                 localized: "\(model.tape.count) clips from \(model.channelCount) channels you follow.",
                 comment: "Clips room, end of the tape summary"),
-            actions: [
-                (String(localized: "Catch up on what I missed", comment: "Clips room, switch to catch up"), { [weak self] in
-                    self?.model.setMode(.catchUp)
-                }),
-                (String(localized: "Back to the top", comment: "Clips room, replay the tape"), { [weak self] in
-                    self?.feed?.restart()
-                })
-            ]
+            actions: actions
         )
     }
 
+    /// How much this order has, said in the terms of the order: what is new, what is top, or what
+    /// is still waiting to be caught up on.
     private func freshnessLine() -> String? {
         let count = model.newCount
         guard count > 0 else { return nil }
-        return String(localized: "\(count) new since you last looked", comment: "Clips room, how many clips are new")
+        switch model.mode {
+        case .fresh:
+            return String(localized: "\(count) new since you last looked", comment: "Clips room, how many clips are new")
+        case .top:
+            return String(localized: "\(count) top clips from your follows", comment: "Clips room, how many top clips there are")
+        case .catchUp:
+            return String(localized: "\(count) still to catch up on", comment: "Clips room, how many clips are left to catch up on")
+        }
     }
 
     private func connectTwitch() {
