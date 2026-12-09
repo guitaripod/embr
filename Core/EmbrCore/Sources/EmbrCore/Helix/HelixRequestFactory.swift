@@ -110,16 +110,33 @@ public struct HelixRequestFactory: Sendable {
         )
     }
 
-    public func clips(broadcasterID: String, first: Int = 20, after: String? = nil, token: String) -> HTTPRequest {
+    /// A channel's clips. `startedAt` and `endedAt` filter on when the broadcast began, which is the
+    /// only window Twitch offers: a feed asks for the last week to fill itself with what is new.
+    public func clips(
+        broadcasterID: String,
+        first: Int = 20,
+        after: String? = nil,
+        startedAt: Date? = nil,
+        endedAt: Date? = nil,
+        token: String
+    ) -> HTTPRequest {
         get(
             "clips",
             items: [
                 ("broadcaster_id", broadcasterID),
                 ("first", String(first)),
-                ("after", after)
+                ("after", after),
+                ("started_at", startedAt.map(Self.rfc3339)),
+                ("ended_at", endedAt.map(Self.rfc3339))
             ],
             token: token
         )
+    }
+
+    static func rfc3339(_ date: Date) -> String {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.string(from: date)
     }
 
     public func followedChannels(userID: String, first: Int = 100, after: String? = nil, token: String) -> HTTPRequest {

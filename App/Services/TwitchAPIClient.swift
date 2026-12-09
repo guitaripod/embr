@@ -88,8 +88,13 @@ final class TwitchAPIClient: TwitchAPIProviding {
     }
 
     func clips(broadcasterID: String, after: String?, first: Int) async throws -> Page<Clip> {
+        try await clips(broadcasterID: broadcasterID, after: after, first: first, since: nil, until: nil)
+    }
+
+    func clips(broadcasterID: String, after: String?, first: Int, since: Date?, until: Date?) async throws -> Page<Clip> {
         let token = try await browseToken()
-        let response = try await perform(factory.clips(broadcasterID: broadcasterID, first: first, after: after, token: token))
+        let response = try await perform(factory.clips(
+            broadcasterID: broadcasterID, first: first, after: after, startedAt: since, endedAt: until, token: token))
         return try page(response, decoding: ClipDTO.self, map: Self.clip)
     }
 
@@ -350,6 +355,7 @@ private extension TwitchAPIClient {
             broadcasterName: dto.broadcasterName,
             creatorName: dto.creatorName,
             title: dto.title,
+            gameID: dto.gameID,
             viewCount: dto.viewCount,
             createdAt: dto.createdAt,
             thumbnailURL: dto.thumbnailURL.flatMap(URL.init(string:)),
@@ -574,6 +580,7 @@ private struct ClipDTO: Decodable, Sendable {
     let broadcasterName: String
     let creatorName: String
     let title: String
+    let gameID: String
     let viewCount: Int
     let createdAt: Date
     let thumbnailURL: String?
@@ -586,11 +593,27 @@ private struct ClipDTO: Decodable, Sendable {
         case broadcasterName = "broadcaster_name"
         case creatorName = "creator_name"
         case title
+        case gameID = "game_id"
         case viewCount = "view_count"
         case createdAt = "created_at"
         case thumbnailURL = "thumbnail_url"
         case duration
         case url
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        broadcasterID = try container.decode(String.self, forKey: .broadcasterID)
+        broadcasterName = try container.decode(String.self, forKey: .broadcasterName)
+        creatorName = try container.decode(String.self, forKey: .creatorName)
+        title = try container.decode(String.self, forKey: .title)
+        gameID = try container.decodeIfPresent(String.self, forKey: .gameID) ?? ""
+        viewCount = try container.decode(Int.self, forKey: .viewCount)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        thumbnailURL = try container.decodeIfPresent(String.self, forKey: .thumbnailURL)
+        duration = try container.decode(Double.self, forKey: .duration)
+        url = try container.decodeIfPresent(String.self, forKey: .url)
     }
 }
 

@@ -30,6 +30,14 @@ public protocol TwitchAPIProviding: Sendable {
     func moderatedChannelIDs(userID: String) async throws -> Set<String>
 }
 
+public extension TwitchAPIProviding {
+    /// A channel's clips inside a window of when the broadcasts began. Sources that cannot filter
+    /// answer with the unfiltered list rather than with nothing.
+    func clips(broadcasterID: String, after: String?, first: Int, since: Date?, until: Date?) async throws -> Page<Clip> {
+        try await clips(broadcasterID: broadcasterID, after: after, first: first)
+    }
+}
+
 public protocol ChatSource: Sendable {
     func start() -> AsyncStream<ChatEvent>
     func stop() async

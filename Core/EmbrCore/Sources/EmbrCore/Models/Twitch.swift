@@ -180,6 +180,9 @@ public struct Clip: Codable, Sendable, Equatable, Hashable, Identifiable {
     public let broadcasterName: String
     public let creatorName: String
     public let title: String
+    /// The category the stream was in when it was clipped, empty when Twitch did not say. A feed
+    /// uses it to keep three clips of the same game from running together.
+    public let gameID: String
     public let viewCount: Int
     public let createdAt: Date
     public let thumbnailURL: URL?
@@ -192,6 +195,7 @@ public struct Clip: Codable, Sendable, Equatable, Hashable, Identifiable {
         broadcasterName: String,
         creatorName: String,
         title: String,
+        gameID: String = "",
         viewCount: Int,
         createdAt: Date,
         thumbnailURL: URL? = nil,
@@ -203,6 +207,7 @@ public struct Clip: Codable, Sendable, Equatable, Hashable, Identifiable {
         self.broadcasterName = broadcasterName
         self.creatorName = creatorName
         self.title = title
+        self.gameID = gameID
         self.viewCount = viewCount
         self.createdAt = createdAt
         self.thumbnailURL = thumbnailURL
