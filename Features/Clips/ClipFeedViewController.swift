@@ -534,13 +534,28 @@ final class ClipFeedViewController: UIViewController {
             .store(in: &cancellables)
     }
 
+    /// Claims the playback session the feed needs. Choosing the category is cheap, but activating the
+    /// session is a synchronous trip to the audio server — measured at 780 ms inside `viewDidAppear`
+    /// on an iPhone 17 Pro, which is a runloop hang long enough for the system to sample it. The
+    /// activation therefore runs off the main thread, and the first clip's player activates the
+    /// session itself if it gets there first.
     private func activateAudioSession() {
-        let session = AVAudioSession.sharedInstance()
         do {
-            try session.setCategory(.playback, mode: .moviePlayback)
-            try session.setActive(true)
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         } catch {
-            MidgarLog.notice("clip feed audio session not activated: \(error)", category: .playback)
+            MidgarLog.notice("clip feed audio category failed: \(error)", category: .playback)
+        }
+        Task.detached(priority: .userInitiated) {
+            let started = CFAbsoluteTimeGetCurrent()
+            do {
+                try AVAudioSession.sharedInstance().setActive(true)
+            } catch {
+                MidgarLog.notice("clip feed audio session not activated: \(error)", category: .playback)
+                return
+            }
+            let ms = Int((CFAbsoluteTimeGetCurrent() - started) * 1000)
+            guard ms >= 50 else { return }
+            MidgarLog.notice("clip feed audio activation took \(ms) ms", category: .playback)
         }
     }
 

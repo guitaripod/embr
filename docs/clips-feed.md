@@ -321,8 +321,11 @@ of resolved sources, posters as preroll, per-page pause. A feed adds four things
    60% of clips then start on the frame the finger lands.
 3. **Buffer discipline**: 4 s ahead on the visible item, 2 s on neighbours, 1 s in Low Power Mode,
    and neighbours stop entirely on cellular with Low Data Mode on.
-4. **One audio session, activated once** when the room appears and released when it leaves. Mute is
-   a room-level setting with memory, and it is always on screen — never a speaker that fades out.
+4. **One audio session**, chosen when the room appears and activated **off the main thread**:
+   activation is a synchronous trip to the audio server, and a hang report from build 69 measured it
+   at 780 ms inside `viewDidAppear` — long enough for the system to sample the run loop. The first
+   clip's player activates the session itself if it gets there first. Mute is a room-level setting
+   with memory, and it is always on screen — never a speaker that fades out.
 
 Budget: three resident players, hard ceiling five, ~1.5 MB/s network while scrolling, no more than
 120 MB of pool. On a 60 s idle pause, drop to the current player only.
