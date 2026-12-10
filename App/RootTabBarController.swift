@@ -11,6 +11,8 @@ final class RootTabBarController: UITabBarController {
     private var hasBuiltTabs = false
     private var hasChosenInitialTab = false
     private var hasUserSelectedTab = false
+    let clipGate = ClipModeTransition()
+    var clipsReturnMask: UIInterfaceOrientationMask?
 
     enum Tab: String, CaseIterable {
         case clips
@@ -229,7 +231,17 @@ final class RootTabBarController: UITabBarController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         updateLiveRefresh()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.phoneSidebar.warm() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            self?.phoneSidebar.warm()
+            (self?.clipsNav.viewControllers.first as? ClipsViewController)?.prewarm()
+        }
+    }
+
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            self?.clipGate.rotationDidSettle()
+        }
     }
 
     /// Moves the window between the phone's five-tab bar and the tablet's rooms and live sidebar
@@ -285,22 +297,34 @@ final class RootTabBarController: UITabBarController {
             return
         }
         guard let target = uiTab(for: tab), tabs.contains(where: { $0 === target }) else { return }
-        if target !== selectedTab {
-            closePlayback(in: selectedNavigationController)
+        guard target !== selectedTab else { return }
+        hasUserSelectedTab = true
+        if tab == .clips {
+            enterClipsRoom(target)
+            return
         }
+        if selectedRoom == .clips {
+            leaveClipsRoom(to: target)
+            return
+        }
+        commitRoom(target)
+    }
+
+    func commitRoom(_ target: UITab) {
+        closePlayback(in: selectedNavigationController)
         selectedTab = target
     }
 
     /// Leaving a tab while a channel or video plays in it closes that page, so its stream does
     /// not go on playing out of sight and the tab bar it hid comes back.
-    private func closePlayback(in navigation: UINavigationController?) {
+    func closePlayback(in navigation: UINavigationController?) {
         guard let navigation, navigation.viewControllers.contains(where: { $0 is PlaybackPage }) else { return }
         navigation.popToRootViewController(animated: false)
     }
 
     /// The room the viewer was in before this one, so the Clips room can hand the window back
     /// when its own tab bar is hidden behind the tape.
-    private(set) var lastRoom: Tab?
+    var lastRoom: Tab?
     private var hidesChromeForPlayback = false
     private var restoresSidebar = false
 
@@ -741,16 +765,27 @@ extension RootTabBarController: UITabBarControllerDelegate {
         hasUserSelectedTab = true
         if tab === selectedTab {
             scrollActiveToTop(tab.viewController)
-        } else {
-            closePlayback(in: selectedNavigationController)
+            return true
         }
+        if let target = self.tab(of: tab) {
+            if target == .clips {
+                enterClipsRoom(tab)
+                return false
+            }
+            if selectedRoom == .clips {
+                leaveClipsRoom(to: tab)
+                return false
+            }
+        }
+        closePlayback(in: selectedNavigationController)
         return true
     }
 
     /// Reached only if UIKit selects a sidebar row without first asking `shouldSelectTab`: the
     /// previous tab comes back and the row opens in it all the same.
     func tabBarController(_ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?) {
-        if let previous = previousTab.flatMap(tab(of:)) {
+        guard !clipGate.isRunning else { return }
+        if let previous = previousTab.flatMap(tab(of:)), previous != .clips {
             lastRoom = previous
         }
         let restore = previousTab.flatMap { candidate in

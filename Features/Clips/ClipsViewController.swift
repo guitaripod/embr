@@ -38,6 +38,7 @@ final class ClipsViewController: UIViewController {
     private var feedGeneration = 0
     /// Whether the room has taken the tab bar away, so every state change does not animate it again.
     private var roomBarHidden: Bool?
+    private var holdsPlaybackForGate = false
     private var caughtUpAction: CaughtUpAction?
     private var loadingCenter: NSLayoutConstraint!
     private var cancellables = Set<AnyCancellable>()
@@ -62,6 +63,10 @@ final class ClipsViewController: UIViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    override var childForStatusBarHidden: UIViewController? { feed }
+    override var childForStatusBarStyle: UIViewController? { feed }
+    override var childForHomeIndicatorAutoHidden: UIViewController? { feed }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
@@ -74,6 +79,8 @@ final class ClipsViewController: UIViewController {
         super.viewWillAppear(animated)
         navigationController?.setNavigationBarHidden(true, animated: animated)
         setRoomBarHidden(!model.tape.isEmpty, animated: animated)
+        setNeedsStatusBarAppearanceUpdate()
+        setNeedsUpdateOfHomeIndicatorAutoHidden()
         guard !started else { return }
         started = true
         Task { [weak self] in await self?.model.start() }
@@ -84,6 +91,8 @@ final class ClipsViewController: UIViewController {
         navigationController?.setNavigationBarHidden(false, animated: animated)
         setRoomBarHidden(false, animated: animated)
         roomBarHidden = nil
+        setNeedsStatusBarAppearanceUpdate()
+        setNeedsUpdateOfHomeIndicatorAutoHidden()
     }
 
     /// The tab bar belongs to every other room, so it leaves only while a tape is playing. An empty
@@ -99,6 +108,35 @@ final class ClipsViewController: UIViewController {
     /// The room has no list to scroll to the top: it goes back to the first clip of the tape.
     func scrollToTop() {
         feed?.restart()
+    }
+
+    /// Freezes the tape before the gate closes, so the exit's frames belong to the Metal surface rather than to a
+    /// feed that is still decoding and relaying out the window.
+    func prepareForExit() {
+        feed?.prepareForExit()
+    }
+
+    /// Puts the tape on its poster while the entry gate is on screen, so the player layer leaves the compositor and
+    /// the gate can hold its own frame rate. The feed releases itself when the gate has finished.
+    func holdForGate() {
+        holdsPlaybackForGate = true
+        model.holdFill()
+        feed?.holdForGate()
+    }
+
+    func releaseForGate() {
+        holdsPlaybackForGate = false
+        feed?.releaseForGate()
+        model.releaseFill()
+    }
+
+    /// Loads the stored tape and starts the first clips' URLs before the room is opened, so the first clip is ready
+    /// when the gate opens instead of resolving under it.
+    func prewarm() {
+        #if DEBUG
+        if ScreenshotHarness.isPosing, ScreenshotRouter.option("Prewarm") == nil { return }
+        #endif
+        Task { [weak self] in await self?.model.prewarm() }
     }
 
     #if DEBUG
@@ -395,6 +433,8 @@ final class ClipsViewController: UIViewController {
         feed = nil
         feedMode = nil
         feedGeneration = 0
+        setNeedsStatusBarAppearanceUpdate()
+        setNeedsUpdateOfHomeIndicatorAutoHidden()
     }
 
     private func showFeed(_ tape: [Clip]) {
@@ -410,6 +450,9 @@ final class ClipsViewController: UIViewController {
         self.feed = feed
         feedMode = model.mode
         feedGeneration = model.replayGeneration
+        if holdsPlaybackForGate {
+            feed.holdForGate()
+        }
         addChild(feed)
         feed.view.translatesAutoresizingMaskIntoConstraints = false
         view.insertSubview(feed.view, at: 0)
@@ -421,6 +464,8 @@ final class ClipsViewController: UIViewController {
         ])
         feed.didMove(toParent: self)
         hideEmptyLayer()
+        setNeedsStatusBarAppearanceUpdate()
+        setNeedsUpdateOfHomeIndicatorAutoHidden()
         MidgarLog.info(
             "clips room: \(tape.count) on the tape in \(model.mode.rawValue), \(model.newCount) unseen, \(model.channelCount) channels",
             category: .playback)

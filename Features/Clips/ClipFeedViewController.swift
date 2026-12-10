@@ -60,6 +60,8 @@ final class ClipFeedViewController: UIViewController {
     var exhausted = false
     private var hasAppeared = false
     private var dismissing = false
+    private var isLeaving = false
+    private var holdsPlayback = false
     private var heldRate: Float?
 
     private static let neighbours = 1
@@ -110,6 +112,8 @@ final class ClipFeedViewController: UIViewController {
     }
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+    override var prefersStatusBarHidden: Bool { room != nil }
+    override var prefersHomeIndicatorAutoHidden: Bool { room != nil }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { OrientationCoordinator.mask }
     override var canBecomeFirstResponder: Bool { true }
 
@@ -133,6 +137,7 @@ final class ClipFeedViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        guard !isLeaving else { return }
         let size = collectionView.bounds.size
         guard size.width > 0, size.height > 0 else { return }
         let next = ClipFeedMetrics(
@@ -147,13 +152,17 @@ final class ClipFeedViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        isLeaving = false
         MidgarSignals.noteScreen("clips", feature: true)
         PlaybackSession.shared.setSuppressed(true)
+        setNeedsStatusBarAppearanceUpdate()
+        setNeedsUpdateOfHomeIndicatorAutoHidden()
         guard !clips.isEmpty else { return }
         becomeFirstResponder()
         activateAudioSession()
         if hasAppeared {
-            players.resumeIfAllowed()
+            activate(currentIndex)
+            if holdsPlayback { players.suspend() }
             cell(for: clips[currentIndex].id)?.showChromeTemporarily()
         } else {
             hasAppeared = true
@@ -315,6 +324,41 @@ final class ClipFeedViewController: UIViewController {
         guard !clips.isEmpty else { return }
         center(on: 0, animated: true)
         activate(0)
+    }
+
+    /// Stops the tape on its current frame for the exit gate: no audio, no progress ticks and no metrics pass while
+    /// the window turns behind the seam. The frame stays live, unlike the entry's poster hold, so the close never jumps
+    /// back to the clip's first frame.
+    func prepareForExit() {
+        guard !clips.isEmpty else { return }
+        isLeaving = true
+        restoreHeldRate()
+        players.suspend()
+    }
+
+    /// Puts the tape on its poster while the entry gate is on screen: the player layer leaves the compositor, so the
+    /// gate's frames are the only thing moving, and the first frame of video plays as the gate finishes.
+    func holdForGate() {
+        holdsPlayback = true
+        players.suspend()
+        guard isViewLoaded else { return }
+        holdVisibleCells()
+    }
+
+    func releaseForGate() {
+        holdsPlayback = false
+        guard isViewLoaded else { return }
+        for case let cell as ClipFeedCell in collectionView.visibleCells {
+            cell.releaseForGate()
+        }
+        guard !clips.isEmpty else { return }
+        activate(currentIndex)
+    }
+
+    private func holdVisibleCells() {
+        for case let cell as ClipFeedCell in collectionView.visibleCells {
+            cell.holdForGate()
+        }
     }
 
     func center(on index: Int, animated: Bool) {
@@ -635,6 +679,7 @@ final class ClipFeedViewController: UIViewController {
             cell.attach(player)
         }
         guard makeActive, clips.indices.contains(currentIndex), clips[currentIndex].id == clip.id else { return }
+        guard !holdsPlayback else { return }
         players.activate(clip.id)
         if let cell = cell(for: clip.id) {
             cell.setBuffering(false)
@@ -761,7 +806,11 @@ final class ClipFeedViewController: UIViewController {
     }
 
     @objc private func close() {
-        guard room == nil, !dismissing else { return }
+        if let room {
+            room.onExit()
+            return
+        }
+        guard !dismissing else { return }
         dismissing = true
         restoreHeldRate()
         players.suspend()
@@ -830,6 +879,7 @@ extension ClipFeedViewController: UICollectionViewDataSource, UICollectionViewDa
         cell.setCard(metrics.isCarousel)
         cell.setBottomReserve(roomBottomReserve)
         cell.configure(with: clip, images: images, hidesTitle: filter.shouldHide(clip.title))
+        if holdsPlayback { cell.holdForGate() }
         if let player = players.existingPlayer(for: clip.id) {
             cell.attach(player)
         }
@@ -846,6 +896,7 @@ extension ClipFeedViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
         guard let cell = cell as? ClipFeedCell, clips.indices.contains(indexPath.item) else { return }
         cell.setCard(metrics.isCarousel)
+        if holdsPlayback { cell.holdForGate() }
         if !cell.hasPlayer, let player = players.existingPlayer(for: clips[indexPath.item].id) {
             cell.attach(player)
         }

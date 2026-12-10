@@ -103,6 +103,10 @@ final class ClipsFeedModel {
     private var liveIDs: Set<String> = []
     private var liveIDsFetchedAt: Date?
     private var userID: String?
+    private var storedStateLoaded = false
+    private var prewarmed = false
+    private var holdsFill = false
+    private var hasFilled = false
     private var fillTask: Task<ClipFillOutcome, Never>?
     private var fillID = 0
     private var generation = 0
@@ -177,7 +181,24 @@ final class ClipsFeedModel {
         }
         userID = user.id
         publishWarmTape()
+        guard !holdsFill else { return }
         _ = await fill(maxBatches: Self.sweepBatchesPerFill)
+    }
+
+    /// Holds the network fill until the gate is open. The stored tape is already on screen, so the first clip never has
+    /// to share the gate's frames with a sweep of the follow list.
+    func holdFill() {
+        holdsFill = true
+    }
+
+    func releaseFill() {
+        guard holdsFill else { return }
+        holdsFill = false
+        guard !hasFilled, state == .loading || state == .ready || state == .checking else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            _ = await self.fill(maxBatches: Self.sweepBatchesPerFill)
+        }
     }
 
     /// Pull-to-refresh, and the retry under a failure: asks the channels this order has waited
@@ -189,6 +210,24 @@ final class ClipsFeedModel {
         automaticFills = 0
         cancelFill()
         _ = await fill(maxBatches: Self.sweepBatchesPerFill, forceRefresh: true)
+    }
+
+    /// Loads the stored tape and starts the first clips' URL lookups before the room is opened, so the first clip is
+    /// ready to play when the gate opens instead of doing that work under it. It never publishes or sweeps.
+    func prewarm() async {
+        guard !prewarmed, state == .idle else { return }
+        prewarmed = true
+        guard await auth.currentUser() != nil else { return }
+        let began = Date()
+        await loadStoredState()
+        guard !tape.isEmpty else {
+            MidgarLog.info("clips prewarm: no stored tape", category: .playback)
+            return
+        }
+        let first = Array(tape.prefix(3))
+        await ClipSourceCache.shared.prefetch(first)
+        let ms = Int(Date().timeIntervalSince(began) * 1000)
+        MidgarLog.info("clips prewarm: \(tape.count) warm clips, \(first.count) resolving, \(ms) ms", category: .playback)
     }
 
     /// Changes the order and shows what the stored pool already holds for it, which on a warm store is
@@ -345,6 +384,8 @@ final class ClipsFeedModel {
     /// Reads the seen store, the sweep calendar, the recent broadcasters and the stored pool before a
     /// single network call, then composes what they can play.
     private func loadStoredState() async {
+        guard !storedStateLoaded else { return }
+        storedStateLoaded = true
         let rules = ClipTapeRules()
         seen = await database.clipSeenIDs()
         swept = await database.clipSweepDates()
@@ -382,6 +423,7 @@ final class ClipsFeedModel {
 
     private func startFill(maxBatches: Int, forceRefresh: Bool = false) -> Task<ClipFillOutcome, Never> {
         fillID += 1
+        hasFilled = true
         let id = fillID
         let task = Task { [weak self] in
             guard let self else { return ClipFillOutcome() }

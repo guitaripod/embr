@@ -50,7 +50,7 @@ enum ScreenshotRouter {
             ScreenshotWalk.start(on: tabBar, deepLinks: deepLinks)
             return true
         }
-        let wantsSession = option("Auth") == "1" || route == "following"
+        let wantsSession = option("Auth") == "1" || route == "following" || route == "clipsgate"
         Task { @MainActor in
             if wantsSession, DemoWorld.isActive {
                 await AuthService.shared.seedScreenshotAuth()
@@ -183,11 +183,24 @@ enum ScreenshotRouter {
         case "studiopro":
             ScreenshotHarness.previewStudioPrices = true
             tabBar.present(UINavigationController(rootViewController: StudioProViewController()), animated: false)
+        case "clipsgate":
+            let enterAt = option("EnterAt").flatMap(Double.init) ?? 3
+            let leaveAt = option("ExitAt").flatMap(Double.init) ?? 6
+            let cycles = max(option("Cycles").flatMap(Int.init) ?? 1, 1)
+            let span = max(leaveAt - enterAt, 1) + 1
+            for cycle in 0..<cycles {
+                let base = Double(cycle) * span
+                after(enterAt + base) { tabBar.select(.clips) }
+                after(leaveAt + base) { tabBar.leaveClipsRoom() }
+            }
         case "clipsroom":
             if option("ResetClips") != nil {
                 Task { await DatabaseManager.shared.clearClipSeen() }
             }
             tabBar.select(.clips)
+            if let seconds = option("ExitAt").flatMap(Double.init) {
+                after(seconds) { tabBar.leaveClipsRoom() }
+            }
             if let mode = option("ClipMode"), let seconds = option("ModeAt").flatMap(Double.init) ?? 8.0 as Double? {
                 after(seconds) {
                     (tabBar.selectedNavigationController?.viewControllers.first as? ClipsViewController)?

@@ -99,6 +99,7 @@ final class ClipFeedCell: UICollectionViewCell {
     private var errorVisible = false
     private var chromeVisible = true
     private var allowsAutoHide = false
+    private var isHeldForGate = false
 
     private static let chromeHideDelay: TimeInterval = 4
     static let columnWidth: CGFloat = 560
@@ -153,6 +154,8 @@ final class ClipFeedCell: UICollectionViewCell {
         errorVisible = false
         allowsAutoHide = false
         chromeVisible = true
+        isHeldForGate = false
+        playerView.isHidden = false
         applyCarouselDistance(0)
         applyChromeVisibility(true, animated: false)
         setProgress(0)
@@ -288,6 +291,7 @@ final class ClipFeedCell: UICollectionViewCell {
         readyObservation?.invalidate()
         readyObservation = nil
         playerView.playerLayer.player = player
+        playerView.isHidden = isHeldForGate
         guard player != nil else {
             poster.alpha = 1
             return
@@ -299,6 +303,21 @@ final class ClipFeedCell: UICollectionViewCell {
     }
 
     var hasPlayer: Bool { playerView.playerLayer.player != nil }
+
+    /// Leaves the player layer out of the compositor and shows the clip's poster while the gate is on screen. A paused
+    /// `AVPlayerLayer` still counts as video to the display; hiding it is what lets the gate hold its own rate.
+    func holdForGate() {
+        isHeldForGate = true
+        poster.alpha = 1
+        playerView.isHidden = true
+    }
+
+    func releaseForGate() {
+        isHeldForGate = false
+        playerView.isHidden = false
+        guard poster.image != nil, playerView.playerLayer.isReadyForDisplay else { return }
+        UIView.animate(withDuration: 0.12) { self.poster.alpha = 0 }
+    }
 
     func setProgress(_ value: Double, current: TimeInterval? = nil, duration newDuration: TimeInterval? = nil) {
         guard !scrubbing else { return }
@@ -376,8 +395,9 @@ final class ClipFeedCell: UICollectionViewCell {
 
     private func showReady(_ ready: Bool) {
         if ready { applySpinner() }
+        let alpha: CGFloat = ready && !isHeldForGate ? 0 : 1
         UIView.animate(withDuration: ready ? 0.15 : 0) {
-            self.poster.alpha = ready ? 0 : 1
+            self.poster.alpha = alpha
         }
     }
 
