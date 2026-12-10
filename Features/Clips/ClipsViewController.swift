@@ -101,7 +101,9 @@ final class ClipsViewController: UIViewController {
     private func setRoomBarHidden(_ hidden: Bool, animated: Bool) {
         guard roomBarHidden != hidden else { return }
         roomBarHidden = hidden
-        guard traitCollection.horizontalSizeClass == .compact else { return }
+        let size = view.window?.bounds.size ?? view.bounds.size
+        guard OrientationCoordinator.isPhone,
+              !OrientationCoordinator.usesTabletLayout(for: size) else { return }
         tabBarController?.setTabBarHidden(hidden, animated: animated)
     }
 

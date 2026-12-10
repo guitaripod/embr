@@ -41,6 +41,7 @@ final class ClipModeTransition: NSObject {
 
     static func prepare() {
         ClipGateRenderer.prepare()
+        Haptics.prepareClipGate()
     }
 
     func enter(
@@ -50,7 +51,7 @@ final class ClipModeTransition: NSObject {
         rotate: @escaping () -> Void,
         completion: @escaping () -> Void
     ) {
-        Haptics.impact(.light)
+        Haptics.clipGateOpen()
         guard !Motion.reduced, overlay == nil else {
             switchRoom()
             rotate()
@@ -93,7 +94,7 @@ final class ClipModeTransition: NSObject {
         switchRoom: @escaping () -> Void,
         completion: @escaping () -> Void
     ) {
-        Haptics.impact(.soft)
+        Haptics.clipGateClose()
         guard !Motion.reduced, overlay == nil else {
             switchRoom()
             completion()
@@ -267,6 +268,7 @@ final class ClipModeTransition: NSObject {
         overlay.container.removeFromSuperview()
         self.overlay = nil
         pendingSwitch = nil
+        if mode == .open { Haptics.clipGateSettled() }
         mode = nil
         rotationSettled = false
         gateShut = false
