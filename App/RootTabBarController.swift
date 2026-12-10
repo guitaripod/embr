@@ -66,7 +66,7 @@ final class RootTabBarController: UITabBarController {
 
     /// The Midgar sidebar a window without the system's sidebar has instead: every phone, and an iPad window too
     /// narrow for the rail.
-    private lazy var phoneSidebar = EmbrPhoneSidebar(root: self)
+    lazy var phoneSidebar = EmbrPhoneSidebar(root: self)
 
     /// The live-channel sidebar and the tabs beside it, for a window with room for both: every
     /// iPad window and a foldable's inner display held wide. Read from the window's size on every
@@ -711,44 +711,6 @@ final class RootTabBarController: UITabBarController {
         openChannel(id: stream.userID, login: stream.userLogin, name: stream.userName)
     }
 
-    func openChannel(id: String, login: String, name: String) {
-        phoneSidebar.leave()
-        guard let navigation = selectedNavigationController else { return }
-        let channel = ChannelInfo(
-            id: id,
-            broadcasterLogin: login,
-            broadcasterName: name,
-            gameID: "",
-            gameName: "",
-            title: "",
-            language: "",
-            tags: [],
-            isLive: true
-        )
-        if let current = navigation.topViewController as? ChannelViewController {
-            guard current.broadcasterID != id else { return }
-            var stack = navigation.viewControllers
-            stack.removeLast()
-            stack.append(ChannelViewController(channel: channel))
-            navigation.setViewControllers(stack, animated: true)
-            return
-        }
-        navigation.pushViewController(ChannelViewController(channel: channel), animated: true)
-    }
-
-    /// A row of the sidebar's own sections opens where it belongs: a channel or a chat in the
-    /// selected room's stack, never as a destination of its own.
-    func open(sidebarRow row: SidebarModel.Row) {
-        switch row.kind {
-        case .channel(let id, let login, let name):
-            Haptics.selection()
-            openChannel(id: id, login: login, name: name)
-        case .chat(let id, let login, let name):
-            Haptics.selection()
-            ChatsModel.shared.open(ChatsModel.Entry(id: id, login: login, name: name))
-            select(.chats)
-        }
-    }
 }
 
 extension RootTabBarController: UITabBarControllerDelegate {

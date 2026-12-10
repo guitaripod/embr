@@ -15,11 +15,11 @@ final class ClipFeedViewController: UIViewController {
     var clips: [Clip]
     var currentIndex: Int
     let pager: (any ClipPaging)?
-    private let images: ImageLoading
+    let images: ImageLoading
     private let sources: ClipSourceCache
     private let hidden: HiddenClips
-    private let filter: ContentFilter
-    private let players = ClipPlayerWindow()
+    let filter: ContentFilter
+    let players = ClipPlayerWindow()
     let room: ClipRoomChrome?
     let exitButton = UIButton(type: .system)
     let orderControl = UISegmentedControl(items: ClipFeedMode.allCases.map(\.title))
@@ -49,7 +49,7 @@ final class ClipFeedViewController: UIViewController {
     )
     private var cancellables = Set<AnyCancellable>()
     private var lastLaidOutSize: CGSize = .zero
-    private var metrics = ClipFeedMetrics(bounds: .zero, tablet: false)
+    var metrics = ClipFeedMetrics(bounds: .zero, tablet: false)
     private var stageTask: Task<Void, Never>?
     private var stageClipID: String?
     private var activationTask: Task<Void, Never>?
@@ -61,12 +61,12 @@ final class ClipFeedViewController: UIViewController {
     private var hasAppeared = false
     private var dismissing = false
     private var isLeaving = false
-    private var holdsPlayback = false
+    var holdsPlayback = false
     private var heldRate: Float?
 
     private static let neighbours = 1
     private static let lookahead = 3
-    private static let dismissPull: CGFloat = 110
+    static let dismissPull: CGFloat = 110
     private static let speeds: [Float] = [0.5, 1, 1.5, 2]
     private static let skipInterval: TimeInterval = 10
     private static let chromeButtonSide: CGFloat = 44
@@ -369,7 +369,7 @@ final class ClipFeedViewController: UIViewController {
         collectionView.setContentOffset(offset, animated: animated)
     }
 
-    private func updateCarouselFocus() {
+    func updateCarouselFocus() {
         guard metrics.isCarousel else { return }
         let step = metrics.step
         guard step > 0 else { return }
@@ -741,7 +741,7 @@ final class ClipFeedViewController: UIViewController {
         clips.indices.contains(currentIndex) ? clips[currentIndex] : nil
     }
 
-    private func settle() {
+    func settle() {
         let index: Int
         if metrics.isCarousel {
             guard metrics.step > 0 else { return }
@@ -805,7 +805,7 @@ final class ClipFeedViewController: UIViewController {
         Haptics.impact(.light)
     }
 
-    @objc private func close() {
+    @objc func close() {
         if let room {
             room.onExit()
             return
@@ -861,86 +861,6 @@ final class ClipFeedViewController: UIViewController {
         guard let url = clip.url ?? URL(string: "https://clips.twitch.tv/\(clip.id)") else { return }
         UIPasteboard.general.url = url
         Haptics.notify(.success)
-    }
-}
-
-extension ClipFeedViewController: UICollectionViewDataSource, UICollectionViewDataSourcePrefetching {
-    func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        clips.count
-    }
-
-    func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        guard let cell = collectionView.dequeueReusableCell(withReuseIdentifier: ClipFeedCell.reuseIdentifier, for: indexPath) as? ClipFeedCell else {
-            return UICollectionViewCell()
-        }
-        let clip = clips[indexPath.item]
-        cell.delegate = self
-        cell.isRoom = room != nil
-        cell.setCard(metrics.isCarousel)
-        cell.setBottomReserve(roomBottomReserve)
-        cell.configure(with: clip, images: images, hidesTitle: filter.shouldHide(clip.title))
-        if holdsPlayback { cell.holdForGate() }
-        if let player = players.existingPlayer(for: clip.id) {
-            cell.attach(player)
-        }
-        return cell
-    }
-
-    func collectionView(_ collectionView: UICollectionView, prefetchItemsAt indexPaths: [IndexPath]) {
-        let urls = indexPaths.compactMap { clips.indices.contains($0.item) ? clips[$0.item].thumbnailURL : nil }
-        images.prefetch(urls)
-    }
-}
-
-extension ClipFeedViewController: UICollectionViewDelegate {
-    func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
-        guard let cell = cell as? ClipFeedCell, clips.indices.contains(indexPath.item) else { return }
-        cell.setCard(metrics.isCarousel)
-        if holdsPlayback { cell.holdForGate() }
-        if !cell.hasPlayer, let player = players.existingPlayer(for: clips[indexPath.item].id) {
-            cell.attach(player)
-        }
-        updateCarouselFocus()
-    }
-
-    func collectionView(_ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
-        guard let cell = cell as? ClipFeedCell else { return }
-        cell.setBuffering(false)
-        cell.attach(nil)
-    }
-
-    func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        guard metrics.isCarousel else { return }
-        updateCarouselFocus()
-    }
-
-    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-        settle()
-    }
-
-    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-        if !decelerate { settle() }
-    }
-
-    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
-        settle()
-    }
-
-    func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) {
-        guard !metrics.isCarousel else {
-            guard metrics.step > 0 else { return }
-            let offset = scrollView.contentOffset.x
-            var index = Int((offset / metrics.step).rounded())
-            if abs(velocity.x) > 0.25 {
-                index = velocity.x > 0 ? Int(floor(offset / metrics.step)) + 1 : Int(ceil(offset / metrics.step)) - 1
-            }
-            index = min(max(index, 0), max(clips.count - 1, 0))
-            targetContentOffset.pointee = CGPoint(x: metrics.offset(for: index), y: 0)
-            return
-        }
-        if room == nil, currentIndex == 0, scrollView.contentOffset.y < -Self.dismissPull {
-            close()
-        }
     }
 }
 
