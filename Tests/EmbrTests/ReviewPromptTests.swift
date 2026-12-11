@@ -88,19 +88,36 @@ struct ReviewPromptTests {
         #expect(policy.evaluate() == .hold(.promptedRecently))
     }
 
-    @MainActor @Test func aWatchedStreamOnTheSecondLaunchOfInstallDayMayAsk() {
+    @MainActor @Test func aWatchedStreamOnTheSecondVisitOfInstallDayMayAsk() {
         let installed = Date(timeIntervalSince1970: 1_800_000_000)
+        let clock = ManualClock(installed)
         let storage = MemoryReviewStorage()
         let policy = MidgarReviewPolicy(
-            storage: storage, appVersion: "2.0", clock: { installed }, center: NotificationCenter(),
+            storage: storage, appVersion: "2.0", clock: { clock.now }, center: NotificationCenter(),
             floors: ReviewPrompt.floors)
         policy.beginSession()
 
         #expect(policy.noteSuccess() == false)
         #expect(policy.evaluate() == .hold(.tooFewSessions))
 
+        clock.now = installed.addingTimeInterval(TimeInterval(MidgarReviewPolicy.visitGapMinutes + 1) * 60)
         policy.beginSession()
 
         #expect(policy.noteSuccess())
+    }
+}
+
+/// A clock the test moves by hand. `lock` guards `current`.
+private final class ManualClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var current: Date
+
+    init(_ start: Date) {
+        current = start
+    }
+
+    var now: Date {
+        get { lock.withLock { current } }
+        set { lock.withLock { current = newValue } }
     }
 }
