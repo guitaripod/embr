@@ -20,6 +20,8 @@ enum EmbrSidebarOutline {
         static let member = "card.member"
         static let avatarArt = "avatar."
         static let thumbnailArt = "thumbnail."
+        /// The art of a live channel whose avatar is not known yet: no picture comes for it, so its circle stays faint.
+        static let pendingAvatarArt = "pending.avatar"
     }
 
     /// Everything the iPhone's sidebar is made from, read from the same models the iPad's sidebar shows.
@@ -122,7 +124,9 @@ enum EmbrSidebarOutline {
             guard let group = facts.groups.first(where: { $0.section == section }), !group.rows.isEmpty else { continue }
             result.append(MidgarSidebarSection(id: sectionID(section), title: group.title, items: group.rows.map(row)))
         }
-        let studio = MidgarSidebarItem.row(Identifier.studio, title: String(localized: "Embr Studio", comment: "Settings row"), symbol: "sparkles.tv.fill")
+        let studio = MidgarSidebarItem.row(
+            Identifier.studio, title: String(localized: "Embr Studio", comment: "Settings row"), symbol: "sparkles.tv.fill",
+            tint: MidgarColor(hex: 0x9146FF), symbolStyle: .tile)
         result.append(MidgarSidebarSection(id: Identifier.more, items: [studio]))
         if !facts.isMember {
             result.append(MidgarSidebarSection(id: Identifier.cards, items: [MidgarSidebarItem(id: Identifier.member, kind: .offer(memberOffer))]))
@@ -149,15 +153,21 @@ enum EmbrSidebarOutline {
         return MidgarSidebarLead(
             action: String(localized: "Watch"), actionSymbol: "play.fill", title: stream.userName,
             detail: stream.gameName.isEmpty ? viewers : "\(stream.gameName) · \(viewers)",
-            art: MidgarSidebarArt(Identifier.thumbnailArt + stream.userID), shape: .wide, placeholderSymbol: "play.rectangle.fill")
+            art: MidgarSidebarArt(Identifier.thumbnailArt + stream.userID), shape: .wide, placeholderSymbol: "play.rectangle.fill",
+            tint: liveTint, isLive: true)
     }
 
-    /// A live channel with its round avatar once it has loaded, so a row first drawn without one is drawn again with it.
+    /// The red a stream wears while it is live, as Twitch marks it.
+    static let liveTint = MidgarColor(hex: 0xEB0400)
+
+    /// A live channel as a row of media: its round avatar once its picture is known, what it plays under its name, its
+    /// viewers and the live meter at its end. Until the avatar is known a faint circle holds its place.
     private static func liveRow(_ stream: LiveStream, hasAvatar: Bool) -> MidgarSidebarItem {
         .row(
-            liveID(stream), title: stream.userName, symbol: "person.crop.circle.fill", badge: ViewerFormat.string(stream.viewerCount),
-            art: hasAvatar ? MidgarSidebarArt(Identifier.avatarArt + stream.userID) : nil,
-            spokenLabel: stream.gameName.isEmpty ? stream.userName : "\(stream.userName), \(stream.gameName)")
+            liveID(stream), title: stream.userName, symbol: "person.fill", badge: ViewerFormat.string(stream.viewerCount),
+            art: MidgarSidebarArt(hasAvatar ? Identifier.avatarArt + stream.userID : Identifier.pendingAvatarArt, shape: .circle),
+            spokenLabel: stream.gameName.isEmpty ? stream.userName : "\(stream.userName), \(stream.gameName)",
+            tint: liveTint, subtitle: stream.gameName.isEmpty ? nil : stream.gameName, isLive: true)
     }
 
     private static func row(_ row: SidebarModel.Row) -> MidgarSidebarItem {
@@ -167,6 +177,7 @@ enum EmbrSidebarOutline {
     private static var memberOffer: MidgarSidebarOffer {
         MidgarSidebarOffer(
             symbol: "flame.fill", title: SupporterCopy.invitation,
-            body: String(localized: "Themes, app icons, chat fonts and a badge everyone sees."), action: String(localized: "Try It On"))
+            body: String(localized: "Themes, app icons, chat fonts and a badge everyone sees."), action: String(localized: "Try It On"),
+            tint: MidgarColor(hex: 0xFF6A1A))
     }
 }

@@ -91,13 +91,18 @@ struct SidebarOutlineTests {
         #expect(offered.sections.flatMap(\.items).allSatisfy { !$0.access.isLocked })
     }
 
+    /// A live channel is a row of media: a faint circle until its avatar has loaded, then the avatar, round, with what
+    /// it plays under its name and the live meter at its end.
     @Test func aLiveRowWearsItsAvatarOnlyOnceItHasLoaded() {
         var facts = EmbrSidebarOutline.Facts(live: Self.live)
         guard case .row(let bare)? = EmbrSidebarOutline.content(facts).item("live.10")?.kind else {
             Issue.record("no live row")
             return
         }
-        #expect(bare.art == nil)
+        #expect(bare.art?.key == EmbrSidebarOutline.Identifier.pendingAvatarArt)
+        #expect(bare.art.flatMap { EmbrSidebarOutline.userID(in: $0, prefix: EmbrSidebarOutline.Identifier.avatarArt) } == nil)
+        #expect(bare.art?.shape == .circle)
+        #expect(bare.isLive)
         facts.avatars = ["10"]
         guard case .row(let dressed)? = EmbrSidebarOutline.content(facts).item("live.10")?.kind, let art = dressed.art else {
             Issue.record("no avatar art")
