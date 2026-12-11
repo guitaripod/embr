@@ -772,6 +772,7 @@ final class VideoViewController: UIViewController {
             stallWork?.cancel(); stallWork = nil
             overlay.setReconnecting(false)
             player.pause()
+            MidgarLog.failure(.playback, .unknown, "playback stopped after \(recoveryAttempts) recoveries", category: .playback)
             overlay.showError(String(localized: "Playback stopped. Check your connection and try again."), symbol: "exclamationmark.triangle", canRetry: true)
             return
         }

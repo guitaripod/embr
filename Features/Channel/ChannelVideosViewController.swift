@@ -300,7 +300,7 @@ final class ChannelVideosViewController: UIViewController {
             } catch {
                 self.schedule = []
                 self.scheduleFailed = true
-                MidgarLog.notice("schedule \(self.broadcasterID) failed: \(error)", category: .api)
+                MidgarLog.failure(.network, .unknown, "schedule \(self.broadcasterID) failed: \(error)", category: .api)
             }
             self.loadingSchedule = false
             self.render()

@@ -25,7 +25,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         EmbrMidgar.shared.start()
         MidgarHeroRenderer.prepare()
         ClipModeTransition.prepare()
-        ReviewPrompt.beginSession()
+        ReviewPrompt.start()
         NetworkMonitor.shared.start()
         RemoteConfigService.shared.start()
         SupporterStore.shared.start()

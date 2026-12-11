@@ -1,60 +1,46 @@
 import MidgarCommerce
-import MidgarCore
-import StoreKit
+import MidgarCommerceUI
 import UIKit
 
-/// Asks for an App Store rating once Embr has actually delivered its value, a live stream watched continuously for
-/// `continuousWatchSecondsForSuccess`. `MidgarReviewPolicy` decides whether the ask is due; this type only reports
-/// the success and, when the policy says yes, shows Apple's prompt if nothing else is on screen.
+/// Embr's rating ask, made by the shared ``MidgarReviewPrompter`` at the end of a watch. A viewer who stayed on a live
+/// stream for ``watchedAfter`` has had what Embr is for, and leaving it is the end of that episode: the ask comes over
+/// the page they come back to, never over a playing video. A long watch carries the ask by itself; a shorter one asks
+/// when another moment came shortly before it, such as an earlier watch or a channel just favorited, which is where
+/// Embr's ratings came from when it asked at the second watched stream.
 @MainActor
 enum ReviewPrompt {
-    static let continuousWatchSecondsForSuccess: TimeInterval = 3 * 60
-
-    private static let askDelay: TimeInterval = 1.5
-
-    /// From the second launch, on any day. Background audio and picture in picture keep Embr alive for days, so cold
-    /// launches are rare, and the three-minute watch already proves the value; before MidgarReviewPolicy, Embr asked at
-    /// the second watched stream and that is where its ratings came from.
-    static let floors = MidgarReviewFloors(daysSinceFirstLaunch: 0, sessions: 1)
+    nonisolated static let watchedAfter: TimeInterval = 3 * 60
+    nonisolated static let longWatch: TimeInterval = 20 * 60
 
     static let policy: MidgarReviewPolicy = {
         let storage = MidgarReviewFileStorage(appID: EmbrMidgar.appID)
         LegacyReviewState.migrate(from: .standard, into: storage)
-        return MidgarReviewPolicy(storage: storage, floors: floors)
+        return MidgarReviewPolicy(storage: storage)
     }()
 
-    /// Counts one session. Call it once per launch.
-    static func beginSession() {
-        policy.beginSession()
+    private static let prompter: MidgarReviewPrompter = {
+        let prompter = MidgarReviewPrompter(policy: policy)
+        prompter.onAsk = { WatchOffer.shared.noteRatingAsked() }
+        return prompter
+    }()
+
+    /// Counts this launch and every return to Embr after a while away. Background audio and picture in picture keep
+    /// Embr alive for days, so the returns are most of its visits.
+    static func start() {
+        prompter.start()
     }
 
-    /// Banks a success and, if the policy now calls for it, requests a review shortly after so the success UI
-    /// lands first.
-    static func recordStreamWatched(in scene: UIWindowScene?) {
-        let due = policy.noteSuccess()
-        MidgarLog.info("review success: watched a stream, due=\(due)", category: .app)
-        guard due else { return }
-        guard let scene else {
-            MidgarLog.info("review prompt skipped: no window scene", category: .app)
-            return
-        }
-        let work = DispatchWorkItem { requestReviewIfStillSafe(scene: scene) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + askDelay, execute: work)
+    /// Reports a moment as it ends, over the screen it ended on.
+    static func note(_ moment: MidgarReviewMoment?, from anchor: UIViewController?) {
+        guard let moment else { return }
+        prompter.note(moment, from: anchor)
     }
 
-    private static func requestReviewIfStillSafe(scene: UIWindowScene) {
-        guard scene.activationState == .foregroundActive else {
-            MidgarLog.info("review prompt skipped: scene not foreground-active", category: .app)
-            return
-        }
-        guard let keyWindow = scene.keyWindow, keyWindow.rootViewController?.presentedViewController == nil else {
-            MidgarLog.info("review prompt skipped: other UI on screen", category: .app)
-            return
-        }
-        policy.notePrompted()
-        WatchOffer.shared.noteRatingAsked()
-        MidgarLog.info("review prompt requested", category: .app)
-        AppStore.requestReview(in: scene)
+    /// What leaving a channel carries, from the longest stretch the visit spent on a stream confirmed live: nothing
+    /// under ``watchedAfter``, a good ending after it and the peak after ``longWatch``.
+    nonisolated static func watchMoment(liveFor seconds: TimeInterval) -> MidgarReviewMoment? {
+        guard seconds >= watchedAfter else { return nil }
+        return seconds >= longWatch ? .peak(.completion) : .good(.completion)
     }
 }
 

@@ -52,17 +52,20 @@ extension WatchOffer {
     /// Offers Founding Member over the page the viewer comes back to, once the stream's page has gone. A back swipe
     /// let go of half-way leaves the stream on screen and the offer for later. The offer waits one more turn of the
     /// main queue after the way back has finished, so building its page does not land on top of the work of taking
-    /// the stream's page apart: on an iPhone XS the two together held the screen for a tenth of a second.
-    func offerIfDue(afterLeaving stream: UIViewController) {
-        guard isMomentNow, let host = stream.tabBarController else { return }
+    /// the stream's page apart: on an iPhone XS the two together held the screen for a tenth of a second. Returns
+    /// whether the offer is on its way, so the stream's end asks for nothing else.
+    @discardableResult
+    func offerIfDue(afterLeaving stream: UIViewController) -> Bool {
+        guard isMomentNow, let host = stream.tabBarController else { return false }
         guard let transition = stream.transitionCoordinator else {
             DispatchQueue.main.async { self.present(over: host) }
-            return
+            return true
         }
         transition.animate(alongsideTransition: nil) { context in
             guard !context.isCancelled else { return }
             DispatchQueue.main.async { self.present(over: host) }
         }
+        return true
     }
 
     /// Whether the offer may come up for the person using the app. A test host and a demo capture never see it; a

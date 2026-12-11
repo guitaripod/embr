@@ -676,6 +676,7 @@ final class ClipFeedViewController: UIViewController {
         }
         guard let url = await sources.url(for: clip) else {
             cell(for: clip.id)?.showError(true)
+            reportFailure(of: clip.id)
             return
         }
         guard !Task.isCancelled else { return }
@@ -697,6 +698,14 @@ final class ClipFeedViewController: UIViewController {
         Task { await sources.forget(clipID) }
         cell(for: clipID)?.setBuffering(false)
         cell(for: clipID)?.showError(true)
+        reportFailure(of: clipID)
+    }
+
+    /// Notes a clip that failed in front of the viewer as friction; one that failed while being readied off screen
+    /// is not.
+    private func reportFailure(of clipID: String) {
+        guard clips.indices.contains(currentIndex), clips[currentIndex].id == clipID else { return }
+        MidgarLog.failure(.playback, .unknown, "clip \(clipID) failed to play", category: .playback)
     }
 
     private func loadMoreIfNeeded(near index: Int) {

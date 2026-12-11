@@ -2,6 +2,7 @@ import UIKit
 import AuthenticationServices
 import Combine
 import EmbrCore
+import MidgarCommerce
 import MidgarCore
 
 @MainActor
@@ -44,6 +45,9 @@ final class ChannelViewController: UIViewController {
         let added = FavoritesStore.shared.toggle(
             id: channel.id, login: channel.broadcasterLogin, name: channel.broadcasterName)
         Haptics.notify(added ? .success : .warning)
+        if added {
+            ReviewPrompt.note(.minor(.keep), from: self)
+        }
     }
 
     private func updateFavoriteButton() {
@@ -347,8 +351,10 @@ final class ChannelViewController: UIViewController {
         toggleFavorite()
     }
 
-    private var reviewWatchWork: DispatchWorkItem?
+    private var watchCountWork: DispatchWorkItem?
     private var hasCountedWatch = false
+    private var liveSince: Date?
+    private var longestLiveStretch: TimeInterval = 0
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         OrientationCoordinator.isPhone ? [.portrait, .landscapeLeft, .landscapeRight] : .all
@@ -365,7 +371,8 @@ final class ChannelViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         videoController?.endSessionOwnership()
-        scheduleReviewWatchSuccess()
+        scheduleWatchCount()
+        liveSince = Date()
         navigationController?.setNavigationBarHidden(currentLayout.hidesNavigationBar, animated: animated)
         applySwipeBack(enabled: currentLayout.hidesNavigationBar)
         applyScreenBar()
@@ -417,7 +424,8 @@ final class ChannelViewController: UIViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         view.window?.windowScene?.title = nil
-        cancelReviewWatchSuccess()
+        cancelWatchCount()
+        endLiveStretch()
         applySwipeBack(enabled: false)
         navigationController?.setNavigationBarHidden(false, animated: animated)
         if navigationController?.topViewController !== self {
@@ -425,7 +433,7 @@ final class ChannelViewController: UIViewController {
         }
         if isMovingFromParent {
             (tabBarController as? RootTabBarController)?.endPlayback()
-            WatchOffer.shared.offerIfDue(afterLeaving: self)
+            reportVisitEnded()
         }
         if isMovingFromParent, let video = videoController, video.canHandOff {
             video.beginSessionOwnership()
@@ -435,26 +443,52 @@ final class ChannelViewController: UIViewController {
         eventCard.pause()
     }
 
-    /// Credits a review-prompt success once this visit has stayed on a confirmed live stream
-    /// continuously for `ReviewPrompt.continuousWatchSecondsForSuccess`; leaving before then, or
-    /// never getting a positive live confirmation (an offline channel, or a run of failed polls),
-    /// earns nothing. The same stretch counts the stream as watched for ``WatchOffer``, once per
-    /// visit however often the viewer steps away to the channel's videos and back.
-    private func scheduleReviewWatchSuccess() {
+    /// Counts the stream as watched for ``WatchOffer`` once this visit has stayed on a confirmed live stream
+    /// continuously for `ReviewPrompt.watchedAfter`, once per visit however often the viewer steps away to the
+    /// channel's videos and back; leaving before then, or never getting a positive live confirmation (an offline
+    /// channel, or a run of failed polls), counts nothing.
+    private func scheduleWatchCount() {
         let work = DispatchWorkItem { [weak self] in
-            guard let self, self.hasConfirmedLiveStream, !self.isStreamOffline else { return }
-            ReviewPrompt.recordStreamWatched(in: self.view.window?.windowScene)
-            guard !self.hasCountedWatch else { return }
+            guard let self, self.hasConfirmedLiveStream, !self.isStreamOffline, !self.hasCountedWatch else { return }
             self.hasCountedWatch = true
             WatchOffer.shared.noteStreamWatched(isMember: SupporterStore.shared.isSupporter)
         }
-        reviewWatchWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + ReviewPrompt.continuousWatchSecondsForSuccess, execute: work)
+        watchCountWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + ReviewPrompt.watchedAfter, execute: work)
     }
 
-    private func cancelReviewWatchSuccess() {
-        reviewWatchWork?.cancel()
-        reviewWatchWork = nil
+    private func cancelWatchCount() {
+        watchCountWork?.cancel()
+        watchCountWork = nil
+    }
+
+    /// Ends the stretch timed since the page came on screen and keeps the visit's longest stretch on a stream
+    /// confirmed live. A stream going offline ends the stretch there, and a channel that never answered live, or
+    /// one already offline, adds nothing.
+    private func endLiveStretch() {
+        guard let start = liveSince else { return }
+        liveSince = nil
+        guard hasConfirmedLiveStream, !isStreamOffline else { return }
+        longestLiveStretch = max(longestLiveStretch, Date().timeIntervalSince(start))
+    }
+
+    /// The end of the visit. Founding Member's offer speaks for it when this watch earned one; otherwise the watch
+    /// is reported to ``ReviewPrompt`` over the page the viewer comes back to, once the way back has finished. A back
+    /// swipe let go of half-way reports nothing, and neither does leaving for another stream.
+    private func reportVisitEnded() {
+        guard !WatchOffer.shared.offerIfDue(afterLeaving: self),
+              let moment = ReviewPrompt.watchMoment(liveFor: longestLiveStretch),
+              let underneath = navigationController?.topViewController,
+              !(underneath is PlaybackPage)
+        else { return }
+        guard let transition = transitionCoordinator else {
+            ReviewPrompt.note(moment, from: underneath)
+            return
+        }
+        transition.animate(alongsideTransition: nil) { context in
+            guard !context.isCancelled else { return }
+            ReviewPrompt.note(moment, from: underneath)
+        }
     }
 
     override func viewDidLoad() {
@@ -589,6 +623,7 @@ final class ChannelViewController: UIViewController {
 
     private func applyOffline() {
         guard !isStreamOffline else { return }
+        endLiveStretch()
         isStreamOffline = true
         gameToOpen = nil
         lastAppliedTitle = nil

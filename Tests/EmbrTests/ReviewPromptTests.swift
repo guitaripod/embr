@@ -88,22 +88,53 @@ struct ReviewPromptTests {
         #expect(policy.evaluate() == .hold(.promptedRecently))
     }
 
-    @MainActor @Test func aWatchedStreamOnTheSecondVisitOfInstallDayMayAsk() {
+    @Test func aWatchCarriesNothingUntilThreeMinutesAndThePeakAfterALongOne() {
+        #expect(ReviewPrompt.watchMoment(liveFor: 0) == nil)
+        #expect(ReviewPrompt.watchMoment(liveFor: ReviewPrompt.watchedAfter - 1) == nil)
+        #expect(ReviewPrompt.watchMoment(liveFor: ReviewPrompt.watchedAfter) == .good(.completion))
+        #expect(ReviewPrompt.watchMoment(liveFor: ReviewPrompt.longWatch - 1) == .good(.completion))
+        #expect(ReviewPrompt.watchMoment(liveFor: ReviewPrompt.longWatch) == .peak(.completion))
+    }
+
+    @Test func aLongWatchOnTheSecondVisitOfInstallDayMayAsk() throws {
         let installed = Date(timeIntervalSince1970: 1_800_000_000)
         let clock = ManualClock(installed)
-        let storage = MemoryReviewStorage()
         let policy = MidgarReviewPolicy(
-            storage: storage, appVersion: "2.0", clock: { clock.now }, center: NotificationCenter(),
-            floors: ReviewPrompt.floors)
+            storage: MemoryReviewStorage(), appVersion: "2.0", clock: { clock.now }, center: NotificationCenter())
+        let longWatch = try #require(ReviewPrompt.watchMoment(liveFor: ReviewPrompt.longWatch))
         policy.beginSession()
 
-        #expect(policy.noteSuccess() == false)
-        #expect(policy.evaluate() == .hold(.tooFewSessions))
+        #expect(policy.noteMoment(longWatch) == .hold(.tooFewSessions))
 
         clock.now = installed.addingTimeInterval(TimeInterval(MidgarReviewPolicy.visitGapMinutes + 1) * 60)
         policy.beginSession()
 
-        #expect(policy.noteSuccess())
+        #expect(policy.noteMoment(longWatch) == .prompt)
+    }
+
+    @Test func aShortWatchAsksOnlyWhenAnotherMomentCameShortlyBefore() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let clock = ManualClock(now)
+        let storage = MemoryReviewStorage(MidgarReviewState(firstLaunch: now.addingTimeInterval(-86_400 * 30), sessions: 9))
+        let policy = MidgarReviewPolicy(storage: storage, appVersion: "2.0", clock: { clock.now }, center: NotificationCenter())
+        let shortWatch = try #require(ReviewPrompt.watchMoment(liveFor: ReviewPrompt.watchedAfter))
+
+        #expect(policy.noteMoment(shortWatch) == .hold(.momentTooSmall))
+
+        clock.now = now.addingTimeInterval(TimeInterval(MidgarReviewPolicy.momentumMinutes - 5) * 60)
+        #expect(policy.noteMoment(shortWatch) == .prompt)
+    }
+
+    @Test func aFavoritedChannelGivesTheWatchAfterItMomentum() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let clock = ManualClock(now)
+        let storage = MemoryReviewStorage(MidgarReviewState(firstLaunch: now.addingTimeInterval(-86_400 * 30), sessions: 9))
+        let policy = MidgarReviewPolicy(storage: storage, appVersion: "2.0", clock: { clock.now }, center: NotificationCenter())
+
+        #expect(policy.noteMoment(.minor(.keep)) == .hold(.momentTooSmall))
+
+        clock.now = now.addingTimeInterval(8 * 60)
+        #expect(policy.noteMoment(try #require(ReviewPrompt.watchMoment(liveFor: 8 * 60))) == .prompt)
     }
 }
 
