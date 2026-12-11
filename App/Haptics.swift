@@ -39,14 +39,25 @@ enum Haptics {
         impactGenerator(style).prepare()
     }
 
-    /// Builds the gate's Core Haptics engine once and starts it, so the first tap of the seam is felt immediately.
+    /// Builds the gate's Core Haptics engine once and wakes it, so the first tap of the seam is felt immediately. The
+    /// engine shuts the hardware down by itself once it has been idle, a reset by the system builds it again, and every
+    /// play wakes it first.
     static func prepareClipGate() {
-        guard gateEngine == nil,
-              CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
+        if let gateEngine {
+            try? gateEngine.start()
+            return
+        }
+        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
         do {
             let engine = try CHHapticEngine()
             engine.playsHapticsOnly = true
-            engine.isAutoShutdownEnabled = false
+            engine.isAutoShutdownEnabled = true
+            engine.stoppedHandler = { @Sendable reason in
+                MidgarLog.info("clip gate haptics stopped: \(reason.rawValue)", category: .ui)
+            }
+            engine.resetHandler = { @Sendable in
+                Task { @MainActor in rebuildClipGate() }
+            }
             try engine.start()
             gateOpenPlayer = try engine.makePlayer(with: gateOpenPattern())
             gateClosePlayer = try engine.makePlayer(with: gateClosePattern())
@@ -60,6 +71,17 @@ enum Haptics {
             gateSettlePlayer = nil
             MidgarLog.notice("clip gate haptics unavailable: \(error)", category: .ui)
         }
+    }
+
+    /// Throws away the engine and its players after the system reset the haptic server, which leaves both unusable,
+    /// and builds them again.
+    private static func rebuildClipGate() {
+        MidgarLog.notice("clip gate haptics reset by the system", category: .ui)
+        gateEngine = nil
+        gateOpenPlayer = nil
+        gateClosePlayer = nil
+        gateSettlePlayer = nil
+        prepareClipGate()
     }
 
     /// The seam's first bite: a sharp shutter tick with a short mechanical tail.
