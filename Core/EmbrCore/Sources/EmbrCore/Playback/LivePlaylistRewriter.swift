@@ -1,31 +1,61 @@
 import Foundation
 
-/// Rewrites a live Twitch media playlist on the device for Hyper Low Latency, one reload after another, so Hyper costs
-/// the worker nothing while it plays: the player reads Twitch's playlist through this instead of through the proxy.
+/// Rewrites a live Twitch playlist on the device, one reload after another, so a live stream costs the worker nothing
+/// while it plays: the player reads Twitch's playlists through this instead of through the worker's proxy.
 ///
-/// Each reload drops `#EXT-X-START`, lists Twitch's two `#EXT-X-TWITCH-PREFETCH` segments (still being encoded,
-/// streamed by the CDN as they grow) as ordinary segments, strips stitched ads, and states Twitch's real 2-second
-/// target duration instead of its 5. Twitch renames a prefetch segment once it is complete and AVPlayer stops playback
-/// when a media sequence number's URI changes between reloads, so the rewriter keeps the first URI it saw for every
-/// sequence number and lists that one from then on; the bytes behind both names are the same.
-public nonisolated struct HyperPlaylistRewriter: Sendable {
+/// Every media playlist reload drops `#EXT-X-START` (during a preroll it would start the player at the oldest segment),
+/// strips stitched ads, and states Twitch's real 2-second target duration instead of its 5, as the worker does for a
+/// standard playlist. In `hyper` it also lists Twitch's two `#EXT-X-TWITCH-PREFETCH` segments (still being encoded,
+/// streamed by the CDN as they grow) as ordinary segments. Twitch renames a prefetch segment once it is complete and
+/// AVPlayer stops playback when a media sequence number's URI changes between reloads, so in `hyper` the rewriter keeps
+/// the first URI it saw for every sequence number and lists that one from then on; the bytes behind both names are the
+/// same. A master playlist is rewritten by `master(_:playlistURL:route:)` instead.
+public nonisolated struct LivePlaylistRewriter: Sendable {
+    public let latency: LiveLatency
     private var uris: [Int: String] = [:]
 
     /// How many sequence numbers behind the playlist's first one the rewriter still remembers.
     private static let memory = 64
     private static let minimumTargetDuration = 2
 
-    public init() {}
+    public init(latency: LiveLatency) {
+        self.latency = latency
+    }
 
     /// The playlist to hand AVPlayer for this reload of `playlist`, fetched from `playlistURL`.
     public mutating func rewrite(_ playlist: String, playlistURL: URL) -> String {
-        let lines = playlist.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+        let lines = Self.lines(playlist)
         guard Self.isLive(lines) else { return Self.absolute(lines, base: playlistURL).joined(separator: "\n") }
-        let prepared = prepare(lines, base: playlistURL)
-        let stripped = HyperAdStripper.strip(prepared)
+        let prepared = latency == .hyper ? prepare(lines, base: playlistURL) : lines.filter { !$0.hasPrefix("#EXT-X-START") }
+        let stripped = LiveAdStripper.strip(prepared)
         let stated = Self.restateTargetDuration(stripped)
-        forget(before: Self.mediaSequence(lines))
+        if latency == .hyper { forget(before: Self.mediaSequence(lines)) }
         return Self.absolute(stated, base: playlistURL).joined(separator: "\n")
+    }
+
+    /// True for a master playlist, which lists variants instead of segments.
+    public static func isMaster(_ playlist: String) -> Bool {
+        playlist.contains("#EXT-X-STREAM-INF")
+    }
+
+    /// A master playlist with every variant and rendition made absolute against `playlistURL` and passed through `route`,
+    /// which sends the player's later requests for them back through the device's own rewriting.
+    public static func master(_ playlist: String, playlistURL: URL, route: (URL) -> URL) -> String {
+        func routed(_ uri: String) -> String {
+            guard let url = URL(string: uri, relativeTo: playlistURL)?.absoluteURL else { return uri }
+            return route(url).absoluteString
+        }
+        return lines(playlist).map { line in
+            if line.hasPrefix("#") {
+                return line.contains("URI=\"") ? rewriteAttributes(line, transform: routed) : line
+            }
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            return trimmed.isEmpty ? line : routed(trimmed)
+        }.joined(separator: "\n")
+    }
+
+    private static func lines(_ playlist: String) -> [String] {
+        playlist.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
     }
 
     static func isLive(_ lines: [String]) -> Bool {
@@ -122,7 +152,7 @@ public nonisolated struct HyperPlaylistRewriter: Sendable {
                 return line
             }
             if line.hasPrefix("#") {
-                return line.contains("URI=\"") ? absoluteAttributes(line, base: base) : line
+                return line.contains("URI=\"") ? rewriteAttributes(line) { resolve($0, base: base) } : line
             }
             guard awaitingURI, !line.isEmpty else { return line }
             awaitingURI = false
@@ -130,7 +160,7 @@ public nonisolated struct HyperPlaylistRewriter: Sendable {
         }
     }
 
-    private static func absoluteAttributes(_ line: String, base: URL) -> String {
+    private static func rewriteAttributes(_ line: String, transform: (String) -> String) -> String {
         var out = ""
         var rest = Substring(line)
         while let start = rest.range(of: "URI=\"") {
@@ -140,7 +170,7 @@ public nonisolated struct HyperPlaylistRewriter: Sendable {
                 out += tail
                 return out
             }
-            out += resolve(String(tail[..<end]), base: base)
+            out += transform(String(tail[..<end]))
             rest = tail[end...]
         }
         return out + rest

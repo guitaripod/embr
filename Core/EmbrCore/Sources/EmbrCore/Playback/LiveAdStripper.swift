@@ -1,7 +1,7 @@
 import Foundation
 
-/// Removes Twitch's stitched ads from a live media playlist while keeping it valid for AVPlayer, as the worker's
-/// stripper does for standard playlists.
+/// Removes Twitch's stitched ads from a live media playlist while keeping it valid for AVPlayer, by the same rules as
+/// the worker's `stripAds`, which still serves AirPlay and older app versions.
 ///
 /// The playlist keeps only its newest unbroken run of content segments, so every kept segment keeps Twitch's media
 /// sequence number: numbering content across a removed ad would give a sequence number another segment once the ad
@@ -10,7 +10,7 @@ import Foundation
 /// `#EXT-X-MAP` in force for the run is kept, and the discontinuity in front of it dropped. A segment is an ad inside a
 /// stitched-ad window (opened by a stitched-ad `#EXT-X-DATERANGE`, closed by the first content title after at least one
 /// ad segment) or when its title says Amazon. A playlist without ads, or with nothing but ads, comes back unchanged.
-nonisolated enum HyperAdStripper {
+nonisolated enum LiveAdStripper {
     private struct Segment {
         var tags: [String]
         var extinf: String
@@ -34,7 +34,7 @@ nonisolated enum HyperAdStripper {
         let kept = segments[first...last]
         var out = header
             .filter { !isAdDaterange($0) }
-            .map { $0.hasPrefix("#EXT-X-MEDIA-SEQUENCE:") ? "#EXT-X-MEDIA-SEQUENCE:\(HyperPlaylistRewriter.mediaSequence(header) + first)" : $0 }
+            .map { $0.hasPrefix("#EXT-X-MEDIA-SEQUENCE:") ? "#EXT-X-MEDIA-SEQUENCE:\(LivePlaylistRewriter.mediaSequence(header) + first)" : $0 }
         if first > 0, !header.contains(where: { $0.hasPrefix("#EXT-X-MEDIA-SEQUENCE:") }) {
             let top = (out.firstIndex(of: "#EXTM3U") ?? -1) + 1
             out.insert("#EXT-X-MEDIA-SEQUENCE:\(first)", at: top)
@@ -95,7 +95,7 @@ nonisolated enum HyperAdStripper {
                 index += 1
                 continue
             }
-            let title = HyperPlaylistRewriter.title(of: line)
+            let title = LivePlaylistRewriter.title(of: line)
             if inAdWindow, consumedAd, isContentTitle(title) {
                 inAdWindow = false
             }

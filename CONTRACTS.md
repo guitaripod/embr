@@ -22,7 +22,7 @@ App/, Features/, Resources/  (xcodegen app target — UIKit, iOS 18+, iPhone-onl
 - **Chat send:** Helix `POST /helix/chat/messages` (scope `user:write:chat`). Surface `is_sent`/`drop_reason`.
 - **Anonymous chat preview only:** IRC `wss://irc-ws.chat.twitch.tv:443`, `NICK justinfan<random>`. Removable leg.
 - **Auth:** Authorization Code via the Worker (holds client secret). `ASWebAuthenticationSession` on device → Worker `/auth/exchange` + `/auth/refresh`. Tokens in **Keychain**. Anonymous browsing uses Worker `/auth/app-token`. `/oauth2/validate` hourly.
-- **Video:** native `AVPlayer` fed by Worker-resolved HLS (`/playback/:login` → m3u8 proxied through `/hls/*`). `AVPictureInPictureController`. `VideoPlaying` protocol with `HLSVideoPlayer` primary + `WebViewPlayer` fallback.
+- **Video:** native `AVPlayer` fed by Worker-resolved HLS (`/playback/:login`); live playlists are read from Twitch and ad-stripped on the device (`TwitchPlaylistLoader`, `LivePlaylistRewriter`), VODs and AirPlay through the Worker's `/hls/proxy`. `AVPictureInPictureController`. `VideoPlaying` protocol with `HLSVideoPlayer` primary + `WebViewPlayer` fallback.
 - **Emotes:** Twitch + 7TV (+ `wss://events.7tv.io/v3` live updates) + BetterTTV + FrankerFaceZ. Layered `EmoteCatalog` (channel over global). Animated WebP via SDWebImage.
 - **Persistence:** GRDB for domain data, Keychain for tokens, single `Codable` blob for settings.
 

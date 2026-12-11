@@ -57,6 +57,12 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     /// Set before `load(_:)`.
     var pinsVariant = false
 
+    /// A live stream reads Twitch's playlists on the device through `TwitchPlaylistLoader` instead of the worker's proxy,
+    /// so a viewer costs the worker one resolve per stream instead of a playlist reload every two seconds. The worker's
+    /// proxy still serves VODs, a TV route (a custom-scheme playlist cannot be handed to one) and a network where
+    /// Twitch's playlists cannot be read. Set before `load(_:)`.
+    var readsTwitchDirectly = false
+
     private let playerView = PlayerView()
     private let player = AVPlayer()
     private let stateSubject = CurrentValueSubject<VideoState, Never>(.idle)
@@ -84,7 +90,17 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     private var pendingResume: PendingResume?
     private var playbackIntended = false
     private var liveLatencyConfigured = false
-    private var hyperLoader: HyperPlaylistLoader?
+    private var playlistLoader: TwitchPlaylistLoader?
+    /// Whether the loading or playing standard stream reads Twitch's playlists on the device.
+    private var playsDirect = false
+    /// Twitch's master and its text while a standard stream plays it on the device, so coming back from audio only
+    /// plays the same session's variants instead of reading usher again.
+    private var directMaster: (url: URL, text: String)?
+    /// Direct standard streams that failed in a row before they were ready to play.
+    private var directFailures = 0
+    /// After this many direct failures in a row the page reads the worker's proxy, for a network that reaches Twitch's
+    /// segments but not its playlists.
+    private static let directFailureLimit = 2
     /// The variant Hyper plays, for starting it again when the viewer goes back to live.
     private var pinnedQuality: StreamQuality?
     private var latencySamples = 0
@@ -225,27 +241,72 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         configureAudioSession()
         stateSubject.send(.loading)
         pendingResume = nil
+        directMaster = nil
+        playsDirect = false
 
         if pinsVariant, currentQuality == nil {
             loadPinnedVariant(of: resolution, generation: loadGeneration, playing: playing)
             return
         }
+        if let upstream = directMasterURL(for: resolution) {
+            playsDirect = true
+            loadDirectMaster(upstream, of: resolution, generation: loadGeneration, playing: playing)
+            return
+        }
         start(currentQuality?.url ?? resolution.masterPlaylistURL, playing: playing)
     }
 
-    private func start(_ url: URL, playing: Bool) {
-        let item = makeItem(url)
+    private func start(_ url: URL, playing: Bool, seed: String? = nil) {
+        let item = makeItem(url, seed: seed)
         applyMutePreference()
         attach(item)
         player.replaceCurrentItem(with: item)
         playbackIntended = playing
         if playing { player.play() } else { player.pause() }
         startLatencySampling()
-        MidgarLog.info("HLS load url=\(url.absoluteString) qualities=\(availableQualities.count)", category: .playback)
+        MidgarLog.info("HLS load url=\(url.absoluteString) qualities=\(availableQualities.count) playlists=\(playlistLoader == nil ? "as linked" : "on device")", category: .playback)
+    }
+
+    /// Twitch's own master for a standard live stream that reads its playlists on the device, or nil when the worker's
+    /// proxy should serve it.
+    private func directMasterURL(for resolution: PlaybackResolution) -> URL? {
+        guard readsTwitchDirectly, !pinsVariant, !routesToTV, directFailures < Self.directFailureLimit else { return nil }
+        return resolution.upstreamMasterURL
+    }
+
+    /// Reads Twitch's own master for the session and plays it through `TwitchPlaylistLoader`, which rewrites every
+    /// variant's reloads on the device, and lists its variants as the qualities. The worker's master plays when Twitch's
+    /// cannot be read.
+    private func loadDirectMaster(_ upstream: URL, of resolution: PlaybackResolution, generation: Int, playing: Bool) {
+        Task { [weak self] in
+            let text = await HLSPlaylistClient().playlist(at: upstream)
+            guard let self, self.loadGeneration == generation else { return }
+            let parsed = text.map(HLSPlaylistParser.qualities) ?? []
+            guard let text, !parsed.isEmpty else {
+                self.playsDirect = false
+                MidgarLog.notice("HLS Twitch master unreadable on the device, playing through the worker", category: .playback)
+                self.start(resolution.masterPlaylistURL, playing: playing)
+                return
+            }
+            self.availableQualities = parsed
+            self.directMaster = (upstream, text)
+            self.start(upstream, playing: playing, seed: text)
+            self.reapplyPreferredQuality()
+            self.applyAudioOnlyVariantIfAvailable()
+        }
+    }
+
+    /// Moves a standard live stream between Twitch's playlists read on the device and the worker's proxy when the audio
+    /// starts or stops going to a TV, since a custom-scheme playlist cannot be handed to one.
+    func followRoute() {
+        guard !pinsVariant, readsTwitchDirectly, player.currentItem != nil, let resolution,
+              (directMasterURL(for: resolution) != nil) != playsDirect else { return }
+        MidgarLog.info("HLS route \(routesToTV ? "to a TV, playlists through the worker" : "back, playlists on device")", category: .playback)
+        load(resolution, playing: playbackIntended)
     }
 
     /// Reads Twitch's own master for the session and plays the variant Hyper Low Latency picks, on its own and through
-    /// `HyperPlaylistLoader`, so the worker serves none of its playlists. The standard master plays when Twitch's cannot
+    /// `TwitchPlaylistLoader`, so the worker serves none of its playlists. The standard master plays when Twitch's cannot
     /// be read or offers no video.
     private func loadPinnedVariant(of resolution: PlaybackResolution, generation: Int, playing: Bool) {
         Task { [weak self] in
@@ -265,15 +326,16 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         }
     }
 
-    /// A player item for `url`: a Twitch variant in Hyper plays through a new `HyperPlaylistLoader`, kept for as long
-    /// as its item plays; anything else as AVPlayer loads it.
-    private func makeItem(_ url: URL) -> AVPlayerItem {
-        guard pinsVariant, Self.isTwitchPlaylist(url) else {
-            hyperLoader = nil
+    /// A player item for `url`: a Twitch playlist in Hyper or in a direct standard stream plays through a new
+    /// `TwitchPlaylistLoader`, kept for as long as its item plays, answering its first request with `seed` when given;
+    /// anything else as AVPlayer loads it.
+    private func makeItem(_ url: URL, seed: String? = nil) -> AVPlayerItem {
+        guard pinsVariant || playsDirect, Self.isTwitchPlaylist(url) else {
+            playlistLoader = nil
             return AVPlayerItem(url: url)
         }
-        let (item, loader) = HyperPlaylistLoader.item(playing: url)
-        hyperLoader = loader
+        let (item, loader) = TwitchPlaylistLoader.item(playing: url, latency: pinsVariant ? .hyper : .standard, seed: seed)
+        playlistLoader = loader
         return item
     }
 
@@ -420,7 +482,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         guard let url = resolution?.masterPlaylistURL else { return }
         let progress = progressSubject.value
         let resumeTime = player.currentTime()
-        let item = AVPlayerItem(url: url)
+        let item = directMaster.map { makeItem($0.url, seed: $0.text) } ?? makeItem(url)
         attach(item)
         pendingResume = progress.current > 0 ? (progress.isLive ? .liveEdge : .time(resumeTime)) : nil
         player.replaceCurrentItem(with: item)
@@ -543,6 +605,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         switch item.status {
         case .readyToPlay:
             MidgarSignals.noteValue()
+            if playsDirect { directFailures = 0 }
             if availableQualities.isEmpty {
                 parseMasterIfNeeded(item)
             }
@@ -551,6 +614,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             reflectTimeControlStatus()
         case .failed:
             let message = item.error?.localizedDescription ?? "Playback failed"
+            noteDirectFailure()
             stateSubject.send(.error(message))
             MidgarLog.error("HLS item failed: \(message)", category: .playback)
         case .unknown:
@@ -580,8 +644,19 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
 
     private func itemFailedToPlayToEnd(itemID: ObjectIdentifier, message: String) {
         guard let currentItem, ObjectIdentifier(currentItem) == itemID else { return }
+        noteDirectFailure()
         stateSubject.send(.error(message))
         MidgarLog.error("HLS failed to play to end: \(message)", category: .playback)
+    }
+
+    /// Counts a direct standard stream that failed before it was ready again; at `directFailureLimit` the page's later
+    /// loads read the worker's proxy.
+    private func noteDirectFailure() {
+        guard playsDirect else { return }
+        directFailures += 1
+        if directFailures == Self.directFailureLimit {
+            MidgarLog.notice("HLS playlists on device failed \(directFailures) times in a row, the worker serves this page", category: .playback)
+        }
     }
 
     private func parseMasterIfNeeded(_ item: AVPlayerItem) {

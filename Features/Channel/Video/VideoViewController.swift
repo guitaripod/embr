@@ -9,6 +9,10 @@ enum VideoSource: Sendable, Equatable {
     case live(login: String)
     case vod(id: String)
     case clip(url: URL)
+
+    var isLive: Bool {
+        if case .live = self { true } else { false }
+    }
 }
 
 @MainActor
@@ -507,6 +511,7 @@ final class VideoViewController: UIViewController {
             .sink { [weak self] _ in
                 guard let self else { return }
                 self.switchLatency(to: self.requestedLatency)
+                (self.player as? HLSVideoPlayer)?.followRoute()
             }
             .store(in: &playerCancellables)
     }
@@ -868,7 +873,10 @@ final class VideoViewController: UIViewController {
                 self.lastResolution = resolution
                 self.playingLatency = current
                 let hyper = current == .hyper && !(self.player is WebViewPlayer)
-                (self.player as? HLSVideoPlayer)?.pinsVariant = hyper
+                if let hls = self.player as? HLSVideoPlayer {
+                    hls.pinsVariant = hyper
+                    hls.readsTwitchDirectly = self.source.isLive
+                }
                 self.overlay.setHyperLatency(hyper)
                 self.player.load(resolution)
                 self.scheduleTokenRefresh(resolution.expiresAt)
