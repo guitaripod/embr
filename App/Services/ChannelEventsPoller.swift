@@ -2,9 +2,9 @@ import UIKit
 import Combine
 import EmbrCore
 
-/// Polls the Worker's `/events/:login` endpoint while a channel is open and
-/// publishes the latest active poll / prediction. Best-effort: failures emit
-/// nothing rather than surfacing an error.
+/// Polls a channel's running poll and prediction while its page is open and publishes the latest. It asks Twitch's GQL
+/// directly (`ChannelEventsGQL`), so a viewer costs the worker nothing while the page stays open, and asks the worker's
+/// `/events/:login` only when Twitch cannot be reached. Best-effort: failures emit nothing rather than surfacing an error.
 ///
 /// Most of the time a channel has no poll or prediction running, so the poller checks
 /// slowly until one appears and quickly while one is live, keeping tallies fresh without
@@ -16,6 +16,7 @@ final class ChannelEventsPoller {
 
     private let login: String
     private let transport: HTTPTransport
+    private let twitch: HTTPTransport?
     private let endpoints: WorkerEndpoints
     private let activeInterval: UInt64
     private let idleInterval: UInt64
@@ -26,12 +27,14 @@ final class ChannelEventsPoller {
     init(
         login: String,
         transport: HTTPTransport = MidgarGatewayTransport.shared,
+        twitch: HTTPTransport? = ChannelEventsPoller.defaultTwitchTransport,
         endpoints: WorkerEndpoints = WorkerEndpoints(baseURL: Configuration.current.workerBaseURL),
         activeIntervalSeconds: Double = 5,
         idleIntervalSeconds: Double = 15
     ) {
         self.login = login
         self.transport = transport
+        self.twitch = twitch
         self.endpoints = endpoints
         self.activeInterval = UInt64(activeIntervalSeconds * 1_000_000_000)
         self.idleInterval = UInt64(idleIntervalSeconds * 1_000_000_000)
@@ -81,10 +84,29 @@ final class ChannelEventsPoller {
     }
 
     private func poll() async {
+        if let decoded = await pollTwitch() {
+            events.send(decoded)
+            return
+        }
         guard let response = try? await transport.send(endpoints.channelEvents(login: login)),
               response.isSuccess,
               let decoded = try? WorkerEndpoints.decodeChannelEvents(response.body) else { return }
         events.send(decoded)
+    }
+
+    private func pollTwitch() async -> ChannelEvents? {
+        guard let twitch,
+              let response = try? await twitch.send(ChannelEventsGQL.request(login: login)),
+              response.isSuccess else { return nil }
+        return try? ChannelEventsGQL.decode(response.body)
+    }
+
+    /// Twitch's GQL over the app's plain session; none in a DEBUG demo, whose events come from the demo worker.
+    static var defaultTwitchTransport: HTTPTransport? {
+        #if DEBUG
+        if DemoWorld.isActive { return nil }
+        #endif
+        return URLSessionTransport.shared
     }
 
     deinit { task?.cancel() }
