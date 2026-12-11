@@ -110,8 +110,8 @@ public struct HelixRequestFactory: Sendable {
         )
     }
 
-    /// A channel's clips. `startedAt` and `endedAt` filter on when the broadcast began, which is the
-    /// only window Twitch offers: a feed asks for the last week to fill itself with what is new.
+    /// A channel's clips. `startedAt` and `endedAt` bound when the clips were created; Twitch reads a
+    /// missing `endedAt` as one week after `startedAt`, so a longer window names both ends.
     public func clips(
         broadcasterID: String,
         first: Int = 20,

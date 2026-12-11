@@ -492,7 +492,7 @@ final class ClipsFeedModel {
             guard !order.isEmpty else { break }
             attempted.formUnion(order)
             let since = now.addingTimeInterval(-window)
-            let answers = await clips(for: order, since: since)
+            let answers = await clips(for: order, since: since, until: now)
             guard isCurrent(generation) else { return outcome }
             outcome.batches += 1
             outcome.channels += order.count
@@ -678,9 +678,9 @@ final class ClipsFeedModel {
         liveIDsFetchedAt = Date()
     }
 
-    /// Asks five channels at a time as far back as the order needs, keeping every answer, failure
-    /// included, so a fill can tell "no clips" from "no network".
-    private func clips(for broadcasterIDs: [String], since: Date) async -> [ClipRequest] {
+    /// Asks five channels at a time for the clips created between `since` and `until`, keeping every
+    /// answer, failure included, so a fill can tell "no clips" from "no network".
+    private func clips(for broadcasterIDs: [String], since: Date, until: Date) async -> [ClipRequest] {
         let api = self.api
         let pageSize = Self.clipPageSize
         let parallel = Self.sweepParallel
@@ -693,7 +693,7 @@ final class ClipsFeedModel {
                     group.addTask {
                         do {
                             let page = try await api.clips(
-                                broadcasterID: id, after: nil, first: pageSize, since: since, until: nil)
+                                broadcasterID: id, after: nil, first: pageSize, since: since, until: until)
                             return ClipRequest(broadcasterID: id, clips: page.items, succeeded: true)
                         } catch {
                             return ClipRequest(broadcasterID: id, clips: [], succeeded: false)

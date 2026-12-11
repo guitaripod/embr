@@ -13,6 +13,10 @@ public protocol TwitchAPIProviding: Sendable {
     func channelInfo(broadcasterID: String) async throws -> ChannelInfo?
     func videos(userID: String, after: String?, first: Int) async throws -> Page<VideoOnDemand>
     func clips(broadcasterID: String, after: String?, first: Int) async throws -> Page<Clip>
+    /// A channel's clips created between `since` and `until`. Twitch reads a missing end as one week after the
+    /// start, so a caller reaching further back than a week must name both. A requirement rather than only an
+    /// extension method, so a caller holding `any TwitchAPIProviding` reaches the client's own windowed request.
+    func clips(broadcasterID: String, after: String?, first: Int, since: Date?, until: Date?) async throws -> Page<Clip>
     func followedChannels(userID: String, after: String?, first: Int) async throws -> Page<FollowedChannel>
     func globalEmotes() async throws -> [Emote]
     func channelEmotes(broadcasterID: String) async throws -> [Emote]
@@ -31,8 +35,8 @@ public protocol TwitchAPIProviding: Sendable {
 }
 
 public extension TwitchAPIProviding {
-    /// A channel's clips inside a window of when the broadcasts began. Sources that cannot filter
-    /// answer with the unfiltered list rather than with nothing.
+    /// Sources that cannot filter by creation date answer with the unfiltered list rather than with
+    /// nothing.
     func clips(broadcasterID: String, after: String?, first: Int, since: Date?, until: Date?) async throws -> Page<Clip> {
         try await clips(broadcasterID: broadcasterID, after: after, first: first)
     }
