@@ -323,6 +323,13 @@ extension ChannelVideosViewController: UICollectionViewDelegate {
         }
     }
 
+    #if DEBUG
+    func playFirstClipForScreenshot() {
+        guard let clip = clips.first else { return }
+        playClip(clip)
+    }
+    #endif
+
     private func playClip(_ clip: Clip) {
         guard let index = clips.firstIndex(of: clip) else { return }
         let pager = ClipPager(api: api, broadcasterID: broadcasterID, cursor: clipCursor, hasMore: clipHasMore)

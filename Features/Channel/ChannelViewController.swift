@@ -215,6 +215,12 @@ final class ChannelViewController: UIViewController {
         openVideos(section: .videos)
     }
 
+    #if DEBUG
+    func openClipsForScreenshot() {
+        openVideos(section: .clips)
+    }
+    #endif
+
     private func openVideos(section: ChannelVideosViewController.Section) {
         navigationController?.pushViewController(
             ChannelVideosViewController(

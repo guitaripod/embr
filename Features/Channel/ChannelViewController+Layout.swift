@@ -213,6 +213,15 @@ extension ChannelViewController {
         view.setNeedsLayout()
     }
 
+    /// The navigation bar and the back swipe belong to whichever page is on top of the stack. A channel page under its
+    /// Clips list still relays out when the window turns behind a clip, and hiding the bar from there left the list with
+    /// no bar and no way back; `viewWillAppear` applies this page's own choice when it is on top again.
+    private func applyNavigationChrome(hidesNavigationBar: Bool) {
+        guard navigationController?.topViewController === self else { return }
+        navigationController?.setNavigationBarHidden(hidesNavigationBar, animated: true)
+        applySwipeBack(enabled: hidesNavigationBar)
+    }
+
     func applyLayout(for size: CGSize? = nil) {
         let size = size ?? view.bounds.size
         let state = layoutState(for: size)
@@ -220,9 +229,8 @@ extension ChannelViewController {
         defer { isApplyingLayout = false }
         appliedLayout = state
 
-        navigationController?.setNavigationBarHidden(state.hidesNavigationBar, animated: true)
+        applyNavigationChrome(hidesNavigationBar: state.hidesNavigationBar)
         screenBar.setSuppressed(state.arrangement == .immersive)
-        applySwipeBack(enabled: state.hidesNavigationBar)
         videoController?.setBackButtonHidden(!state.showsOverlayBackButton)
         playerChrome.isHidden = !state.showsPlayerChrome
         playerChrome.setVisible(videoController?.overlay.controlsVisible ?? true, animated: false)

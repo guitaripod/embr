@@ -255,6 +255,30 @@ enum ScreenshotRouter {
                 let pager = ClipPager(api: AppContainer.shared.api, broadcasterID: user.id, cursor: page.cursor, hasMore: page.cursor != nil)
                 tabBar.present(ClipFeedViewController(clips: page.items, startIndex: start, pager: pager), animated: false)
             }
+        case "streamclips":
+            guard let channel else { return }
+            tabBar.select(.following)
+            openChannel(channel, deepLinks: deepLinks, tabBar: tabBar)
+            after(4) {
+                guard let page = tabBar.selectedNavigationController?.topViewController as? ChannelViewController else { return }
+                page.openClipsForScreenshot()
+            }
+            after(8) {
+                (tabBar.selectedNavigationController?.topViewController as? ChannelVideosViewController)?.playFirstClipForScreenshot()
+            }
+            if let turn = option("TurnAt").flatMap(Double.init) { requestLandscape(from: tabBar, after: turn) }
+            let closeAt = option("ExitAt").flatMap(Double.init) ?? 15
+            after(closeAt) { (tabBar.presentedViewController as? ClipFeedViewController)?.close() }
+            let back = option("BackAt").flatMap(Double.init) ?? (closeAt + 3)
+            after(back) { tabBar.selectedNavigationController?.popViewController(animated: true) }
+            after(back + 2) { tabBar.selectedNavigationController?.popViewController(animated: true) }
+            for (offset, name) in [(1.5, "list"), (3.5, "channel"), (5.5, "room")] {
+                after(back - 2 + offset) {
+                    let bar = tabBar.selectedNavigationController?.isNavigationBarHidden == false ? "shown" : "hidden"
+                    MidgarLog.info("streamclips \(name): navigation bar \(bar)", category: .app)
+                    snapshotWindow(of: tabBar, named: "streamclips-\(name)")
+                }
+            }
         case "vod":
             guard let channel else { return }
             let info = DemoWorld.channel(login: channel)
