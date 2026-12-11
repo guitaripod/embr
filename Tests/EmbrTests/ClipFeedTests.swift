@@ -507,4 +507,16 @@ struct ClipStoreTests {
         #expect(await database.clipSweepWindows().isEmpty)
         #expect(await database.clipSeenIDs().isEmpty)
     }
+
+    @Test func aClipSeenTwiceKeepsWhenItWasFirstShownAndTheMostOfItWatched() async throws {
+        let database = try Self.database()
+        await database.recordClipSeen(clipID: "a", broadcasterID: "1", watched: 2, completed: false)
+        let first = try #require(await database.clipSeenRecord("a"))
+        await database.recordClipSeen(clipID: "a", broadcasterID: "1", watched: 14, completed: true)
+        await database.recordClipSeen(clipID: "a", broadcasterID: "1", watched: 3, completed: false)
+        let merged = try #require(await database.clipSeenRecord("a"))
+        #expect(merged.watched == 14)
+        #expect(merged.completed)
+        #expect(merged.firstSeen == first.firstSeen)
+    }
 }

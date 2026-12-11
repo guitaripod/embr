@@ -211,13 +211,26 @@ final class DatabaseManager: Sendable {
         await read { db in try Set(String.fetchAll(db, sql: "SELECT clipID FROM clipSeen")) } ?? []
     }
 
-    /// Records that a clip was shown, and how much of it was watched. The store is trimmed to the
-    /// newest `clipSeenCap` entries so it cannot grow forever.
+    func clipSeenRecord(_ clipID: String) async -> ClipSeenRecord? {
+        await read { db in try ClipSeenRecord.fetchOne(db, key: clipID) } ?? nil
+    }
+
+    /// Records that a clip was shown, and how much of it was watched. A clip recorded again keeps
+    /// when it was first shown and the most of it ever watched, so the report made when it leaves
+    /// the screen and the one made when it first counted can land in either order. The store is
+    /// trimmed to the newest `clipSeenCap` entries so it cannot grow forever.
     func recordClipSeen(clipID: String, broadcasterID: String, watched: Double, completed: Bool) async {
         let record = ClipSeenRecord(
             clipID: clipID, broadcasterID: broadcasterID, firstSeen: Date(), watched: watched, completed: completed)
         await write { [weak self] db in
-            try record.save(db)
+            try db.execute(
+                sql: """
+                    INSERT INTO clipSeen (clipID, broadcasterID, firstSeen, watched, completed) VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(clipID) DO UPDATE SET
+                        watched = max(watched, excluded.watched),
+                        completed = completed OR excluded.completed
+                    """,
+                arguments: [record.clipID, record.broadcasterID, record.firstSeen, record.watched, record.completed])
             guard let self else { return }
             let count = try ClipSeenRecord.fetchCount(db)
             guard count > self.clipSeenCap, count % 20 == 0 else { return }

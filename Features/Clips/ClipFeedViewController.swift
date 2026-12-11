@@ -55,7 +55,9 @@ final class ClipFeedViewController: UIViewController {
     private var activationTask: Task<Void, Never>?
     private var shownTask: Task<Void, Never>?
     /// Called once a clip has been on screen long enough to count as seen.
-    var onShown: ((Clip) -> Void)?
+    var onShown: ((Clip, ClipWatchTally.Watch) -> Void)?
+    var onWatched: ((Clip, ClipWatchTally.Watch) -> Void)?
+    var watchTally = ClipWatchTally()
     private var loadingMore = false
     var exhausted = false
     private var hasAppeared = false
@@ -174,6 +176,7 @@ final class ClipFeedViewController: UIViewController {
         super.viewWillDisappear(animated)
         restoreHeldRate()
         players.suspend()
+        if let currentClip { reportWatch(of: currentClip) }
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -556,6 +559,7 @@ final class ClipFeedViewController: UIViewController {
         players.progress
             .sink { [weak self] progress in
                 self?.cell(for: progress.clipID)?.setProgress(progress.fraction, current: progress.current, duration: progress.duration)
+                self?.watchTally.note(clipID: progress.clipID, current: progress.current, duration: progress.duration)
             }
             .store(in: &cancellables)
         players.buffering
@@ -627,6 +631,7 @@ final class ClipFeedViewController: UIViewController {
     /// few resolve their addresses, and every other player is let go.
     func activate(_ index: Int) {
         guard clips.indices.contains(index) else { return }
+        if let leaving = currentClip, leaving.id != clips[index].id { reportWatch(of: leaving) }
         currentIndex = index
         let clip = clips[index]
         let window = neighbourhood(of: index)
@@ -642,7 +647,7 @@ final class ClipFeedViewController: UIViewController {
         shownTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled, let self, self.currentIndex == index, let current = self.currentClip, current.id == clip.id else { return }
-            self.onShown?(clip)
+            self.onShown?(clip, self.watchTally.peek(clip.id))
         }
         activationTask?.cancel()
         activationTask = Task { [weak self] in

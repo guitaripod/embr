@@ -491,10 +491,14 @@ final class ClipsViewController: UIViewController {
             room: chrome
         )
         feed.trailerProvider = { [weak self] in self?.trailer() }
-        feed.onShown = { [weak self] clip in
-            guard let self else { return }
+        feed.onShown = { [weak self] clip, watch in
             Task { [weak self] in
-                await self?.model.markShown(clip, watched: clip.duration, completed: clip.duration > 0)
+                await self?.model.markShown(clip, watched: watch.seconds, completed: watch.completed)
+            }
+        }
+        feed.onWatched = { [weak self] clip, watch in
+            Task { [weak self] in
+                await self?.model.markWatched(clip, watched: watch.seconds, completed: watch.completed)
             }
         }
         return feed

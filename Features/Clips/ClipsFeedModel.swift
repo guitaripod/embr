@@ -342,6 +342,14 @@ final class ClipsFeedModel {
     }
     #endif
 
+    /// Records how much of a clip was really played once it leaves the screen. Only a clip that
+    /// stayed long enough to count is written: one swiped past sooner stays unseen.
+    func markWatched(_ clip: Clip, watched: Double, completed: Bool) async {
+        guard seen.contains(clip.id) else { return }
+        await database.recordClipSeen(
+            clipID: clip.id, broadcasterID: clip.broadcasterID, watched: watched, completed: completed)
+    }
+
     /// Records that a clip has been on screen long enough to count, which is what keeps it from
     /// coming back on any device that has this store, and starts a background fill when the unseen
     /// pile has run down to the floor.
