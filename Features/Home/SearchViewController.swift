@@ -370,6 +370,16 @@ extension SearchViewController: UICollectionViewDragDelegate {
     }
 }
 
+#if DEBUG
+extension SearchViewController {
+    func openFirstChannelForScreenshot() {
+        guard let first = dataSource.snapshot().itemIdentifiers.first(where: { if case .channel = $0 { true } else { false } }),
+              let indexPath = dataSource.indexPath(for: first) else { return }
+        collectionView(collectionView, didSelectItemAt: indexPath)
+    }
+}
+#endif
+
 extension SearchViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)

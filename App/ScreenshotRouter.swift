@@ -110,7 +110,14 @@ enum ScreenshotRouter {
             tabBar.selectedNavigationController?.pushViewController(
                 TopViewController(mode: .game(category), api: AppContainer.shared.api), animated: false)
         case "search":
-            tabBar.select(.search)
+            tabBar.showSearch()
+            if let seconds = option("PickAt").flatMap(Double.init) {
+                after(seconds) {
+                    let search = tabBar.selectedNavigationController?.viewControllers.last { $0 is SearchViewController } as? SearchViewController
+                    search?.openFirstChannelForScreenshot()
+                }
+                after(seconds + 6) { reportChannelChrome(of: tabBar) }
+            }
             if let cycles = option("KeyboardCycles").flatMap(Int.init) {
                 cycleKeyboard(in: tabBar, times: cycles, startingAfter: option("KeyboardAt").flatMap(Double.init) ?? 6)
             }
@@ -481,6 +488,17 @@ enum ScreenshotRouter {
 
     /// Draws the window into Library/Logs/<name>.png, beside the log `devicectl ... copy from` brings back. The frame
     /// watch reports the stretch up to here first and leaves the drawing out of the next one.
+    /// What a channel page opened from Search shows above its player and what a tap on the player reaches.
+    private static func reportChannelChrome(of tabBar: RootTabBarController) {
+        guard let navigation = tabBar.selectedNavigationController, let window = tabBar.view.window,
+              let page = navigation.topViewController as? ChannelViewController else { return }
+        let point = page.view.convert(CGPoint(x: page.view.bounds.midX, y: page.view.safeAreaInsets.top + 150), to: window)
+        let hit = window.hitTest(point, with: nil)
+        let chain = sequence(first: hit, next: { $0?.superview }).prefix(6).compactMap { $0.map { String(describing: type(of: $0)) } }
+        MidgarLog.info("search channel: navigation bar hidden \(navigation.isNavigationBarHidden), bar on screen \(navigation.navigationBar.window != nil && !navigation.navigationBar.isHidden), player tap reaches \(chain.joined(separator: " < ")), page bar shown \(!page.playerChrome.isHidden && page.playerChrome.alpha > 0.5)", category: .app)
+        snapshotWindow(of: tabBar, named: "search-channel")
+    }
+
     private static func snapshotWindow(of tabBar: RootTabBarController, named name: String) {
         guard let window = shotWindow(of: tabBar),
               let logs = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first?.appending(path: "Logs") else { return }

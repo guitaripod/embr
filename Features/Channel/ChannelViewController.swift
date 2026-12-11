@@ -391,6 +391,7 @@ final class ChannelViewController: UIViewController {
     /// Stage Manager and the app switcher label the window with the channel being watched.
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        restoreNavigationChrome()
         MidgarSignals.noteScreen("channel", feature: true)
         view.window?.windowScene?.title = channel.broadcasterName
         NowPlaying.shared.show(channel)
@@ -401,6 +402,16 @@ final class ChannelViewController: UIViewController {
         guard navigationController?.viewControllers.contains(where: { $0 === self }) != true else { return }
         if handOffPlayback() { return }
         NowPlaying.shared.clear(channel.id)
+    }
+
+    /// A push from a page whose search field is active ends that search during the push, and UIKit then shows the bar
+    /// again over this page's own: the page's choice is applied once more when it is on screen.
+    private func restoreNavigationChrome() {
+        guard let navigation = navigationController, navigation.topViewController === self else { return }
+        let hides = currentLayout.hidesNavigationBar
+        guard navigation.isNavigationBarHidden != hides else { return }
+        MidgarLog.info("channel page restored its navigation bar choice (hidden \(hides))", category: .ui)
+        navigation.setNavigationBarHidden(hides, animated: false)
     }
 
     /// A page leaving the stack hands its live player to the floating bar rather than stopping it,
