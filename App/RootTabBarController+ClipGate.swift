@@ -73,18 +73,39 @@ extension RootTabBarController {
             return
         }
         setNeedsUpdateOfSupportedInterfaceOrientations()
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { [weak self] error in
-            MidgarLog.notice("clips enter rotation refused: \(error.localizedDescription)", category: .ui)
-            Task { @MainActor in
-                guard let self else { return }
-                if let restore = self.clipsReturnMask {
-                    OrientationCoordinator.phoneMask = restore
-                    self.clipsReturnMask = nil
-                    self.setNeedsUpdateOfSupportedInterfaceOrientations()
+        DispatchQueue.main.async { [weak self] in
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { error in
+                Task { @MainActor in
+                    await self?.settleRefusedTurn(in: scene, error: error)
                 }
-                self.clipGate.rotationDidSettle()
             }
         }
+    }
+
+    /// A refused request is not always a refused turn. iOS 18 refuses the request whenever the phone's rotation lock is
+    /// on, while the landscape-only mask turns the window by itself a moment later, or not at all until the mask is
+    /// offered again; undoing the mask at the refusal sent the window back upright under a feed laid out sideways. The
+    /// window gets a second and a half, with the mask offered again every quarter second, and only a window still
+    /// upright after that puts the orientations back.
+    private func settleRefusedTurn(in scene: UIWindowScene, error: Error) async {
+        for tick in 1...30 where !OrientationCoordinator.isLandscape(scene) {
+            try? await Task.sleep(for: .milliseconds(50))
+            guard tick.isMultiple(of: 5), !OrientationCoordinator.isLandscape(scene) else { continue }
+            setNeedsUpdateOfSupportedInterfaceOrientations()
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape)) { _ in }
+        }
+        guard !OrientationCoordinator.isLandscape(scene) else {
+            MidgarLog.info("clips enter rotation request refused, window turned by its mask", category: .ui)
+            clipGate.rotationDidSettle()
+            return
+        }
+        MidgarLog.notice("clips enter rotation refused: \(error.localizedDescription)", category: .ui)
+        if let restore = clipsReturnMask {
+            OrientationCoordinator.phoneMask = restore
+            clipsReturnMask = nil
+            setNeedsUpdateOfSupportedInterfaceOrientations()
+        }
+        clipGate.rotationDidSettle()
     }
 
     private func focusSelectedRoom() {
