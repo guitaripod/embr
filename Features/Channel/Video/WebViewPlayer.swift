@@ -10,6 +10,9 @@ final class WebViewPlayer: NSObject, VideoPlaying {
     var view: UIView { webView }
 
     var statePublisher: AnyPublisher<VideoState, Never> { stateSubject.eraseToAnyPublisher() }
+    /// Whether Twitch's own viewer gate (the content classification or mature notice with its Start Watching button)
+    /// is in front of the stream, which only the viewer may accept.
+    var viewerGatePublisher: AnyPublisher<Bool, Never> { viewerGateSubject.removeDuplicates().eraseToAnyPublisher() }
     var latencyPublisher: AnyPublisher<TimeInterval?, Never> { latencySubject.eraseToAnyPublisher() }
     var adBreakPublisher: AnyPublisher<TimeInterval?, Never> { Empty().eraseToAnyPublisher() }
     var progressPublisher: AnyPublisher<PlaybackProgress, Never> { Empty().eraseToAnyPublisher() }
@@ -22,6 +25,7 @@ final class WebViewPlayer: NSObject, VideoPlaying {
     private(set) var currentQuality: StreamQuality?
 
     private let stateSubject = CurrentValueSubject<VideoState, Never>(.idle)
+    private let viewerGateSubject = CurrentValueSubject<Bool, Never>(false)
     private let latencySubject = CurrentValueSubject<TimeInterval?, Never>(nil)
     private let workerBaseURL: URL
     private let parentHost: String
@@ -36,6 +40,7 @@ final class WebViewPlayer: NSObject, VideoPlaying {
         let controller = WKUserContentController()
         messageProxy.target = self
         controller.add(messageProxy, name: "embrPlayer")
+        controller.addUserScript(Self.viewerGateWatch)
         configuration.userContentController = controller
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
@@ -44,6 +49,27 @@ final class WebViewPlayer: NSObject, VideoPlaying {
         webView.scrollView.isScrollEnabled = false
         return webView
     }()
+
+    /// Runs in Twitch's player frame too, where the gate lives, and reports when its accept button comes and goes.
+    private static let viewerGateWatch = WKUserScript(
+        source: """
+        (function(){
+          if (!/(^|\\.)twitch\\.tv$/.test(location.hostname)) return;
+          var gate = '[data-a-target="content-classification-gate-overlay-start-watching-button"],[data-a-target="player-overlay-mature-accept"]';
+          var shown = false;
+          function check(){
+            var now = !!document.querySelector(gate);
+            if (now === shown) return;
+            shown = now;
+            try { window.webkit.messageHandlers.embrPlayer.postMessage(now ? "gate:on" : "gate:off"); } catch (e) {}
+          }
+          new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true });
+          check();
+        })();
+        """,
+        injectionTime: .atDocumentEnd,
+        forMainFrameOnly: false
+    )
 
     init(
         workerBaseURL: URL = Configuration.current.workerBaseURL,
@@ -98,6 +124,7 @@ final class WebViewPlayer: NSObject, VideoPlaying {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "embrPlayer")
         webView.loadHTMLString("", baseURL: nil)
         stateSubject.send(.idle)
+        viewerGateSubject.send(false)
         MidgarLog.info("WebView teardown", category: .playback)
     }
 
@@ -184,6 +211,8 @@ extension WebViewPlayer: WKScriptMessageHandler {
         case "buffering": stateSubject.send(.buffering)
         case "ended": stateSubject.send(.ended)
         case "error": stateSubject.send(.error("Embed playback error"))
+        case "gate:on": viewerGateSubject.send(true)
+        case "gate:off": viewerGateSubject.send(false)
         default: break
         }
     }

@@ -40,6 +40,7 @@ final class VideoViewController: UIViewController {
     private var cancellables = Set<AnyCancellable>()
     private var playerCancellables = Set<AnyCancellable>()
     private var triedWebFallback = false
+    private var viewerGateUp = false
     private var resolveTask: Task<Void, Never>?
     var lastResolution: PlaybackResolution?
     var playingLatency: LiveLatency = .standard
@@ -474,6 +475,13 @@ final class VideoViewController: UIViewController {
             }
             .store(in: &playerCancellables)
 
+        (player as? WebViewPlayer)?.viewerGatePublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] up in
+                self?.setViewerGate(up)
+            }
+            .store(in: &playerCancellables)
+
         player.latencyPublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] latency in
@@ -759,8 +767,28 @@ final class VideoViewController: UIViewController {
     /// Bounded exponential-backoff recovery: re-resolve and reload, escalating the
     /// delay each attempt, and only surfacing the manual error card after the cap —
     /// so a transient blip self-heals instead of parking the user on an error.
+    /// Twitch's viewer gate is the web page's to answer: while it is up the overlay steps aside so the tap reaches its
+    /// Start Watching button, the page's own bar stays up as the way out, and a stream that is not playing yet is not
+    /// treated as stalled.
+    private func setViewerGate(_ up: Bool) {
+        guard up != viewerGateUp else { return }
+        viewerGateUp = up
+        MidgarLog.info("web player viewer gate \(up ? "shown" : "accepted")", category: .playback)
+        if up {
+            recoveryWork?.cancel(); recoveryWork = nil
+            stallWork?.cancel(); stallWork = nil
+            overlay.setReconnecting(false)
+            overlay.setBuffering(false)
+        } else {
+            recoveryAttempts = 0
+        }
+        overlay.holdControls(up)
+        overlay.isUserInteractionEnabled = !up
+        UIView.animate(withDuration: 0.2) { self.overlay.alpha = up ? 0 : 1 }
+    }
+
     private func scheduleRecovery() {
-        guard streamActive, !isResolving, !adActive else { return }
+        guard streamActive, !isResolving, !adActive, !viewerGateUp else { return }
         recoveryWork?.cancel()
         guard recoveryAttempts < Self.maxRecoveryAttempts else {
             if UIApplication.shared.applicationState != .active {
@@ -800,7 +828,7 @@ final class VideoViewController: UIViewController {
     }
 
     private func startStallWatchdog() {
-        guard !adActive, !showingError else { return }
+        guard !adActive, !showingError, !viewerGateUp else { return }
         stallWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.handleStall() }
         stallWork = work
@@ -973,7 +1001,7 @@ final class VideoViewController: UIViewController {
     private func springBack() {
         let restore = {
             self.player.view.center = self.dragStartCenter
-            self.overlay.alpha = 1
+            self.overlay.alpha = self.viewerGateUp ? 0 : 1
         }
         if Motion.reduced {
             UIView.animate(withDuration: 0.2, animations: restore)
