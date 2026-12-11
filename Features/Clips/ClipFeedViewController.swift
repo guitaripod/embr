@@ -16,7 +16,7 @@ final class ClipFeedViewController: UIViewController {
     var currentIndex: Int
     let pager: (any ClipPaging)?
     let images: ImageLoading
-    private let sources: ClipSourceCache
+    let sources: ClipSourceCache
     private let hidden: HiddenClips
     let filter: ContentFilter
     let players = ClipPlayerWindow()
@@ -57,6 +57,8 @@ final class ClipFeedViewController: UIViewController {
     /// Called once a clip has been on screen long enough to count as seen.
     var onShown: ((Clip, ClipWatchTally.Watch) -> Void)?
     var onWatched: ((Clip, ClipWatchTally.Watch) -> Void)?
+    /// Clips whose player failed once and were looked up again, so a second failure shows its error.
+    var recoveredClipIDs: Set<String> = []
     var watchTally = ClipWatchTally()
     private var loadingMore = false
     var exhausted = false
@@ -661,14 +663,14 @@ final class ClipFeedViewController: UIViewController {
         loadMoreIfNeeded(near: index)
     }
 
-    private func neighbourhood(of index: Int) -> [Clip] {
+    func neighbourhood(of index: Int) -> [Clip] {
         let lower = max(0, index - Self.neighbours)
         let upper = min(clips.count - 1, index + Self.neighbours)
         guard lower <= upper else { return [] }
         return Array(clips[lower...upper])
     }
 
-    private func preparePlayer(for clip: Clip, makeActive: Bool) async {
+    func preparePlayer(for clip: Clip, makeActive: Bool) async {
         let started = CFAbsoluteTimeGetCurrent()
         defer {
             let ms = Int((CFAbsoluteTimeGetCurrent() - started) * 1000)
@@ -695,6 +697,7 @@ final class ClipFeedViewController: UIViewController {
     }
 
     private func handleFailure(_ clipID: String) {
+        if recoverOnce(clipID) { return }
         Task { await sources.forget(clipID) }
         cell(for: clipID)?.setBuffering(false)
         cell(for: clipID)?.showError(true)
@@ -746,12 +749,12 @@ final class ClipFeedViewController: UIViewController {
         loadMoreIfNeeded(near: currentIndex)
     }
 
-    private func cell(for clipID: String) -> ClipFeedCell? {
+    func cell(for clipID: String) -> ClipFeedCell? {
         guard let index = clips.firstIndex(where: { $0.id == clipID }) else { return nil }
         return collectionView.cellForItem(at: IndexPath(item: index, section: 0)) as? ClipFeedCell
     }
 
-    private var currentClip: Clip? {
+    var currentClip: Clip? {
         clips.indices.contains(currentIndex) ? clips[currentIndex] : nil
     }
 
@@ -956,13 +959,7 @@ extension ClipFeedViewController: ClipFeedCellDelegate {
     }
 
     func clipCellDidRequestRetry(_ cell: ClipFeedCell, clip: Clip) {
-        Task { [weak self] in
-            guard let self else { return }
-            await self.sources.forget(clip.id)
-            self.players.keep(only: Set(self.neighbourhood(of: self.currentIndex).map(\.id)).subtracting([clip.id]))
-            cell.attach(nil)
-            await self.preparePlayer(for: clip, makeActive: self.clips[self.currentIndex].id == clip.id)
-        }
+        reload(clip)
     }
 
     func clipCell(_ cell: ClipFeedCell, didScrubTo fraction: Double, clip: Clip, commit: Bool) {

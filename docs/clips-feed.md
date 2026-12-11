@@ -309,8 +309,9 @@ out after a single tape.
 Twitch clips are signed MP4s resolved through the worker (`/playback/clip/{id}`), which is what
 `ClipSourceCache` already does. Two changes for a feed:
 
-- **TTL.** The signed URL expires. Add a 30-minute expiry and re-resolve on use, and treat a 403 from
-  the player as "resolve again once", not "this clip is broken".
+- **TTL.** The signed URL expires. `ClipSourceCache` hands a resolved URL out for 30 minutes and
+  resolves it again after that, and a player failure resolves the clip again once before the page
+  shows its error: a stale link is not a broken clip.
 - **Prefetch the resolve, not the file.** Resolving 5 ahead costs one worker call each and makes the
   swipe instant; downloading 5 MP4s on cellular is not worth it.
 

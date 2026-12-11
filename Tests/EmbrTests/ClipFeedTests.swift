@@ -62,6 +62,24 @@ struct ClipFeedTests {
         #expect(again?.absoluteString == "https://example.com/Swift-2.mp4")
     }
 
+    @Test func aResolvedClipIsLookedUpAgainOnceItsSignedLinkHasAged() async {
+        let calls = LockedBox(0)
+        let clock = LockedBox(Date(timeIntervalSince1970: 0))
+        let cache = ClipSourceCache(
+            resolve: { slug in
+                calls.value += 1
+                return URL(string: "https://example.com/\(slug)-\(calls.value).mp4")!
+            },
+            now: { clock.value })
+        let clip = Self.clip("Aged")
+        _ = await cache.url(for: clip)
+        clock.value = Date(timeIntervalSince1970: ClipSourceCache.lifetime - 1)
+        #expect(await cache.url(for: clip)?.absoluteString == "https://example.com/Aged-1.mp4")
+        clock.value = Date(timeIntervalSince1970: ClipSourceCache.lifetime + 1)
+        #expect(await cache.url(for: clip)?.absoluteString == "https://example.com/Aged-2.mp4")
+        #expect(calls.value == 2)
+    }
+
     @Test func reportedClipsLeaveEveryList() throws {
         let defaults = try #require(UserDefaults(suiteName: "ClipFeedTests.hidden.\(UUID().uuidString)"))
         let hidden = HiddenClips(defaults: defaults)
