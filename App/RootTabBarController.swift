@@ -296,6 +296,10 @@ final class RootTabBarController: UITabBarController {
             presentSettings()
             return
         }
+        if tab == .search, !hasSearchTab {
+            showSearch()
+            return
+        }
         guard let target = uiTab(for: tab), tabs.contains(where: { $0 === target }) else { return }
         guard target !== selectedTab else { return }
         hasUserSelectedTab = true
@@ -364,7 +368,7 @@ final class RootTabBarController: UITabBarController {
 
     /// Whether a Go-menu command or keyboard shortcut has a tab to land on right now.
     func canSelect(_ tab: Tab) -> Bool {
-        if tab == .settings { return true }
+        if tab == .settings || tab == .search { return true }
         guard let target = uiTab(for: tab) else { return false }
         return tabs.contains { $0 === target }
     }
@@ -551,8 +555,7 @@ final class RootTabBarController: UITabBarController {
 
     private func searchButton() -> UIBarButtonItem {
         UIBarButtonItem(image: UIImage(systemName: "magnifyingglass"), primaryAction: UIAction(title: String(localized: "Search")) { [weak self] _ in
-            self?.select(.search)
-            (self?.searchNav.viewControllers.first as? SearchViewController)?.focusSearchField()
+            self?.showSearch()
         })
     }
 

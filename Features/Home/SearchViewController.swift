@@ -124,7 +124,7 @@ final class SearchViewController: UIViewController {
 
     /// ⌘F lands here with the field ready to type into.
     func focusSearchField() {
-        navigationController?.popToRootViewController(animated: false)
+        navigationController?.popToViewController(self, animated: false)
         searchController.isActive = true
         DispatchQueue.main.async { [weak self] in
             self?.searchController.searchBar.becomeFirstResponder()

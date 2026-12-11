@@ -193,9 +193,7 @@ extension AppDelegate {
     @objc func goToTop(_ sender: Any?) { KeyCommands.activeRoot?.select(.top) }
     @objc func goToChats(_ sender: Any?) { KeyCommands.activeRoot?.select(.chats) }
     @objc func goToSearch(_ sender: Any?) {
-        guard let root = KeyCommands.activeRoot else { return }
-        root.select(.search)
-        (root.selectedNavigationController?.viewControllers.first as? SearchViewController)?.focusSearchField()
+        KeyCommands.activeRoot?.showSearch()
     }
     @objc func goToSettings(_ sender: Any?) { KeyCommands.activeRoot?.select(.settings) }
 

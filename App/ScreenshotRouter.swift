@@ -201,6 +201,9 @@ enum ScreenshotRouter {
             if let seconds = option("ExitAt").flatMap(Double.init) {
                 after(seconds) { tabBar.leaveClipsRoom() }
             }
+            if let seconds = option("SearchAt").flatMap(Double.init) {
+                after(seconds) { tabBar.showSearch() }
+            }
             if let mode = option("ClipMode"), let seconds = option("ModeAt").flatMap(Double.init) ?? 8.0 as Double? {
                 after(seconds) {
                     (tabBar.selectedNavigationController?.viewControllers.first as? ClipsViewController)?

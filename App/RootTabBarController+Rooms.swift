@@ -43,9 +43,49 @@ extension RootTabBarController {
 
     private func searchButton() -> UIBarButtonItem {
         UIBarButtonItem(image: UIImage(systemName: "magnifyingglass"), primaryAction: UIAction(title: String(localized: "Search")) { [weak self] _ in
-            self?.select(.search)
-            (self?.searchNav.viewControllers.first as? SearchViewController)?.focusSearchField()
+            self?.showSearch()
         })
+    }
+
+    var hasSearchTab: Bool {
+        guard let target = uiTab(for: .search) else { return false }
+        return tabs.contains { $0 === target }
+    }
+
+    /// Opens Search with its field ready. Where Search is a tab it is selected; on a signed-in phone's bar it is a
+    /// tool, so it is pushed on the room in front and a result opens there with Back returning to where the viewer
+    /// was. The Clips room has no navigation to push on, so it hands the window back to the room it came from first.
+    func showSearch() {
+        phoneSidebar.leave()
+        if hasSearchTab {
+            select(.search)
+            (searchNav.viewControllers.first as? SearchViewController)?.focusSearchField()
+            return
+        }
+        if selectedRoom == .clips {
+            guard let target = uiTab(for: clipsReturnRoom), tabs.contains(where: { $0 === target }) else { return }
+            leaveClipsRoom(to: target) { [weak self] in self?.pushSearch(animated: false) }
+            return
+        }
+        pushSearch(animated: true)
+    }
+
+    private func pushSearch(animated: Bool) {
+        guard let navigation = selectedNavigationController else { return }
+        if let open = navigation.viewControllers.last(where: { $0 is SearchViewController }) as? SearchViewController {
+            open.focusSearchField()
+            return
+        }
+        let search = SearchViewController()
+        navigation.pushViewController(search, animated: animated)
+        guard let coordinator = navigation.transitionCoordinator else {
+            search.focusSearchField()
+            return
+        }
+        coordinator.animate(alongsideTransition: nil) { context in
+            guard !context.isCancelled else { return }
+            search.focusSearchField()
+        }
     }
 
     func openChannel(id: String, login: String, name: String, animated: Bool = true) {
