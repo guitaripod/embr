@@ -7,7 +7,10 @@ This document is the design. It is written to be argued with.
 
 **Built so far.** `ClipsViewController` and `ClipsFeedModel` in `Features/Clips`, `ClipTape` in
 `EmbrCore`, the seen store and sweep bookkeeping as migration v2 of the app's GRDB database, and the
-tab wiring. That is slices 1–3 below plus the end card of slice 4. Not built yet: the sheet that
+tab wiring. That is slices 1–3 below plus the end card of slice 4. Every page names its channel as a
+link, with the live badge when that channel is on air, and the gate closes onto the channel page in
+the room the viewer came from; the end card leads with a followed channel that is live now (the one
+just watched when it is). Not built yet: the sheet that
 lists what is new by channel behind the header, resume markers inside that sheet, and the `games`
 shelf, which needs its own cached `game_id` queries.
 

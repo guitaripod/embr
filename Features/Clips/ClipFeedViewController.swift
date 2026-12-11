@@ -17,7 +17,7 @@ final class ClipFeedViewController: UIViewController {
     let pager: (any ClipPaging)?
     let images: ImageLoading
     let sources: ClipSourceCache
-    private let hidden: HiddenClips
+    let hidden: HiddenClips
     let filter: ContentFilter
     let players = ClipPlayerWindow()
     let room: ClipRoomChrome?
@@ -31,7 +31,7 @@ final class ClipFeedViewController: UIViewController {
     /// How much of the page's bottom the room's own control takes, so the scrubber steps over it.
     var roomBottomReserve: CGFloat { room == nil ? 0 : 52 }
     private let layout = UICollectionViewFlowLayout()
-    private var collectionView: UICollectionView!
+    var collectionView: UICollectionView!
     private let closeButton = UIButton(type: .system)
     let muteButton = UIButton(type: .system)
     let moreButton = UIButton(type: .system)
@@ -57,6 +57,9 @@ final class ClipFeedViewController: UIViewController {
     /// Called once a clip has been on screen long enough to count as seen.
     var onShown: ((Clip, ClipWatchTally.Watch) -> Void)?
     var onWatched: ((Clip, ClipWatchTally.Watch) -> Void)?
+    /// Where each clip's channel lives, from the room's follow list; a feed opened from a channel has none.
+    var channelLink: ((Clip) -> ClipChannelLink?)?
+    var onOpenChannel: ((ClipChannelLink) -> Void)?
     /// Clips whose player failed once and were looked up again, so a second failure shows its error.
     var recoveredClipIDs: Set<String> = []
     var watchTally = ClipWatchTally()
@@ -71,7 +74,7 @@ final class ClipFeedViewController: UIViewController {
     private static let neighbours = 1
     private static let lookahead = 3
     static let dismissPull: CGFloat = 110
-    private static let speeds: [Float] = [0.5, 1, 1.5, 2]
+    static let speeds: [Float] = [0.5, 1, 1.5, 2]
     private static let skipInterval: TimeInterval = 10
     private static let chromeButtonSide: CGFloat = 44
     private static let chromeGap: CGFloat = 8
@@ -833,52 +836,6 @@ final class ClipFeedViewController: UIViewController {
         players.suspend()
         dismiss(animated: true)
     }
-
-    private func updateMoreMenu() {
-        moreButton.menu = makeMoreMenu()
-    }
-
-    private func makeMoreMenu() -> UIMenu {
-        let speeds = Self.speeds.map { speed in
-            UIAction(title: speedTitle(speed), state: players.rate == speed ? .on : .off) { [weak self] _ in
-                self?.players.setRate(speed)
-                Haptics.selection()
-                self?.updateMoreMenu()
-            }
-        }
-        let speedsMenu = UIMenu(title: String(localized: "Playback Speed", comment: "Clip feed menu"), children: speeds)
-        let copy = UIAction(title: String(localized: "Copy Link", comment: "Clip feed menu"), image: UIImage(systemName: "link")) { [weak self] _ in
-            guard let self, let clip = self.currentClip else { return }
-            self.copyLink(clip)
-        }
-        let report = UIAction(
-            title: String(localized: "Report Clip", comment: "Clip feed menu"),
-            image: UIImage(systemName: "flag"),
-            attributes: .destructive
-        ) { [weak self] _ in
-            guard let self, let clip = self.currentClip else { return }
-            self.report(clip)
-        }
-        return UIMenu(children: [
-            speedsMenu,
-            UIMenu(title: "", options: .displayInline, children: [copy, report]),
-        ])
-    }
-
-    private func speedTitle(_ speed: Float) -> String {
-        switch speed {
-        case 0.5: String(localized: "0.5×", comment: "Clip feed playback speed")
-        case 1: String(localized: "1×", comment: "Clip feed playback speed")
-        case 1.5: String(localized: "1.5×", comment: "Clip feed playback speed")
-        default: String(localized: "2×", comment: "Clip feed playback speed")
-        }
-    }
-
-    private func copyLink(_ clip: Clip) {
-        guard let url = clip.url ?? URL(string: "https://clips.twitch.tv/\(clip.id)") else { return }
-        UIPasteboard.general.url = url
-        Haptics.notify(.success)
-    }
 }
 
 extension ClipFeedViewController: ClipFeedCellDelegate {
@@ -921,41 +878,6 @@ extension ClipFeedViewController: ClipFeedCellDelegate {
         sheet.popoverPresentationController?.sourceView = cell
         sheet.popoverPresentationController?.sourceRect = CGRect(x: cell.bounds.maxX - 60, y: cell.bounds.maxY - 110, width: 48, height: 48)
         present(sheet, animated: true)
-    }
-
-    /// Sends the clip to Embr's review queue and takes it out of the feed and every clip list on this device
-    /// (App Store Guideline 1.2), moving on to the next clip.
-    private func report(_ clip: Clip) {
-        hidden.hide(clip.id)
-        Task {
-            await ReportClient.shared.submit(
-                WorkerAPI.ReportRequest(
-                    channel: clip.broadcasterName,
-                    messageID: "clip:\(clip.id)",
-                    authorID: nil,
-                    authorLogin: clip.creatorName,
-                    reason: "Clip reported",
-                    text: clip.title
-                )
-            )
-        }
-        Haptics.notify(.success)
-        UIAccessibility.post(notification: .announcement, argument: String(localized: "Clip reported and hidden.", comment: "VoiceOver announcement after reporting a clip"))
-        guard let index = clips.firstIndex(where: { $0.id == clip.id }) else { return }
-        clips.remove(at: index)
-        players.keep(only: Set(neighbourhood(of: min(currentIndex, max(clips.count - 1, 0))).map(\.id)))
-        collectionView.deleteItems(at: [IndexPath(item: index, section: 0)])
-        guard !clips.isEmpty else {
-            close()
-            return
-        }
-        let next = min(index, clips.count - 1)
-        currentIndex = -1
-        collectionView.layoutIfNeeded()
-        collectionView.contentOffset = metrics.isCarousel
-            ? CGPoint(x: metrics.offset(for: next), y: 0)
-            : CGPoint(x: 0, y: CGFloat(next) * collectionView.bounds.height)
-        activate(next)
     }
 
     func clipCellDidRequestRetry(_ cell: ClipFeedCell, clip: Clip) {

@@ -6,8 +6,20 @@ import UIKit
 extension RootTabBarController {
     /// Leaves the Clips room for the room the viewer came from.
     func leaveClipsRoom() {
-        let target: Tab = lastRoom.flatMap { $0 == .clips ? nil : $0 } ?? (isLoggedIn ? .following : .top)
-        select(target)
+        select(clipsReturnRoom)
+    }
+
+    /// Leaves the Clips room on a clip's channel: the channel page is put on the room the viewer came
+    /// from while the gate is closed, so the gate opens onto it rather than onto the room and a push.
+    func leaveClipsRoom(openingChannel link: ClipChannelLink) {
+        guard let target = uiTab(for: clipsReturnRoom), tabs.contains(where: { $0 === target }) else { return }
+        leaveClipsRoom(to: target) { [weak self] in
+            self?.openChannel(id: link.id, login: link.login, name: link.name, animated: false)
+        }
+    }
+
+    private var clipsReturnRoom: Tab {
+        lastRoom.flatMap { $0 == .clips ? nil : $0 } ?? (isLoggedIn ? .following : .top)
     }
 
     /// The gear opens Settings where Settings is not a tab, and the magnifier opens Search where
@@ -36,7 +48,7 @@ extension RootTabBarController {
         })
     }
 
-    func openChannel(id: String, login: String, name: String) {
+    func openChannel(id: String, login: String, name: String, animated: Bool = true) {
         phoneSidebar.leave()
         guard let navigation = selectedNavigationController else { return }
         let channel = ChannelInfo(
@@ -55,10 +67,10 @@ extension RootTabBarController {
             var stack = navigation.viewControllers
             stack.removeLast()
             stack.append(ChannelViewController(channel: channel))
-            navigation.setViewControllers(stack, animated: true)
+            navigation.setViewControllers(stack, animated: animated)
             return
         }
-        navigation.pushViewController(ChannelViewController(channel: channel), animated: true)
+        navigation.pushViewController(ChannelViewController(channel: channel), animated: animated)
     }
 
     /// A row of the sidebar's own sections opens where it belongs: a channel or a chat in the

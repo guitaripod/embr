@@ -219,6 +219,7 @@ struct ClipFeedCellTests {
         func clipCellDidEndHold(_ cell: ClipFeedCell, clip: Clip) { taps.append("release") }
         func clipCell(_ cell: ClipFeedCell, scrollBy direction: UIAccessibilityScrollDirection) -> Bool { false }
         func clipCell(_ cell: ClipFeedCell, didChangeChrome visible: Bool) {}
+        func clipCell(_ cell: ClipFeedCell, didOpenChannel link: ClipChannelLink) { taps.append("channel \(link.login)") }
     }
 
     private static func clip() -> Clip {
@@ -400,6 +401,43 @@ struct ClipFeedChromeTests {
         #expect(flow.scrollDirection == .vertical)
         #expect(flow.itemSize == CGSize(width: 390, height: 844))
         #expect(collection.isPagingEnabled)
+    }
+
+    @Test func aRoomPageOpensItsChannelAndSaysWhenItIsLive() throws {
+        let feed = Self.feed()
+        let opened = LockedBox<[String]>([])
+        feed.channelLink = { clip in
+            ClipChannelLink(id: clip.broadcasterID, login: "someone", name: clip.broadcasterName, isLive: clip.id == "Calm")
+        }
+        feed.onOpenChannel = { opened.value.append($0.login) }
+        feed.loadViewIfNeeded()
+        feed.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        feed.view.layoutIfNeeded()
+        let collection = try #require(feed.view.descendants(of: UICollectionView.self).first)
+        let cell = try #require(collection.cellForItem(at: IndexPath(item: 0, section: 0)) as? ClipFeedCell)
+        let name = try #require(cell.contentView.descendants(of: ClipChannelButton.self).first)
+        let badge = try #require(cell.contentView.descendants(of: LiveBadgeView.self).first)
+        #expect(name.isUserInteractionEnabled)
+        #expect(!badge.isHidden)
+        #expect(cell.accessibilityCustomActions?.first?.name == "Open Channel")
+        name.sendActions(for: .touchUpInside)
+        #expect(opened.value == ["someone"])
+        let size = name.bounds.size
+        #expect(name.point(inside: CGPoint(x: size.width / 2, y: size.height / 2 - 20), with: nil))
+    }
+
+    @Test func aPageWithNoChannelLinkShowsTheNameAlone() throws {
+        let feed = Self.feed()
+        feed.loadViewIfNeeded()
+        feed.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        feed.view.layoutIfNeeded()
+        let collection = try #require(feed.view.descendants(of: UICollectionView.self).first)
+        let cell = try #require(collection.cellForItem(at: IndexPath(item: 0, section: 0)) as? ClipFeedCell)
+        let name = try #require(cell.contentView.descendants(of: ClipChannelButton.self).first)
+        #expect(!name.isUserInteractionEnabled)
+        #expect(name.configuration?.title == "Someone")
+        #expect(cell.contentView.descendants(of: LiveBadgeView.self).first?.isHidden == true)
+        #expect(cell.accessibilityCustomActions?.contains { $0.name == "Open Channel" } == false)
     }
 
     @Test func tappingMuteFlipsItsLabelBothWays() throws {

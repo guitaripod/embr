@@ -154,6 +154,12 @@ final class ClipsViewController: UIViewController {
         feed?.runSwipeLoopForScreenshot(count: count, interval: interval)
     }
 
+    /// Opens the channel of the clip on screen the way its name does, for a capture of the way out.
+    func openChannelForScreenshot() {
+        guard let clip = feed?.currentClip, let link = model.link(for: clip.broadcasterID) else { return }
+        openChannel(link)
+    }
+
     /// Poses the room with nothing fetched, for a capture of its empty state.
     func poseEmptyForScreenshot() {
         model.poseEmptyForScreenshot()
@@ -223,6 +229,15 @@ final class ClipsViewController: UIViewController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 MainActor.assumeIsolated { self?.feed?.topUp() }
+            }
+            .store(in: &cancellables)
+        model.linksSubject
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.feed?.refreshChannelLinks()
+                    self?.feed?.updateTrailer()
+                }
             }
             .store(in: &cancellables)
     }
@@ -491,6 +506,8 @@ final class ClipsViewController: UIViewController {
             room: chrome
         )
         feed.trailerProvider = { [weak self] in self?.trailer() }
+        feed.channelLink = { [weak self] clip in self?.model.link(for: clip.broadcasterID) }
+        feed.onOpenChannel = { [weak self] link in self?.openChannel(link) }
         feed.onShown = { [weak self] clip, watch in
             Task { [weak self] in
                 await self?.model.markShown(clip, watched: watch.seconds, completed: watch.completed)
@@ -504,12 +521,27 @@ final class ClipsViewController: UIViewController {
         return feed
     }
 
+    /// Leaves the room for the clip's channel: the gate closes on the channel page, opened in the room
+    /// the viewer came from.
+    private func openChannel(_ link: ClipChannelLink) {
+        (tabBarController as? RootTabBarController)?.leaveClipsRoom(openingChannel: link)
+    }
+
     /// The end of the tape, where the feed stops rather than serving the same forty clips again. It
-    /// is built from the supply every time it appears: a tape that ended with channels still to look
-    /// through says so and offers them, and only a fully covered graph says "caught up". An end card
-    /// in Catch up also offers no switch to the order it is already in.
+    /// is built from the supply every time it appears: a followed channel live right now comes first,
+    /// because the live stream is what the clips are for; a tape that ended with channels still to
+    /// look through says so and offers them, and only a fully covered graph says "caught up". An end
+    /// card in Catch up also offers no switch to the order it is already in.
     private func trailer() -> ClipFeedTrailer {
         var actions: [(title: String, handler: () -> Void)] = []
+        if let live = model.liveLink(preferring: model.tape.last?.broadcasterID) {
+            actions.append((
+                title: String(
+                    localized: "Watch \(live.name), live now",
+                    comment: "Clips room, end of the tape, open a followed channel that is live"),
+                handler: { [weak self] in self?.openChannel(live) }
+            ))
+        }
         if model.unswept > 0 {
             actions.append((
                 title: nextCheckTitle(for: model.unswept),

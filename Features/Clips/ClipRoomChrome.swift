@@ -15,6 +15,15 @@ struct ClipRoomChrome {
     let trailer: ClipFeedTrailer?
 }
 
+/// A clip's channel as the room knows it from the follow list: enough to open the channel page, and
+/// whether it is live right now.
+nonisolated struct ClipChannelLink: Sendable, Equatable {
+    let id: String
+    let login: String
+    let name: String
+    let isLive: Bool
+}
+
 struct ClipFeedTrailer {
     let title: String
     let message: String

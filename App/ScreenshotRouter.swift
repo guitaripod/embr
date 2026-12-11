@@ -225,6 +225,12 @@ enum ScreenshotRouter {
                         .runSwipeLoopForScreenshot(count: loop, interval: 0.8)
                 }
             }
+            if let seconds = option("OpenChannelAt").flatMap(Double.init) {
+                after(seconds) {
+                    (tabBar.selectedNavigationController?.viewControllers.first as? ClipsViewController)?
+                        .openChannelForScreenshot()
+                }
+            }
             if let seconds = option("End").flatMap(Double.init) {
                 for offset in [0.0, 2.5] {
                     after(seconds + offset) {

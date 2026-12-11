@@ -39,10 +39,12 @@ extension RootTabBarController {
         )
     }
 
-    func leaveClipsRoom(to target: UITab) {
+    /// Leaves the room for `target`; `arrive` runs on the new room as soon as it is selected, behind the closed gate.
+    func leaveClipsRoom(to target: UITab, arrive: (() -> Void)? = nil) {
         guard !clipGate.isRunning else { return }
         guard let window = view.window else {
             commitRoom(target)
+            arrive?()
             return
         }
         if clipsForcesLandscape {
@@ -52,7 +54,10 @@ extension RootTabBarController {
         (clipsNav.viewControllers.first as? ClipsViewController)?.prepareForExit()
         clipGate.exit(
             in: window,
-            switchRoom: { [weak self] in self?.commitRoom(target) },
+            switchRoom: { [weak self] in
+                self?.commitRoom(target)
+                arrive?()
+            },
             completion: { [weak self] in
                 guard let self else { return }
                 clipsReturnMask = nil

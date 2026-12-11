@@ -70,6 +70,9 @@ final class ClipsFeedModel {
     let tapeSubject = PassthroughSubject<[Clip], Never>()
     let stateSubject = PassthroughSubject<State, Never>()
     let moreSubject = PassthroughSubject<[Clip], Never>()
+    /// The follow list arrived or who on it is live changed, so the pages already on screen can link
+    /// their channels again.
+    let linksSubject = PassthroughSubject<Void, Never>()
 
     private(set) var tape: [Clip] = []
     private(set) var mode: ClipFeedMode = .fresh
@@ -101,6 +104,8 @@ final class ClipsFeedModel {
     /// apart from a follow list that never loaded.
     private var followsLoaded = false
     private var liveIDs: Set<String> = []
+    /// The followed channels live right now, most watched first, as Twitch last said.
+    private var liveStreams: [LiveStream] = []
     private var liveIDsFetchedAt: Date?
     private var userID: String?
     private var storedStateLoaded = false
@@ -166,6 +171,7 @@ final class ClipsFeedModel {
             follows = []
             followsLoaded = false
             liveIDs = []
+            liveStreams = []
             liveIDsFetchedAt = nil
         }
         replaying = false
@@ -344,6 +350,23 @@ final class ClipsFeedModel {
 
     /// Records how much of a clip was really played once it leaves the screen. Only a clip that
     /// stayed long enough to count is written: one swiped past sooner stays unseen.
+    /// Where a clip's channel lives, once the follow list has given its login: the page under the clip
+    /// opens it, and says so when the channel is live right now.
+    func link(for broadcasterID: String) -> ClipChannelLink? {
+        guard let channel = follows.first(where: { $0.id == broadcasterID }) else { return nil }
+        return ClipChannelLink(
+            id: channel.id, login: channel.broadcasterLogin, name: channel.broadcasterName,
+            isLive: liveIDs.contains(channel.id))
+    }
+
+    /// A followed channel that is live right now, for the end of the tape: the one just watched when it
+    /// is live, otherwise the most watched.
+    func liveLink(preferring broadcasterID: String?) -> ClipChannelLink? {
+        if let broadcasterID, liveIDs.contains(broadcasterID), let link = link(for: broadcasterID) { return link }
+        guard let stream = liveStreams.first else { return nil }
+        return ClipChannelLink(id: stream.userID, login: stream.userLogin, name: stream.userName, isLive: true)
+    }
+
     func markWatched(_ clip: Clip, watched: Double, completed: Bool) async {
         guard seen.contains(clip.id) else { return }
         await database.recordClipSeen(
@@ -674,6 +697,7 @@ final class ClipsFeedModel {
         guard succeeded else { return false }
         follows = collected
         followsLoaded = true
+        linksSubject.send(())
         return true
     }
 
@@ -682,8 +706,13 @@ final class ClipsFeedModel {
     private func refreshLiveIDs(userID: String) async {
         if let fetched = liveIDsFetchedAt, Date().timeIntervalSince(fetched) < Self.liveCacheInterval { return }
         let page = try? await api.followedStreams(userID: userID, after: nil, first: 100)
-        liveIDs = Set((page?.items ?? []).map(\.userID))
+        let streams = page?.items ?? []
+        let ids = Set(streams.map(\.userID))
+        liveStreams = streams.sorted { $0.viewerCount > $1.viewerCount }
         liveIDsFetchedAt = Date()
+        guard ids != liveIDs else { return }
+        liveIDs = ids
+        linksSubject.send(())
     }
 
     /// Asks five channels at a time for the clips created between `since` and `until`, keeping every

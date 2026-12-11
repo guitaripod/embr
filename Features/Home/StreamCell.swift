@@ -271,7 +271,7 @@ enum ViewerFormat {
 }
 
 @MainActor
-private final class LiveBadgeView: UIView {
+final class LiveBadgeView: UIView {
     private let dot = UIImageView()
     private let label = UILabel()
 

@@ -16,6 +16,7 @@ extension ClipFeedViewController: UICollectionViewDataSource, UICollectionViewDa
         cell.setCard(metrics.isCarousel)
         cell.setBottomReserve(roomBottomReserve)
         cell.configure(with: clip, images: images, hidesTitle: filter.shouldHide(clip.title))
+        cell.setChannelLink(channelLink?(clip))
         if holdsPlayback { cell.holdForGate() }
         if let player = players.existingPlayer(for: clip.id) {
             cell.attach(player)

@@ -369,7 +369,7 @@ final class RootTabBarController: UITabBarController {
         return tabs.contains { $0 === target }
     }
 
-    private func uiTab(for tab: Tab) -> UITab? {
+    func uiTab(for tab: Tab) -> UITab? {
         switch tab {
         case .clips: return clipsTab
         case .following: return followingTab

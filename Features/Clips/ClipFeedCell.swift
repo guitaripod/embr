@@ -29,6 +29,7 @@ protocol ClipFeedCellDelegate: AnyObject {
     func clipCell(_ cell: ClipFeedCell, scrollBy direction: UIAccessibilityScrollDirection) -> Bool
     /// The page's own chrome faded or came back, so the room's bar can follow it.
     func clipCell(_ cell: ClipFeedCell, didChangeChrome visible: Bool)
+    func clipCell(_ cell: ClipFeedCell, didOpenChannel link: ClipChannelLink)
 }
 
 /// One clip: on a phone it fills the screen in a column no wider than a tablet column, and on an iPad window it is a
@@ -55,7 +56,10 @@ final class ClipFeedCell: UICollectionViewCell {
     private let pauseGlyph = UIImageView(image: UIImage(systemName: "play.fill"))
     private let topShade = GradientView(colors: [UIColor.black.withAlphaComponent(0.55), .clear])
     private let bottomShade = GradientView(colors: [.clear, UIColor.black.withAlphaComponent(0.75)])
-    private let channelLabel = UILabel()
+    private let channelButton = ClipChannelButton()
+    private let liveBadge = LiveBadgeView()
+    private let channelRow = UIStackView()
+    private var channelLink: ClipChannelLink?
     private let titleLabel = UILabel()
     private let metaLabel = UILabel()
     private let shareButton = ClipRailButton(symbol: "square.and.arrow.up", title: String(localized: "Share", comment: "Clip feed button"))
@@ -140,6 +144,7 @@ final class ClipFeedCell: UICollectionViewCell {
         chromeHideTimer = nil
         attach(nil)
         clip = nil
+        channelLink = nil
         poster.image = nil
         backdrop.image = nil
         poster.alpha = 1
@@ -166,7 +171,7 @@ final class ClipFeedCell: UICollectionViewCell {
     /// Shows `clip`. A title the viewer's content filter would hide in chat is replaced by a note, and the clip still plays.
     func configure(with clip: Clip, images: ImageLoading, hidesTitle: Bool) {
         self.clip = clip
-        channelLabel.text = clip.broadcasterName
+        channelLink = nil
         titleLabel.text = hidesTitle ? String(localized: "Title hidden by your content filter", comment: "Clip feed, filtered title") : clip.title
         metaLabel.text = [
             String(localized: "Clipped by \(clip.creatorName)", comment: "Clip feed, who made the clip"),
@@ -176,20 +181,8 @@ final class ClipFeedCell: UICollectionViewCell {
         duration = clip.duration.isFinite && clip.duration > 0 ? clip.duration : 0
         applyProgress(0, current: 0)
         accessibilityValue = metaLabel.text
-        accessibilityLabel = "\(clip.broadcasterName), \(titleLabel.text ?? "")"
         accessibilityHint = String(localized: "Double-tap to pause or play. Swipe up with three fingers for the next clip.", comment: "VoiceOver hint in the clip feed")
-        accessibilityCustomActions = [
-            UIAccessibilityCustomAction(name: String(localized: "Share", comment: "Clip feed button")) { [weak self] _ in
-                guard let self, let clip = self.clip else { return false }
-                self.delegate?.clipCellDidTapShare(self, clip: clip)
-                return true
-            },
-            UIAccessibilityCustomAction(name: String(localized: "More", comment: "Clip feed button")) { [weak self] _ in
-                guard let self, let clip = self.clip else { return false }
-                self.delegate?.clipCellDidTapMore(self, clip: clip)
-                return true
-            },
-        ]
+        applyChannel()
         spinner.startAnimating()
         guard let url = clip.thumbnailURL else { return }
         if let cached = images.cachedImage(for: url) {
@@ -203,6 +196,48 @@ final class ClipFeedCell: UICollectionViewCell {
             self.poster.image = image
             self.backdrop.image = image.flatMap { Self.blurredBackdrop($0) } ?? image
         }
+    }
+
+    /// Links the channel's name to its page, with the live badge when it is on air now. A page opened
+    /// from a channel, or one whose channel the follow list has not named yet, shows the name alone.
+    func setChannelLink(_ link: ClipChannelLink?) {
+        guard link != channelLink else { return }
+        channelLink = link
+        applyChannel()
+    }
+
+    private func applyChannel() {
+        guard let clip else { return }
+        let live = channelLink?.isLive ?? false
+        channelButton.set(name: clip.broadcasterName, opens: channelLink != nil)
+        liveBadge.isHidden = !live
+        let channel = live ? "\(clip.broadcasterName), \(String(localized: "LIVE"))" : clip.broadcasterName
+        accessibilityLabel = "\(channel), \(titleLabel.text ?? "")"
+        var actions = [
+            UIAccessibilityCustomAction(name: String(localized: "Share", comment: "Clip feed button")) { [weak self] _ in
+                guard let self, let clip = self.clip else { return false }
+                self.delegate?.clipCellDidTapShare(self, clip: clip)
+                return true
+            },
+            UIAccessibilityCustomAction(name: String(localized: "More", comment: "Clip feed button")) { [weak self] _ in
+                guard let self, let clip = self.clip else { return false }
+                self.delegate?.clipCellDidTapMore(self, clip: clip)
+                return true
+            },
+        ]
+        if channelLink != nil {
+            actions.insert(UIAccessibilityCustomAction(name: String(localized: "Open Channel")) { [weak self] _ in
+                self?.openChannel()
+                return self?.channelLink != nil
+            }, at: 0)
+        }
+        accessibilityCustomActions = actions
+    }
+
+    private func openChannel() {
+        guard let channelLink else { return }
+        Haptics.selection()
+        delegate?.clipCell(self, didOpenChannel: channelLink)
     }
 
     /// The blurred letterbox picture, made once per image and kept: a live blur view under a
@@ -272,6 +307,7 @@ final class ClipFeedCell: UICollectionViewCell {
 
     private func applyCarouselDistance(_ distance: CGFloat) {
         carouselDistance = distance
+        channelRow.isUserInteractionEnabled = !isCard || distance <= 0.2
         guard isCard else {
             contentView.transform = .identity
             contentView.alpha = 1
@@ -471,9 +507,16 @@ final class ClipFeedCell: UICollectionViewCell {
         pauseGlyph.layer.shadowOpacity = 0.4
         pauseGlyph.layer.shadowRadius = 12
 
-        channelLabel.font = UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 17, weight: .bold))
-        channelLabel.adjustsFontForContentSizeCategory = true
-        channelLabel.textColor = .white
+        channelButton.addAction(UIAction { [weak self] _ in self?.openChannel() }, for: .touchUpInside)
+        liveBadge.isHidden = true
+        liveBadge.setContentHuggingPriority(.required, for: .horizontal)
+        liveBadge.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let channelSpacer = UIView()
+        channelSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        [channelButton, liveBadge, channelSpacer].forEach(channelRow.addArrangedSubview)
+        channelRow.axis = .horizontal
+        channelRow.alignment = .center
+        channelRow.spacing = 8
         titleLabel.font = .preferredFont(forTextStyle: .body)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = .white
@@ -482,7 +525,7 @@ final class ClipFeedCell: UICollectionViewCell {
         metaLabel.adjustsFontForContentSizeCategory = true
         metaLabel.textColor = UIColor.white.withAlphaComponent(0.75)
         metaLabel.numberOfLines = 2
-        [channelLabel, titleLabel, metaLabel].forEach {
+        [titleLabel, metaLabel].forEach {
             $0.layer.shadowColor = UIColor.black.cgColor
             $0.layer.shadowOpacity = 0.35
             $0.layer.shadowRadius = 4
@@ -542,7 +585,7 @@ final class ClipFeedCell: UICollectionViewCell {
             self.delegate?.clipCellDidTapMore(self, clip: clip)
         }, for: .touchUpInside)
 
-        infoStack.addArrangedSubview(channelLabel)
+        infoStack.addArrangedSubview(channelRow)
         infoStack.addArrangedSubview(titleLabel)
         infoStack.addArrangedSubview(metaLabel)
         infoStack.axis = .vertical
@@ -798,7 +841,8 @@ final class ClipFeedCell: UICollectionViewCell {
         let onRail = hit?.isDescendant(of: rail) ?? false
         let onProgress = hit?.isDescendant(of: progressRow) ?? false
         let onScrubArea = hit?.isDescendant(of: scrubArea) ?? false
-        return onRail || onProgress || onScrubArea
+        let onChannel = hit?.isDescendant(of: channelRow) ?? false
+        return onRail || onProgress || onScrubArea || onChannel
     }
 
     private func flashSkipPill(forward: Bool) {
@@ -834,143 +878,5 @@ final class ClipFeedCell: UICollectionViewCell {
         UIView.animate(withDuration: Motion.reduced ? 0 : 0.15) {
             self.progressTrack.transform = expanded ? CGAffineTransform(scaleX: 1, y: 2.4) : .identity
         }
-    }
-}
-
-/// A view whose layer is an `AVPlayerLayer`, so the video resizes with Auto Layout and animations.
-final class ClipPlayerView: UIView {
-    override static var layerClass: AnyClass { AVPlayerLayer.self }
-
-    var playerLayer: AVPlayerLayer {
-        guard let layer = layer as? AVPlayerLayer else { fatalError("ClipPlayerView's layer is always an AVPlayerLayer") }
-        return layer
-    }
-}
-
-/// A vertical gradient that follows its view's size.
-final class GradientView: UIView {
-    override static var layerClass: AnyClass { CAGradientLayer.self }
-
-    init(colors: [UIColor]) {
-        super.init(frame: .zero)
-        isUserInteractionEnabled = false
-        (layer as? CAGradientLayer)?.colors = colors.map(\.cgColor)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-}
-
-/// A short dark capsule that flashes a symbol and a caption over the video.
-final class ClipPill: UIView {
-    private let icon = UIImageView()
-    private let caption = UILabel()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        backgroundColor = UIColor.black.withAlphaComponent(0.55)
-        layer.cornerRadius = 17
-        layer.cornerCurve = .continuous
-        alpha = 0
-        isUserInteractionEnabled = false
-        icon.tintColor = .white
-        icon.contentMode = .center
-        caption.font = .monospacedDigitSystemFont(ofSize: 15, weight: .semibold)
-        caption.textColor = .white
-        let stack = UIStackView(arrangedSubviews: [icon, caption])
-        stack.axis = .horizontal
-        stack.alignment = .center
-        stack.spacing = 5
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
-        NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: 34),
-            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    func show(symbol: String?, text: String) {
-        icon.image = symbol.flatMap { UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)) }
-        icon.isHidden = symbol == nil
-        caption.text = text
-    }
-}
-
-/// A round glass button with a caption under it, for the feed's side rail.
-final class ClipRailButton: UIControl {
-    private let circle = Glass.view(cornerRadius: 26, interactive: true)
-    private let icon = UIImageView()
-    private let caption = UILabel()
-
-    init(symbol: String, title: String) {
-        super.init(frame: .zero)
-        icon.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold))
-        icon.tintColor = .white
-        icon.contentMode = .center
-        circle.isUserInteractionEnabled = false
-        circle.layer.borderWidth = 0.5
-        circle.layer.borderColor = UIColor.white.withAlphaComponent(0.16).cgColor
-        caption.text = title
-        caption.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(
-            for: .systemFont(ofSize: 12, weight: .semibold), maximumPointSize: 18)
-        caption.adjustsFontForContentSizeCategory = true
-        caption.textColor = UIColor.white.withAlphaComponent(0.92)
-        caption.textAlignment = .center
-        caption.numberOfLines = 1
-        caption.layer.shadowColor = UIColor.black.cgColor
-        caption.layer.shadowOpacity = 0.5
-        caption.layer.shadowRadius = 4
-        caption.layer.shadowOffset = .zero
-        caption.isUserInteractionEnabled = false
-        accessibilityLabel = title
-        accessibilityTraits = .button
-        isAccessibilityElement = true
-        [circle, icon, caption].forEach {
-            $0.translatesAutoresizingMaskIntoConstraints = false
-            addSubview($0)
-        }
-        NSLayoutConstraint.activate([
-            circle.topAnchor.constraint(equalTo: topAnchor),
-            circle.centerXAnchor.constraint(equalTo: centerXAnchor),
-            circle.widthAnchor.constraint(equalToConstant: 52),
-            circle.heightAnchor.constraint(equalToConstant: 52),
-            icon.centerXAnchor.constraint(equalTo: circle.centerXAnchor),
-            icon.centerYAnchor.constraint(equalTo: circle.centerYAnchor),
-            caption.topAnchor.constraint(equalTo: circle.bottomAnchor, constant: 6),
-            caption.leadingAnchor.constraint(equalTo: leadingAnchor),
-            caption.trailingAnchor.constraint(equalTo: trailingAnchor),
-            caption.bottomAnchor.constraint(equalTo: bottomAnchor),
-            widthAnchor.constraint(greaterThanOrEqualToConstant: 60),
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    override var isHighlighted: Bool {
-        didSet { applyPressed(isHighlighted) }
-    }
-
-    private func applyPressed(_ pressed: Bool) {
-        let changes = {
-            self.transform = pressed ? CGAffineTransform(scaleX: 0.92, y: 0.92) : .identity
-            self.alpha = pressed ? 0.85 : 1
-        }
-        if Motion.reduced {
-            changes()
-        } else {
-            UIView.animate(withDuration: 0.15, animations: changes)
-        }
-    }
-
-    /// A plain control fires only touch events, so VoiceOver's activation sends the same tap.
-    override func accessibilityActivate() -> Bool {
-        sendActions(for: .touchUpInside)
-        return true
     }
 }
