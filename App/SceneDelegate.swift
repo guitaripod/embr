@@ -136,6 +136,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             }
         }
         onboarding.modalPresentationStyle = .fullScreen
+        onboarding.isModalInPresentation = true
         presenter.present(onboarding, animated: false)
         return true
     }

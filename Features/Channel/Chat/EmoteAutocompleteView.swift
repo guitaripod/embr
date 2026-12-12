@@ -141,6 +141,7 @@ private final class SuggestionChip: UIControl {
         backgroundColor = .tertiarySystemFill
         layer.cornerRadius = 18
         layer.cornerCurve = .continuous
+        hoverStyle = UIHoverStyle(effect: .highlight, shape: .rect(cornerRadius: 18))
         addTarget(self, action: #selector(tapped), for: .touchUpInside)
         isAccessibilityElement = true
         accessibilityTraits = .button

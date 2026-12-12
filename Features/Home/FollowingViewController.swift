@@ -17,6 +17,7 @@ final class FollowingViewController: UIViewController {
     private var viewModel: StreamListViewModel?
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
+    private var keyboardFocus: ListKeyboardFocus?
     private let refreshControl = UIRefreshControl()
     private let emptyView = EmptyStateView(symbol: "heart.slash", message: String(localized: "You don't follow any channels yet."))
     private let signInView = EmptyStateView(symbol: "person.crop.circle.badge.exclamationmark", message: String(localized: "Sign in to see channels you follow."))
@@ -60,6 +61,7 @@ final class FollowingViewController: UIViewController {
         view.backgroundColor = Theme.background
         navigationItem.largeTitleDisplayMode = .automatic
         setUpCollectionView()
+        keyboardFocus = ListKeyboardFocus(collectionView: collectionView)
         setUpDataSource()
         setUpStates()
         setUpSignInAction()
@@ -69,14 +71,31 @@ final class FollowingViewController: UIViewController {
         bootstrap()
     }
 
+    override var canBecomeFirstResponder: Bool { true }
+
+    override var keyCommands: [UIKeyCommand]? {
+        (super.keyCommands ?? []) + ListKeyboardFocus.keyCommands(action: #selector(keyboardFocusCommand(_:)))
+    }
+
+    @objc private func keyboardFocusCommand(_ command: UIKeyCommand) {
+        keyboardFocus?.handle(command)
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         MidgarSignals.noteScreen("following")
+        guard navigationController?.topViewController === self, presentedViewController == nil else { return }
+        if !isFirstResponder { becomeFirstResponder() }
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         foregroundRefresh.listWillAppear()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if isFirstResponder { resignFirstResponder() }
     }
 
     override func viewDidLayoutSubviews() {
@@ -416,6 +435,7 @@ final class FollowingViewController: UIViewController {
             snapshot.appendItems(offline.map(Item.channel), toSection: .offline)
         }
         dataSource.apply(snapshot, animatingDifferences: true)
+        keyboardFocus?.refresh()
         emptyView.setMessage(Self.emptyMessage)
         emptyView.onRetry = nil
         emptyView.isHidden = !(bothLoaded && liveStreams.isEmpty && offline.isEmpty)

@@ -1,8 +1,10 @@
 import UIKit
 import EmbrCore
 
-/// What a long-pressed chat message offers: replying, the author's card, copying, and for moderators deleting, a
-/// timeout of a chosen length and a ban that asks once more; for anyone else's message, blocking and reporting.
+/// What a chat message offers under a secondary click, a long press or VoiceOver: replying, the author's card,
+/// copying, and for moderators deleting, a timeout of a chosen length and a ban that asks once more; for anyone
+/// else's message, blocking and reporting. The items are the one list of actions, and the alert shows the same
+/// list as a sheet where a menu cannot be anchored.
 @MainActor
 struct ChatMessageActions {
     let message: ChatMessage
@@ -14,47 +16,37 @@ struct ChatMessageActions {
     let onReply: () -> Void
     let onViewProfile: () -> Void
 
-    func present(from host: UIViewController, sourceRect: CGRect) {
-        let sheet = UIAlertController(title: message.author.displayName, message: nil, preferredStyle: .actionSheet)
-        if canChat {
-            sheet.addAction(UIAlertAction(title: String(localized: "Reply"), style: .default) { _ in onReply() })
-        }
-        sheet.addAction(UIAlertAction(title: String(localized: "View Profile"), style: .default) { _ in onViewProfile() })
-        let text = message.plainText
-        sheet.addAction(UIAlertAction(title: String(localized: "Copy Message"), style: .default) { _ in
-            UIPasteboard.general.string = text
-        })
-        if canModerate, !isOwn {
-            let messageID = message.id
-            let viewModel = viewModel
-            sheet.addAction(UIAlertAction(title: String(localized: "Delete Message"), style: .destructive) { _ in
-                viewModel.deleteMessage(messageID: messageID)
-            })
-            sheet.addAction(UIAlertAction(title: String(localized: "Timeout…"), style: .default) { [weak host] _ in
-                guard let host else { return }
-                presentTimeoutChoices(from: host, sourceRect: sourceRect)
-            })
-            sheet.addAction(UIAlertAction(title: String(localized: "Ban…"), style: .destructive) { [weak host] _ in
-                guard let host else { return }
-                confirmBan(from: host)
-            })
-        }
-        if !isOwn {
-            sheet.addAction(UIAlertAction(title: String(localized: "Block @\(message.author.login)"), style: .destructive) { _ in
-                Haptics.notify(.success)
-                viewModel.block(userID: message.author.id, login: message.author.login, message: message, channelLogin: channelLogin)
-            })
-            sheet.addAction(UIAlertAction(title: String(localized: "Report Message"), style: .destructive) { [weak host] _ in
-                guard let host else { return }
-                presentReportReasons(from: host, sourceRect: sourceRect)
-            })
-        }
-        sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        present(sheet, from: host, sourceRect: sourceRect)
+    func menu(from host: UIViewController) -> UIMenu {
+        UIMenu(title: message.author.displayName, children: menuItems(from: items(host: host)))
     }
 
-    private func presentTimeoutChoices(from host: UIViewController, sourceRect: CGRect) {
-        let sheet = UIAlertController(title: String(localized: "Time out @\(message.author.login)"), message: nil, preferredStyle: .actionSheet)
+    func present(from host: UIViewController, sourceRect: CGRect) {
+        present(items(host: host), title: message.author.displayName, from: host, sourceRect: sourceRect)
+    }
+
+    private func items(host: UIViewController) -> [Item] {
+        var items: [Item] = []
+        if canChat {
+            items.append(Item(String(localized: "Reply"), symbol: "arrowshape.turn.up.left") { onReply() })
+        }
+        items.append(Item(String(localized: "View Profile"), symbol: "person.crop.circle") { onViewProfile() })
+        let text = message.plainText
+        items.append(Item(String(localized: "Copy Message"), symbol: "doc.on.doc") { UIPasteboard.general.string = text })
+        if canModerate, !isOwn {
+            items.append(contentsOf: moderationItems(from: host))
+        }
+        if !isOwn {
+            items.append(blockItem())
+            items.append(reportItem())
+        }
+        return items
+    }
+
+    private func moderationItems(from host: UIViewController) -> [Item] {
+        let messageID = message.id
+        let delete = Item(String(localized: "Delete Message"), symbol: "trash", destructive: true) {
+            self.viewModel.deleteMessage(messageID: messageID)
+        }
         let choices: [(String, Int)] = [
             (String(localized: "1 minute"), 60),
             (String(localized: "10 minutes"), 600),
@@ -62,17 +54,50 @@ struct ChatMessageActions {
             (String(localized: "1 day"), 86_400),
         ]
         let userID = message.author.id
-        for (title, seconds) in choices {
-            sheet.addAction(UIAlertAction(title: title, style: .default) { _ in
+        let durations = choices.map { title, seconds in
+            Item(title) {
                 Haptics.notify(.success)
-                viewModel.timeoutUser(userID: userID, duration: seconds)
-            })
+                self.viewModel.timeoutUser(userID: userID, duration: seconds)
+            }
         }
-        sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        present(sheet, from: host, sourceRect: sourceRect)
+        let timeout = Item(
+            String(localized: "Time Out @\(message.author.login)"),
+            symbol: "clock.badge.xmark",
+            children: durations
+        )
+        let ban = Item(String(localized: "Ban…"), symbol: "hand.raised", destructive: true) { [weak host] in
+            guard let host else { return }
+            self.confirmBan(from: host)
+        }
+        return [delete, timeout, ban]
     }
 
-    /// A ban lasts until someone lifts it, so it asks once more before it happens.
+    private func blockItem() -> Item {
+        Item(
+            String(localized: "Block @\(message.author.login)"),
+            symbol: "person.crop.circle.badge.xmark",
+            destructive: true
+        ) {
+            Haptics.notify(.success)
+            self.viewModel.block(userID: self.message.author.id, login: self.message.author.login, message: self.message, channelLogin: self.channelLogin)
+        }
+    }
+
+    private func reportItem() -> Item {
+        let reasons = ChatReportReason.allCases.map { reason in
+            Item(reason.title, destructive: true) {
+                Haptics.notify(.success)
+                self.viewModel.report(message: self.message, reason: reason.rawValue, channelLogin: self.channelLogin)
+            }
+        }
+        return Item(
+            String(localized: "Report @\(message.author.login)"),
+            symbol: "exclamationmark.bubble",
+            destructive: true,
+            children: reasons
+        )
+    }
+
     private func confirmBan(from host: UIViewController) {
         let user = message.author
         let alert = UIAlertController(
@@ -81,34 +106,72 @@ struct ChatMessageActions {
             preferredStyle: .alert
         )
         alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        alert.addAction(UIAlertAction(title: String(localized: "Ban"), style: .destructive) { _ in
+        alert.addAction(UIAlertAction(title: String(localized: "Ban"), style: .destructive) { [viewModel] _ in
             Haptics.notify(.warning)
             viewModel.banUser(userID: user.id)
         })
         host.present(alert, animated: true)
     }
 
-    private func presentReportReasons(from host: UIViewController, sourceRect: CGRect) {
-        let sheet = UIAlertController(
-            title: String(localized: "Report @\(message.author.login)"),
-            message: String(localized: "Reports are reviewed and this user will be hidden from your chat."),
-            preferredStyle: .actionSheet
-        )
-        for reason in ChatReportReason.allCases {
-            sheet.addAction(UIAlertAction(title: reason.title, style: .destructive) { _ in
-                Haptics.notify(.success)
-                viewModel.report(message: message, reason: reason.rawValue, channelLogin: channelLogin)
-            })
+    private func menuItems(from items: [Item]) -> [UIMenuElement] {
+        items.map { item in
+            if item.children.isEmpty {
+                return UIAction(
+                    title: item.title,
+                    image: item.symbol.flatMap { UIImage(systemName: $0) },
+                    attributes: item.destructive ? .destructive : []
+                ) { _ in item.action?() }
+            }
+            return UIMenu(
+                title: item.title,
+                image: item.symbol.flatMap { UIImage(systemName: $0) },
+                options: item.destructive ? .destructive : [],
+                children: menuItems(from: item.children)
+            )
         }
-        sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        present(sheet, from: host, sourceRect: sourceRect)
     }
 
-    private func present(_ sheet: UIAlertController, from host: UIViewController, sourceRect: CGRect) {
+    private func present(_ items: [Item], title: String, from host: UIViewController, sourceRect: CGRect) {
+        let sheet = UIAlertController(title: title, message: nil, preferredStyle: .actionSheet)
+        for item in items {
+            let style: UIAlertAction.Style = item.destructive ? .destructive : .default
+            if item.children.isEmpty {
+                sheet.addAction(UIAlertAction(title: item.title, style: style) { _ in item.action?() })
+            } else {
+                sheet.addAction(UIAlertAction(title: item.title, style: style) { [weak host] _ in
+                    guard let host else { return }
+                    self.present(item.children, title: item.title, from: host, sourceRect: sourceRect)
+                })
+            }
+        }
+        sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
         if let popover = sheet.popoverPresentationController {
             popover.sourceView = host.view
             popover.sourceRect = sourceRect
         }
         host.present(sheet, animated: true)
+    }
+
+    @MainActor
+    private struct Item {
+        let title: String
+        let symbol: String?
+        let destructive: Bool
+        let action: (() -> Void)?
+        let children: [Item]
+
+        init(
+            _ title: String,
+            symbol: String? = nil,
+            destructive: Bool = false,
+            action: (() -> Void)? = nil,
+            children: [Item] = []
+        ) {
+            self.title = title
+            self.symbol = symbol
+            self.destructive = destructive
+            self.action = action
+            self.children = children
+        }
     }
 }

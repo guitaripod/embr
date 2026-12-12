@@ -112,6 +112,12 @@ final class ClipsViewController: UIViewController {
         feed?.restart()
     }
 
+    /// The tape playing in the room, for the menu bar's playback commands while Clips is the room in front.
+    var visibleFeed: ClipFeedViewController? {
+        guard let feed, feed.isViewLoaded, feed.view.window != nil else { return nil }
+        return feed
+    }
+
     /// Freezes the tape before the gate closes, so the exit's frames belong to the Metal surface rather than to a
     /// feed that is still decoding and relaying out the window.
     func prepareForExit() {

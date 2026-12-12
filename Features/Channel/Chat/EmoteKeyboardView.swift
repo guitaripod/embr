@@ -606,6 +606,7 @@ private final class EmoteKeyCell: UICollectionViewCell {
         contentView.addSubview(imageView)
         contentView.layer.cornerRadius = 8
         contentView.layer.cornerCurve = .continuous
+        hoverStyle = UIHoverStyle(effect: .highlight, shape: .rect(cornerRadius: 8))
         NSLayoutConstraint.activate([
             imageView.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
             imageView.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),

@@ -197,7 +197,7 @@ final class ClipFeedViewController: UIViewController {
         next.discoverabilityTitle = String(localized: "Next Clip", comment: "Keyboard shortcut in the clip feed")
         let previous = UIKeyCommand(input: UIKeyCommand.inputUpArrow, modifierFlags: [], action: #selector(previousClip))
         previous.discoverabilityTitle = String(localized: "Previous Clip", comment: "Keyboard shortcut in the clip feed")
-        let pause = UIKeyCommand(input: " ", modifierFlags: [], action: #selector(togglePlaybackKey))
+        let pause = UIKeyCommand(input: " ", modifierFlags: [], action: #selector(togglePlayback))
         pause.discoverabilityTitle = String(localized: "Play or Pause", comment: "Keyboard shortcut in the clip feed")
         let backward = UIKeyCommand(input: UIKeyCommand.inputLeftArrow, modifierFlags: [], action: #selector(skipBackwardKey))
         backward.discoverabilityTitle = String(localized: "Back 10 Seconds", comment: "Keyboard shortcut in the clip feed")
@@ -761,6 +761,15 @@ final class ClipFeedViewController: UIViewController {
         clips.indices.contains(currentIndex) ? clips[currentIndex] : nil
     }
 
+    /// Whether the clip on screen is playing, for the menu bar's title and for what it may act on.
+    var isClipPlaying: Bool { players.isPlaying }
+
+    /// Whether the clip's sound is off, for the menu bar's title.
+    var isClipMuted: Bool { players.isMuted }
+
+    /// Whether the clip on screen has a length to seek within.
+    var canSeekClip: Bool { currentClip != nil && players.duration > 0 }
+
     func settle() {
         let index: Int
         if metrics.isCarousel {
@@ -791,8 +800,8 @@ final class ClipFeedViewController: UIViewController {
         return true
     }
 
-    private func skip(by seconds: TimeInterval) {
-        guard isFirstResponder, viewIfLoaded?.window != nil, let clip = currentClip else { return }
+    func skip(by seconds: TimeInterval) {
+        guard !isLeaving, viewIfLoaded?.window != nil, let clip = currentClip else { return }
         let duration = players.duration
         guard duration > 0 else { return }
         let target = min(max(players.currentTime + seconds, 0), duration)
@@ -808,10 +817,10 @@ final class ClipFeedViewController: UIViewController {
         players.setRate(rate)
     }
 
-    @objc private func nextClip() { _ = move(by: 1) }
-    @objc private func previousClip() { _ = move(by: -1) }
+    @objc func nextClip() { _ = move(by: 1) }
+    @objc func previousClip() { _ = move(by: -1) }
 
-    @objc private func togglePlaybackKey() {
+    @objc func togglePlayback() {
         guard let clip = currentClip, let cell = cell(for: clip.id) else { return }
         clipCellDidTogglePlayback(cell)
     }
@@ -819,7 +828,7 @@ final class ClipFeedViewController: UIViewController {
     @objc private func skipBackwardKey() { skip(by: -Self.skipInterval) }
     @objc private func skipForwardKey() { skip(by: Self.skipInterval) }
 
-    @objc private func toggleMute() {
+    @objc func toggleMute() {
         players.setMuted(!players.isMuted)
         updateMuteButton()
         Haptics.impact(.light)

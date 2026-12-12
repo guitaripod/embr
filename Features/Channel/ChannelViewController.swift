@@ -186,7 +186,7 @@ final class ChannelViewController: UIViewController {
         videoController?.setAudioOnly(on)
     }
 
-    private func goBack() {
+    func goBack() {
         guard let navigationController else { return }
         guard navigationController.viewControllers.first !== self else {
             navigationController.dismiss(animated: true)
@@ -352,6 +352,9 @@ final class ChannelViewController: UIViewController {
 
     /// Single-key shortcuts stand down while the viewer types a chat message.
     var isTypingInChat: Bool { chatController?.isComposing ?? false }
+
+    /// Whether a text field on the page owns the keys: the composer, or the chat's own search field.
+    var isEditingText: Bool { isTypingInChat || chatController?.isSearching == true }
 
     func toggleFavoriteFromCommand() {
         toggleFavorite()
@@ -960,5 +963,13 @@ extension ChannelViewController: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard let navigationController else { return false }
         return navigationController.viewControllers.count > 1 && !navigationController.isBeingDismissed
+    }
+}
+
+extension ChannelViewController: EscapeDismissing {
+    var canDismissWithEscape: Bool { chatController?.isSearching == true }
+
+    func dismissWithEscape() {
+        chatController?.dismissSearch()
     }
 }

@@ -49,6 +49,7 @@ final class ChatTickerView: UIControl {
         layer.cornerCurve = .continuous
         layer.borderWidth = 0.5
         layer.borderColor = UIColor.white.withAlphaComponent(0.12).cgColor
+        hoverStyle = UIHoverStyle(effect: .highlight, shape: .rect(cornerRadius: Self.height / 2))
         build()
         addAction(UIAction { [weak self] _ in
             Haptics.selection()

@@ -1,9 +1,17 @@
 import UIKit
 
-/// Menu-bar and hardware-keyboard commands: a Go menu for the tabs and a Playback menu for the
-/// video on screen. They are handled by the app delegate, the last responder in every chain, so
-/// they work whatever holds focus; each is enabled only while the screen it acts on is visible,
-/// and the single-key playback commands step aside while the viewer is typing in chat.
+/// A screen with something on it Escape puts away before the window's own states are reached: a search being
+/// edited, a video page posing as full screen.
+@MainActor
+protocol EscapeDismissing: AnyObject {
+    var canDismissWithEscape: Bool { get }
+    func dismissWithEscape()
+}
+
+/// Menu-bar and hardware-keyboard commands: a Go menu for the tabs and a Playback menu for what is playing. They
+/// are handled by the app delegate, the last responder in every chain, so they work whatever holds focus; each is
+/// enabled only while the screen it acts on is visible, and the single-key playback commands step aside while the
+/// viewer is typing in chat.
 @MainActor
 enum KeyCommands {
     private static let goMenu = UIMenu.Identifier("com.guitaripod.embr.go")
@@ -52,8 +60,8 @@ enum KeyCommands {
             modifierFlags: []
         )
         let exit = UIKeyCommand(
-            title: String(localized: "Exit Full Screen"),
-            action: #selector(AppDelegate.exitVideoFullscreen(_:)),
+            title: String(localized: "Back"),
+            action: #selector(AppDelegate.escape(_:)),
             input: UIKeyCommand.inputEscape,
             modifierFlags: []
         )
@@ -72,6 +80,20 @@ enum KeyCommands {
             modifierFlags: []
         )
         skipForward.wantsPriorityOverSystemBehavior = true
+        let previousClip = UIKeyCommand(
+            title: String(localized: "Previous Clip", comment: "Playback menu, Clips room"),
+            action: #selector(AppDelegate.previousClipCommand(_:)),
+            input: UIKeyCommand.inputUpArrow,
+            modifierFlags: []
+        )
+        previousClip.wantsPriorityOverSystemBehavior = true
+        let nextClip = UIKeyCommand(
+            title: String(localized: "Next Clip", comment: "Playback menu, Clips room"),
+            action: #selector(AppDelegate.nextClipCommand(_:)),
+            input: UIKeyCommand.inputDownArrow,
+            modifierFlags: []
+        )
+        nextClip.wantsPriorityOverSystemBehavior = true
         let favorite = UIKeyCommand(
             title: String(localized: "Add to Favorites"),
             action: #selector(AppDelegate.toggleFavoriteCommand(_:)),
@@ -82,7 +104,7 @@ enum KeyCommands {
             title: String(localized: "Playback"),
             identifier: playbackMenu,
             children: [
-                UIMenu(options: .displayInline, children: [playPause, mute, skipBack, skipForward]),
+                UIMenu(options: .displayInline, children: [playPause, mute, skipBack, skipForward, previousClip, nextClip]),
                 UIMenu(options: .displayInline, children: [fullscreen, chat, exit]),
                 UIMenu(options: .displayInline, children: [favorite])
             ]
@@ -113,7 +135,7 @@ enum KeyCommands {
 
     /// The channel page or standalone video on top of the selected tab, unless a sheet covers it.
     static var visiblePlayback: (channel: ChannelViewController?, player: VideoViewController)? {
-        guard let root = activeRoot, root.presentedViewController == nil,
+        guard presentedSheet() == nil, let root = activeRoot,
               let top = root.selectedNavigationController?.topViewController else { return nil }
         if let channel = top as? ChannelViewController, let player = channel.player {
             return (channel, player)
@@ -122,6 +144,20 @@ enum KeyCommands {
             return (nil, player)
         }
         return nil
+    }
+
+    /// The tape in the Clips room, or a clip feed opened from a channel's videos, unless a sheet covers it.
+    static var visibleClipFeed: ClipFeedViewController? {
+        if let presented = presentedClipFeed() { return presented }
+        guard presentedSheet() == nil, let root = activeRoot,
+              let room = root.selectedNavigationController?.topViewController as? ClipsViewController else { return nil }
+        return room.visibleFeed
+    }
+
+    /// The page on top of the room in front, which Escape acts on when nothing is playing over it.
+    private static var visibleScreen: UIViewController? {
+        guard let root = activeRoot else { return nil }
+        return root.selectedNavigationController?.topViewController ?? root.selectedViewController
     }
 
     static func tab(for action: Selector) -> RootTabBarController.Tab? {
@@ -133,38 +169,78 @@ enum KeyCommands {
         #selector(AppDelegate.toggleMuteCommand(_:)),
         #selector(AppDelegate.toggleVideoFullscreen(_:)),
         #selector(AppDelegate.toggleFullscreenChatCommand(_:)),
-        #selector(AppDelegate.exitVideoFullscreen(_:)),
+        #selector(AppDelegate.escape(_:)),
         #selector(AppDelegate.toggleFavoriteCommand(_:)),
         #selector(AppDelegate.skipBackCommand(_:)),
         #selector(AppDelegate.skipForwardCommand(_:))
     ]
+
+    /// Whether Escape has something to put away: a sheet, the tape, a full-screen picture, a search, or the page
+    /// the viewer opened from a list.
+    static var canEscape: Bool {
+        if let sheet = presentedSheet() { return !sheet.isModalInPresentation }
+        if visibleClipFeed != nil { return true }
+        if let playback = visiblePlayback {
+            if playback.channel?.isFullscreen == true { return true }
+            if playback.player.isStandaloneFullscreen { return true }
+        }
+        guard let screen = visibleScreen else { return false }
+        if let dismissible = screen as? EscapeDismissing, dismissible.canDismissWithEscape { return true }
+        if screen is ChannelViewController { return true }
+        return (screen.navigationController?.viewControllers.count ?? 0) > 1
+    }
 
     /// Whether a command can act right now; nil for actions that are not these commands.
     static func canPerform(_ action: Selector) -> Bool? {
         if let tab = tab(for: action) {
             return activeRoot?.canSelect(tab) ?? false
         }
-        guard playbackActions.contains(action) else { return nil }
-        guard let playback = visiblePlayback else { return false }
-        if playback.channel?.isTypingInChat == true, action != #selector(AppDelegate.toggleFavoriteCommand(_:)) {
-            return false
+        if action == #selector(AppDelegate.nextClipCommand(_:)) || action == #selector(AppDelegate.previousClipCommand(_:)) {
+            return visibleClipFeed != nil
         }
+        guard playbackActions.contains(action) else { return nil }
+        if action == #selector(AppDelegate.escape(_:)) {
+            return canEscape
+        }
+        if let playback = visiblePlayback {
+            if playback.channel?.isEditingText == true, action != #selector(AppDelegate.toggleFavoriteCommand(_:)) {
+                return false
+            }
+            switch action {
+            case #selector(AppDelegate.toggleFavoriteCommand(_:)):
+                return playback.channel != nil
+            case #selector(AppDelegate.toggleFullscreenChatCommand(_:)):
+                return playback.channel?.isFullscreen == true
+            case #selector(AppDelegate.skipBackCommand(_:)), #selector(AppDelegate.skipForwardCommand(_:)):
+                return playback.player.isSeekable
+            default:
+                return true
+            }
+        }
+        guard let clips = visibleClipFeed else { return false }
         switch action {
-        case #selector(AppDelegate.toggleFavoriteCommand(_:)):
-            return playback.channel != nil
-        case #selector(AppDelegate.toggleFullscreenChatCommand(_:)):
-            return playback.channel?.isFullscreen == true
-        case #selector(AppDelegate.exitVideoFullscreen(_:)):
-            return playback.channel?.isFullscreen == true || playback.player.isStandaloneFullscreen
+        case #selector(AppDelegate.togglePlayback(_:)), #selector(AppDelegate.toggleMuteCommand(_:)):
+            return clips.currentClip != nil
         case #selector(AppDelegate.skipBackCommand(_:)), #selector(AppDelegate.skipForwardCommand(_:)):
-            return playback.player.isSeekable
+            return clips.canSeekClip
         default:
-            return true
+            return false
         }
     }
 
     /// Titles that follow state, so the menu reads "Pause" while playing and "Unmute" while muted.
     static func validate(_ command: UICommand) {
+        if visiblePlayback == nil, let clips = visibleClipFeed {
+            switch command.action {
+            case #selector(AppDelegate.togglePlayback(_:)):
+                command.title = clips.isClipPlaying ? String(localized: "Pause") : String(localized: "Play")
+            case #selector(AppDelegate.toggleMuteCommand(_:)):
+                command.title = clips.isClipMuted ? String(localized: "Unmute") : String(localized: "Mute")
+            default:
+                break
+            }
+            return
+        }
         guard let playback = visiblePlayback else { return }
         switch command.action {
         case #selector(AppDelegate.togglePlayback(_:)):
@@ -184,6 +260,83 @@ enum KeyCommands {
             break
         }
     }
+
+    /// Closes what is on top of the page in the order the viewer sees it, then goes back the way they came.
+    static func escape() {
+        if let feed = presentedClipFeed() {
+            feed.close()
+            return
+        }
+        if let sheet = presentedSheet() {
+            guard !sheet.isModalInPresentation else { return }
+            sheet.dismiss(animated: true)
+            return
+        }
+        if let feed = visibleClipFeed {
+            feed.close()
+            return
+        }
+        if let playback = visiblePlayback {
+            if playback.channel?.isFullscreen == true {
+                playback.channel?.exitFullscreen()
+                return
+            }
+            if playback.player.isStandaloneFullscreen {
+                playback.player.setStandaloneFullscreen(false)
+                return
+            }
+        }
+        guard let screen = visibleScreen else { return }
+        if let dismissible = screen as? EscapeDismissing, dismissible.canDismissWithEscape {
+            dismissible.dismissWithEscape()
+            return
+        }
+        if let channel = screen as? ChannelViewController {
+            channel.goBack()
+            return
+        }
+        if let navigation = screen.navigationController, navigation.viewControllers.count > 1 {
+            navigation.popViewController(animated: true)
+        }
+    }
+
+    /// The sheet covering the room in front, wherever in the page's hierarchy it was presented from.
+    private static func presentedSheet() -> UIViewController? {
+        guard let root = activeRoot else { return nil }
+        if let presented = root.presentedViewController {
+            return deepest(from: presented)
+        }
+        for child in root.children {
+            if let presented = presentedSheet(in: child) {
+                return deepest(from: presented)
+            }
+        }
+        return nil
+    }
+
+    /// A clip feed that is itself the topmost presentation, as when a channel's videos open one.
+    private static func presentedClipFeed() -> ClipFeedViewController? {
+        guard let top = presentedSheet() else { return nil }
+        if let feed = top as? ClipFeedViewController { return feed }
+        if let navigation = top as? UINavigationController, let feed = navigation.topViewController as? ClipFeedViewController {
+            return feed
+        }
+        return nil
+    }
+
+    private static func presentedSheet(in controller: UIViewController) -> UIViewController? {
+        if let presented = controller.presentedViewController { return presented }
+        for child in controller.children {
+            if let presented = presentedSheet(in: child) { return presented }
+        }
+        return nil
+    }
+
+    private static func deepest(from controller: UIViewController) -> UIViewController {
+        var top = controller
+        while let next = top.presentedViewController { top = next }
+        return top
+    }
 }
 
 extension AppDelegate {
@@ -198,11 +351,19 @@ extension AppDelegate {
     @objc func goToSettings(_ sender: Any?) { KeyCommands.activeRoot?.select(.settings) }
 
     @objc func togglePlayback(_ sender: Any?) {
-        KeyCommands.visiblePlayback?.player.togglePlayPause()
+        if let playback = KeyCommands.visiblePlayback {
+            playback.player.togglePlayPause()
+            return
+        }
+        KeyCommands.visibleClipFeed?.togglePlayback()
     }
 
     @objc func toggleMuteCommand(_ sender: Any?) {
-        KeyCommands.visiblePlayback?.player.toggleMute()
+        if let playback = KeyCommands.visiblePlayback {
+            playback.player.toggleMute()
+            return
+        }
+        KeyCommands.visibleClipFeed?.toggleMute()
     }
 
     @objc func toggleVideoFullscreen(_ sender: Any?) {
@@ -213,21 +374,32 @@ extension AppDelegate {
         KeyCommands.visiblePlayback?.channel?.toggleFullscreenChat()
     }
 
-    @objc func exitVideoFullscreen(_ sender: Any?) {
-        guard let playback = KeyCommands.visiblePlayback else { return }
-        if let channel = playback.channel {
-            channel.exitFullscreen()
-        } else {
-            playback.player.setStandaloneFullscreen(false)
-        }
+    @objc func escape(_ sender: Any?) {
+        KeyCommands.escape()
     }
 
     @objc func skipBackCommand(_ sender: Any?) {
-        KeyCommands.visiblePlayback?.player.skip(by: -10)
+        if let playback = KeyCommands.visiblePlayback {
+            playback.player.skip(by: -10)
+            return
+        }
+        KeyCommands.visibleClipFeed?.skip(by: -10)
     }
 
     @objc func skipForwardCommand(_ sender: Any?) {
-        KeyCommands.visiblePlayback?.player.skip(by: 10)
+        if let playback = KeyCommands.visiblePlayback {
+            playback.player.skip(by: 10)
+            return
+        }
+        KeyCommands.visibleClipFeed?.skip(by: 10)
+    }
+
+    @objc func previousClipCommand(_ sender: Any?) {
+        KeyCommands.visibleClipFeed?.previousClip()
+    }
+
+    @objc func nextClipCommand(_ sender: Any?) {
+        KeyCommands.visibleClipFeed?.nextClip()
     }
 
     @objc func toggleFavoriteCommand(_ sender: Any?) {

@@ -240,6 +240,7 @@ final class NewMessagesPill: UIControl {
     private func setUp() {
         layer.cornerRadius = 18
         layer.cornerCurve = .continuous
+        hoverStyle = UIHoverStyle(effect: .highlight, shape: .rect(cornerRadius: 18))
         addTarget(self, action: #selector(tapped), for: .touchUpInside)
         isAccessibilityElement = true
         accessibilityTraits = .button

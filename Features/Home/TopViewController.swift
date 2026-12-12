@@ -43,6 +43,7 @@ final class TopViewController: UIViewController {
     )
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
+    private var keyboardFocus: ListKeyboardFocus?
     private let refreshControl = UIRefreshControl()
     private let emptyView = EmptyStateView(symbol: "tv.slash", message: String(localized: "Nothing live here right now."))
     private let loadingIndicator: UIActivityIndicatorView = {
@@ -106,6 +107,7 @@ final class TopViewController: UIViewController {
         view.backgroundColor = Theme.background
         setUpSegmentedControlIfNeeded()
         setUpCollectionView()
+        keyboardFocus = ListKeyboardFocus(collectionView: collectionView)
         setUpDataSource()
         setUpEmptyState()
         bindStreams()
@@ -119,14 +121,31 @@ final class TopViewController: UIViewController {
         }
     }
 
+    override var canBecomeFirstResponder: Bool { true }
+
+    override var keyCommands: [UIKeyCommand]? {
+        (super.keyCommands ?? []) + ListKeyboardFocus.keyCommands(action: #selector(keyboardFocusCommand(_:)))
+    }
+
+    @objc private func keyboardFocusCommand(_ command: UIKeyCommand) {
+        keyboardFocus?.handle(command)
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         MidgarSignals.noteScreen("top")
+        guard navigationController?.topViewController === self, presentedViewController == nil else { return }
+        if !isFirstResponder { becomeFirstResponder() }
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         foregroundRefresh.listWillAppear()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if isFirstResponder { resignFirstResponder() }
     }
 
     override func viewDidLayoutSubviews() {
@@ -489,6 +508,7 @@ final class TopViewController: UIViewController {
         snapshot.appendSections([.main])
         snapshot.appendItems(displayed.map(Item.stream), toSection: .main)
         dataSource.apply(snapshot, animatingDifferences: animated)
+        keyboardFocus?.refresh()
         emptyView.setMessage(favoritesOnly
             ? String(localized: "No favorites are live right now. Tap the star on a channel to add it here.")
             : Self.emptyStreamsMessage)
@@ -505,6 +525,7 @@ final class TopViewController: UIViewController {
         snapshot.appendSections([.main])
         snapshot.appendItems(categories.map(Item.category), toSection: .main)
         dataSource.apply(snapshot, animatingDifferences: true)
+        keyboardFocus?.refresh()
         emptyView.setMessage(Self.emptyCategoriesMessage)
         emptyView.onRetry = nil
         emptyView.isHidden = !categories.isEmpty
@@ -512,6 +533,7 @@ final class TopViewController: UIViewController {
 
     @objc private func segmentChanged() {
         Haptics.selection()
+        keyboardFocus?.clear()
         showingCategories = segmented.selectedSegmentIndex == 1
         if showingCategories {
             collectionView.setCollectionViewLayout(

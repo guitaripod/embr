@@ -39,6 +39,7 @@ final class SearchViewController: UIViewController {
     private var discoverCategories: [GameCategory] = []
     private var discoverTask: Task<Void, Never>?
     private let widthWatch = LayoutWidthWatch()
+    private var keyboardFocus: ListKeyboardFocus?
 
     /// Whether the screen is showing the categories it browses when nothing is typed, rather than
     /// results. A search screen on a wide canvas otherwise leaves most of the window empty.
@@ -61,6 +62,7 @@ final class SearchViewController: UIViewController {
         view.backgroundColor = Theme.background
         setUpSearch()
         setUpCollectionView()
+        keyboardFocus = ListKeyboardFocus(collectionView: collectionView)
         setUpDataSource()
         setUpEmptyState()
         registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (controller: SearchViewController, _) in
@@ -104,6 +106,7 @@ final class SearchViewController: UIViewController {
 
     private func applyDiscover() {
         guard !discoverCategories.isEmpty else { return }
+        keyboardFocus?.clear()
         emptyView.isHidden = true
         loadingIndicator.stopAnimating()
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
@@ -112,9 +115,32 @@ final class SearchViewController: UIViewController {
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
+    override var canBecomeFirstResponder: Bool { true }
+
+    override var keyCommands: [UIKeyCommand]? {
+        (super.keyCommands ?? []) + ListKeyboardFocus.keyCommands(action: #selector(keyboardFocusCommand(_:)))
+    }
+
+    @objc private func keyboardFocusCommand(_ command: UIKeyCommand) {
+        keyboardFocus?.handle(command)
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         MidgarSignals.noteScreen("search", feature: true)
+        becomeFirstResponderWhenIdle()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if isFirstResponder { resignFirstResponder() }
+    }
+
+    /// The search field owns the keys while it is being edited, so the list waits until the viewer has left it.
+    private func becomeFirstResponderWhenIdle() {
+        guard !searchController.isActive, !isFirstResponder else { return }
+        guard navigationController?.topViewController === self, presentedViewController == nil else { return }
+        becomeFirstResponder()
     }
 
     override func viewDidLayoutSubviews() {
@@ -137,6 +163,7 @@ final class SearchViewController: UIViewController {
 
     private func setUpSearch() {
         searchController.searchResultsUpdater = self
+        searchController.delegate = self
         searchController.obscuresBackgroundDuringPresentation = false
         searchController.searchBar.placeholder = String(localized: "Channels & categories")
         searchController.searchBar.autocapitalizationType = .none
@@ -338,6 +365,7 @@ final class SearchViewController: UIViewController {
     }
 
     private func applyResults(channels: [ChannelInfo], categories: [GameCategory]) {
+        keyboardFocus?.clear()
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
         if !channels.isEmpty {
             snapshot.appendSections([.channels])
@@ -367,6 +395,25 @@ extension SearchViewController: UICollectionViewDragDelegate {
     func collectionView(_ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath) -> [UIDragItem] {
         guard case let .channel(channel)? = dataSource.itemIdentifier(for: indexPath) else { return [] }
         return ChannelActions.dragItems(login: channel.broadcasterLogin, name: channel.broadcasterName)
+    }
+}
+
+extension SearchViewController: EscapeDismissing {
+    var canDismissWithEscape: Bool { searchController.isActive }
+
+    func dismissWithEscape() {
+        searchController.searchBar.text = nil
+        searchController.isActive = false
+        searchController.searchBar.resignFirstResponder()
+        performSearch("")
+        becomeFirstResponderWhenIdle()
+    }
+}
+
+extension SearchViewController: UISearchControllerDelegate {
+    func didDismissSearchController(_ searchController: UISearchController) {
+        keyboardFocus?.clear()
+        becomeFirstResponderWhenIdle()
     }
 }
 

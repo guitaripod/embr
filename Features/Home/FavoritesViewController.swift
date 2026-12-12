@@ -17,6 +17,7 @@ final class FavoritesViewController: UIViewController {
 
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
+    private var keyboardFocus: ListKeyboardFocus?
     private let refreshControl = UIRefreshControl()
     private let emptyView = EmptyStateView(
         symbol: "star",
@@ -51,6 +52,7 @@ final class FavoritesViewController: UIViewController {
         view.backgroundColor = Theme.background
         navigationItem.largeTitleDisplayMode = .automatic
         setUpCollectionView()
+        keyboardFocus = ListKeyboardFocus(collectionView: collectionView)
         setUpDataSource()
         setUpStates()
         registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (controller: FavoritesViewController, _) in
@@ -60,9 +62,30 @@ final class FavoritesViewController: UIViewController {
         render()
     }
 
+    override var canBecomeFirstResponder: Bool { true }
+
+    override var keyCommands: [UIKeyCommand]? {
+        (super.keyCommands ?? []) + ListKeyboardFocus.keyCommands(action: #selector(keyboardFocusCommand(_:)))
+    }
+
+    @objc private func keyboardFocusCommand(_ command: UIKeyCommand) {
+        keyboardFocus?.handle(command)
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard navigationController?.topViewController === self, presentedViewController == nil else { return }
+        if !isFirstResponder { becomeFirstResponder() }
+    }
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         monitor.refresh(force: false)
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if isFirstResponder { resignFirstResponder() }
     }
 
     override func viewDidLayoutSubviews() {
@@ -229,6 +252,7 @@ final class FavoritesViewController: UIViewController {
         let shown = Set(dataSource.snapshot().itemIdentifiers)
         snapshot.reconfigureItems(snapshot.itemIdentifiers.filter(shown.contains))
         dataSource.apply(snapshot, animatingDifferences: view.window != nil)
+        keyboardFocus?.refresh()
 
         if monitor.status != .loading { refreshControl.endRefreshing() }
         applyState(hasFavorites: !favorites.channels.isEmpty, showsItems: snapshot.numberOfItems > 0)

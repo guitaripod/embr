@@ -19,6 +19,7 @@ final class ChannelVideosViewController: UIViewController {
     private let widthWatch = LayoutWidthWatch()
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Int, Item>!
+    private var keyboardFocus: ListKeyboardFocus?
     private let spinner = UIActivityIndicatorView(style: .large)
     private let emptyView = EmptyStateView(symbol: "film.stack", message: String(localized: "Nothing here yet."))
 
@@ -69,6 +70,7 @@ final class ChannelVideosViewController: UIViewController {
         segmented.addTarget(self, action: #selector(segmentChanged), for: .valueChanged)
         navigationItem.titleView = titleBar
         setUpCollectionView()
+        keyboardFocus = ListKeyboardFocus(collectionView: collectionView)
         setUpDataSource()
         setUpStates()
         load()
@@ -79,6 +81,27 @@ final class ChannelVideosViewController: UIViewController {
             snapshot.reloadSections(snapshot.sectionIdentifiers)
             controller.dataSource.apply(snapshot, animatingDifferences: false)
         }
+    }
+
+    override var canBecomeFirstResponder: Bool { true }
+
+    override var keyCommands: [UIKeyCommand]? {
+        (super.keyCommands ?? []) + ListKeyboardFocus.keyCommands(action: #selector(keyboardFocusCommand(_:)))
+    }
+
+    @objc private func keyboardFocusCommand(_ command: UIKeyCommand) {
+        keyboardFocus?.handle(command)
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard navigationController?.topViewController === self, presentedViewController == nil else { return }
+        if !isFirstResponder { becomeFirstResponder() }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if isFirstResponder { resignFirstResponder() }
     }
 
     override func viewDidLayoutSubviews() {
@@ -97,6 +120,7 @@ final class ChannelVideosViewController: UIViewController {
 
     @objc private func segmentChanged() {
         Haptics.selection()
+        keyboardFocus?.clear()
         collectionView.collectionViewLayout.invalidateLayout()
         if needsLoad { load() } else { render() }
         collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: false)
@@ -240,6 +264,7 @@ final class ChannelVideosViewController: UIViewController {
         }
         snapshot.appendItems(items, toSection: 0)
         dataSource.apply(snapshot, animatingDifferences: true)
+        keyboardFocus?.refresh()
         emptyView.setMessage(message)
         emptyView.onRetry = (showingSchedule && scheduleFailed) ? { [weak self] in self?.load() } : nil
         if loadingNow && empty { spinner.startAnimating() } else { spinner.stopAnimating() }

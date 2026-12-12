@@ -734,6 +734,7 @@ private final class ChatChipCell: UICollectionViewCell {
         super.init(frame: frame)
         contentView.layer.cornerRadius = 18
         contentView.layer.cornerCurve = .continuous
+        hoverStyle = UIHoverStyle(effect: .highlight, shape: .rect(cornerRadius: 18))
         icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium)
         titleLabel.font = .preferredFont(forTextStyle: .subheadline).withWeight(.semibold)
         titleLabel.adjustsFontForContentSizeCategory = true

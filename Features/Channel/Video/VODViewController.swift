@@ -185,3 +185,11 @@ final class VODViewController: UIViewController {
         updateLayout(force: true)
     }
 }
+
+extension VODViewController: EscapeDismissing {
+    var canDismissWithEscape: Bool { isVideoFullscreen }
+
+    func dismissWithEscape() {
+        toggleVideoFullscreen()
+    }
+}

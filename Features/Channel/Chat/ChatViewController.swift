@@ -235,6 +235,13 @@ final class ChatViewController: UIViewController {
         delegate?.chatViewController(self, didTapLink: url)
     }
 
+    /// Whether the chat's own search field is up, so Escape can put it away from the page that hosts the chat.
+    var isSearching: Bool { searchShown }
+
+    func dismissSearch() {
+        dismissSearchFromKeyboard()
+    }
+
     private func setUpCollectionView() {
         let layout = UICollectionViewFlowLayout()
         layout.scrollDirection = .vertical
@@ -254,11 +261,6 @@ final class ChatViewController: UIViewController {
         dismissTap.cancelsTouchesInView = false
         dismissTap.delegate = self
         collectionView.addGestureRecognizer(dismissTap)
-
-        let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleMessageLongPress(_:)))
-        longPress.minimumPressDuration = 0.35
-        longPress.delegate = self
-        collectionView.addGestureRecognizer(longPress)
 
         view.addSubview(collectionView)
 
@@ -761,16 +763,21 @@ final class ChatViewController: UIViewController {
         view.endEditing(true)
     }
 
-    @objc private func handleMessageLongPress(_ recognizer: UILongPressGestureRecognizer) {
-        guard recognizer.state == .began else { return }
-        let point = recognizer.location(in: collectionView)
-        guard let indexPath = collectionView.indexPathForItem(at: point),
-              let id = dataSource.itemIdentifier(for: indexPath), let row = rowsByID[id] else { return }
-        Haptics.impact(.medium)
-        let sourceRect = collectionView.layoutAttributesForItem(at: indexPath)
-            .map { collectionView.convert($0.frame, to: view) }
-            ?? CGRect(origin: view.convert(point, from: collectionView), size: .zero)
-        presentMessageActions(for: row.message, sourceRect: sourceRect)
+    /// The chat's search field is not a search bar, so Escape puts it away here before anything else on the page
+    /// takes the key.
+    override var keyCommands: [UIKeyCommand]? {
+        guard searchShown || searchField.isFirstResponder else { return super.keyCommands }
+        let escape = UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(dismissSearchFromKeyboard))
+        escape.discoverabilityTitle = String(localized: "Close Chat Search")
+        return (super.keyCommands ?? []) + [escape]
+    }
+
+    @objc private func dismissSearchFromKeyboard() {
+        guard searchShown || searchField.isFirstResponder else { return }
+        view.endEditing(true)
+        searchField.text = nil
+        viewModel.search("")
+        setSearchShown(false)
     }
 
 }
@@ -867,7 +874,22 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
         collectionView.deselectItem(at: indexPath, animated: false)
     }
 
+    /// A secondary click and a long press open the same menu, exactly where the message sits.
+    func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration? {
+        guard collectionView === self.collectionView,
+              let id = dataSource.itemIdentifier(for: indexPath),
+              let row = rowsByID[id] else { return nil }
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+            guard let self else { return nil }
+            return self.messageActions(for: row.message).menu(from: self)
+        }
+    }
+
     private func presentMessageActions(for message: ChatMessage, sourceRect: CGRect) {
+        messageActions(for: message).present(from: self, sourceRect: sourceRect)
+    }
+
+    private func messageActions(for message: ChatMessage) -> ChatMessageActions {
         ChatMessageActions(
             message: message,
             isOwn: message.author.login.lowercased() == currentUserLogin?.lowercased(),
@@ -880,7 +902,7 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
                 self.delegate?.chatViewController(self, didRequestReplyTo: message)
             },
             onViewProfile: { [weak self] in self?.presentUserCard(for: message.author, message: message) }
-        ).present(from: self, sourceRect: sourceRect)
+        )
     }
 }
 
