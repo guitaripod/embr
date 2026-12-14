@@ -418,12 +418,7 @@ extension ChannelViewController {
         guard OrientationCoordinator.usesTabletLayout(for: view.bounds.size), mode.showsVideo else { return }
         prefersFullscreen.toggle()
         Haptics.selection(store)
-        let animations = { self.applyLayout() }
-        if Motion.reduced {
-            animations()
-        } else {
-            UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut], animations: animations)
-        }
+        animateFullscreenSwitch()
     }
 
     var isFullscreen: Bool { isVideoFullscreen }
@@ -461,4 +456,5 @@ extension ChannelViewController {
         setFullscreenChatChatHidden(!fullscreenChatHidden)
     }
 }
+
 
