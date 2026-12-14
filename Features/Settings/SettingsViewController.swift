@@ -80,7 +80,7 @@ final class SettingsViewController: SettingsPageViewController {
 
     /// The areas with a page of their own, in the order they appear.
     private enum Page: CaseIterable {
-        case general, home, chat, video, safety, help, about, account
+        case general, home, chat, video, fullscreen, safety, help, about, account
 
         var title: String {
             switch self {
@@ -88,6 +88,7 @@ final class SettingsViewController: SettingsPageViewController {
             case .home: String(localized: "Home")
             case .chat: String(localized: "Chat")
             case .video: String(localized: "Video")
+            case .fullscreen: String(localized: "Full Screen")
             case .safety: String(localized: "Safety & Moderation")
             case .help: String(localized: "Help & Feedback")
             case .about: String(localized: "About")
@@ -101,6 +102,7 @@ final class SettingsViewController: SettingsPageViewController {
             case .home: SettingsIcon(symbol: "house.fill", color: .systemBlue)
             case .chat: SettingsIcon(symbol: "bubble.left.and.bubble.right.fill", color: .systemPurple)
             case .video: SettingsIcon(symbol: "play.rectangle.fill", color: .systemRed)
+            case .fullscreen: SettingsIcon(symbol: "arrow.up.left.and.arrow.down.right", color: .systemOrange)
             case .safety: SettingsIcon(symbol: "hand.raised.fill", color: .systemIndigo)
             case .help: SettingsIcon(symbol: "questionmark.circle.fill", color: .systemTeal)
             case .about: SettingsIcon(symbol: "info.circle.fill", color: .systemGray)
@@ -115,6 +117,7 @@ final class SettingsViewController: SettingsPageViewController {
         case .home: homeSections()
         case .chat: chatSections()
         case .video: videoSections()
+        case .fullscreen: fullscreenSections()
         case .safety: safetySections()
         case .help: helpSections()
         case .about: aboutSections()
@@ -146,7 +149,7 @@ final class SettingsViewController: SettingsPageViewController {
             SettingsSection(id: "root.account", items: [accountCard()]),
             SettingsSection(id: "root.more", items: [moreAppsCard()]),
             SettingsSection(id: "root.supporter", items: [supporterItem(), studioItem()]),
-            SettingsSection(id: "root.app", items: [pageLink(.general), pageLink(.home), pageLink(.chat), pageLink(.video)]),
+            SettingsSection(id: "root.app", items: [pageLink(.general), pageLink(.home), pageLink(.chat), pageLink(.video), pageLink(.fullscreen)]),
             SettingsSection(id: "root.safety", items: [pageLink(.safety)]),
             SettingsSection(id: "root.embr", items: [pageLink(.help), pageLink(.about)]),
         ]
@@ -326,17 +329,59 @@ final class SettingsViewController: SettingsPageViewController {
                 toggle("backgroundAudio", String(localized: "Background Audio"), settings.backgroundAudio ?? true) { $0.backgroundAudio = $1 },
                 toggle("keepScreenAwake", String(localized: "Keep Screen Awake"), settings.keepScreenAwake) { $0.keepScreenAwake = $1 },
             ]),
-            SettingsSection(id: "video.fullscreen", header: String(localized: "Full Screen"), footer: String(localized: "How chat and the picture share the screen when you watch full screen. Tap the chat layout button over the picture, or press and hold the chat button there, to change it as you watch."), items: [
-                fullscreenChatItem(settings),
-            ]),
-            SettingsSection(id: "video.overlay", header: String(localized: "Overlay Chat"), footer: String(localized: "How the Overlay layout's chat card sits on the picture. With the message box hidden, press and hold the chat layout button and choose Send a Message to write."), items: [
-                overlayOpacityItem(settings),
-                toggle("overlayChatComposer", String(localized: "Message Box"), settings.overlayChatComposerShown, keywords: [String(localized: "Overlay"), String(localized: "Chat")]) { $0.overlayChatComposer = $1 ? nil : false },
-            ]),
             SettingsSection(id: "video.latency", header: String(localized: "Live Latency"), footer: String(localized: "A Founding Member perk: plays live streams as little as 3 seconds behind the streamer instead of about 10, one quality at a time. Tap Experimental to read more."), items: [
                 hyperLatencyItem(settings),
             ]),
         ]
+    }
+
+    private func fullscreenSections() -> [SettingsSection] {
+        let settings = store.current
+        var layoutItems = [fullscreenChatItem(settings)]
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            layoutItems.append(toggle(
+                "opensStreamsFullscreen", String(localized: "Open Streams in Full Screen"), settings.opensStreamsFullscreenEnabled,
+                keywords: [String(localized: "Full Screen")]
+            ) { $0.opensStreamsFullscreen = $1 ? true : nil })
+        }
+        return [
+            SettingsSection(id: "fullscreen.layout", footer: String(localized: "How chat and the picture share the screen when you watch full screen. Tap the chat layout button over the picture, or press and hold the chat button there, to change it as you watch."), items: layoutItems),
+            SettingsSection(id: "fullscreen.overlay", header: String(localized: "Overlay Chat"), footer: String(localized: "How the Overlay layout's chat card sits on the picture. With the message box hidden, press and hold the chat layout button and choose Send a Message to write."), items: [
+                overlayOpacityItem(settings),
+                choiceItem("overlayChatSide", String(localized: "Overlay Side"), OverlayChatEdge.allCases, chosen: settings.overlayChatEdge, title: \.title) { settings, edge in
+                    settings.overlayChatSide = edge == .trailing ? nil : edge.rawValue
+                },
+                choiceItem("overlayChatWidth", String(localized: "Overlay Width"), OverlayChatSize.allCases, chosen: settings.overlayChatSize, title: \.title) { settings, size in
+                    settings.overlayChatWidth = size == .standard ? nil : size.rawValue
+                },
+                toggle("overlayChatComposer", String(localized: "Message Box"), settings.overlayChatComposerShown, keywords: [String(localized: "Overlay"), String(localized: "Chat")]) { $0.overlayChatComposer = $1 ? nil : false },
+            ]),
+            SettingsSection(id: "fullscreen.controls", header: String(localized: "Controls"), footer: String(localized: "How long the player's buttons stay over the picture after you last touch it."), items: [
+                choiceItem("controlsHideDelay", String(localized: "Hide Controls After"), ControlsHideDelay.allCases, chosen: settings.controlsHideInterval, title: \.title) { settings, delay in
+                    settings.controlsHideDelay = delay == .standard ? nil : delay.rawValue
+                },
+            ]),
+        ]
+    }
+
+    /// A menu row that picks one of a setting's values.
+    private func choiceItem<Value: Equatable>(
+        _ id: String,
+        _ title: String,
+        _ values: [Value],
+        chosen: Value,
+        title name: KeyPath<Value, String>,
+        set: @escaping (inout Settings, Value) -> Void
+    ) -> SettingsItem {
+        let store = store
+        return SettingsItem(id: id, title: title, keywords: [String(localized: "Full Screen")], kind: .menu(
+            value: chosen[keyPath: name],
+            choices: values.map { value in
+                SettingsChoice(title: value[keyPath: name], isSelected: value == chosen) {
+                    store.update { set(&$0, value) }
+                }
+            }
+        ))
     }
 
     /// Hyper Low Latency's row. It is a Founding Member perk: for anyone else the switch stays off and turning it on

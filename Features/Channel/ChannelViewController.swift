@@ -525,6 +525,7 @@ final class ChannelViewController: UIViewController {
         updateFavoriteButton()
         observeFavorites()
         observeClipSuppression()
+        prefersFullscreen = store.current.opensStreamsFullscreenEnabled
         setUpLayout()
         observeOverlayChatSettings()
         applyScreenBar()
@@ -578,7 +579,12 @@ final class ChannelViewController: UIViewController {
     /// Follows the Overlay card's opacity and message box from Settings into a stage already on screen.
     private func observeOverlayChatSettings() {
         store.changes
-            .map { [$0.overlayChatOpacity, $0.overlayChatComposer.map { $0 ? 1 : 0 }] }
+            .map { [
+                "\($0.overlayChatBackdrop.rawValue)",
+                "\($0.overlayChatComposerShown)",
+                $0.overlayChatEdge.rawValue,
+                $0.overlayChatSize.rawValue
+            ] }
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in

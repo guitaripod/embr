@@ -26,7 +26,9 @@ final class VideoOverlayView: UIView {
     /// Told whenever the controls come and go, for chrome a hosting page floats over the picture.
     var onControlsVisibilityChanged: ((Bool) -> Void)?
 
-    private let autoHideInterval: TimeInterval = 5.0
+    private var autoHideInterval: TimeInterval {
+        SettingsStore.shared.current.controlsHideInterval.rawValue
+    }
     private var hideTimer: Timer?
     private(set) var controlsVisible = true
     private var isBuffering = false

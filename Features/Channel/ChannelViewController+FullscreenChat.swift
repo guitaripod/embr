@@ -25,6 +25,8 @@ extension ChannelViewController {
             composing: isChatComposing,
             backdrop: store.current.overlayChatBackdrop,
             showsComposer: store.current.overlayChatComposerShown,
+            edge: store.current.overlayChatEdge,
+            overlaySize: store.current.overlayChatSize,
             fold: Fold.region(in: view),
             size: view.bounds.size,
             chat: ObjectIdentifier(chat)
@@ -106,12 +108,34 @@ extension ChannelViewController {
                 self?.setOverlayChat { $0.overlayChatOpacity = backdrop == .glass ? nil : backdrop.rawValue }
             }
         }
+        let edges = OverlayChatEdge.allCases.map { edge in
+            UIAction(title: edge.title, state: edge == settings.overlayChatEdge ? .on : .off) { [weak self] _ in
+                self?.setOverlayChat { $0.overlayChatSide = edge == .trailing ? nil : edge.rawValue }
+            }
+        }
+        let sizes = OverlayChatSize.allCases.map { size in
+            UIAction(title: size.title, state: size == settings.overlayChatSize ? .on : .off) { [weak self] _ in
+                self?.setOverlayChat { $0.overlayChatWidth = size == .standard ? nil : size.rawValue }
+            }
+        }
         var elements: [UIMenuElement] = [
             UIMenu(
                 title: String(localized: "Overlay Opacity"),
                 subtitle: settings.overlayChatBackdrop.title,
                 image: UIImage(systemName: "circle.lefthalf.filled"),
                 children: backdrops
+            ),
+            UIMenu(
+                title: String(localized: "Overlay Side"),
+                subtitle: settings.overlayChatEdge.title,
+                image: UIImage(systemName: "rectangle.lefthalf.inset.filled.arrow.left"),
+                children: edges
+            ),
+            UIMenu(
+                title: String(localized: "Overlay Width"),
+                subtitle: settings.overlayChatSize.title,
+                image: UIImage(systemName: "arrow.left.and.right"),
+                children: sizes
             ),
             UIAction(
                 title: String(localized: "Message Box"),
@@ -181,6 +205,8 @@ extension ChannelViewController {
         fullscreenStageView.layout = stage.layout
         fullscreenStageView.hidesChat = stage.hidesChat
         fullscreenStageView.fold = stage.fold
+        fullscreenStageView.overlayEdge = stage.edge
+        fullscreenStageView.overlayScale = stage.overlaySize.scale
         fullscreenStageView.chatWidth = FullscreenChatLayout.columnWidth(chatColumnWidth, windowWidth: stage.size.width)
         fullscreenStageView.band = chatBandHeight > 0
             ? clampedChatBandHeight(chatBandHeight)

@@ -13,6 +13,8 @@ final class FullscreenChatStageView: UIView {
     var chatWidth: CGFloat = 0 { didSet { setNeedsLayout() } }
     var fold: FoldRegion? { didSet { setNeedsLayout() } }
     var hidesChat = false { didSet { setNeedsLayout() } }
+    var overlayEdge: OverlayChatEdge = .trailing { didSet { setNeedsLayout() } }
+    var overlayScale: CGFloat = 1 { didSet { setNeedsLayout() } }
 
     private static let inset: CGFloat = 12
     /// Room kept beside the floating picture for the layout chip, which holds the window's top-right corner.
@@ -40,9 +42,11 @@ final class FullscreenChatStageView: UIView {
         switch layout {
         case .glass:
             video = bounds
-            let width = atMost(chatWidth, area.width - 2 * Self.inset).rounded(.down)
+            let width = atMost(chatWidth * overlayScale, area.width - 2 * Self.inset).rounded(.down)
             chat = CGRect(
-                x: (area.maxX - Self.inset - width).rounded(.down),
+                x: overlayEdge == .leading
+                    ? (area.minX + Self.inset).rounded(.up)
+                    : (area.maxX - Self.inset - width).rounded(.down),
                 y: area.minY + Self.inset,
                 width: width,
                 height: max(0, area.height - 2 * Self.inset)

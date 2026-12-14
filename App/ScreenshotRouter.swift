@@ -390,6 +390,7 @@ enum ScreenshotRouter {
                 "channelfull": .fullscreen, "channelfullchat": .fullscreenChat
             ]
             ScreenshotHarness.channelPose = poses[route] ?? .normal
+            if option("OpensFullscreen") == "1" { SettingsStore.shared.update { $0.opensStreamsFullscreen = true } }
             openChannel(channel, deepLinks: deepLinks, tabBar: tabBar)
             if let cycles = option("KeyboardCycles").flatMap(Int.init) {
                 cycleKeyboard(in: tabBar, times: cycles, startingAfter: option("KeyboardAt").flatMap(Double.init) ?? 6)

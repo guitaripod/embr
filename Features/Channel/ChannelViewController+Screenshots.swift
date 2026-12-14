@@ -50,13 +50,18 @@ extension ChannelViewController {
         }
     }
 
-    /// Poses the Overlay card's backdrop (`-screenshotOverlayOpacity 0.5`) and message box (`-screenshotOverlayComposer 0`).
+    /// Poses the Overlay card's backdrop (`-screenshotOverlayOpacity 0.5`), message box (`-screenshotOverlayComposer 0`),
+    /// edge (`-screenshotOverlaySide leading`) and width (`-screenshotOverlayWidth wide`).
     private func poseOverlayChatForScreenshot() {
         let opacity = ScreenshotRouter.option("OverlayOpacity").flatMap(Double.init).flatMap(OverlayChatBackdrop.init(rawValue:))
         let composer = ScreenshotRouter.option("OverlayComposer").map { $0 != "0" }
+        let edge = ScreenshotRouter.option("OverlaySide").flatMap(OverlayChatEdge.init(rawValue:))
+        let size = ScreenshotRouter.option("OverlayWidth").flatMap(OverlayChatSize.init(rawValue:))
         store.update { settings in
             if let opacity { settings.overlayChatOpacity = opacity == .glass ? nil : opacity.rawValue }
             if let composer { settings.overlayChatComposer = composer ? nil : false }
+            if let edge { settings.overlayChatSide = edge == .trailing ? nil : edge.rawValue }
+            if let size { settings.overlayChatWidth = size == .standard ? nil : size.rawValue }
         }
     }
 

@@ -38,6 +38,10 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     var fullscreenChat: String?
     var overlayChatOpacity: Double?
     var overlayChatComposer: Bool?
+    var overlayChatSide: String?
+    var overlayChatWidth: String?
+    var opensStreamsFullscreen: Bool?
+    var controlsHideDelay: Double?
     var backgroundAudio: Bool?
     var showsRecentlyWatched: Bool?
     var favoritesOnlyTop: Bool?
@@ -183,6 +187,26 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
         overlayChatOpacity.flatMap(OverlayChatBackdrop.init(rawValue:)) ?? .glass
     }
 
+    /// The window edge the Overlay chat card keeps to, the trailing one until the viewer picks the other.
+    var overlayChatEdge: OverlayChatEdge {
+        overlayChatSide.flatMap(OverlayChatEdge.init(rawValue:)) ?? .trailing
+    }
+
+    /// How wide the Overlay chat card is beside the column width the viewer last dragged chat to.
+    var overlayChatSize: OverlayChatSize {
+        overlayChatWidth.flatMap(OverlayChatSize.init(rawValue:)) ?? .standard
+    }
+
+    /// Whether an iPad opens a stream straight into full screen instead of beside or above its chat.
+    var opensStreamsFullscreenEnabled: Bool {
+        opensStreamsFullscreen ?? false
+    }
+
+    /// How long the player's controls stay up after the last touch.
+    var controlsHideInterval: ControlsHideDelay {
+        controlsHideDelay.flatMap(ControlsHideDelay.init(rawValue:)) ?? .standard
+    }
+
     /// Whether the Overlay chat card keeps its message box while the viewer is not writing.
     var overlayChatComposerShown: Bool {
         overlayChatComposer ?? true
@@ -235,5 +259,52 @@ nonisolated enum OverlayChatBackdrop: Double, CaseIterable, Sendable {
     /// Whether the card keeps an edge, which only reads where there is a backdrop for it to bound.
     var drawsEdge: Bool {
         self != .none
+    }
+}
+
+/// The window edge the Overlay chat card keeps to.
+nonisolated enum OverlayChatEdge: String, CaseIterable, Sendable {
+    case leading
+    case trailing
+
+    var title: String {
+        switch self {
+        case .leading: String(localized: "Left")
+        case .trailing: String(localized: "Right")
+        }
+    }
+}
+
+/// The Overlay chat card's width, as a share of the chat column's.
+nonisolated enum OverlayChatSize: String, CaseIterable, Sendable {
+    case narrow
+    case standard
+    case wide
+
+    var title: String {
+        switch self {
+        case .narrow: String(localized: "Narrow")
+        case .standard: String(localized: "Standard")
+        case .wide: String(localized: "Wide")
+        }
+    }
+
+    var scale: Double {
+        switch self {
+        case .narrow: 0.75
+        case .standard: 1
+        case .wide: 1.35
+        }
+    }
+}
+
+/// How long the player's controls stay up after the last touch, in seconds.
+nonisolated enum ControlsHideDelay: Double, CaseIterable, Sendable {
+    case quick = 2.5
+    case standard = 5
+    case relaxed = 10
+
+    var title: String {
+        Measurement(value: rawValue, unit: UnitDuration.seconds).formatted(.measurement(width: .abbreviated, numberFormatStyle: .number))
     }
 }
