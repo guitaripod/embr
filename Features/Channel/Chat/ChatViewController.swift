@@ -43,6 +43,8 @@ final class ChatViewController: UIViewController {
     }
 
     private(set) var composerDock: ComposerDock = .inline
+    /// Whether the composer stays out of sight until the viewer starts writing, as over a full-screen picture.
+    private(set) var hidesIdleComposer = false
     /// Told when what the folded composer shows changed: the placeholder, an unsent draft, or signing in.
     var onComposerSummaryChanged: (() -> Void)?
     private var composerOpen = false
@@ -366,7 +368,7 @@ final class ChatViewController: UIViewController {
         composer.onEditingChanged = { [weak self] editing in
             guard let self else { return }
             if editing, self.isPaused { self.jumpToLatest() }
-            if self.composerDock == .tabAccessory, self.composerOpen != editing {
+            if self.foldsIdleComposer, self.composerOpen != editing {
                 self.composerOpen = editing
                 self.applyComposerPlacement(animated: true)
                 if !editing { self.onComposerSummaryChanged?() }
@@ -432,6 +434,20 @@ final class ChatViewController: UIViewController {
         applyComposerPlacement(animated: false)
     }
 
+    /// Keeps the composer, or the sign-in bar, out of sight while the viewer is not writing and gives the chat its
+    /// whole height; writing opens the composer above the keyboard as the tab bar's folded one does.
+    func setHidesIdleComposer(_ hides: Bool) {
+        guard hides != hidesIdleComposer else { return }
+        hidesIdleComposer = hides
+        guard isViewLoaded else { return }
+        composerOpen = composerIfLoaded?.isEditing ?? false
+        applyComposerPlacement(animated: false)
+    }
+
+    private var foldsIdleComposer: Bool {
+        composerDock == .tabAccessory || hidesIdleComposer
+    }
+
     /// The folded composer's side inset and height in this chat's coordinates, so the open composer floats as the same
     /// capsule.
     func setFloatingComposerGeometry(horizontalInset: CGFloat, height: CGFloat) {
@@ -456,7 +472,7 @@ final class ChatViewController: UIViewController {
             if isAnonymous { delegate?.chatViewControllerDidRequestLogin(self) }
             return
         }
-        if composerDock == .tabAccessory, !composerOpen {
+        if foldsIdleComposer, !composerOpen {
             composerOpen = true
             applyComposerPlacement(animated: true)
         }
@@ -471,9 +487,9 @@ final class ChatViewController: UIViewController {
     /// composer rides the keyboard and the chat ends at its top.
     private func applyComposerPlacement(animated: Bool) {
         guard !isReadOnly else { return }
-        let folded = composerDock == .tabAccessory && !composerOpen
+        let folded = foldsIdleComposer && !composerOpen
         if isAnonymous {
-            let hidesBar = composerDock == .tabAccessory
+            let hidesBar = foldsIdleComposer
             guestBar.isHidden = hidesBar
             dockedBottom?.isActive = !hidesBar
             foldedBottom?.isActive = hidesBar
@@ -487,7 +503,7 @@ final class ChatViewController: UIViewController {
             self.view.layoutIfNeeded()
         }
         let finish = { (_: Bool) in
-            if self.composerDock == .tabAccessory, !self.composerOpen { self.composer.isHidden = true }
+            if self.foldsIdleComposer, !self.composerOpen { self.composer.isHidden = true }
         }
         guard animated, view.window != nil, !Motion.reduced else {
             changes()

@@ -36,6 +36,8 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
 
     var chatOnly: Bool?
     var fullscreenChat: String?
+    var overlayChatOpacity: Double?
+    var overlayChatComposer: Bool?
     var backgroundAudio: Bool?
     var showsRecentlyWatched: Bool?
     var favoritesOnlyTop: Bool?
@@ -176,6 +178,16 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
         hyperLowLatencyEnabled ? .hyper : .standard
     }
 
+    /// How much of a backdrop the Overlay chat card keeps over the picture, Glass until the viewer picks another.
+    var overlayChatBackdrop: OverlayChatBackdrop {
+        overlayChatOpacity.flatMap(OverlayChatBackdrop.init(rawValue:)) ?? .glass
+    }
+
+    /// Whether the Overlay chat card keeps its message box while the viewer is not writing.
+    var overlayChatComposerShown: Bool {
+        overlayChatComposer ?? true
+    }
+
     /// Whether supporters' names show in their flame color and glow, as each supporter picked. Off, every name keeps
     /// its Twitch color; the badges stay.
     var supporterNameEffectsEnabled: Bool {
@@ -195,5 +207,33 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     /// apply on top.
     func makeContentFilter() -> ContentFilter {
         ContentFilter(userTerms: mutedKeywordList, includeDefaultList: objectionableFilterEnabled)
+    }
+}
+
+/// How much backdrop the Overlay chat card lays over the picture: frosted glass, a dark film at a
+/// chosen strength, or none, leaving the messages straight over the stream.
+nonisolated enum OverlayChatBackdrop: Double, CaseIterable, Sendable {
+    case glass = 1
+    case threeQuarters = 0.75
+    case half = 0.5
+    case quarter = 0.25
+    case none = 0
+
+    var title: String {
+        switch self {
+        case .glass: String(localized: "Glass")
+        case .none: String(localized: "None")
+        default: rawValue.formatted(.percent)
+        }
+    }
+
+    /// The darkness of the plain film the card lays down in place of glass.
+    var dimming: Double {
+        rawValue * 0.8
+    }
+
+    /// Whether the card keeps an edge, which only reads where there is a backdrop for it to bound.
+    var drawsEdge: Bool {
+        self != .none
     }
 }

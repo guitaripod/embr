@@ -8,6 +8,8 @@ final class FullscreenChatControl: UIButton {
 
     var onStep: (() -> Void)?
     var onSelect: ((FullscreenChatLayout) -> Void)?
+    /// Options the menu offers after the layouts, read each time it opens so they show what is in force.
+    var extraMenuElements: (() -> [UIMenuElement])?
 
     private(set) var layout: FullscreenChatLayout = .page
     private var chatHidden = false
@@ -89,7 +91,7 @@ final class FullscreenChatControl: UIButton {
     }
 
     private func makeMenu() -> UIMenu {
-        UIMenu(children: FullscreenChatLayout.allCases.map { candidate in
+        let layouts: [UIMenuElement] = FullscreenChatLayout.allCases.map { candidate in
             UIAction(
                 title: candidate.title,
                 image: UIImage(systemName: candidate.symbol),
@@ -97,6 +99,10 @@ final class FullscreenChatControl: UIButton {
             ) { [weak self] _ in
                 self?.onSelect?(candidate)
             }
-        })
+        }
+        let extras = UIDeferredMenuElement.uncached { [weak self] completion in
+            completion(self?.extraMenuElements?() ?? [])
+        }
+        return UIMenu(children: layouts + [extras])
     }
 }

@@ -309,7 +309,7 @@ final class ChannelViewController: UIViewController {
     var chatTickerBottom: NSLayoutConstraint?
     let fullscreenStageView = FullscreenChatStageView()
     let fullscreenPageDivider = ColumnDividerView()
-    var glassBackdrop: UIVisualEffectView?
+    var glassBackdrop: UIView?
     let fullscreenChatControl = FullscreenChatControl()
     lazy var fullscreenFocusTap: UITapGestureRecognizer = {
         let recognizer = UITapGestureRecognizer(target: self, action: #selector(expandFocusedPicture))
@@ -526,6 +526,7 @@ final class ChannelViewController: UIViewController {
         observeFavorites()
         observeClipSuppression()
         setUpLayout()
+        observeOverlayChatSettings()
         applyScreenBar()
         VerticalBar.observe(self) { $0.applyScreenBar() }
         loadChildren()
@@ -570,6 +571,19 @@ final class ChannelViewController: UIViewController {
                     self.chatContainer.bringSubviewToFront(self.eventCard)
                     self.view.setNeedsLayout()
                 }
+            }
+            .store(in: &cancellables)
+    }
+
+    /// Follows the Overlay card's opacity and message box from Settings into a stage already on screen.
+    private func observeOverlayChatSettings() {
+        store.changes
+            .map { [$0.overlayChatOpacity, $0.overlayChatComposer.map { $0 ? 1 : 0 }] }
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, self.fullscreenChatStage != nil else { return }
+                self.applyFullscreenChat(self.currentLayout)
             }
             .store(in: &cancellables)
     }

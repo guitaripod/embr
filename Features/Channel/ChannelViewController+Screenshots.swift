@@ -35,6 +35,7 @@ extension ChannelViewController {
             case .fullscreen: self.videoController?.toggleFullscreen()
             case .fullscreenChat:
                 self.videoController?.toggleFullscreen()
+                self.poseOverlayChatForScreenshot()
                 if let posed = ScreenshotRouter.option("FullscreenChat") {
                     if posed == "hidden" {
                         self.setFullscreenChatChatHidden(true)
@@ -46,6 +47,16 @@ extension ChannelViewController {
                 }
             case .normal: break
             }
+        }
+    }
+
+    /// Poses the Overlay card's backdrop (`-screenshotOverlayOpacity 0.5`) and message box (`-screenshotOverlayComposer 0`).
+    private func poseOverlayChatForScreenshot() {
+        let opacity = ScreenshotRouter.option("OverlayOpacity").flatMap(Double.init).flatMap(OverlayChatBackdrop.init(rawValue:))
+        let composer = ScreenshotRouter.option("OverlayComposer").map { $0 != "0" }
+        store.update { settings in
+            if let opacity { settings.overlayChatOpacity = opacity == .glass ? nil : opacity.rawValue }
+            if let composer { settings.overlayChatComposer = composer ? nil : false }
         }
     }
 

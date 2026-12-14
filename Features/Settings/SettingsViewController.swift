@@ -329,6 +329,10 @@ final class SettingsViewController: SettingsPageViewController {
             SettingsSection(id: "video.fullscreen", header: String(localized: "Full Screen"), footer: String(localized: "How chat and the picture share the screen when you watch full screen. Tap the chat layout button over the picture, or press and hold the chat button there, to change it as you watch."), items: [
                 fullscreenChatItem(settings),
             ]),
+            SettingsSection(id: "video.overlay", header: String(localized: "Overlay Chat"), footer: String(localized: "How the Overlay layout's chat card sits on the picture. With the message box hidden, press and hold the chat layout button and choose Send a Message to write."), items: [
+                overlayOpacityItem(settings),
+                toggle("overlayChatComposer", String(localized: "Message Box"), settings.overlayChatComposerShown, keywords: [String(localized: "Overlay"), String(localized: "Chat")]) { $0.overlayChatComposer = $1 ? nil : false },
+            ]),
             SettingsSection(id: "video.latency", header: String(localized: "Live Latency"), footer: String(localized: "A Founding Member perk: plays live streams as little as 3 seconds behind the streamer instead of about 10, one quality at a time. Tap Experimental to read more."), items: [
                 hyperLatencyItem(settings),
             ]),
@@ -383,6 +387,22 @@ final class SettingsViewController: SettingsPageViewController {
             title: String(localized: "Chat Layout"),
             keywords: [String(localized: "Full Screen"), String(localized: "Chat"), String(localized: "Picture in Picture")],
             kind: .menu(value: chosen?.title ?? automatic, choices: choices)
+        )
+    }
+
+    /// How much backdrop the Overlay chat card keeps: glass, a dark film at a chosen strength, or none.
+    private func overlayOpacityItem(_ settings: Settings) -> SettingsItem {
+        let chosen = settings.overlayChatBackdrop
+        let choices = OverlayChatBackdrop.allCases.map { backdrop in
+            SettingsChoice(title: backdrop.title, isSelected: chosen == backdrop) { [weak self] in
+                self?.store.update { $0.overlayChatOpacity = backdrop == .glass ? nil : backdrop.rawValue }
+            }
+        }
+        return SettingsItem(
+            id: "overlayChatOpacity",
+            title: String(localized: "Overlay Opacity"),
+            keywords: [String(localized: "Overlay"), String(localized: "Transparency"), String(localized: "Full Screen")],
+            kind: .menu(value: chosen.title, choices: choices)
         )
     }
 
