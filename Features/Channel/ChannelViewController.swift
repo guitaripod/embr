@@ -576,27 +576,19 @@ final class ChannelViewController: UIViewController {
             .store(in: &cancellables)
     }
 
-    /// Follows the Overlay card's hidden switch, opacity, side, width and message box from Settings into a stage
-    /// already on screen.
+    /// Follows the Overlay card's hidden switch, opacity, side, width and message box from Settings into the stage.
     private func observeOverlayChatSettings() {
         store.changes
-            .map { [
-                "\($0.overlayChatBackdrop.rawValue)",
-                "\($0.overlayChatComposerShown)",
-                "\($0.overlayChatHiddenEnabled)",
-                $0.overlayChatEdge.rawValue,
-                $0.overlayChatSize.rawValue
-            ] }
+            .map { settings in
+                [String(settings.overlayChatBackdrop.rawValue), String(settings.overlayChatComposerShown), String(settings.overlayChatHiddenEnabled), settings.overlayChatEdge.rawValue, settings.overlayChatSize.rawValue]
+            }
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 guard let self, self.fullscreenChatStage != nil else { return }
-                if self.chosenFullscreenChatLayout == .glass {
-                    let hidden = self.store.current.overlayChatHiddenEnabled
-                    if self.fullscreenChatHidden != hidden {
-                        self.fullscreenChatHidden = hidden
-                        if hidden { self.chatController?.endComposing() }
-                    }
+                if self.chosenFullscreenChatLayout == .glass, self.fullscreenChatHidden != self.store.current.overlayChatHiddenEnabled {
+                    self.fullscreenChatHidden = self.store.current.overlayChatHiddenEnabled
+                    if self.fullscreenChatHidden { self.chatController?.endComposing() }
                 }
                 self.applyFullscreenChat(self.currentLayout)
             }
