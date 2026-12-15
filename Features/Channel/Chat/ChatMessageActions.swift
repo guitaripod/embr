@@ -17,7 +17,16 @@ struct ChatMessageActions {
     let onViewProfile: () -> Void
 
     func menu(from host: UIViewController) -> UIMenu {
-        UIMenu(title: message.author.displayName, children: menuItems(from: items(host: host)))
+        let sections = grouped(items(host: host))
+        let children: [UIMenuElement]
+        if sections.count == 1, let only = sections.first {
+            children = menuItems(from: only)
+        } else {
+            children = sections.map { section in
+                UIMenu(options: .displayInline, children: menuItems(from: section))
+            }
+        }
+        return UIMenu(title: message.author.displayName, children: children)
     }
 
     func present(from host: UIViewController, sourceRect: CGRect) {
@@ -31,15 +40,37 @@ struct ChatMessageActions {
         }
         items.append(Item(String(localized: "View Profile"), symbol: "person.crop.circle") { onViewProfile() })
         let text = message.plainText
-        items.append(Item(String(localized: "Copy Message"), symbol: "doc.on.doc") { UIPasteboard.general.string = text })
+        items.append(Item(String(localized: "Copy Message"), symbol: "doc.on.doc") {
+            UIPasteboard.general.string = text
+            Haptics.selection()
+        })
         if canModerate, !isOwn {
-            items.append(contentsOf: moderationItems(from: host))
+            items.append(contentsOf: moderationItems(from: host).map { item in
+                var item = item
+                item.section = .moderation
+                return item
+            })
         }
         if !isOwn {
-            items.append(blockItem())
-            items.append(reportItem())
+            for item in [blockItem(), reportItem()] {
+                var item = item
+                item.section = .safety
+                items.append(item)
+            }
         }
         return items
+    }
+
+    private func grouped(_ items: [Item]) -> [[Item]] {
+        var sections: [[Item]] = []
+        for item in items {
+            if sections.last?.last?.section == item.section {
+                sections[sections.count - 1].append(item)
+            } else {
+                sections.append([item])
+            }
+        }
+        return sections
     }
 
     private func moderationItems(from host: UIViewController) -> [Item] {
@@ -154,11 +185,18 @@ struct ChatMessageActions {
 
     @MainActor
     private struct Item {
+        enum Section {
+            case primary
+            case moderation
+            case safety
+        }
+
         let title: String
         let symbol: String?
         let destructive: Bool
         let action: (() -> Void)?
         let children: [Item]
+        var section: Section = .primary
 
         init(
             _ title: String,

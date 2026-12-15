@@ -891,14 +891,28 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
     }
 
     /// A secondary click and a long press open the same menu, exactly where the message sits.
-    func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration? {
-        guard collectionView === self.collectionView,
+    func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath], point: CGPoint) -> UIContextMenuConfiguration? {
+        guard let indexPath = indexPaths.first,
+              collectionView === self.collectionView,
               let id = dataSource.itemIdentifier(for: indexPath),
               let row = rowsByID[id] else { return nil }
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+        return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self] _ in
             guard let self else { return nil }
             return self.messageActions(for: row.message).menu(from: self)
         }
+    }
+
+    func collectionView(_ collectionView: UICollectionView, contextMenuConfiguration: UIContextMenuConfiguration, highlightPreviewForItemAt indexPath: IndexPath) -> UITargetedPreview? {
+        messageMenuPreview(for: indexPath)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, contextMenuConfiguration: UIContextMenuConfiguration, dismissalPreviewForItemAt indexPath: IndexPath) -> UITargetedPreview? {
+        messageMenuPreview(for: indexPath)
+    }
+
+    private func messageMenuPreview(for indexPath: IndexPath) -> UITargetedPreview? {
+        guard let cell = collectionView.cellForItem(at: indexPath) as? MessageCell else { return nil }
+        return MessageMenuPreview.make(for: cell, in: view)
     }
 
     private func presentMessageActions(for message: ChatMessage, sourceRect: CGRect) {
