@@ -40,6 +40,7 @@ extension VODViewController {
         view.bringSubviewToFront(playerChrome)
         view.bringSubviewToFront(overlayControl)
         navigationController?.setNavigationBarHidden(true, animated: true)
+        (tabBarController as? RootTabBarController)?.beginPlayback()
         setNeedsStatusBarAppearanceUpdate()
         setNeedsUpdateOfHomeIndicatorAutoHidden()
         video.overlay.hideControls()
@@ -68,6 +69,7 @@ extension VODViewController {
         playerChrome.setVisible(false, animated: false)
         overlayControl.setPresented(false, animated: false)
         navigationController?.setNavigationBarHidden(false, animated: true)
+        (tabBarController as? RootTabBarController)?.endPlayback()
         setNeedsStatusBarAppearanceUpdate()
         setNeedsUpdateOfHomeIndicatorAutoHidden()
     }

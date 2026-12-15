@@ -86,6 +86,7 @@ final class VODViewController: UIViewController {
         super.viewWillDisappear(animated)
         if isMovingFromParent {
             navigationController?.setNavigationBarHidden(false, animated: animated)
+            if isFullscreenApplied { (tabBarController as? RootTabBarController)?.endPlayback() }
             setNeedsStatusBarAppearanceUpdate()
             setNeedsUpdateOfHomeIndicatorAutoHidden()
         }
