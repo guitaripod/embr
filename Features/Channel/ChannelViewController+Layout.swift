@@ -435,7 +435,7 @@ extension ChannelViewController {
         guard immersive != isVideoFullscreen else { return }
         isVideoFullscreen = immersive
         if immersive {
-            fullscreenChatHidden = false
+            fullscreenChatHidden = chosenFullscreenChatLayout == .glass && store.current.overlayChatHiddenEnabled
             applyFullscreenChat(currentLayout)
         } else {
             fullscreenChatHidden = false

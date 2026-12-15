@@ -75,4 +75,18 @@ private func freshStore() -> SettingsStore {
         #expect(ids.contains("recentMessagesBackfill"))
         #expect(ids.contains("openLinksInApp"))
     }
+
+    @Test func hidingOverlayChatIsOfferedAndRemembered() {
+        let defaults = UserDefaults(suiteName: "SettingsPageTests.overlay-\(UUID().uuidString)")!
+        let store = SettingsStore(defaults: defaults)
+        #expect(!store.current.overlayChatHiddenEnabled)
+        let settings = SettingsViewController(store: store)
+        #expect(settings.searchEntries?().contains { $0.item.id == "overlayChatHidden" } == true)
+        store.update { $0.overlayChatHidden = true }
+        #expect(store.current.overlayChatHiddenEnabled)
+        store.flush()
+        #expect(SettingsStore(defaults: defaults).current.overlayChatHiddenEnabled)
+        store.update { $0.overlayChatHidden = nil }
+        #expect(!store.current.overlayChatHiddenEnabled)
+    }
 }

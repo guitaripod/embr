@@ -347,6 +347,12 @@ final class SettingsViewController: SettingsPageViewController {
         return [
             SettingsSection(id: "fullscreen.layout", footer: String(localized: "How chat and the picture share the screen when you watch full screen. Tap the chat layout button over the picture, or press and hold the chat button there, to change it as you watch."), items: layoutItems),
             SettingsSection(id: "fullscreen.overlay", header: String(localized: "Overlay Chat"), footer: String(localized: "How the Overlay layout's chat card sits on the picture. With the message box hidden, press and hold the chat layout button and choose Send a Message to write."), items: [
+                toggle(
+                    "overlayChatHidden",
+                    String(localized: "Hide Overlay Chat"),
+                    settings.overlayChatHiddenEnabled,
+                    keywords: [String(localized: "Overlay"), String(localized: "Full Screen")]
+                ) { $0.overlayChatHidden = $1 ? true : nil },
                 overlayOpacityItem(settings),
                 choiceItem("overlayChatSide", String(localized: "Overlay Side"), OverlayChatEdge.allCases, chosen: settings.overlayChatEdge, title: \.title) { settings, edge in
                     settings.overlayChatSide = edge == .trailing ? nil : edge.rawValue

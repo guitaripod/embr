@@ -38,6 +38,7 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     var fullscreenChat: String?
     var overlayChatOpacity: Double?
     var overlayChatComposer: Bool?
+    var overlayChatHidden: Bool?
     var overlayChatSide: String?
     var overlayChatWidth: String?
     var opensStreamsFullscreen: Bool?
@@ -210,6 +211,12 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     /// Whether the Overlay chat card keeps its message box while the viewer is not writing.
     var overlayChatComposerShown: Bool {
         overlayChatComposer ?? true
+    }
+
+    /// Whether the Overlay chat card stays hidden when the Overlay layout is in force, leaving the picture alone until
+    /// the viewer taps the chat button or turns the switch off.
+    var overlayChatHiddenEnabled: Bool {
+        overlayChatHidden ?? false
     }
 
     /// Whether supporters' names show in their flame color and glow, as each supporter picked. Off, every name keeps

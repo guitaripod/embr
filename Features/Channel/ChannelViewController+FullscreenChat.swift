@@ -78,17 +78,22 @@ extension ChannelViewController {
     }
 
     func setFullscreenChatLayout(_ layout: FullscreenChatLayout) {
-        fullscreenChatHidden = false
         chatController?.endComposing()
+        fullscreenChatHidden = layout == .glass && store.current.overlayChatHiddenEnabled
         store.update { $0.fullscreenChat = layout.rawValue }
         Haptics.selection()
         rebuildFullscreenChat()
     }
 
+    /// Hides or shows the full-screen chat. In the Overlay layout the choice is kept in Settings, so the card stays
+    /// hidden whenever Overlay comes back; the other layouts hide chat for this viewing only.
     func setFullscreenChatChatHidden(_ hidden: Bool) {
         guard hidden != fullscreenChatHidden else { return }
         fullscreenChatHidden = hidden
         if hidden { chatController?.endComposing() }
+        if chosenFullscreenChatLayout == .glass {
+            store.update { $0.overlayChatHidden = hidden ? true : nil }
+        }
         Haptics.impact(.light)
         rebuildFullscreenChat()
     }
@@ -99,9 +104,9 @@ extension ChannelViewController {
         fullscreenChatLayoutActions + overlayChatMenuElements
     }
 
-    /// The Overlay card's backdrop and message box, offered wherever its layout is in force and showing.
+    /// The Overlay card's hide toggle, backdrop, side, width and message box, offered wherever its layout is in force.
     var overlayChatMenuElements: [UIMenuElement] {
-        guard chosenFullscreenChatLayout == .glass, !fullscreenChatHidden else { return [] }
+        guard chosenFullscreenChatLayout == .glass else { return [] }
         let settings = store.current
         let backdrops = OverlayChatBackdrop.allCases.map { backdrop in
             UIAction(title: backdrop.title, state: backdrop == settings.overlayChatBackdrop ? .on : .off) { [weak self] _ in
@@ -119,6 +124,14 @@ extension ChannelViewController {
             }
         }
         var elements: [UIMenuElement] = [
+            UIAction(
+                title: String(localized: "Hide Overlay Chat"),
+                image: UIImage(systemName: fullscreenChatHidden ? "rectangle.slash.fill" : "rectangle.slash"),
+                state: fullscreenChatHidden ? .on : .off
+            ) { [weak self] _ in
+                guard let self else { return }
+                self.setFullscreenChatChatHidden(!self.fullscreenChatHidden)
+            },
             UIMenu(
                 title: String(localized: "Overlay Opacity"),
                 subtitle: settings.overlayChatBackdrop.title,
@@ -145,7 +158,7 @@ extension ChannelViewController {
                 self?.setOverlayChat { $0.overlayChatComposer = $0.overlayChatComposerShown ? false : nil }
             }
         ]
-        if !settings.overlayChatComposerShown {
+        if !settings.overlayChatComposerShown, !fullscreenChatHidden {
             elements.append(UIAction(
                 title: String(localized: "Send a Message"),
                 image: UIImage(systemName: "square.and.pencil")

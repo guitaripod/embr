@@ -576,12 +576,14 @@ final class ChannelViewController: UIViewController {
             .store(in: &cancellables)
     }
 
-    /// Follows the Overlay card's opacity and message box from Settings into a stage already on screen.
+    /// Follows the Overlay card's hidden switch, opacity, side, width and message box from Settings into a stage
+    /// already on screen.
     private func observeOverlayChatSettings() {
         store.changes
             .map { [
                 "\($0.overlayChatBackdrop.rawValue)",
                 "\($0.overlayChatComposerShown)",
+                "\($0.overlayChatHiddenEnabled)",
                 $0.overlayChatEdge.rawValue,
                 $0.overlayChatSize.rawValue
             ] }
@@ -589,6 +591,13 @@ final class ChannelViewController: UIViewController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 guard let self, self.fullscreenChatStage != nil else { return }
+                if self.chosenFullscreenChatLayout == .glass {
+                    let hidden = self.store.current.overlayChatHiddenEnabled
+                    if self.fullscreenChatHidden != hidden {
+                        self.fullscreenChatHidden = hidden
+                        if hidden { self.chatController?.endComposing() }
+                    }
+                }
                 self.applyFullscreenChat(self.currentLayout)
             }
             .store(in: &cancellables)
