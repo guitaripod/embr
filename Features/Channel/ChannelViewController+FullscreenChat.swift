@@ -275,6 +275,7 @@ extension ChannelViewController {
         fullscreenChatControlConstraints = []
         fullscreenStageView.videoPane.layer.cornerRadius = 0
         fullscreenStageView.videoPane.layer.borderWidth = 0
+        fullscreenStageView.bringSubviewToFront(fullscreenStageView.chatPane)
         fullscreenStageView.chatPane.alpha = 1
         fullscreenStageView.chatPane.layer.cornerRadius = 0
         fullscreenStageView.chatPane.clipsToBounds = false
