@@ -261,6 +261,7 @@ final class SettingsViewController: SettingsPageViewController {
                         SettingsChoice(title: Self.title(for: tab), isSelected: tab == settings.startTabPreference) { [weak self] in self?.store.update { $0.startTab = tab } }
                     }
                 )),
+                toggle("showClipsTab", String(localized: "Show Clips Tab"), settings.showsClipsTabEnabled, keywords: [String(localized: "Clips"), String(localized: "Tab"), String(localized: "Sidebar")]) { $0.showClipsTab = $1 },
                 toggle("showRecentlyWatched", String(localized: "Show Recently Watched"), settings.showsRecentlyWatchedEnabled) { $0.showsRecentlyWatched = $1 },
                 toggle("favoritesOnlyTop", String(localized: "Only Favorites in Top"), settings.favoritesOnlyTopEnabled) { $0.favoritesOnlyTop = $1 },
             ]),
@@ -357,9 +358,7 @@ final class SettingsViewController: SettingsPageViewController {
                 choiceItem("overlayChatSide", String(localized: "Overlay Side"), OverlayChatEdge.allCases, chosen: settings.overlayChatEdge, title: \.title) { settings, edge in
                     settings.overlayChatSide = edge == .trailing ? nil : edge.rawValue
                 },
-                choiceItem("overlayChatWidth", String(localized: "Overlay Width"), OverlayChatSize.allCases, chosen: settings.overlayChatSize, title: \.title) { settings, size in
-                    settings.overlayChatWidth = size == .standard ? nil : size.rawValue
-                },
+                overlayWidthItem(settings),
                 toggle("overlayChatComposer", String(localized: "Message Box"), settings.overlayChatComposerShown, keywords: [String(localized: "Overlay"), String(localized: "Chat")]) { $0.overlayChatComposer = $1 ? nil : false },
             ]),
             SettingsSection(id: "fullscreen.controls", header: String(localized: "Controls"), footer: String(localized: "How long the player's buttons stay over the picture after you last touch it."), items: [
@@ -438,6 +437,26 @@ final class SettingsViewController: SettingsPageViewController {
             title: String(localized: "Chat Layout"),
             keywords: [String(localized: "Full Screen"), String(localized: "Chat"), String(localized: "Picture in Picture")],
             kind: .menu(value: chosen?.title ?? automatic, choices: choices)
+        )
+    }
+
+    /// How wide the Overlay card is: one of three presets, or the width the viewer last dragged it to.
+    private func overlayWidthItem(_ settings: Settings) -> SettingsItem {
+        let custom = settings.overlayChatWidthPoint != nil
+        let chosen = settings.overlayChatSize
+        let choices = OverlayChatSize.allCases.map { size in
+            SettingsChoice(title: size.title, isSelected: !custom && chosen == size) { [weak self] in
+                self?.store.update {
+                    $0.overlayChatWidth = size == .standard ? nil : size.rawValue
+                    $0.overlayChatWidthPoints = nil
+                }
+            }
+        }
+        return SettingsItem(
+            id: "overlayChatWidth",
+            title: String(localized: "Overlay Width"),
+            keywords: [String(localized: "Overlay"), String(localized: "Full Screen"), String(localized: "Chat")],
+            kind: .menu(value: custom ? String(localized: "Custom") : chosen.title, choices: choices)
         )
     }
 

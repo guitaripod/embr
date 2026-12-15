@@ -84,6 +84,7 @@ nonisolated struct FullscreenChatStage: Equatable, Sendable {
     let showsComposer: Bool
     let edge: OverlayChatEdge
     let overlaySize: OverlayChatSize
+    let overlayWidth: CGFloat
     let fold: FoldRegion?
     let size: CGSize
     let chat: ObjectIdentifier

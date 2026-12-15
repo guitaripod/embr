@@ -42,7 +42,11 @@ struct SidebarOutlineTests {
     ]
 
     private static func iPadListing(signedIn: Bool, live: [LiveSidebarModel.Entry], groups: [SidebarModel.Group]) -> [String] {
-        RootTabBarController().tabletSidebarIDs(signedIn: signedIn, live: live, groups: groups)
+        let name = "SidebarOutlineTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return RootTabBarController(settings: SettingsStore(defaults: defaults))
+            .tabletSidebarIDs(signedIn: signedIn, live: live, groups: groups)
     }
 
     @Test(arguments: [true, false], [true, false])
@@ -110,6 +114,20 @@ struct SidebarOutlineTests {
         }
         #expect(EmbrSidebarOutline.userID(in: art, prefix: EmbrSidebarOutline.Identifier.avatarArt) == "10")
         #expect(dressed.badge == ViewerFormat.string(1_200))
+    }
+
+    @Test func hidingClipsTakesItOffTheBarAndSidebarAndGivesItsPlaceToSearch() {
+        let store = SettingsStore(defaults: UserDefaults(suiteName: "SidebarOutlineTests-\(UUID().uuidString)")!)
+        let controller = RootTabBarController(settings: store)
+        let withClips = controller.barTabIDs(signedIn: true, showsClips: true)
+        #expect(withClips == ["clips", "following", "favorites", "top", "chats"])
+        let withoutClips = controller.barTabIDs(signedIn: true, showsClips: false)
+        #expect(withoutClips == ["following", "favorites", "top", "chats", "search"])
+        #expect(EmbrSidebarOutline.places(signedIn: true, showsClips: false) == [.following, .favorites, .top, .chats, .search, .settings])
+        let facts = EmbrSidebarOutline.Facts(user: Self.viewer, live: Self.live, groups: Self.groups, isMember: false, showsClips: false)
+        let ids = EmbrSidebarOutline.listedIDs(facts)
+        #expect(!ids.contains("clips"))
+        #expect(ids.first == "following")
     }
 
     @Test func theHeaderAndFooterSayWhatTheIPadsSay() {

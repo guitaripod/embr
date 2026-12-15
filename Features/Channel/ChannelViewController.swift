@@ -580,7 +580,7 @@ final class ChannelViewController: UIViewController {
     private func observeOverlayChatSettings() {
         store.changes
             .map { settings in
-                [String(settings.overlayChatBackdrop.rawValue), String(settings.overlayChatComposerShown), String(settings.overlayChatHiddenEnabled), settings.overlayChatEdge.rawValue, settings.overlayChatSize.rawValue]
+                [String(settings.overlayChatBackdrop.rawValue), String(settings.overlayChatComposerShown), String(settings.overlayChatHiddenEnabled), settings.overlayChatEdge.rawValue, settings.overlayChatSize.rawValue, String(settings.overlayChatWidthPoints ?? 0)]
             }
             .removeDuplicates()
             .receive(on: DispatchQueue.main)

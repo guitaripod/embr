@@ -76,6 +76,22 @@ private func freshStore() -> SettingsStore {
         #expect(ids.contains("openLinksInApp"))
     }
 
+    @Test func hidingClipsAndDraggingOverlayWidthAreOfferedAndRemembered() {
+        let defaults = UserDefaults(suiteName: "SettingsPageTests.tabs-\(UUID().uuidString)")!
+        let store = SettingsStore(defaults: defaults)
+        #expect(store.current.showsClipsTabEnabled)
+        let settings = SettingsViewController(store: store)
+        #expect(settings.searchEntries?().contains { $0.item.id == "showClipsTab" } == true)
+        store.update { $0.showClipsTab = false }
+        #expect(!store.current.showsClipsTabEnabled)
+        store.update { $0.overlayChatWidthPoints = 312 }
+        #expect(store.current.overlayChatWidthPoint == 312)
+        store.flush()
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(!reloaded.current.showsClipsTabEnabled)
+        #expect(reloaded.current.overlayChatWidthPoint == 312)
+    }
+
     @Test func hidingOverlayChatIsOfferedAndRemembered() {
         let defaults = UserDefaults(suiteName: "SettingsPageTests.overlay-\(UUID().uuidString)")!
         let store = SettingsStore(defaults: defaults)

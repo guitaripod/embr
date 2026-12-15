@@ -146,6 +146,21 @@ import EmbrCore
         #expect(view.chatPane.frame == .zero)
     }
 
+    @Test func aDraggedOverlayWidthOverridesThePresetInsideTheSafeArea() {
+        let view = stage(.glass, size: CGSize(width: 951, height: 669))
+        view.overlayWidth = 280
+        view.layoutIfNeeded()
+        #expect(view.chatPane.frame == CGRect(x: 659, y: 12, width: 280, height: 645))
+        view.overlayWidth = 2000
+        view.layoutIfNeeded()
+        #expect(view.chatPane.frame.width == 927)
+        view.overlayEdge = .leading
+        view.overlayWidth = 260
+        view.layoutIfNeeded()
+        #expect(view.chatPane.frame.minX == 12)
+        #expect(view.chatPane.frame.width == 260)
+    }
+
     @Test func hidingChatGivesTheWholeWindowToThePicture() {
         let view = stage(.page, size: CGSize(width: 951, height: 669))
         view.hidesChat = true

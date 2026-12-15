@@ -5,8 +5,9 @@ import EmbrCore
 @MainActor
 final class RootTabBarController: UITabBarController {
     private let auth: AuthService
-    private let settings: SettingsStore
-    private var cancellables = Set<AnyCancellable>()
+    let settings: SettingsStore
+    var cancellables = Set<AnyCancellable>()
+    var showsClipsTabApplied = true
     var isLoggedIn = false
     private var hasBuiltTabs = false
     private var hasChosenInitialTab = false
@@ -41,7 +42,7 @@ final class RootTabBarController: UITabBarController {
         return UISearchTab { _ in navigation }
     }()
     private lazy var settingsTab = makeTab(.settings, navigation: settingsNav)
-    private var followingTab: UITab?
+    var followingTab: UITab?
 
     private let liveSidebar = LiveSidebarModel()
     private lazy var liveGroup: UITabGroup = {
@@ -116,6 +117,7 @@ final class RootTabBarController: UITabBarController {
         setUpFloatingPlayer()
         rebuildTabs()
         bind()
+        observeTabSettings()
         FollowedLiveService.shared.start(tabBar: self)
         FavoritesLiveMonitor.shared.start()
         liveSidebar.start()
@@ -280,7 +282,7 @@ final class RootTabBarController: UITabBarController {
     }
 
     /// Which room a tab stands for, so a window that changes shape can stay in it.
-    private func tab(of tab: UITab) -> Tab? {
+    func tab(of tab: UITab) -> Tab? {
         Tab.allCases.first { uiTab(for: $0) === tab }
     }
 
@@ -461,7 +463,7 @@ final class RootTabBarController: UITabBarController {
 
     /// Shows the rooms for who is signed in and the window's shape, keeping the room in front, or the preferred
     /// start room until the viewer picks one, and gives each room's first screen the phone sidebar's button.
-    private func rebuildTabs() {
+    func rebuildTabs() {
         hasBuiltTabs = true
         let tabs = assembledTabs()
         let previous = selectedTab
@@ -480,7 +482,7 @@ final class RootTabBarController: UITabBarController {
 
     /// The rooms in `EmbrSidebarOutline`'s order, Settings among them only where it is a tab, then the sidebar's
     /// live channels and sections in a window that shows the system's sidebar.
-    private func assembledTabs() -> [UITab] {
+    func assembledTabs() -> [UITab] {
         if isLoggedIn {
             followingTab = followingTab ?? makeFollowingTab()
         } else {
@@ -488,8 +490,8 @@ final class RootTabBarController: UITabBarController {
             followingNav = nil
         }
         let rooms = usesSidebar
-            ? EmbrSidebarOutline.places(signedIn: isLoggedIn)
-            : EmbrSidebarOutline.barPlaces(signedIn: isLoggedIn)
+            ? EmbrSidebarOutline.places(signedIn: isLoggedIn, showsClips: settings.current.showsClipsTabEnabled)
+            : EmbrSidebarOutline.barPlaces(signedIn: isLoggedIn, showsClips: settings.current.showsClipsTabEnabled)
         var tabs = rooms
             .filter { $0 != .settings || settingsIsTab }
             .compactMap(uiTab(for:))
@@ -939,7 +941,8 @@ extension RootTabBarController {
             live: liveSidebar.entries,
             avatars: Set(liveSidebar.avatars.keys),
             groups: sidebarSections.groups,
-            isMember: SupporterStore.shared.isSupporter
+            isMember: SupporterStore.shared.isSupporter,
+            showsClips: settings.current.showsClipsTabEnabled
         )
     }
 
@@ -964,7 +967,7 @@ extension RootTabBarController {
 
     /// The ids the system's sidebar lists for `tabs`, top to bottom: each room as its `Tab`, then the rows of every
     /// group that shows.
-    private func listedIDs(of tabs: [UITab]) -> [String] {
+    func listedIDs(of tabs: [UITab]) -> [String] {
         tabs.flatMap { shown -> [String] in
             guard let group = shown as? UITabGroup else { return [tab(of: shown)?.rawValue ?? shown.identifier] }
             return group.isHidden ? [] : group.children.map(\.identifier)

@@ -27,6 +27,7 @@ extension ChannelViewController {
             showsComposer: store.current.overlayChatComposerShown,
             edge: store.current.overlayChatEdge,
             overlaySize: store.current.overlayChatSize,
+            overlayWidth: store.current.overlayChatWidthPoint ?? 0,
             fold: Fold.region(in: view),
             size: view.bounds.size,
             chat: ObjectIdentifier(chat)
@@ -107,72 +108,28 @@ extension ChannelViewController {
     /// The Overlay card's hide toggle, backdrop, side, width and message box, offered wherever its layout is in force.
     var overlayChatMenuElements: [UIMenuElement] {
         guard chosenFullscreenChatLayout == .glass else { return [] }
-        let settings = store.current
-        let backdrops = OverlayChatBackdrop.allCases.map { backdrop in
-            UIAction(title: backdrop.title, state: backdrop == settings.overlayChatBackdrop ? .on : .off) { [weak self] _ in
-                self?.setOverlayChat { $0.overlayChatOpacity = backdrop == .glass ? nil : backdrop.rawValue }
-            }
-        }
-        let edges = OverlayChatEdge.allCases.map { edge in
-            UIAction(title: edge.title, state: edge == settings.overlayChatEdge ? .on : .off) { [weak self] _ in
-                self?.setOverlayChat { $0.overlayChatSide = edge == .trailing ? nil : edge.rawValue }
-            }
-        }
-        let sizes = OverlayChatSize.allCases.map { size in
-            UIAction(title: size.title, state: size == settings.overlayChatSize ? .on : .off) { [weak self] _ in
-                self?.setOverlayChat { $0.overlayChatWidth = size == .standard ? nil : size.rawValue }
-            }
-        }
-        var elements: [UIMenuElement] = [
-            UIAction(
-                title: String(localized: "Hide Overlay Chat"),
-                image: UIImage(systemName: fullscreenChatHidden ? "rectangle.slash.fill" : "rectangle.slash"),
-                state: fullscreenChatHidden ? .on : .off
-            ) { [weak self] _ in
+        return OverlayChatMenu.elements(
+            settings: store.current,
+            hidden: fullscreenChatHidden,
+            canCompose: true,
+            onToggleHidden: { [weak self] in
                 guard let self else { return }
                 self.setFullscreenChatChatHidden(!self.fullscreenChatHidden)
             },
-            UIMenu(
-                title: String(localized: "Overlay Opacity"),
-                subtitle: settings.overlayChatBackdrop.title,
-                image: UIImage(systemName: "circle.lefthalf.filled"),
-                children: backdrops
-            ),
-            UIMenu(
-                title: String(localized: "Overlay Side"),
-                subtitle: settings.overlayChatEdge.title,
-                image: UIImage(systemName: "rectangle.lefthalf.inset.filled.arrow.left"),
-                children: edges
-            ),
-            UIMenu(
-                title: String(localized: "Overlay Width"),
-                subtitle: settings.overlayChatSize.title,
-                image: UIImage(systemName: "arrow.left.and.right"),
-                children: sizes
-            ),
-            UIAction(
-                title: String(localized: "Message Box"),
-                image: UIImage(systemName: "character.cursor.ibeam"),
-                state: settings.overlayChatComposerShown ? .on : .off
-            ) { [weak self] _ in
-                self?.setOverlayChat { $0.overlayChatComposer = $0.overlayChatComposerShown ? false : nil }
-            }
-        ]
-        if !settings.overlayChatComposerShown, !fullscreenChatHidden {
-            elements.append(UIAction(
-                title: String(localized: "Send a Message"),
-                image: UIImage(systemName: "square.and.pencil")
-            ) { [weak self] _ in
-                self?.chatController?.focusComposer()
-            })
-        }
-        return [UIMenu(options: .displayInline, children: elements)]
+            onSendMessage: { [weak self] in self?.chatController?.focusComposer() },
+            onChange: { [weak self] change in self?.setOverlayChat(change) }
+        )
     }
 
     private func setOverlayChat(_ change: (inout Settings) -> Void) {
         store.update(change)
         Haptics.selection()
         rebuildFullscreenChat()
+    }
+
+    func commitOverlayChatWidth(_ width: CGFloat) {
+        store.update { $0.overlayChatWidthPoints = Double(width) }
+        Haptics.selection()
     }
 
     private var fullscreenChatLayoutActions: [UIAction] {
@@ -220,6 +177,8 @@ extension ChannelViewController {
         fullscreenStageView.fold = stage.fold
         fullscreenStageView.overlayEdge = stage.edge
         fullscreenStageView.overlayScale = stage.overlaySize.scale
+        fullscreenStageView.overlayWidth = stage.overlayWidth
+        fullscreenStageView.onOverlayWidthChange = { [weak self] width in self?.commitOverlayChatWidth(width) }
         fullscreenStageView.chatWidth = FullscreenChatLayout.columnWidth(chatColumnWidth, windowWidth: stage.size.width)
         fullscreenStageView.band = chatBandHeight > 0
             ? clampedChatBandHeight(chatBandHeight)
@@ -353,34 +312,7 @@ extension ChannelViewController {
 
     private func installGlass(on host: UIView, chat: ChatViewController, backdrop chosen: OverlayChatBackdrop) {
         chat.view.backgroundColor = .clear
-        host.layer.cornerRadius = 22
-        host.layer.cornerCurve = .continuous
-        host.clipsToBounds = true
-        host.layer.borderWidth = chosen.drawsEdge ? 0.5 : 0
-        host.overrideUserInterfaceStyle = .dark
-        host.layer.borderColor = UIColor.white.withAlphaComponent(0.14).cgColor
-        let backdrop = Self.overlayBackdrop(chosen)
-        host.insertSubview(backdrop, at: 0)
-        NSLayoutConstraint.activate([
-            backdrop.topAnchor.constraint(equalTo: host.topAnchor),
-            backdrop.leadingAnchor.constraint(equalTo: host.leadingAnchor),
-            backdrop.trailingAnchor.constraint(equalTo: host.trailingAnchor),
-            backdrop.bottomAnchor.constraint(equalTo: host.bottomAnchor)
-        ])
-        glassBackdrop = backdrop
-    }
-
-    /// Glass as the card has always had it, or a plain dark film at the chosen strength: a visual
-    /// effect cannot be faded, so anything short of glass is a film the picture shows through unblurred.
-    private static func overlayBackdrop(_ backdrop: OverlayChatBackdrop) -> UIView {
-        guard backdrop != .glass else {
-            return Glass.view(cornerRadius: 0, tint: UIColor.black.withAlphaComponent(0.45))
-        }
-        let film = UIView()
-        film.translatesAutoresizingMaskIntoConstraints = false
-        film.isUserInteractionEnabled = false
-        film.backgroundColor = UIColor.black.withAlphaComponent(backdrop.dimming)
-        return film
+        glassBackdrop = OverlayChatCardStyle.install(on: host, backdrop: chosen)
     }
 
     private func installTicker(chat: ChatViewController) {

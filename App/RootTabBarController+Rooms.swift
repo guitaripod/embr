@@ -4,6 +4,46 @@ import UIKit
 /// The buttons each room carries and the way out of the Clips room, which hides the tab bar behind
 /// its tape and so needs its own.
 extension RootTabBarController {
+    #if DEBUG
+    /// The tab bar's rooms for `signedIn` with Clips shown or hidden, without loading the window.
+    func barTabIDs(signedIn: Bool, showsClips: Bool) -> [String] {
+        isLoggedIn = signedIn
+        usesSidebar = false
+        settingsIsTab = false
+        settings.update { $0.showClipsTab = showsClips ? nil : false }
+        showsClipsTabApplied = showsClips
+        followingTab = nil
+        followingNav = nil
+        return assembledTabs().map { shown in tab(of: shown)?.rawValue ?? shown.identifier }
+    }
+    #endif
+
+    /// Follows the tabs the viewer lets the main screen show: hiding Clips takes it off the bar and
+    /// the sidebars, and gives its place to Search beside the rooms that remain.
+    func observeTabSettings() {
+        showsClipsTabApplied = settings.current.showsClipsTabEnabled
+        settings.changes
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] next in
+                MainActor.assumeIsolated { self?.applyTabSettings(next) }
+            }
+            .store(in: &cancellables)
+    }
+
+    private func applyTabSettings(_ next: Settings) {
+        let shows = next.showsClipsTabEnabled
+        guard shows != showsClipsTabApplied else { return }
+        showsClipsTabApplied = shows
+        let wasClips = selectedRoom == .clips
+        rebuildTabs()
+        guard wasClips else { return }
+        let fallback: Tab = isLoggedIn ? .following : .top
+        if let target = uiTab(for: fallback), tabs.contains(where: { $0 === target }) {
+            selectedTab = target
+            phoneSidebar.leave()
+        }
+    }
+
     /// Leaves the Clips room for the room the viewer came from.
     func leaveClipsRoom() {
         select(clipsReturnRoom)

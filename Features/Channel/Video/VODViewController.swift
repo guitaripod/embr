@@ -1,20 +1,31 @@
 import UIKit
 import Combine
 import EmbrCore
+import MidgarCore
 
 @MainActor
 final class VODViewController: UIViewController {
     private let vod: VideoOnDemand
-    private let video: VideoViewController
-    private let videoContainer = UIView()
-    private let chatContainer = UIView()
+    let video: VideoViewController
+    let videoContainer = UIView()
+    let chatContainer = UIView()
+    let playerChrome = PlayerChromeView()
+    let overlayStageView = FullscreenChatStageView()
+    let overlayControl = OverlayChatControl()
 
-    private var chat: ChatViewController?
+    var chat: ChatViewController?
     private var chatViewModel: ChatViewModel?
-    private var layoutConstraints: [NSLayoutConstraint] = []
+    var layoutConstraints: [NSLayoutConstraint] = []
+    var paneConstraints: [NSLayoutConstraint] = []
+    var overlayConstraints: [NSLayoutConstraint] = []
+    var glassBackdrop: UIView?
     private var isSideBySide = false
-    private var isVideoFullscreen = false
+    private var isTabletFullscreen = false
+    private var hasAppliedLayout = false
     private var cancellables = Set<AnyCancellable>()
+
+    var isFullscreenApplied = false
+    var overlayChatHidden = false
 
     private static let sideBySideMinimumWidth: CGFloat = 820
 
@@ -44,13 +55,22 @@ final class VODViewController: UIViewController {
         )
     }
 
+    override var prefersStatusBarHidden: Bool { isFullscreenApplied }
+    override var prefersHomeIndicatorAutoHidden: Bool { isFullscreenApplied }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = Theme.background
         setUpVideo()
         setUpChatContainer()
+        setUpPlayerChrome()
+        setUpOverlayControl()
         attachChat()
+        observeOverlaySettings()
         updateLayout(force: true)
+        #if DEBUG
+        poseVODForScreenshot()
+        #endif
         registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (controller: VODViewController, _) in
             controller.updateLayout(force: true)
         }
@@ -59,12 +79,15 @@ final class VODViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateLayout(force: false)
+        if isFullscreenApplied { updateOverlayStageGeometry() }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         if isMovingFromParent {
             navigationController?.setNavigationBarHidden(false, animated: animated)
+            setNeedsStatusBarAppearanceUpdate()
+            setNeedsUpdateOfHomeIndicatorAutoHidden()
         }
     }
 
@@ -87,12 +110,48 @@ final class VODViewController: UIViewController {
         video.onToggleFullscreen = { [weak self] in
             self?.toggleVideoFullscreen()
         }
+        video.onControlsVisibilityChanged = { [weak self] visible in
+            self?.updateOverlayChromeVisibility(controlsVisible: visible)
+        }
     }
 
     private func setUpChatContainer() {
         chatContainer.translatesAutoresizingMaskIntoConstraints = false
         chatContainer.backgroundColor = Theme.background
         view.addSubview(chatContainer)
+    }
+
+    private func setUpPlayerChrome() {
+        playerChrome.titleText = vod.title
+        playerChrome.setShowsActions(false)
+        playerChrome.onBack = { [weak self] in self?.goBack() }
+        playerChrome.isHidden = true
+        view.addSubview(playerChrome)
+        NSLayoutConstraint.activate([
+            playerChrome.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            playerChrome.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            playerChrome.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor)
+        ])
+    }
+
+    private func setUpOverlayControl() {
+        overlayControl.menuElements = { [weak self] in
+            guard let self else { return [] }
+            return OverlayChatMenu.elements(
+                settings: SettingsStore.shared.current,
+                hidden: self.overlayChatHidden,
+                canCompose: false,
+                onToggleHidden: { [weak self] in self?.toggleOverlayChatHidden() },
+                onSendMessage: nil,
+                onChange: { [weak self] change in self?.applyOverlayChange(change) }
+            )
+        }
+        overlayControl.setPresented(false, animated: false)
+        view.addSubview(overlayControl)
+        NSLayoutConstraint.activate([
+            overlayControl.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
+            overlayControl.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -10)
+        ])
     }
 
     private func attachChat() {
@@ -125,28 +184,63 @@ final class VODViewController: UIViewController {
                 controller.view.bottomAnchor.constraint(equalTo: self.chatContainer.bottomAnchor)
             ])
             controller.didMove(toParent: self)
+            if self.isFullscreenApplied {
+                controller.view.backgroundColor = .clear
+                self.applyOverlayStageConfiguration(reapplyBackdrop: true)
+            }
         }
     }
 
+    private func observeOverlaySettings() {
+        SettingsStore.shared.changes
+            .map { settings in
+                [
+                    String(settings.overlayChatBackdrop.rawValue),
+                    settings.overlayChatEdge.rawValue,
+                    settings.overlayChatSize.rawValue,
+                    String(settings.overlayChatWidthPoints ?? 0),
+                    String(settings.overlayChatHiddenEnabled)
+                ]
+            }
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, self.isFullscreenApplied else { return }
+                let settings = SettingsStore.shared.current
+                self.overlayChatHidden = settings.overlayChatHiddenEnabled
+                self.applyOverlayStageConfiguration(reapplyBackdrop: true)
+            }
+            .store(in: &cancellables)
+    }
+
     private func updateLayout(force: Bool) {
-        let width = view.bounds.width
-        guard width > 0 else { return }
-        let sideBySide = !isVideoFullscreen && width >= Self.sideBySideMinimumWidth
-        guard force || sideBySide != isSideBySide else { return }
+        let size = view.bounds.size
+        guard size.width > 0 else { return }
+        let fullscreen = shouldBeFullscreen(size)
+        let sideBySide = !fullscreen && size.width >= Self.sideBySideMinimumWidth
+        guard force || !hasAppliedLayout || fullscreen != isFullscreenApplied || sideBySide != isSideBySide else { return }
+        hasAppliedLayout = true
+        let wasFullscreen = isFullscreenApplied
+        isFullscreenApplied = fullscreen
         isSideBySide = sideBySide
+        if fullscreen {
+            if !wasFullscreen { enterFullscreen() } else { updateOverlayStageGeometry() }
+        } else {
+            if wasFullscreen { leaveFullscreen() }
+            applyRegularLayout(sideBySide: sideBySide)
+        }
+    }
+
+    private func shouldBeFullscreen(_ size: CGSize) -> Bool {
+        if OrientationCoordinator.usesTabletLayout(for: size) { return isTabletFullscreen }
+        return size.width > size.height
+    }
+
+    private func applyRegularLayout(sideBySide: Bool) {
         NSLayoutConstraint.deactivate(layoutConstraints)
         var constraints: [NSLayoutConstraint] = []
-
-        if isVideoFullscreen {
-            chatContainer.isHidden = true
-            constraints += [
-                videoContainer.topAnchor.constraint(equalTo: view.topAnchor),
-                videoContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-                videoContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-                videoContainer.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-            ]
-        } else if sideBySide {
-            chatContainer.isHidden = false
+        chatContainer.isHidden = false
+        if sideBySide {
             constraints += [
                 videoContainer.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
                 videoContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -158,7 +252,6 @@ final class VODViewController: UIViewController {
                 videoContainer.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.62)
             ]
         } else {
-            chatContainer.isHidden = false
             let videoHeight = videoContainer.heightAnchor.constraint(equalTo: view.widthAnchor, multiplier: 9.0 / 16.0)
             videoHeight.priority = .defaultHigh
             constraints += [
@@ -176,18 +269,38 @@ final class VODViewController: UIViewController {
         }
         layoutConstraints = constraints
         NSLayoutConstraint.activate(constraints)
-        video.setImmersiveState(isVideoFullscreen)
     }
 
     private func toggleVideoFullscreen() {
-        isVideoFullscreen.toggle()
-        navigationController?.setNavigationBarHidden(isVideoFullscreen, animated: true)
-        updateLayout(force: true)
+        if OrientationCoordinator.usesTabletLayout(for: view.bounds.size) {
+            isTabletFullscreen.toggle()
+            updateLayout(force: true)
+            return
+        }
+        guard let scene = view.window?.windowScene else { return }
+        OrientationCoordinator.phoneMask = [.portrait, .landscapeLeft, .landscapeRight]
+        view.window?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        let target: UIInterfaceOrientationMask = view.bounds.width > view.bounds.height ? .portrait : .landscapeRight
+        OrientationCoordinator.rotate(scene, to: target) { error in
+            MidgarLog.notice("fullscreen rotate failed: \(error.localizedDescription)", category: .ui)
+        }
+    }
+
+    private func goBack() {
+        guard let navigationController else {
+            dismiss(animated: true)
+            return
+        }
+        if navigationController.viewControllers.first === self {
+            dismiss(animated: true)
+        } else {
+            navigationController.popViewController(animated: true)
+        }
     }
 }
 
 extension VODViewController: EscapeDismissing {
-    var canDismissWithEscape: Bool { isVideoFullscreen }
+    var canDismissWithEscape: Bool { isFullscreenApplied }
 
     func dismissWithEscape() {
         toggleVideoFullscreen()

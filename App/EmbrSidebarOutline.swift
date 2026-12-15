@@ -32,6 +32,7 @@ enum EmbrSidebarOutline {
         var avatars: Set<String> = []
         var groups: [SidebarModel.Group] = []
         var isMember = true
+        var showsClips = true
     }
 
     /// The sections under Live Now, in the order the sidebar shows them.
@@ -39,18 +40,23 @@ enum EmbrSidebarOutline {
 
     /// Signed in, Following leads and Favorites sits beside it. Signed out, Top leads, so a first launch opens on
     /// something to watch rather than an empty Favorites list.
-    static func places(signedIn: Bool) -> [Tab] {
-        signedIn
-            ? [.clips, .following, .favorites, .top, .chats, .search, .settings]
-            : [.top, .favorites, .chats, .search, .settings]
+    static func places(signedIn: Bool, showsClips: Bool = true) -> [Tab] {
+        if signedIn {
+            let rooms: [Tab] = [.clips, .following, .favorites, .top, .chats, .search, .settings]
+            return showsClips ? rooms : rooms.filter { $0 != .clips }
+        }
+        return [.top, .favorites, .chats, .search, .settings]
     }
 
     /// The five a phone's tab bar carries, in thumb order. Search is a tool rather than a room, so it
     /// lives behind the magnifier in every room's bar and in the sidebar, which still lists every room.
-    static func barPlaces(signedIn: Bool) -> [Tab] {
-        signedIn
-            ? [.clips, .following, .favorites, .top, .chats]
-            : [.top, .favorites, .chats, .search]
+    static func barPlaces(signedIn: Bool, showsClips: Bool = true) -> [Tab] {
+        if signedIn {
+            return showsClips
+                ? [.clips, .following, .favorites, .top, .chats]
+                : [.following, .favorites, .top, .chats, .search]
+        }
+        return [.top, .favorites, .chats, .search]
     }
 
     static func title(of tab: Tab) -> String {
@@ -112,7 +118,7 @@ enum EmbrSidebarOutline {
         if let first = facts.live.first {
             result.append(MidgarSidebarSection(id: Identifier.lead, items: [MidgarSidebarItem(id: Identifier.lead, kind: .lead(lead(first.stream)))]))
         }
-        let rooms = places(signedIn: facts.user != nil).map { tab in
+        let rooms = places(signedIn: facts.user != nil, showsClips: facts.showsClips).map { tab in
             MidgarSidebarItem.row(tab.rawValue, title: title(of: tab), symbol: symbol(of: tab), badge: facts.badges[tab])
         }
         result.append(MidgarSidebarSection(id: Identifier.places, items: rooms))

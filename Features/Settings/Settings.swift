@@ -41,12 +41,14 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     var overlayChatHidden: Bool?
     var overlayChatSide: String?
     var overlayChatWidth: String?
+    var overlayChatWidthPoints: Double?
     var opensStreamsFullscreen: Bool?
     var controlsHideDelay: Double?
     var backgroundAudio: Bool?
     var showsRecentlyWatched: Bool?
     var favoritesOnlyTop: Bool?
     var startTab: StartTab?
+    var showClipsTab: Bool?
 
     var filterObjectionableContent: Bool?
     var mutedKeywords: [String]?
@@ -125,6 +127,11 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
         startTab ?? .following
     }
 
+    /// Whether the Clips room is offered on the tab bar and in the sidebars.
+    var showsClipsTabEnabled: Bool {
+        showClipsTab ?? true
+    }
+
     var objectionableFilterEnabled: Bool {
         filterObjectionableContent ?? true
     }
@@ -196,6 +203,11 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     /// How wide the Overlay chat card is beside the column width the viewer last dragged chat to.
     var overlayChatSize: OverlayChatSize {
         overlayChatWidth.flatMap(OverlayChatSize.init(rawValue:)) ?? .standard
+    }
+
+    /// The width the viewer dragged the Overlay chat card to, in points; nil keeps the chosen preset.
+    var overlayChatWidthPoint: CGFloat? {
+        overlayChatWidthPoints.flatMap { $0 > 0 ? CGFloat($0) : nil }
     }
 
     /// Whether an iPad opens a stream straight into full screen instead of beside or above its chat.

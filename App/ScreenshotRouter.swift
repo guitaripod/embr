@@ -29,6 +29,7 @@ enum ScreenshotRouter {
         ScreenshotHarness.isPosing = true
         applyAppearance()
         if DemoWorld.isActive { seedDemoState() }
+        if option("ShowClipsTab") == "0" { SettingsStore.shared.update { $0.showClipsTab = false } }
         if option("Sidebar") == "shown" { tabBar.sidebar.isHidden = false }
         if option("FrameWatch") != nil { MidgarFrameWatch.shared.start() }
         if let seconds = option("PopAfter").flatMap(Double.init) {

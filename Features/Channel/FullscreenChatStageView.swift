@@ -15,10 +15,18 @@ final class FullscreenChatStageView: UIView {
     var hidesChat = false { didSet { setNeedsLayout() } }
     var overlayEdge: OverlayChatEdge = .trailing { didSet { setNeedsLayout() } }
     var overlayScale: CGFloat = 1 { didSet { setNeedsLayout() } }
+    /// The Overlay card's width in points once the viewer has dragged it; zero keeps the preset scale.
+    var overlayWidth: CGFloat = 0 { didSet { if overlayWidth != oldValue { setNeedsLayout() } } }
+    var onOverlayWidthChange: ((CGFloat) -> Void)?
 
     private static let inset: CGFloat = 12
     /// Room kept beside the floating picture for the layout chip, which holds the window's top-right corner.
     private static let chipClearance: CGFloat = 52
+    static let minimumOverlayWidth: CGFloat = 160
+
+    private let overlayResizeHandle = OverlayResizeHandleView()
+    private lazy var overlayResizePan = UIPanGestureRecognizer(target: self, action: #selector(handleOverlayResizePan(_:)))
+    private var overlayDragStartWidth: CGFloat = 0
 
     init() {
         super.init(frame: .zero)
@@ -29,6 +37,10 @@ final class FullscreenChatStageView: UIView {
         chatPane.backgroundColor = .clear
         addSubview(videoPane)
         addSubview(chatPane)
+        overlayResizeHandle.isHidden = true
+        overlayResizeHandle.addGestureRecognizer(overlayResizePan)
+        overlayResizeHandle.onAccessibilityAdjust = { [weak self] delta in self?.adjustOverlayWidth(by: delta) }
+        addSubview(overlayResizeHandle)
     }
 
     @available(*, unavailable)
@@ -42,7 +54,7 @@ final class FullscreenChatStageView: UIView {
         switch layout {
         case .glass:
             video = bounds
-            let width = atMost(chatWidth * overlayScale, area.width - 2 * Self.inset).rounded(.down)
+            let width = resolvedOverlayWidth(in: area).rounded(.down)
             chat = CGRect(
                 x: overlayEdge == .leading
                     ? (area.minX + Self.inset).rounded(.up)
@@ -94,6 +106,62 @@ final class FullscreenChatStageView: UIView {
         chatPane.frame = chat.integral
         videoPane.isHidden = video.isEmpty
         chatPane.isHidden = chat.isEmpty
+        layoutOverlayResizeHandle(in: chat.integral)
+    }
+
+    private func layoutOverlayResizeHandle(in chat: CGRect) {
+        let shows = layout == .glass && !hidesChat && !chat.isEmpty
+        overlayResizeHandle.isHidden = !shows
+        guard shows else { return }
+        let edgeX = overlayEdge == .leading ? chat.maxX : chat.minX
+        overlayResizeHandle.frame = CGRect(
+            x: edgeX - OverlayResizeHandleView.hitWidth / 2,
+            y: chat.minY,
+            width: OverlayResizeHandleView.hitWidth,
+            height: chat.height
+        )
+        bringSubviewToFront(overlayResizeHandle)
+    }
+
+    private func resolvedOverlayWidth(in area: CGRect) -> CGFloat {
+        let available = area.width - 2 * Self.inset
+        let width = overlayWidth > 0 ? overlayWidth : chatWidth * overlayScale
+        return max(0, min(width, available))
+    }
+
+    private func clampedOverlayWidth(_ proposed: CGFloat, in area: CGRect) -> CGFloat {
+        let available = max(Self.minimumOverlayWidth, area.width - 2 * Self.inset)
+        let minimum = min(Self.minimumOverlayWidth, available)
+        return min(available, max(minimum, proposed))
+    }
+
+    @objc private func handleOverlayResizePan(_ recognizer: UIPanGestureRecognizer) {
+        let area = bounds.inset(by: safeAreaInsets)
+        switch recognizer.state {
+        case .began:
+            overlayDragStartWidth = resolvedOverlayWidth(in: area)
+            overlayResizeHandle.setDragging(true)
+        case .changed:
+            let translation = recognizer.translation(in: self).x
+            let proposed = overlayEdge == .trailing ? overlayDragStartWidth - translation : overlayDragStartWidth + translation
+            overlayWidth = clampedOverlayWidth(proposed, in: area)
+            setNeedsLayout()
+            layoutIfNeeded()
+        default:
+            overlayResizeHandle.setDragging(false)
+            let committed = clampedOverlayWidth(resolvedOverlayWidth(in: area), in: area)
+            overlayWidth = committed
+            setNeedsLayout()
+            onOverlayWidthChange?(committed)
+        }
+    }
+
+    private func adjustOverlayWidth(by delta: CGFloat) {
+        let area = bounds.inset(by: safeAreaInsets)
+        let next = clampedOverlayWidth(resolvedOverlayWidth(in: area) + delta, in: area)
+        overlayWidth = next
+        setNeedsLayout()
+        onOverlayWidthChange?(next)
     }
 
     /// The floating picture's width: up to 42 % of the window, and never taller than 40 % of the room, so a phone on
@@ -104,5 +172,58 @@ final class FullscreenChatStageView: UIView {
 
     private func atMost(_ value: CGFloat, _ limit: CGFloat) -> CGFloat {
         max(0, min(value, limit))
+    }
+}
+
+
+/// The grip on the inner edge of the Overlay chat card: a hairline with a handle, wide enough to
+/// catch a finger and adjustable with VoiceOver. It lays itself out by frame so the stage keeps
+/// dividing its rectangle by arithmetic alone.
+@MainActor
+final class OverlayResizeHandleView: UIView {
+    static let hitWidth: CGFloat = 16
+
+    var onAccessibilityAdjust: ((CGFloat) -> Void)?
+
+    private let line = UIView()
+    private let grip = UIView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isHidden = true
+        line.backgroundColor = Theme.surfaceElevated
+        grip.backgroundColor = Theme.secondaryText.withAlphaComponent(0.45)
+        grip.layer.cornerRadius = 2.5
+        grip.layer.cornerCurve = .continuous
+        addSubview(line)
+        addSubview(grip)
+        isAccessibilityElement = true
+        accessibilityLabel = String(localized: "Chat Width")
+        accessibilityTraits = .adjustable
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        line.frame = CGRect(x: (bounds.width - 1) / 2, y: 0, width: 1, height: bounds.height)
+        grip.frame = CGRect(x: (bounds.width - 5) / 2, y: (bounds.height - 44) / 2, width: 5, height: 44)
+    }
+
+    func setDragging(_ dragging: Bool) {
+        UIView.animate(withDuration: 0.15) {
+            self.grip.backgroundColor = dragging ? Theme.accent : Theme.secondaryText.withAlphaComponent(0.45)
+            self.grip.transform = dragging ? CGAffineTransform(scaleX: 1.4, y: 1.2) : .identity
+        }
+    }
+
+    override func accessibilityIncrement() {
+        onAccessibilityAdjust?(40)
+    }
+
+    override func accessibilityDecrement() {
+        onAccessibilityAdjust?(-40)
     }
 }
