@@ -10,9 +10,13 @@ This document is the design. It is written to be argued with.
 tab wiring. That is slices 1–3 below plus the end card of slice 4. Every page names its channel as a
 link, with the live badge when that channel is on air, and the gate closes onto the channel page in
 the room the viewer came from; the end card leads with a followed channel that is live now (the one
-just watched when it is). Not built yet: the sheet that
-lists what is new by channel behind the header, resume markers inside that sheet, and the `games`
-shelf, which needs its own cached `game_id` queries.
+just watched when it is). The player's settings sheet changes playback speed in quarter steps, what
+happens at the end of a clip, the double-tap skip distance, the hold-for-speed rate, when the controls
+hide, and sound; the same options apply from a channel's clip sheet. In any sideways or tablet window
+the room keeps its controls in two bottom corner clusters under the thumbs, hides the iPad sidebar
+while the tape plays, and centres its card in the safe area clear of a Duo's vertical bar. Not built
+yet: the sheet that lists what is new by channel behind the header, resume markers inside that sheet,
+and the `games` shelf, which needs its own cached `game_id` queries.
 
 ---
 

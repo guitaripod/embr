@@ -21,9 +21,22 @@ final class ClipPlayerWindow {
     let failed = PassthroughSubject<String, Never>()
     /// Whether the clip on screen is waiting for more data than it has.
     let buffering = PassthroughSubject<Bool, Never>()
+    /// A playback preference changed, so every player surface can follow it at once.
+    let settingsChanged = PassthroughSubject<Void, Never>()
 
-    /// The speed every clip plays at: the viewer's choice, or twice it while they hold the video down.
+    static let rates: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+    static let quickRates: [Float] = [0.5, 1, 1.5, 2]
+    static let skipChoices: [TimeInterval] = [5, 10, 15, 30]
+    static let holdRateChoices: [Float] = [1.5, 2, 3]
+
+    /// The speed every clip plays at: the viewer's choice, or a faster temporary rate while they hold the video down.
     private(set) var rate: Float = 1.0
+    private(set) var endBehavior: ClipEndBehavior
+    private(set) var skipInterval: TimeInterval
+    private(set) var holdRate: Float
+    private(set) var autoHide: ClipControlAutoHide
+    /// Called when a clip plays to its end in `next` mode; returns true when the feed moved on, false to loop in place.
+    var onClipEnded: ((String) -> Bool)?
 
     private final class Slot {
         let player: AVPlayer
@@ -54,9 +67,14 @@ final class ClipPlayerWindow {
     private var pendingSeek: (clipID: String, fraction: Double)?
     private var pendingSeekTask: Task<Void, Never>?
     private var lastSeekTime: TimeInterval = 0
+    private var heldRate: Float?
 
     private static let mutedKey = "clips.feed.muted"
     private static let rateKey = "clips.feed.rate"
+    private static let endBehaviorKey = "clips.feed.endBehavior"
+    private static let skipKey = "clips.feed.skipInterval"
+    private static let holdRateKey = "clips.feed.holdRate"
+    private static let autoHideKey = "clips.feed.autoHide"
     private static let seekInterval: TimeInterval = 0.08
     private static let minimumRate: Float = 0.5
     private static let maximumRate: Float = 2.0
@@ -67,6 +85,18 @@ final class ClipPlayerWindow {
         if let stored = defaults.object(forKey: Self.rateKey) as? Double {
             rate = Self.clamped(Float(stored))
         }
+        endBehavior = (defaults.string(forKey: Self.endBehaviorKey).flatMap(ClipEndBehavior.init(rawValue:))) ?? .loop
+        if let stored = defaults.object(forKey: Self.skipKey) as? Double, Self.skipChoices.contains(stored) {
+            skipInterval = stored
+        } else {
+            skipInterval = 10
+        }
+        if let stored = defaults.object(forKey: Self.holdRateKey) as? Double {
+            holdRate = Self.clampedHold(Float(stored))
+        } else {
+            holdRate = 2
+        }
+        autoHide = (defaults.string(forKey: Self.autoHideKey).flatMap(ClipControlAutoHide.init(rawValue:))) ?? .afterFourSeconds
     }
 
     /// The player for a clip, made the first time it is asked for with a URL.
@@ -75,7 +105,7 @@ final class ClipPlayerWindow {
         discard(clipID)
         let slot = Slot(url: url)
         slot.player.isMuted = isMuted
-        slot.player.defaultRate = rate
+        slot.player.defaultRate = heldRate ?? rate
         slot.endObserver = NotificationCenter.default.addObserver(
             forName: AVPlayerItem.didPlayToEndTimeNotification,
             object: slot.player.currentItem,
@@ -173,10 +203,11 @@ final class ClipPlayerWindow {
         refreshBuffering()
     }
 
-    func setMuted(_ muted: Bool, defaults: UserDefaults = .standard) {
+    func setMuted(_ muted: Bool) {
         isMuted = muted
         defaults.set(muted, forKey: Self.mutedKey)
         slots.values.forEach { $0.player.isMuted = muted }
+        settingsChanged.send()
     }
 
     /// Plays every clip, and the ones made later, at `rate`, kept between half and double speed and remembered.
@@ -184,9 +215,54 @@ final class ClipPlayerWindow {
         let clamped = Self.clamped(rate)
         self.rate = clamped
         defaults.set(Double(clamped), forKey: Self.rateKey)
+        applyRate(heldRate ?? clamped)
+        settingsChanged.send()
+    }
+
+    func setEndBehavior(_ behavior: ClipEndBehavior) {
+        endBehavior = behavior
+        defaults.set(behavior.rawValue, forKey: Self.endBehaviorKey)
+        settingsChanged.send()
+    }
+
+    func setSkipInterval(_ seconds: TimeInterval) {
+        let clamped = Self.skipChoices.min(by: { abs($0 - seconds) < abs($1 - seconds) }) ?? 10
+        skipInterval = clamped
+        defaults.set(Double(clamped), forKey: Self.skipKey)
+        settingsChanged.send()
+    }
+
+    func setHoldRate(_ rate: Float) {
+        let clamped = Self.clampedHold(rate)
+        holdRate = clamped
+        defaults.set(Double(clamped), forKey: Self.holdRateKey)
+        settingsChanged.send()
+    }
+
+    func setAutoHide(_ autoHide: ClipControlAutoHide) {
+        self.autoHide = autoHide
+        defaults.set(autoHide.rawValue, forKey: Self.autoHideKey)
+        settingsChanged.send()
+    }
+
+    /// Speeds the clip on screen up while the viewer holds it down, without changing the saved playback speed.
+    func beginHold() {
+        guard heldRate == nil else { return }
+        heldRate = holdRate
+        applyRate(holdRate)
+    }
+
+    /// Puts the saved playback speed back after a hold.
+    func endHold() {
+        guard heldRate != nil else { return }
+        heldRate = nil
+        applyRate(rate)
+    }
+
+    private func applyRate(_ value: Float) {
         for slot in slots.values {
-            slot.player.defaultRate = clamped
-            if slot.player.timeControlStatus != .paused { slot.player.rate = clamped }
+            slot.player.defaultRate = value
+            if slot.player.timeControlStatus != .paused { slot.player.rate = value }
         }
     }
 
@@ -217,6 +293,10 @@ final class ClipPlayerWindow {
 
     private static func clamped(_ rate: Float) -> Float {
         min(max(rate, minimumRate), maximumRate)
+    }
+
+    private static func clampedHold(_ rate: Float) -> Float {
+        holdRateChoices.min(by: { abs($0 - rate) < abs($1 - rate) }) ?? 2
     }
 
     private func applySeek(_ clipID: String, to fraction: Double) {
@@ -252,8 +332,14 @@ final class ClipPlayerWindow {
 
     private func loop(_ clipID: String) {
         guard let player = slots[clipID]?.player else { return }
+        if clipID == activeID, !userPaused, endBehavior == .next, onClipEnded?(clipID) == true {
+            return
+        }
         player.seek(to: .zero)
-        if clipID == activeID, !userPaused { player.play() }
+        if clipID == activeID, !userPaused {
+            player.defaultRate = heldRate ?? rate
+            player.play()
+        }
     }
 
     private func discard(_ clipID: String) {

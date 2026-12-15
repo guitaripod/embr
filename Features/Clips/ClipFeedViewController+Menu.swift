@@ -1,21 +1,42 @@
 import EmbrCore
 import UIKit
 
-/// The clip feed's menus and what they do: playback speed, copying a clip's link and reporting a clip.
+/// The clip feed's menus and what they do: playback speed, player settings, copying a clip's link and reporting a clip.
 extension ClipFeedViewController {
     func updateMoreMenu() {
         moreButton.menu = makeMoreMenu()
     }
 
-    private func makeMoreMenu() -> UIMenu {
-        let speeds = Self.speeds.map { speed in
-            UIAction(title: speedTitle(speed), state: players.rate == speed ? .on : .off) { [weak self] _ in
+    private func quickSpeedActions() -> [UIAction] {
+        ClipPlayerWindow.quickRates.map { speed in
+            UIAction(title: ClipSpeedText.title(speed), state: players.rate == speed ? .on : .off) { [weak self] _ in
                 self?.players.setRate(speed)
                 Haptics.selection()
-                self?.updateMoreMenu()
             }
         }
-        let speedsMenu = UIMenu(title: String(localized: "Playback Speed", comment: "Clip feed menu"), children: speeds)
+    }
+
+    func makeSpeedMenu() -> UIMenu {
+        let settings = UIAction(
+            title: String(localized: "Player Settings…", comment: "Clip feed menu, opens player settings"),
+            image: UIImage(systemName: "slider.horizontal.3")
+        ) { [weak self] _ in
+            self?.presentPlayerSettings()
+        }
+        return UIMenu(children: [
+            settings,
+            UIMenu(title: String(localized: "Playback Speed", comment: "Clip feed menu"), options: .displayInline, children: quickSpeedActions()),
+        ])
+    }
+
+    private func makeMoreMenu() -> UIMenu {
+        let speedsMenu = UIMenu(title: String(localized: "Playback Speed", comment: "Clip feed menu"), children: quickSpeedActions())
+        let settings = UIAction(
+            title: String(localized: "Player Settings…", comment: "Clip feed menu, opens player settings"),
+            image: UIImage(systemName: "slider.horizontal.3")
+        ) { [weak self] _ in
+            self?.presentPlayerSettings()
+        }
         let copy = UIAction(title: String(localized: "Copy Link", comment: "Clip feed menu"), image: UIImage(systemName: "link")) { [weak self] _ in
             guard let self, let clip = self.currentClip else { return }
             self.copyLink(clip)
@@ -36,7 +57,7 @@ extension ClipFeedViewController {
             guard let self, let clip = self.currentClip else { return }
             self.report(clip)
         }
-        var sections: [UIMenuElement] = [speedsMenu]
+        var sections: [UIMenuElement] = [speedsMenu, settings]
         if let link = currentClip.flatMap({ channelLink?($0) }) {
             sections.append(UIAction(title: String(localized: "Open Channel"), image: UIImage(systemName: "person.crop.square")) { [weak self] _ in
                 self?.onOpenChannel?(link)
@@ -44,15 +65,6 @@ extension ClipFeedViewController {
         }
         sections.append(UIMenu(title: "", options: .displayInline, children: links + [report]))
         return UIMenu(children: sections)
-    }
-
-    private func speedTitle(_ speed: Float) -> String {
-        switch speed {
-        case 0.5: String(localized: "0.5×", comment: "Clip feed playback speed")
-        case 1: String(localized: "1×", comment: "Clip feed playback speed")
-        case 1.5: String(localized: "1.5×", comment: "Clip feed playback speed")
-        default: String(localized: "2×", comment: "Clip feed playback speed")
-        }
     }
 
     func copyLink(_ clip: Clip) {

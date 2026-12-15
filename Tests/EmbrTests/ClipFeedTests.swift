@@ -116,10 +116,12 @@ struct ClipFeedTests {
             #expect(abs(metrics.cardSize.width / metrics.cardSize.height - 16.0 / 9.0) < 0.001)
             #expect(metrics.cardSize.width <= ClipFeedMetrics.maximumCardWidth + 0.001)
             #expect(metrics.cardSize.height <= size.height - ClipFeedMetrics.verticalClearance + 0.001)
-            #expect(metrics.sideInset >= ClipFeedMetrics.minimumSideInset - 0.001)
+            #expect(metrics.leadingInset >= ClipFeedMetrics.minimumSideInset - 0.001)
+            #expect(metrics.trailingInset >= ClipFeedMetrics.minimumSideInset - 0.001)
             #expect(metrics.spacing == ClipFeedMetrics.cardSpacing)
             #expect(metrics.topInset >= 0)
             #expect(metrics.step == metrics.cardSize.width + metrics.spacing)
+            #expect(abs(metrics.leadingInset + metrics.cardSize.width / 2 - size.width / 2) < 0.001)
         }
     }
 
@@ -139,7 +141,8 @@ struct ClipFeedTests {
         #expect(abs(phone.cardSize.width / phone.cardSize.height - 16.0 / 9.0) < 0.001)
         #expect(abs(phone.cardSize.height - 354) < 0.001, "the picture fills the safe height")
         #expect(abs(phone.cardSize.width - 629.33) < 1, "16:9 inside 724 points of safe width")
-        #expect(phone.sideInset > 90)
+        #expect(phone.leadingInset > 90)
+        #expect(phone.trailingInset > 90)
         #expect(phone.topInset == 0)
         #expect(!ClipFeedMetrics(bounds: CGSize(width: 500, height: 700), tablet: false).isCarousel)
         #expect(!ClipFeedMetrics(bounds: CGSize(width: 1180, height: 820), tablet: true).isStage)
@@ -149,21 +152,40 @@ struct ClipFeedTests {
         let wide = ClipFeedMetrics(bounds: CGSize(width: 1000, height: 400), tablet: false)
         #expect(wide.isStage)
         #expect(abs(wide.cardSize.width - 711.11) < 1)
-        #expect(wide.sideInset > 140)
+        #expect(wide.leadingInset > 140)
+        #expect(wide.trailingInset > 140)
+    }
+
+    @Test func theCardCentresInTheSafeAreaWhenTheTwoSidesDiffer() {
+        let insets = UIEdgeInsets(top: 0, left: 0, bottom: 21, right: 84)
+        let duo = ClipFeedMetrics(bounds: CGSize(width: 951, height: 669), safeInsets: insets, tablet: true)
+        #expect(duo.isCarousel)
+        #expect(!duo.isStage)
+        #expect(duo.leadingInset + duo.cardSize.width <= 951 - 84)
+        #expect(abs(duo.leadingInset + duo.cardSize.width / 2 - 433.5) < 0.001)
+        #expect(abs(duo.leadingInset + duo.cardSize.width + duo.trailingInset - 951) < 0.001)
+        #expect(abs(duo.safeCenterX - 433.5) < 0.001)
+        #expect(duo.offset(for: 4) == 4 * duo.step)
+        let outer = ClipFeedMetrics(bounds: CGSize(width: 678, height: 466), safeInsets: insets, tablet: false)
+        #expect(outer.isStage)
+        #expect(outer.leadingInset + outer.cardSize.width <= 678 - 84)
+        #expect(abs(outer.trailingInset - 84) < 0.001)
     }
 
     @Test func carouselOffsetsRoundTripBetweenClips() {
         let metrics = ClipFeedMetrics(bounds: CGSize(width: 1366, height: 1024), tablet: true)
-        #expect(metrics.cardSize == CGSize(width: 960, height: 540))
-        #expect(metrics.sideInset == 203)
+        #expect(metrics.cardSize == CGSize(width: 1120, height: 630))
+        #expect(metrics.leadingInset == 123)
+        #expect(metrics.trailingInset == 123)
         #expect(metrics.offset(for: 0) == 0)
-        #expect(metrics.offset(for: 3) == 2940)
+        #expect(metrics.offset(for: 3) == 3420)
         for index in 0..<20 {
             #expect(metrics.index(for: metrics.offset(for: index)) == index)
         }
-        #expect(metrics.index(for: 500) == 1)
-        #expect(metrics.index(for: 979) == 1)
-        #expect(metrics.index(for: 981) == 1)
+        #expect(metrics.index(for: 500) == 0)
+        #expect(metrics.index(for: 570) == 1)
+        #expect(metrics.index(for: 1120) == 1)
+        #expect(metrics.index(for: 1160) == 1)
     }
 }
 
@@ -200,6 +222,75 @@ struct ClipPlayerWindowTests {
             #expect(window.existingPlayer(for: "Calm") === player)
             window.setRate(2)
             #expect(player.defaultRate == 2)
+            window.tearDown()
+        }
+    }
+
+    @Test func thePlayerRemembersEverySetting() throws {
+        try Self.withDefaults { defaults in
+            let window = ClipPlayerWindow(defaults: defaults)
+            #expect(window.endBehavior == .loop)
+            #expect(window.skipInterval == 10)
+            #expect(window.holdRate == 2)
+            #expect(window.autoHide == .afterFourSeconds)
+            #expect(!window.isMuted)
+            window.setEndBehavior(.next)
+            window.setSkipInterval(15)
+            window.setHoldRate(3)
+            window.setAutoHide(.never)
+            window.setMuted(true)
+            window.setRate(0.75)
+            let again = ClipPlayerWindow(defaults: defaults)
+            #expect(again.endBehavior == .next)
+            #expect(again.skipInterval == 15)
+            #expect(again.holdRate == 3)
+            #expect(again.autoHide == .never)
+            #expect(again.isMuted)
+            #expect(again.rate == 0.75)
+            #expect(again.autoHide.delay == nil)
+            #expect(ClipPlayerWindow.rates == [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2])
+        }
+    }
+
+    @Test func anUnsupportedSkipIntervalSnapsToTheNearestChoice() throws {
+        try Self.withDefaults { defaults in
+            let window = ClipPlayerWindow(defaults: defaults)
+            window.setSkipInterval(12)
+            #expect(window.skipInterval == 10)
+            window.setSkipInterval(28)
+            #expect(window.skipInterval == 30)
+            window.setSkipInterval(1)
+            #expect(window.skipInterval == 5)
+        }
+    }
+
+    @Test func anUnsupportedHoldRateSnapsToTheNearestChoice() throws {
+        try Self.withDefaults { defaults in
+            let window = ClipPlayerWindow(defaults: defaults)
+            window.setHoldRate(1)
+            #expect(window.holdRate == 1.5)
+            window.setHoldRate(2.4)
+            #expect(window.holdRate == 2)
+            window.setHoldRate(4)
+            #expect(window.holdRate == 3)
+        }
+    }
+
+    @Test func holdingChangesThePlaybackRateTemporarily() throws {
+        try Self.withDefaults { defaults in
+            let window = ClipPlayerWindow(defaults: defaults)
+            window.setRate(1.5)
+            window.setHoldRate(3)
+            let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("clip-feed-hold.mp4")
+            let player = window.player(for: "Calm", url: url)
+            window.beginHold()
+            #expect(player.defaultRate == 3)
+            #expect(window.rate == 1.5)
+            window.setRate(0.5)
+            #expect(player.defaultRate == 3)
+            window.endHold()
+            #expect(player.defaultRate == 0.5)
+            #expect(ClipPlayerWindow(defaults: defaults).rate == 0.5)
             window.tearDown()
         }
     }
@@ -317,6 +408,28 @@ struct ClipFeedCellTests {
         #expect(title.numberOfLines == 3)
     }
 
+    @Test func thePageTakesItsPlaybackOptionsAndRailActions() throws {
+        let cell = ClipFeedCell(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        cell.configure(with: Self.clip(), images: ImageLoader.shared, hidesTitle: false)
+        cell.setPlaybackOptions(skip: 15, holdRate: 3, autoHideDelay: nil)
+        #expect(cell.skipInterval == 15)
+        #expect(cell.holdRate == 3)
+        #expect(cell.autoHideDelay == nil)
+        #expect(cell.accessibilityHint?.contains("15 seconds") == true)
+        cell.setRail(showsShare: true, showsMore: false)
+        let rail = cell.contentView.descendants(of: ClipRailButton.self)
+        #expect(rail.count == 2)
+        #expect(rail[0].isHidden == false)
+        #expect(rail[1].isHidden == true)
+        cell.setRail(showsShare: false, showsMore: false)
+        #expect(rail[0].isHidden)
+        #expect(rail[1].isHidden)
+        cell.layoutIfNeeded()
+        let title = try #require(cell.contentView.descendants(of: UILabel.self).first { $0.text == "A clip" })
+        let frame = title.convert(title.bounds, to: cell.contentView)
+        #expect(frame.maxX > 390 - 24)
+    }
+
     private static func effectiveAlpha(of view: UIView) -> CGFloat {
         var alpha: CGFloat = 1
         var current: UIView? = view
@@ -343,16 +456,24 @@ struct ClipFeedChromeTests {
         )
     }
 
-    private static func feed() -> ClipFeedViewController {
+    private static func feed(room: Bool = false) -> ClipFeedViewController {
         let suite = "ClipFeedTests.chrome.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite) ?? .standard
+        let chrome = room
+            ? ClipRoomChrome(mode: .fresh, freshness: "1,030 still to catch up on", onMode: { _ in }, onExit: {}, trailer: nil)
+            : nil
         return ClipFeedViewController(
             clips: [clip("Calm"), clip("Bright")],
             startIndex: 0,
             pager: nil,
             sources: ClipSourceCache { _ in throw URLError(.badServerResponse) },
-            hidden: HiddenClips(defaults: defaults)
+            hidden: HiddenClips(defaults: defaults),
+            room: chrome
         )
+    }
+
+    private static func frame(of view: UIView, in host: UIView) -> CGRect {
+        view.convert(view.bounds, to: host)
     }
 
     @Test func theTopBarButtonsCarryRealTapActions() throws {
@@ -377,8 +498,8 @@ struct ClipFeedChromeTests {
         let collection = try #require(feed.view.descendants(of: UICollectionView.self).first)
         let flow = try #require(collection.collectionViewLayout as? UICollectionViewFlowLayout)
         #expect(flow.scrollDirection == .horizontal)
-        #expect(abs(flow.itemSize.width - 960) < 0.5)
-        #expect(abs(flow.itemSize.height - 540) < 0.5)
+        #expect(abs(flow.itemSize.width - 1120) < 0.5)
+        #expect(abs(flow.itemSize.height - 630) < 0.5)
         #expect(!collection.isPagingEnabled)
         let close = try #require(feed.view.descendants(of: UIButton.self).first { $0.accessibilityLabel == "Close" })
         let more = try #require(feed.view.descendants(of: UIButton.self).first { $0.accessibilityLabel == "More Options" })
@@ -454,6 +575,106 @@ struct ClipFeedChromeTests {
         mute.sendActions(for: .touchUpInside)
         #expect(mute.accessibilityLabel == "Mute")
         if wasMuted { mute.sendActions(for: .touchUpInside) }
+    }
+
+    @Test func aLandscapeRoomPutsItsControlsInBottomCornerClusters() throws {
+        let feed = Self.feed(room: true)
+        feed.loadViewIfNeeded()
+        feed.view.frame = CGRect(x: 0, y: 0, width: 951, height: 669)
+        feed.view.setNeedsLayout()
+        feed.view.layoutIfNeeded()
+        let host = feed.view!
+        let exit = Self.frame(of: feed.exitButton, in: host)
+        let order = Self.frame(of: feed.orderControl, in: host)
+        let speed = Self.frame(of: feed.speedButton, in: host)
+        let mute = Self.frame(of: feed.muteButton, in: host)
+        let share = Self.frame(of: feed.shareButton, in: host)
+        let more = Self.frame(of: feed.moreButton, in: host)
+        let title = Self.frame(of: feed.titleLabel, in: host)
+        #expect(!feed.exitButton.isHidden)
+        #expect(!feed.orderControl.isHidden)
+        #expect(!feed.speedButton.isHidden)
+        #expect(!feed.muteButton.isHidden)
+        #expect(!feed.shareButton.isHidden)
+        #expect(!feed.moreButton.isHidden)
+        #expect(feed.playerSettingsButton.isHidden)
+        #expect(exit.minX >= 15 && exit.minX <= 17)
+        #expect(exit.midY > 669 * 0.8)
+        #expect(order.minX > exit.maxX)
+        #expect(abs(order.midY - exit.midY) < 1)
+        #expect(more.maxX <= 951 - 15)
+        #expect(speed.minX > 951 / 2)
+        #expect(speed.maxX <= mute.minX)
+        #expect(mute.maxX <= share.minX)
+        #expect(share.maxX <= more.minX)
+        #expect(abs(speed.midY - exit.midY) < 1)
+        #expect(title.midY < 80)
+        let collection = try #require(host.descendants(of: UICollectionView.self).first)
+        let cell = try #require(collection.cellForItem(at: IndexPath(item: 0, section: 0)) as? ClipFeedCell)
+        let rail = cell.contentView.descendants(of: ClipRailButton.self)
+        let hidden = rail.allSatisfy { $0.isHidden }
+        #expect(rail.count == 2)
+        #expect(hidden)
+    }
+
+    @Test func aPortraitRoomPutsSpeedAndSettingsFlankingTheOrderControl() throws {
+        let feed = Self.feed(room: true)
+        feed.loadViewIfNeeded()
+        feed.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        feed.view.setNeedsLayout()
+        feed.view.layoutIfNeeded()
+        let host = feed.view!
+        let exit = Self.frame(of: feed.exitButton, in: host)
+        let order = Self.frame(of: feed.orderControl, in: host)
+        let speed = Self.frame(of: feed.speedButton, in: host)
+        let settings = Self.frame(of: feed.playerSettingsButton, in: host)
+        #expect(exit.minY < 70)
+        #expect(feed.shareButton.isHidden)
+        #expect(!feed.speedButton.isHidden)
+        #expect(!feed.playerSettingsButton.isHidden)
+        #expect(speed.minX >= 11 && speed.minX <= 13)
+        #expect(settings.maxX <= 390 - 11)
+        #expect(speed.maxX <= order.minX)
+        #expect(order.maxX <= settings.minX)
+        #expect(abs(speed.midY - order.midY) < 1)
+        #expect(abs(settings.midY - order.midY) < 1)
+        #expect(order.maxY <= 844)
+        let collection = try #require(host.descendants(of: UICollectionView.self).first)
+        let cell = try #require(collection.cellForItem(at: IndexPath(item: 0, section: 0)) as? ClipFeedCell)
+        let rail = cell.contentView.descendants(of: ClipRailButton.self)
+        #expect(rail.count == 2)
+        #expect(!rail[0].isHidden)
+        #expect(rail[1].isHidden)
+    }
+
+    @Test func theSpeedControlShowsAndChangesTheRate() throws {
+        let feed = Self.feed(room: true)
+        feed.loadViewIfNeeded()
+        feed.players.setRate(1.25)
+        feed.updateChromeControls()
+        #expect(feed.speedButton.configuration?.title == "1.25×")
+        #expect(feed.speedButton.accessibilityValue == "1.25×")
+        #expect(feed.speedButton.menu != nil)
+        feed.players.setRate(1)
+        feed.updateChromeControls()
+        #expect(feed.speedButton.configuration?.title == "1×")
+    }
+
+    @Test func thePlayerSettingsSheetShowsEveryPreference() throws {
+        let suite = "ClipFeedTests.settings.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let players = ClipPlayerWindow(defaults: defaults)
+        let settings = ClipPlayerSettingsViewController(players: players)
+        settings.loadViewIfNeeded()
+        settings.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        settings.view.layoutIfNeeded()
+        let collection = try #require(settings.view.descendants(of: UICollectionView.self).first)
+        #expect(collection.numberOfSections == 3)
+        #expect(collection.numberOfItems(inSection: 0) == 2)
+        #expect(collection.numberOfItems(inSection: 1) == 2)
+        #expect(collection.numberOfItems(inSection: 2) == 2)
+        #expect(settings.navigationItem.rightBarButtonItem != nil)
     }
 }
 

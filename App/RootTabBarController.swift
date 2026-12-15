@@ -72,7 +72,7 @@ final class RootTabBarController: UITabBarController {
     /// iPad window and a foldable's inner display held wide. Read from the window's size on every
     /// layout pass, so folding the device moves the app between the phone's tabs and the tablet's
     /// rooms without a relaunch.
-    private var usesSidebar = false
+    var usesSidebar = false
 
     /// A tablet-shaped window shows every room as a tab, including Settings: there is no five-tab
     /// limit on a vertical bar, and Settings as a sheet would hang over the fold.

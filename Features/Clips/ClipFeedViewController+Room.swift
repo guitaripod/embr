@@ -38,17 +38,9 @@ extension ClipFeedViewController {
     /// The room's bar fades with the page it belongs to, so one tap gives the picture the window and
     /// the next brings everything back.
     func setRoomChromeVisible(_ visible: Bool) {
-        guard room != nil else { return }
-        let views: [UIView] = [titleLabel, freshnessLabel, exitButton, muteButton, moreButton, orderControl]
-        guard views.first?.alpha != (visible ? 1 : 0) else { return }
-        let change = {
-            for view in views { view.alpha = visible ? 1 : 0 }
-        }
-        if Motion.reduced {
-            change()
-        } else {
-            UIView.animate(withDuration: 0.22, delay: 0, options: [.beginFromCurrentState], animations: change)
-        }
+        guard room != nil, roomChromeHidden != !visible else { return }
+        roomChromeHidden = !visible
+        applyRoomChromeAlpha(animated: true)
     }
 
     #if DEBUG

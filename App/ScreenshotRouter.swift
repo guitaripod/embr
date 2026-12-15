@@ -249,6 +249,12 @@ enum ScreenshotRouter {
                     }
                 }
             }
+            if let seconds = option("PlayerSettingsAt").flatMap(Double.init) {
+                after(seconds) {
+                    (tabBar.selectedNavigationController?.viewControllers.first as? ClipsViewController)?
+                        .showPlayerSettingsForScreenshot()
+                }
+            }
         case "clips":
             guard let channel else { return }
             if let loop = option("SwipeLoop").flatMap(Int.init) {

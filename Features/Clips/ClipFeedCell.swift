@@ -54,8 +54,8 @@ final class ClipFeedCell: UICollectionViewCell {
     private let poster = UIImageView()
     private let spinner = UIActivityIndicatorView(style: .large)
     private let pauseGlyph = UIImageView(image: UIImage(systemName: "play.fill"))
-    private let topShade = GradientView(colors: [UIColor.black.withAlphaComponent(0.55), .clear])
-    private let bottomShade = GradientView(colors: [.clear, UIColor.black.withAlphaComponent(0.75)])
+    private let topShade = GradientView(colors: [UIColor.black.withAlphaComponent(0.66), .clear])
+    private let bottomShade = GradientView(colors: [.clear, UIColor.black.withAlphaComponent(0.82)])
     private let channelButton = ClipChannelButton()
     private let liveBadge = LiveBadgeView()
     private let channelRow = UIStackView()
@@ -86,6 +86,13 @@ final class ClipFeedCell: UICollectionViewCell {
     private var skipPillTrailing: NSLayoutConstraint!
     private var columnMaxWidth: NSLayoutConstraint!
     private var progressBottom: NSLayoutConstraint!
+    private var infoTrailingToRail: NSLayoutConstraint!
+    private var infoTrailingToColumn: NSLayoutConstraint!
+    private(set) var skipInterval: TimeInterval = 10
+    private(set) var holdRate: Float = 2
+    private(set) var autoHideDelay: TimeInterval? = 4
+    private(set) var railShowsShare = true
+    private(set) var railShowsMore = true
     private var shadowPathFor: CGSize = .zero
     private var topShadeHeight: NSLayoutConstraint!
     private var bottomShadeGap: NSLayoutConstraint!
@@ -105,7 +112,6 @@ final class ClipFeedCell: UICollectionViewCell {
     private var allowsAutoHide = false
     private var isHeldForGate = false
 
-    private static let chromeHideDelay: TimeInterval = 4
     static let columnWidth: CGFloat = 560
     private static let shadeTop: CGFloat = 140
     private static let shadeBottom: CGFloat = 80
@@ -168,6 +174,51 @@ final class ClipFeedCell: UICollectionViewCell {
         showPaused(false, animated: false)
     }
 
+    /// Applies the viewer's playback preferences to this page: the skip distance, hold speed and when the chrome hides.
+    func setPlaybackOptions(skip: TimeInterval, holdRate: Float, autoHideDelay: TimeInterval?) {
+        let autoHideChanged = self.autoHideDelay != autoHideDelay
+        skipInterval = skip
+        self.holdRate = holdRate
+        self.autoHideDelay = autoHideDelay
+        applyPlaybackHint()
+        guard autoHideChanged else { return }
+        if autoHideDelay == nil {
+            chromeHideTimer?.invalidate()
+            chromeHideTimer = nil
+        } else {
+            scheduleChromeHideIfAllowed()
+        }
+    }
+
+    /// Chooses which side-rail actions this page offers: both on a sheet, Share alone in the room's portrait
+    /// feed, and neither when the room's landscape deck already carries them.
+    func setRail(showsShare: Bool, showsMore: Bool) {
+        guard railShowsShare != showsShare || railShowsMore != showsMore else { return }
+        railShowsShare = showsShare
+        railShowsMore = showsMore
+        shareButton.isHidden = !showsShare
+        moreButton.isHidden = !showsMore
+        infoTrailingToRail.isActive = railShowsShare || railShowsMore
+        infoTrailingToColumn.isActive = !(railShowsShare || railShowsMore)
+        applyRailVisibility()
+        setNeedsLayout()
+    }
+
+    private var hasRailActions: Bool { railShowsShare || railShowsMore }
+
+    private func applyRailVisibility() {
+        let hidden = !hasRailActions || errorVisible || (isCard && carouselDistance > 0.2)
+        rail.isHidden = hidden
+        rail.isUserInteractionEnabled = !hidden
+    }
+
+    private func applyPlaybackHint() {
+        accessibilityHint = String(
+            localized: "Double-tap to pause or play. Double-tap either side to skip \(Int(skipInterval.rounded())) seconds. Swipe up with three fingers for the next clip.",
+            comment: "VoiceOver hint in the clip feed"
+        )
+    }
+
     /// Shows `clip`. A title the viewer's content filter would hide in chat is replaced by a note, and the clip still plays.
     func configure(with clip: Clip, images: ImageLoading, hidesTitle: Bool) {
         self.clip = clip
@@ -181,7 +232,7 @@ final class ClipFeedCell: UICollectionViewCell {
         duration = clip.duration.isFinite && clip.duration > 0 ? clip.duration : 0
         applyProgress(0, current: 0)
         accessibilityValue = metaLabel.text
-        accessibilityHint = String(localized: "Double-tap to pause or play. Swipe up with three fingers for the next clip.", comment: "VoiceOver hint in the clip feed")
+        applyPlaybackHint()
         applyChannel()
         spinner.startAnimating()
         guard let url = clip.thumbnailURL else { return }
@@ -278,7 +329,7 @@ final class ClipFeedCell: UICollectionViewCell {
         backdropBlur.isHidden = true
         backdrop.alpha = card ? 0.45 : 1
         rail.spacing = card ? 14 : 22
-        rail.isHidden = errorVisible
+        applyRailVisibility()
         applyTextLineLimits()
         hoverStyle = card ? UIHoverStyle(effect: .highlight, shape: .rect(cornerRadius: Self.cardCornerRadius)) : nil
         layer.shadowColor = UIColor.black.cgColor
@@ -287,7 +338,7 @@ final class ClipFeedCell: UICollectionViewCell {
         layer.masksToBounds = false
         applyCarouselDistance(0)
         if card {
-            allowsAutoHide = false
+            allowsAutoHide = isRoom
             setChromeVisible(true, animated: false)
         }
         setNeedsLayout()
@@ -319,7 +370,7 @@ final class ClipFeedCell: UICollectionViewCell {
         contentView.alpha = 1 - 0.45 * distance
         layer.shadowOpacity = Float(0.34 - 0.16 * distance)
         contentView.layer.borderColor = UIColor.white.withAlphaComponent(0.1 + 0.06 * (1 - distance)).cgColor
-        rail.isHidden = errorVisible || distance > 0.2
+        applyRailVisibility()
     }
 
     /// Puts a player on screen, or takes it off with nil. The thumbnail stays until the player has a frame to show.
@@ -416,7 +467,7 @@ final class ClipFeedCell: UICollectionViewCell {
         errorVisible = visible
         errorCard.isHidden = !visible
         infoStack.isHidden = visible
-        rail.isHidden = visible
+        applyRailVisibility()
         applySpinner()
     }
 
@@ -460,8 +511,8 @@ final class ClipFeedCell: UICollectionViewCell {
     private func scheduleChromeHideIfAllowed() {
         chromeHideTimer?.invalidate()
         chromeHideTimer = nil
-        guard allowsAutoHide, !isCard, chromeVisible, !paused, !scrubbing, !holding else { return }
-        let timer = Timer(timeInterval: Self.chromeHideDelay, repeats: false) { [weak self] _ in
+        guard allowsAutoHide, !isCard || isRoom, let delay = autoHideDelay, chromeVisible, !paused, !scrubbing, !holding else { return }
+        let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.setChromeVisible(false, animated: true) }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -543,11 +594,11 @@ final class ClipFeedCell: UICollectionViewCell {
         durationLabel.textAlignment = .right
 
         progressTrack.backgroundColor = UIColor.white.withAlphaComponent(0.28)
-        progressTrack.layer.cornerRadius = 2
+        progressTrack.layer.cornerRadius = 2.5
         progressFill.backgroundColor = .white
-        progressFill.layer.cornerRadius = 2
+        progressFill.layer.cornerRadius = 2.5
         progressKnob.backgroundColor = .white
-        progressKnob.layer.cornerRadius = 5
+        progressKnob.layer.cornerRadius = 6
         progressKnob.layer.borderWidth = 0.5
         progressKnob.layer.borderColor = UIColor.black.withAlphaComponent(0.5).cgColor
         progressKnob.isUserInteractionEnabled = false
@@ -690,6 +741,8 @@ final class ClipFeedCell: UICollectionViewCell {
         ]
         NSLayoutConstraint.activate(media)
 
+        infoTrailingToRail = infoStack.trailingAnchor.constraint(equalTo: rail.leadingAnchor, constant: -16)
+        infoTrailingToColumn = infoStack.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -16)
         let details: [NSLayoutConstraint] = [
             errorCard.centerYAnchor.constraint(equalTo: column.centerYAnchor),
             errorCard.centerXAnchor.constraint(equalTo: column.centerXAnchor),
@@ -710,18 +763,18 @@ final class ClipFeedCell: UICollectionViewCell {
             progressRow.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 16),
             progressRow.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -16),
             progressBottom,
-            progressTrack.heightAnchor.constraint(equalToConstant: 4),
+            progressTrack.heightAnchor.constraint(equalToConstant: 5),
             progressFill.leadingAnchor.constraint(equalTo: progressTrack.leadingAnchor),
             progressFill.topAnchor.constraint(equalTo: progressTrack.topAnchor),
             progressFill.bottomAnchor.constraint(equalTo: progressTrack.bottomAnchor),
             progressFillWidth,
             progressKnob.centerXAnchor.constraint(equalTo: progressFill.trailingAnchor),
             progressKnob.centerYAnchor.constraint(equalTo: progressTrack.centerYAnchor),
-            progressKnob.widthAnchor.constraint(equalToConstant: 10),
-            progressKnob.heightAnchor.constraint(equalToConstant: 10),
+            progressKnob.widthAnchor.constraint(equalToConstant: 12),
+            progressKnob.heightAnchor.constraint(equalToConstant: 12),
             infoStack.topAnchor.constraint(greaterThanOrEqualTo: column.topAnchor, constant: 64),
             infoStack.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 16),
-            infoStack.trailingAnchor.constraint(equalTo: rail.leadingAnchor, constant: -16),
+            infoTrailingToRail,
             infoStack.bottomAnchor.constraint(equalTo: progressRow.topAnchor, constant: -18),
             rail.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -16),
             rail.bottomAnchor.constraint(equalTo: infoStack.bottomAnchor),
@@ -731,7 +784,7 @@ final class ClipFeedCell: UICollectionViewCell {
             scrubArea.leadingAnchor.constraint(equalTo: progressTrack.leadingAnchor),
             scrubArea.trailingAnchor.constraint(equalTo: progressTrack.trailingAnchor),
             scrubArea.centerYAnchor.constraint(equalTo: progressTrack.centerYAnchor),
-            scrubArea.heightAnchor.constraint(equalToConstant: 36),
+            scrubArea.heightAnchor.constraint(equalToConstant: 44),
         ]
         NSLayoutConstraint.activate(details)
     }
@@ -769,7 +822,7 @@ final class ClipFeedCell: UICollectionViewCell {
     @objc private func doubleTapped(_ gesture: UITapGestureRecognizer) {
         guard let clip = self.clip else { return }
         let forward = gesture.location(in: contentView).x > contentView.bounds.midX
-        let seconds: TimeInterval = forward ? 10 : -10
+        let seconds: TimeInterval = forward ? skipInterval : -skipInterval
         if duration > 0 {
             let target = min(max(fraction * duration + seconds, 0), duration)
             applyProgress(target / duration, current: target)
@@ -846,7 +899,7 @@ final class ClipFeedCell: UICollectionViewCell {
     }
 
     private func flashSkipPill(forward: Bool) {
-        skipPill.show(symbol: forward ? "arrow.right" : "arrow.left", text: "10")
+        skipPill.show(symbol: forward ? "arrow.right" : "arrow.left", text: ClipSpeedText.skipBadge(skipInterval))
         if forward {
             skipPillLeading.isActive = false
             skipPillTrailing.isActive = true
@@ -865,7 +918,7 @@ final class ClipFeedCell: UICollectionViewCell {
     }
 
     private func showHoldPill() {
-        holdPill.show(symbol: "forward.fill", text: String(localized: "2×", comment: "Clip feed, playing a clip twice as fast while held"))
+        holdPill.show(symbol: "forward.fill", text: ClipSpeedText.title(holdRate))
         holdPill.layer.removeAllAnimations()
         UIView.animate(withDuration: Motion.reduced ? 0 : 0.15) { self.holdPill.alpha = 1 }
     }

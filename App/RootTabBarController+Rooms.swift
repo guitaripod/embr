@@ -126,4 +126,20 @@ extension RootTabBarController {
             select(.chats)
         }
     }
+
+    /// Hides the navigation chrome while the Clips room plays its tape: a sidebar gives its room back to the
+    /// player, while every other phone-shaped window keeps the room's existing bar and turns the tape sideways.
+    func setClipsRoomBarHidden(_ hidden: Bool, animated: Bool) {
+        if usesSidebar {
+            if hidden {
+                beginPlayback()
+            } else {
+                endPlayback()
+            }
+            return
+        }
+        guard OrientationCoordinator.isPhone,
+              !OrientationCoordinator.usesTabletLayout(for: view.bounds.size) else { return }
+        setTabBarHidden(hidden, animated: animated)
+    }
 }

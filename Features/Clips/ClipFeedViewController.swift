@@ -24,15 +24,22 @@ final class ClipFeedViewController: UIViewController {
     let exitButton = UIButton(type: .system)
     let orderControl = UISegmentedControl(items: ClipFeedMode.allCases.map(\.title))
     let freshnessLabel = UILabel()
+    let speedButton = UIButton(type: .system)
+    let shareButton = UIButton(type: .system)
+    let playerSettingsButton = UIButton(type: .system)
     var trailerView: ClipFeedTrailerView?
     /// What the end card says when it next appears. The room answers from its current supply, so a
     /// tape that ends with channels still to look through does not tell the viewer they are caught up.
     var trailerProvider: (() -> ClipFeedTrailer?)?
     /// How much of the page's bottom the room's own control takes, so the scrubber steps over it.
-    var roomBottomReserve: CGFloat { room == nil ? 0 : 52 }
+    var roomBottomReserve: CGFloat {
+        guard room != nil else { return 0 }
+        if metrics.usesHandDeck { return metrics.isStage ? 58 : 0 }
+        return 52
+    }
     private let layout = UICollectionViewFlowLayout()
     var collectionView: UICollectionView!
-    private let closeButton = UIButton(type: .system)
+    let closeButton = UIButton(type: .system)
     let muteButton = UIButton(type: .system)
     let moreButton = UIButton(type: .system)
     let titleLabel = UILabel()
@@ -41,8 +48,16 @@ final class ClipFeedViewController: UIViewController {
     private let stageDim = UIView()
     private let pagePill = Glass.view(cornerRadius: 16, tint: UIColor.black.withAlphaComponent(0.35))
     private let pageLabel = UILabel()
+    let chromeGuide = UILayoutGuide()
     private var pagePillTop: NSLayoutConstraint!
-    private var chromeMaxWidth: NSLayoutConstraint!
+    var pagePillCenterX: NSLayoutConstraint!
+    var chromeMaxWidth: NSLayoutConstraint!
+    var titleCenterX: NSLayoutConstraint!
+    var orderWidth: NSLayoutConstraint!
+    var chromeConstraints: [NSLayoutConstraint] = []
+    var currentChromeLayout: ChromeLayout?
+    private var lastFold: FoldRegion?
+    var roomChromeHidden = false
     private let emptyView = EmptyStateView(
         symbol: "film.stack",
         message: String(localized: "No clips here yet.", comment: "Clip feed with nothing left to show")
@@ -74,13 +89,14 @@ final class ClipFeedViewController: UIViewController {
     private static let neighbours = 1
     private static let lookahead = 3
     static let dismissPull: CGFloat = 110
-    static let speeds: [Float] = [0.5, 1, 1.5, 2]
-    private static let skipInterval: TimeInterval = 10
-    private static let chromeButtonSide: CGFloat = 44
-    private static let chromeGap: CGFloat = 8
-    private static let chromeMargin: CGFloat = 12
-    private static var chromeSymbol: UIImage.SymbolConfiguration {
-        UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
+    static let chromeButtonSide: CGFloat = 44
+    static let chromeGap: CGFloat = 8
+    static let chromeMargin: CGFloat = 12
+    static let dockMargin: CGFloat = 16
+    enum ChromeLayout {
+        case sheet
+        case roomTop
+        case roomDock
     }
 
     init(
@@ -133,6 +149,11 @@ final class ClipFeedViewController: UIViewController {
         buildTrailer()
         buildPagePill()
         bind()
+        players.onClipEnded = { [weak self] clipID in
+            guard let self, self.currentClip?.id == clipID else { return false }
+            return self.move(by: 1)
+        }
+        Fold.relayout(view)
         guard !clips.isEmpty else {
             showEmptyState()
             return
@@ -145,6 +166,11 @@ final class ClipFeedViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         guard !isLeaving else { return }
+        let fold = Fold.region(in: view)
+        if fold != lastFold {
+            lastFold = fold
+            updateFoldHeader()
+        }
         let size = collectionView.bounds.size
         guard size.width > 0, size.height > 0 else { return }
         let next = ClipFeedMetrics(
@@ -207,15 +233,20 @@ final class ClipFeedViewController: UIViewController {
         mute.discoverabilityTitle = String(localized: "Mute or Unmute", comment: "Keyboard shortcut in the clip feed")
         let close = UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(close))
         close.discoverabilityTitle = String(localized: "Close", comment: "Keyboard shortcut in the clip feed")
-        [next, previous, pause, backward, forward, mute, close].forEach { $0.wantsPriorityOverSystemBehavior = true }
-        return [next, previous, pause, backward, forward, mute, close]
+        let slower = UIKeyCommand(input: "[", modifierFlags: [], action: #selector(slowDownPlayback))
+        slower.discoverabilityTitle = String(localized: "Slower Playback", comment: "Keyboard shortcut in the clip feed")
+        let faster = UIKeyCommand(input: "]", modifierFlags: [], action: #selector(fasterPlayback))
+        faster.discoverabilityTitle = String(localized: "Faster Playback", comment: "Keyboard shortcut in the clip feed")
+        let commands = [next, previous, pause, backward, forward, mute, close, slower, faster]
+        commands.forEach { $0.wantsPriorityOverSystemBehavior = true }
+        return commands
     }
 
     private func buildStage() {
         stageBackdrop.contentMode = .scaleAspectFill
         stageBackdrop.clipsToBounds = true
-        stageBackdrop.alpha = 0.5
-        stageDim.backgroundColor = UIColor.black.withAlphaComponent(0.3)
+        stageBackdrop.alpha = 0.58
+        stageDim.backgroundColor = UIColor.black.withAlphaComponent(0.26)
         [stageBackdrop, stageBlur, stageDim].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             $0.isHidden = true
@@ -274,6 +305,7 @@ final class ClipFeedViewController: UIViewController {
         view.addSubview(pagePill)
         pagePillTop = pagePill.topAnchor.constraint(equalTo: view.topAnchor)
         pagePillTop.priority = UILayoutPriority(999)
+        pagePillCenterX = pagePill.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor)
         let pagePillBottom = pagePill.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -8)
         pagePillBottom.priority = UILayoutPriority(998)
         let content = pagePill.contentView
@@ -283,7 +315,7 @@ final class ClipFeedViewController: UIViewController {
             pageLabel.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
             pageLabel.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
             pagePill.heightAnchor.constraint(equalTo: pageLabel.heightAnchor, constant: 12),
-            pagePill.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
+            pagePillCenterX,
             pagePillTop,
             pagePillBottom,
             pagePill.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -8),
@@ -301,7 +333,7 @@ final class ClipFeedViewController: UIViewController {
         layout.itemSize = carousel ? metrics.cardSize : size
         layout.minimumLineSpacing = carousel ? metrics.spacing : 0
         layout.sectionInset = carousel
-            ? UIEdgeInsets(top: metrics.topInset, left: metrics.sideInset, bottom: metrics.topInset, right: metrics.sideInset)
+            ? UIEdgeInsets(top: metrics.topInset, left: metrics.leadingInset, bottom: metrics.topInset, right: metrics.trailingInset)
             : .zero
         layout.invalidateLayout()
         collectionView.isPagingEnabled = !carousel
@@ -314,9 +346,9 @@ final class ClipFeedViewController: UIViewController {
         pagePillTop.constant = metrics.topInset + metrics.cardSize.height + 20
         pagePill.isHidden = pagePill.isHidden || metrics.isStage
         chromeMaxWidth.constant = carousel ? size.width : ClipFeedCell.columnWidth
+        applyChromeLayout()
         for case let cell as ClipFeedCell in collectionView.visibleCells {
-            cell.setCard(carousel)
-            cell.setBottomReserve(roomBottomReserve)
+            applyLayout(to: cell)
         }
         collectionView.layoutIfNeeded()
         if clips.indices.contains(currentIndex) {
@@ -325,6 +357,28 @@ final class ClipFeedViewController: UIViewController {
         }
         updateCarouselFocus()
         updatePagePill()
+    }
+
+    /// Hands one page its place in the feed: card or full screen, its bottom reserve, rail actions and playback options.
+    func applyLayout(to cell: ClipFeedCell) {
+        cell.setCard(metrics.isCarousel)
+        cell.setBottomReserve(roomBottomReserve)
+        cell.setRail(showsShare: cellShowsShare, showsMore: cellShowsMore)
+        applyPlaybackOptions(to: cell)
+    }
+
+    var cellShowsShare: Bool { room == nil || !metrics.isCarousel }
+
+    var cellShowsMore: Bool { room == nil }
+
+    func applyPlaybackOptions(to cell: ClipFeedCell) {
+        cell.setPlaybackOptions(skip: players.skipInterval, holdRate: players.holdRate, autoHideDelay: players.autoHide.delay)
+    }
+
+    func applyCellPreferences() {
+        for case let cell as ClipFeedCell in collectionView.visibleCells {
+            applyLayout(to: cell)
+        }
     }
 
     /// Goes back to the first clip of the tape, for a scroll-to-top from the room.
@@ -381,7 +435,7 @@ final class ClipFeedViewController: UIViewController {
         guard metrics.isCarousel else { return }
         let step = metrics.step
         guard step > 0 else { return }
-        let centre = collectionView.contentOffset.x + collectionView.bounds.width / 2
+        let centre = collectionView.contentOffset.x + metrics.safeCenterX
         for case let cell as ClipFeedCell in collectionView.visibleCells {
             let distance = abs(cell.center.x - centre) / step
             if abs(cell.carouselDistance - distance) > 0.01 {
@@ -421,145 +475,6 @@ final class ClipFeedViewController: UIViewController {
         }
     }
 
-    private func buildChrome() {
-        configureChromeButton(closeButton, symbol: "xmark", label: String(localized: "Close", comment: "Clip feed close button"), tint: .white)
-        closeButton.addTarget(self, action: #selector(close), for: .touchUpInside)
-        configureChromeButton(muteButton, symbol: muteSymbol, label: muteLabel, tint: muteTint)
-        muteButton.addTarget(self, action: #selector(toggleMute), for: .touchUpInside)
-        configureChromeButton(moreButton, symbol: "ellipsis", label: String(localized: "More Options", comment: "Clip feed menu button"), tint: .white)
-        moreButton.showsMenuAsPrimaryAction = true
-        updateMoreMenu()
-        if let room {
-            closeButton.isHidden = true
-            configureChromeButton(exitButton, symbol: "chevron.left", label: String(localized: "Back"), tint: .white)
-            exitButton.addAction(UIAction { _ in room.onExit() }, for: .touchUpInside)
-            exitButton.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(exitButton)
-            orderControl.selectedSegmentIndex = ClipFeedMode.allCases.firstIndex(of: room.mode) ?? 0
-            orderControl.addAction(UIAction { [weak self] _ in
-                guard let self else { return }
-                let index = self.orderControl.selectedSegmentIndex
-                guard ClipFeedMode.allCases.indices.contains(index) else { return }
-                room.onMode(ClipFeedMode.allCases[index])
-            }, for: .valueChanged)
-            orderControl.selectedSegmentTintColor = UIColor.white.withAlphaComponent(0.22)
-            orderControl.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(orderControl)
-        }
-        freshnessLabel.text = room?.freshness
-        freshnessLabel.font = UIFontMetrics(forTextStyle: .caption2).scaledFont(for: .systemFont(ofSize: 11, weight: .semibold))
-        freshnessLabel.adjustsFontForContentSizeCategory = true
-        freshnessLabel.textColor = UIColor.white.withAlphaComponent(0.72)
-        freshnessLabel.textAlignment = .center
-        freshnessLabel.isHidden = room?.freshness == nil
-        freshnessLabel.translatesAutoresizingMaskIntoConstraints = false
-        freshnessLabel.layer.shadowColor = UIColor.black.cgColor
-        freshnessLabel.layer.shadowOpacity = 0.55
-        freshnessLabel.layer.shadowRadius = 5
-        view.addSubview(freshnessLabel)
-        titleLabel.text = String(localized: "Clips", comment: "Clip feed title")
-        titleLabel.font = UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 17, weight: .bold))
-        titleLabel.adjustsFontForContentSizeCategory = true
-        titleLabel.textColor = .white
-        titleLabel.textAlignment = .center
-        titleLabel.lineBreakMode = .byTruncatingTail
-        titleLabel.accessibilityTraits = .header
-        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        titleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        titleLabel.layer.shadowColor = UIColor.black.cgColor
-        titleLabel.layer.shadowOpacity = 0.55
-        titleLabel.layer.shadowRadius = 6
-        titleLabel.layer.shadowOffset = .zero
-        [closeButton, muteButton, moreButton, titleLabel].forEach {
-            $0.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview($0)
-        }
-        let guide = view.safeAreaLayoutGuide
-        let chromeGuide = UILayoutGuide()
-        view.addLayoutGuide(chromeGuide)
-        let chromeWidth = chromeGuide.widthAnchor.constraint(equalTo: guide.widthAnchor)
-        chromeWidth.priority = .defaultHigh
-        chromeMaxWidth = chromeGuide.widthAnchor.constraint(lessThanOrEqualToConstant: ClipFeedCell.columnWidth)
-        NSLayoutConstraint.activate([
-            chromeGuide.topAnchor.constraint(equalTo: guide.topAnchor),
-            chromeGuide.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
-            chromeWidth,
-            chromeMaxWidth,
-            chromeGuide.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
-            closeButton.topAnchor.constraint(equalTo: chromeGuide.topAnchor, constant: 8),
-            closeButton.leadingAnchor.constraint(equalTo: chromeGuide.leadingAnchor, constant: Self.chromeMargin),
-            closeButton.widthAnchor.constraint(equalToConstant: Self.chromeButtonSide),
-            closeButton.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
-            muteButton.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
-            muteButton.trailingAnchor.constraint(equalTo: moreButton.leadingAnchor, constant: -Self.chromeGap),
-            muteButton.widthAnchor.constraint(equalToConstant: Self.chromeButtonSide),
-            muteButton.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
-            moreButton.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
-            moreButton.trailingAnchor.constraint(equalTo: chromeGuide.trailingAnchor, constant: -Self.chromeMargin),
-            moreButton.widthAnchor.constraint(equalToConstant: Self.chromeButtonSide),
-            moreButton.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
-            titleLabel.centerXAnchor.constraint(equalTo: chromeGuide.centerXAnchor),
-            titleLabel.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
-            titleLabel.leadingAnchor.constraint(greaterThanOrEqualTo: closeButton.trailingAnchor, constant: Self.chromeGap),
-            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: muteButton.leadingAnchor, constant: -Self.chromeGap),
-            freshnessLabel.centerXAnchor.constraint(equalTo: titleLabel.centerXAnchor),
-            freshnessLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 1),
-            freshnessLabel.widthAnchor.constraint(lessThanOrEqualTo: chromeGuide.widthAnchor, constant: -2 * (Self.chromeButtonSide + Self.chromeMargin)),
-        ])
-        if room != nil {
-            NSLayoutConstraint.activate([
-                exitButton.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
-                exitButton.leadingAnchor.constraint(equalTo: chromeGuide.leadingAnchor, constant: Self.chromeMargin),
-                exitButton.widthAnchor.constraint(equalToConstant: Self.chromeButtonSide),
-                exitButton.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
-                orderControl.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
-                orderControl.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -10),
-                orderControl.widthAnchor.constraint(lessThanOrEqualToConstant: 360),
-                orderControl.widthAnchor.constraint(greaterThanOrEqualToConstant: 260),
-                orderControl.heightAnchor.constraint(equalToConstant: 32),
-            ])
-        }
-    }
-
-    private func configureChromeButton(_ button: UIButton, symbol: String, label: String, tint: UIColor) {
-        var configuration: UIButton.Configuration
-        if #available(iOS 26.0, *) {
-            configuration = .glass()
-        } else {
-            configuration = .plain()
-            configuration.background.backgroundColor = UIColor.black.withAlphaComponent(0.38)
-            configuration.background.strokeColor = UIColor.white.withAlphaComponent(0.14)
-            configuration.background.strokeWidth = 0.5
-        }
-        configuration.image = UIImage(systemName: symbol, withConfiguration: Self.chromeSymbol)
-        configuration.baseForegroundColor = tint
-        configuration.contentInsets = .zero
-        configuration.cornerStyle = .capsule
-        button.configuration = configuration
-        button.accessibilityLabel = label
-        button.isPointerInteractionEnabled = true
-        button.layer.shadowColor = UIColor.black.cgColor
-        button.layer.shadowOpacity = 0.28
-        button.layer.shadowRadius = 8
-        button.layer.shadowOffset = CGSize(width: 0, height: 2)
-    }
-
-    private var muteSymbol: String { players.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill" }
-    private var muteTint: UIColor { players.isMuted ? Theme.accent : .white }
-    private var muteLabel: String {
-        players.isMuted
-            ? String(localized: "Unmute", comment: "Clip feed sound button")
-            : String(localized: "Mute", comment: "Clip feed sound button")
-    }
-
-    private func updateMuteButton() {
-        guard var configuration = muteButton.configuration else { return }
-        configuration.image = UIImage(systemName: muteSymbol, withConfiguration: Self.chromeSymbol)
-        configuration.baseForegroundColor = muteTint
-        muteButton.configuration = configuration
-        muteButton.accessibilityLabel = muteLabel
-    }
-
     private func bind() {
         players.progress
             .sink { [weak self] progress in
@@ -583,6 +498,15 @@ final class ClipFeedViewController: UIViewController {
             .sink { [weak self] _ in
                 guard let self, self.viewIfLoaded?.window != nil else { return }
                 self.players.resumeIfAllowed()
+            }
+            .store(in: &cancellables)
+        players.settingsChanged
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.updateChromeControls()
+                    self?.applyCellPreferences()
+                }
             }
             .store(in: &cancellables)
     }
@@ -616,6 +540,11 @@ final class ClipFeedViewController: UIViewController {
         collectionView.isHidden = true
         muteButton.isHidden = true
         moreButton.isHidden = true
+        speedButton.isHidden = true
+        shareButton.isHidden = true
+        playerSettingsButton.isHidden = true
+        exitButton.isHidden = true
+        orderControl.isHidden = true
         pagePill.isHidden = true
         emptyView.isAccessibilityElement = false
         emptyView.setAction(title: String(localized: "Close", comment: "Clip feed empty state button"), footnote: nil) { [weak self] in
@@ -812,9 +741,9 @@ final class ClipFeedViewController: UIViewController {
     }
 
     private func restoreHeldRate() {
-        guard let rate = heldRate else { return }
+        guard heldRate != nil else { return }
         heldRate = nil
-        players.setRate(rate)
+        players.endHold()
     }
 
     @objc func nextClip() { _ = move(by: 1) }
@@ -825,8 +754,21 @@ final class ClipFeedViewController: UIViewController {
         clipCellDidTogglePlayback(cell)
     }
 
-    @objc private func skipBackwardKey() { skip(by: -Self.skipInterval) }
-    @objc private func skipForwardKey() { skip(by: Self.skipInterval) }
+    @objc private func skipBackwardKey() { skip(by: -players.skipInterval) }
+    @objc private func skipForwardKey() { skip(by: players.skipInterval) }
+
+    @objc private func slowDownPlayback() { stepRate(by: -1) }
+    @objc private func fasterPlayback() { stepRate(by: 1) }
+
+    private func stepRate(by delta: Int) {
+        let rates = ClipPlayerWindow.rates
+        let current = rates.enumerated().min { abs($0.element - players.rate) < abs($1.element - players.rate) }?.offset ?? 0
+        let target = min(max(current + delta, 0), rates.count - 1)
+        guard rates[target] != players.rate else { return }
+        players.setRate(rates[target])
+        Haptics.selection()
+        UIAccessibility.post(notification: .announcement, argument: ClipSpeedText.title(rates[target]))
+    }
 
     @objc func toggleMute() {
         players.setMuted(!players.isMuted)
@@ -862,11 +804,33 @@ extension ClipFeedViewController: ClipFeedCellDelegate {
     }
 
     func clipCellDidTapShare(_ cell: ClipFeedCell, clip: Clip) {
+        presentShare(for: clip, sourceView: cell, sourceRect: CGRect(x: cell.bounds.maxX - 60, y: cell.bounds.maxY - 160, width: 48, height: 48))
+    }
+
+    func shareCurrentClipFromChrome() {
+        guard let clip = currentClip else { return }
+        presentShare(for: clip, sourceView: shareButton, sourceRect: shareButton.bounds)
+    }
+
+    private func presentShare(for clip: Clip, sourceView: UIView, sourceRect: CGRect) {
         guard let url = clip.url ?? URL(string: "https://clips.twitch.tv/\(clip.id)") else { return }
         let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        sheet.popoverPresentationController?.sourceView = cell
-        sheet.popoverPresentationController?.sourceRect = CGRect(x: cell.bounds.maxX - 60, y: cell.bounds.maxY - 160, width: 48, height: 48)
+        sheet.popoverPresentationController?.sourceView = sourceView
+        sheet.popoverPresentationController?.sourceRect = sourceRect
         present(sheet, animated: true)
+    }
+
+    func presentPlayerSettings() {
+        let settings = ClipPlayerSettingsViewController(players: players) { [weak self] in
+            guard let self, let clip = self.currentClip else { return }
+            self.cell(for: clip.id)?.showChromeTemporarily()
+        }
+        let navigation = UINavigationController(rootViewController: settings)
+        navigation.overrideUserInterfaceStyle = .dark
+        if let sheet = navigation.sheetPresentationController {
+            sheet.prefersGrabberVisible = true
+        }
+        present(navigation, animated: true)
     }
 
     func clipCellDidTapMore(_ cell: ClipFeedCell, clip: Clip) {
@@ -908,7 +872,7 @@ extension ClipFeedViewController: ClipFeedCellDelegate {
     func clipCellDidBeginHold(_ cell: ClipFeedCell, clip: Clip) {
         guard heldRate == nil, clips.indices.contains(currentIndex), clips[currentIndex].id == clip.id else { return }
         heldRate = players.rate
-        players.setRate(2)
+        players.beginHold()
     }
 
     func clipCellDidEndHold(_ cell: ClipFeedCell, clip: Clip) {

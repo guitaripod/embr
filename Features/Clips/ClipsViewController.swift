@@ -101,10 +101,7 @@ final class ClipsViewController: UIViewController {
     private func setRoomBarHidden(_ hidden: Bool, animated: Bool) {
         guard roomBarHidden != hidden else { return }
         roomBarHidden = hidden
-        let size = view.window?.bounds.size ?? view.bounds.size
-        guard OrientationCoordinator.isPhone,
-              !OrientationCoordinator.usesTabletLayout(for: size) else { return }
-        tabBarController?.setTabBarHidden(hidden, animated: animated)
+        (tabBarController as? RootTabBarController)?.setClipsRoomBarHidden(hidden, animated: animated)
     }
 
     /// The room has no list to scroll to the top: it goes back to the first clip of the tape.
@@ -174,6 +171,11 @@ final class ClipsViewController: UIViewController {
     /// Poses the room caught up on this order, for a capture of its end-of-the-tape state.
     func poseCaughtUpForScreenshot() {
         model.poseCaughtUpForScreenshot()
+    }
+
+    /// Opens the player's settings sheet over the tape, for a capture of what the player lets the viewer change.
+    func showPlayerSettingsForScreenshot() {
+        feed?.presentPlayerSettings()
     }
     #endif
 

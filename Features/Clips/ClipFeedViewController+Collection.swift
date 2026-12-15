@@ -13,8 +13,7 @@ extension ClipFeedViewController: UICollectionViewDataSource, UICollectionViewDa
         let clip = clips[indexPath.item]
         cell.delegate = self
         cell.isRoom = room != nil
-        cell.setCard(metrics.isCarousel)
-        cell.setBottomReserve(roomBottomReserve)
+        applyLayout(to: cell)
         cell.configure(with: clip, images: images, hidesTitle: filter.shouldHide(clip.title))
         cell.setChannelLink(channelLink?(clip))
         if holdsPlayback { cell.holdForGate() }
@@ -33,7 +32,8 @@ extension ClipFeedViewController: UICollectionViewDataSource, UICollectionViewDa
 extension ClipFeedViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
         guard let cell = cell as? ClipFeedCell, clips.indices.contains(indexPath.item) else { return }
-        cell.setCard(metrics.isCarousel)
+        cell.isRoom = room != nil
+        applyLayout(to: cell)
         if holdsPlayback { cell.holdForGate() }
         if !cell.hasPlayer, let player = players.existingPlayer(for: clips[indexPath.item].id) {
             cell.attach(player)

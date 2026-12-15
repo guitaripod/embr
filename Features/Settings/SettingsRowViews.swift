@@ -45,7 +45,8 @@ final class SliderRowView: UIView, UIContentView {
     required init?(coder: NSCoder) { fatalError() }
 
     private func build() {
-        iconView.contentMode = .center
+        iconView.contentMode = .scaleAspectFit
+        iconView.clipsToBounds = true
         iconView.setContentHuggingPriority(.required, for: .horizontal)
 
         titleLabel.font = .preferredFont(forTextStyle: .body)
@@ -168,7 +169,8 @@ final class StepperRowView: UIView, UIContentView {
     required init?(coder: NSCoder) { fatalError() }
 
     private func build() {
-        iconView.contentMode = .center
+        iconView.contentMode = .scaleAspectFit
+        iconView.clipsToBounds = true
         iconView.setContentHuggingPriority(.required, for: .horizontal)
 
         titleLabel.font = .preferredFont(forTextStyle: .body)
