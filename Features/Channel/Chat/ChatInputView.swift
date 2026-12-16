@@ -505,7 +505,7 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
 
     /// The tap that focuses the field from its padding leaves the emote button's own taps alone.
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        !(touch.view is UIControl)
+        !touch.isOnControl
     }
 
     @objc private func focusField() {

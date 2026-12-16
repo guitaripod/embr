@@ -105,6 +105,6 @@ extension VideoViewController: UIGestureRecognizerDelegate {
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard gestureRecognizer === swipeDown else { return true }
-        return !overlay.isScrubberTouch(touch)
+        return !overlay.isScrubberTouch(touch) && overlay.acceptsBackgroundTouch(touch)
     }
 }

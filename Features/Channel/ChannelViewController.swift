@@ -295,12 +295,7 @@ final class ChannelViewController: UIViewController {
     var dividerStartWidth: CGFloat = 0
     lazy var dividerPan = UIPanGestureRecognizer(target: self, action: #selector(handleDividerPan(_:)))
     var isVideoFullscreen = false
-    lazy var chatOverlayDoubleTap: UITapGestureRecognizer = {
-        let recognizer = UITapGestureRecognizer(target: self, action: #selector(handleOverlayDoubleTap))
-        recognizer.numberOfTapsRequired = 2
-        recognizer.cancelsTouchesInView = false
-        return recognizer
-    }()
+    lazy var chatOverlayDoubleTap = Self.makeChatOverlayDoubleTap(self)
 
     static let chatBandHeightKey = "channel.chatBandHeight"
     var fullscreenChatStage: FullscreenChatStage?
@@ -311,11 +306,7 @@ final class ChannelViewController: UIViewController {
     let fullscreenPageDivider = ColumnDividerView()
     var glassBackdrop: UIView?
     let fullscreenChatControl = FullscreenChatControl()
-    lazy var fullscreenFocusTap: UITapGestureRecognizer = {
-        let recognizer = UITapGestureRecognizer(target: self, action: #selector(expandFocusedPicture))
-        recognizer.cancelsTouchesInView = false
-        return recognizer
-    }()
+    lazy var fullscreenFocusTap = Self.makeFullscreenFocusTap(self)
     let chatTicker = ChatTickerView()
     let bandDivider = BandDividerView()
     var videoPinConstraints: [NSLayoutConstraint] = []
@@ -977,13 +968,6 @@ extension ChannelViewController: ChatViewControllerDelegate {
                 MidgarLog.notice("channel chat login failed: \(error)", category: .auth)
             }
         }
-    }
-}
-
-extension ChannelViewController: UIGestureRecognizerDelegate {
-    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        guard let navigationController else { return false }
-        return navigationController.viewControllers.count > 1 && !navigationController.isBeingDismissed
     }
 }
 

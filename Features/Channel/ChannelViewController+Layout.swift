@@ -4,6 +4,23 @@ import MidgarCore
 
 extension ChannelViewController {
 
+    static func makeChatOverlayDoubleTap(_ target: ChannelViewController) -> UITapGestureRecognizer {
+        let recognizer = UITapGestureRecognizer(target: target, action: #selector(ChannelViewController.handleOverlayDoubleTap))
+        recognizer.numberOfTapsRequired = 2
+        recognizer.cancelsTouchesInView = false
+        recognizer.delaysTouchesEnded = false
+        recognizer.delegate = target
+        return recognizer
+    }
+
+    static func makeFullscreenFocusTap(_ target: ChannelViewController) -> UITapGestureRecognizer {
+        let recognizer = UITapGestureRecognizer(target: target, action: #selector(ChannelViewController.expandFocusedPicture))
+        recognizer.cancelsTouchesInView = false
+        recognizer.delaysTouchesEnded = false
+        recognizer.delegate = target
+        return recognizer
+    }
+
     /// The About card appears only when the side-by-side layout leaves room for all of it under
     /// the stream details; it never takes height from the video.
     func updateAboutVisibility() {
@@ -457,4 +474,20 @@ extension ChannelViewController {
     }
 }
 
+extension ChannelViewController: UIGestureRecognizerDelegate {
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard gestureRecognizer === navigationController?.interactivePopGestureRecognizer else { return true }
+        guard let navigationController else { return false }
+        return navigationController.viewControllers.count > 1 && !navigationController.isBeingDismissed
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard gestureRecognizer === chatOverlayDoubleTap || gestureRecognizer === fullscreenFocusTap else { return true }
+        if touch.isOnControl { return false }
+        if let view = touch.view, let overlay = videoController?.overlay, view.isDescendant(of: overlay) {
+            return overlay.acceptsBackgroundTouch(touch)
+        }
+        return true
+    }
+}
 

@@ -730,6 +730,10 @@ final class VideoOverlayView: UIView {
         let tap = UITapGestureRecognizer(target: self, action: #selector(didTapBackground))
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(didDoubleTap(_:)))
         doubleTap.numberOfTapsRequired = 2
+        tap.cancelsTouchesInView = false
+        tap.delaysTouchesEnded = false
+        doubleTap.cancelsTouchesInView = false
+        doubleTap.delaysTouchesEnded = false
         tap.delegate = self
         doubleTap.delegate = self
         addGestureRecognizer(doubleTap)
@@ -832,6 +836,13 @@ final class VideoOverlayView: UIView {
         speedButton.isHidden = !seekable
     }
 
+    func acceptsBackgroundTouch(_ touch: UITouch) -> Bool {
+        if touch.isOnControl { return false }
+        if let view = touch.view, view.isDescendant(of: routePicker) { return false }
+        guard !adCover.isHidden else { return true }
+        return !adCover.bounds.contains(touch.location(in: adCover))
+    }
+
     func setProgress(_ progress: PlaybackProgress) {
         guard isSeekable, !isScrubbing else { return }
         knownDuration = progress.duration
@@ -932,8 +943,6 @@ final class VideoOverlayView: UIView {
 
 extension VideoOverlayView: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        if let view = touch.view, view.isDescendant(of: hyperBadge) { return false }
-        guard !adCover.isHidden else { return true }
-        return !adCover.bounds.contains(touch.location(in: adCover))
+        acceptsBackgroundTouch(touch)
     }
 }

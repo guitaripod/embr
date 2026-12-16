@@ -389,7 +389,7 @@ final class FloatingPlayerController: UIViewController {
 
 extension FloatingPlayerController: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        !(touch.view is UIControl)
+        !touch.isOnControl
     }
 }
 

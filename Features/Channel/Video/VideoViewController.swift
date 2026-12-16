@@ -86,7 +86,11 @@ final class VideoViewController: UIViewController {
     }
 
     var dragStartCenter: CGPoint = .zero
-    lazy var swipeDown = UIPanGestureRecognizer(target: self, action: #selector(handleSwipeDown(_:)))
+    lazy var swipeDown: UIPanGestureRecognizer = {
+        let recognizer = UIPanGestureRecognizer(target: self, action: #selector(handleSwipeDown(_:)))
+        recognizer.delaysTouchesEnded = false
+        return recognizer
+    }()
 
     private(set) var streamActive: Bool
 

@@ -803,6 +803,11 @@ final class ClipFeedCell: UICollectionViewCell {
         doubleTap.require(toFail: hold)
         tap.require(toFail: scrub)
         doubleTap.require(toFail: scrub)
+        for recognizer in [tap, doubleTap, hold, scrub] {
+            recognizer.delegate = self
+            recognizer.cancelsTouchesInView = false
+            recognizer.delaysTouchesEnded = false
+        }
         contentView.addGestureRecognizer(tap)
         contentView.addGestureRecognizer(doubleTap)
         contentView.addGestureRecognizer(hold)
@@ -933,5 +938,11 @@ final class ClipFeedCell: UICollectionViewCell {
         UIView.animate(withDuration: Motion.reduced ? 0 : 0.15) {
             self.progressTrack.transform = expanded ? CGAffineTransform(scaleX: 1, y: 2.4) : .identity
         }
+    }
+}
+
+extension ClipFeedCell: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        !touch.isOnControl
     }
 }
