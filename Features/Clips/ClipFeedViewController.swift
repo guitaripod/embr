@@ -216,6 +216,9 @@ final class ClipFeedViewController: UIViewController {
         PlaybackSession.shared.setSuppressed(false)
         activationTask?.cancel()
         players.tearDown()
+        for case let cell as ClipFeedCell in collectionView.visibleCells {
+            cell.attach(nil)
+        }
     }
 
     override var keyCommands: [UIKeyCommand]? {
@@ -615,7 +618,7 @@ final class ClipFeedViewController: UIViewController {
         }
         guard !Task.isCancelled else { return }
         let player = players.player(for: clip.id, url: url)
-        if let cell = cell(for: clip.id), !cell.hasPlayer {
+        if let cell = cell(for: clip.id), cell.attachedPlayer !== player {
             cell.attach(player)
         }
         guard makeActive, clips.indices.contains(currentIndex), clips[currentIndex].id == clip.id else { return }

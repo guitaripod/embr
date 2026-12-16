@@ -391,6 +391,8 @@ final class ClipFeedCell: UICollectionViewCell {
 
     var hasPlayer: Bool { playerView.playerLayer.player != nil }
 
+    var attachedPlayer: AVPlayer? { playerView.playerLayer.player }
+
     /// Leaves the player layer out of the compositor and shows the clip's poster while the gate is on screen. A paused
     /// `AVPlayerLayer` still counts as video to the display; hiding it is what lets the gate hold its own rate.
     func holdForGate() {

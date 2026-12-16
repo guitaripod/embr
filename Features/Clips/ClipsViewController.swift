@@ -38,6 +38,8 @@ final class ClipsViewController: UIViewController {
     private var feedGeneration = 0
     /// Whether the room has taken the tab bar away, so every state change does not animate it again.
     private var roomBarHidden: Bool?
+    private var appliedRoomBarHidden: Bool?
+    private var isOnScreen = false
     private var holdsPlaybackForGate = false
     private var caughtUpAction: CaughtUpAction?
     private var loadingCenter: NSLayoutConstraint!
@@ -77,6 +79,7 @@ final class ClipsViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        isOnScreen = true
         navigationController?.setNavigationBarHidden(true, animated: animated)
         setRoomBarHidden(!model.tape.isEmpty, animated: animated)
         setNeedsStatusBarAppearanceUpdate()
@@ -88,19 +91,22 @@ final class ClipsViewController: UIViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        navigationController?.setNavigationBarHidden(false, animated: animated)
         setRoomBarHidden(false, animated: animated)
+        isOnScreen = false
         roomBarHidden = nil
+        navigationController?.setNavigationBarHidden(false, animated: animated)
         setNeedsStatusBarAppearanceUpdate()
         setNeedsUpdateOfHomeIndicatorAutoHidden()
     }
 
     /// The tab bar belongs to every other room, so it leaves only while a tape is playing. An empty
     /// Clips room that hid it too was a room with no way out: the only exit lives in the feed's own
-    /// bar, and that bar goes away with the feed.
+    /// bar, and that bar goes away with the feed. A tape that arrives while the room is off screen
+    /// waits for the next visit rather than hiding the bar of the room the viewer is looking at.
     private func setRoomBarHidden(_ hidden: Bool, animated: Bool) {
-        guard roomBarHidden != hidden else { return }
         roomBarHidden = hidden
+        guard isOnScreen, appliedRoomBarHidden != hidden else { return }
+        appliedRoomBarHidden = hidden
         (tabBarController as? RootTabBarController)?.setClipsRoomBarHidden(hidden, animated: animated)
     }
 

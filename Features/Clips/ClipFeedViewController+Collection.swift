@@ -35,7 +35,7 @@ extension ClipFeedViewController: UICollectionViewDelegate {
         cell.isRoom = room != nil
         applyLayout(to: cell)
         if holdsPlayback { cell.holdForGate() }
-        if !cell.hasPlayer, let player = players.existingPlayer(for: clips[indexPath.item].id) {
+        if let player = players.existingPlayer(for: clips[indexPath.item].id), cell.attachedPlayer !== player {
             cell.attach(player)
         }
         updateCarouselFocus()
