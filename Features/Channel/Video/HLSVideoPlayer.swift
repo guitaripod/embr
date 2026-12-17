@@ -781,9 +781,14 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         }
     }
 
+    /// `setActive(false)` is a synchronous round-trip to the media server that can block the main
+    /// thread for hundreds of milliseconds, so it runs detached: closing the mini player must not
+    /// stall the run loop.
     private func deactivateAudioSession() {
         appliedAudioOptions = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        Task.detached(priority: .userInitiated) {
+            try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        }
     }
 
     private func installAdTimeObserver() {
