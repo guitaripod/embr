@@ -38,6 +38,9 @@ final class ChatsViewController: UIViewController {
     private var shown: [String] = []
     private var renderScheduled = false
     private var cancellables = Set<AnyCancellable>()
+    private var liveIDs: Set<String> = []
+    private var avatars: [String: URL] = [:]
+    private var presenceTask: Task<Void, Never>?
 
     init(model: ChatsModel = .shared, auth: AuthService = .shared) {
         self.model = model
@@ -89,6 +92,7 @@ final class ChatsViewController: UIViewController {
         super.viewDidAppear(animated)
         MidgarSignals.noteScreen("chats", feature: true)
         model.setVisible(Set(shown))
+        startPresence()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -100,6 +104,35 @@ final class ChatsViewController: UIViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         model.setVisible([])
+        presenceTask?.cancel()
+        presenceTask = nil
+    }
+
+    /// Reads which open chats are live, and each channel's picture once, while the page is on screen: every minute,
+    /// one request for the streams and one for any pictures still missing.
+    private func startPresence() {
+        presenceTask?.cancel()
+        presenceTask = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.readPresence()
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
+    }
+
+    private func readPresence() async {
+        let ids = model.entries.map(\.id)
+        guard !ids.isEmpty else { return }
+        let api = AppContainer.shared.api
+        let missing = ids.filter { avatars[$0] == nil }
+        async let streams = try? api.streams(userIDs: Array(ids.prefix(100)))
+        async let users = missing.isEmpty ? [] : ((try? await api.users(ids: Array(missing.prefix(100)))) ?? [])
+        let live = await streams
+        let pictures = await users
+        guard !Task.isCancelled else { return }
+        if let live { liveIDs = Set(live.map(\.userID)) }
+        for user in pictures { avatars[user.id] = user.profileImageURL }
+        scheduleRender()
     }
 
     /// On a phone-shaped window with a bar across the bottom, the chat in front writes from the tab bar itself: its
@@ -239,7 +272,7 @@ final class ChatsViewController: UIViewController {
         let chip = UICollectionView.CellRegistration<ChatChipCell, StripItem> { [weak self] cell, _, item in
             guard let self else { return }
             let state = self.chipState(for: item)
-            cell.show(title: state.title, symbol: state.symbol, count: state.count, alert: state.alert, selected: state.selected)
+            cell.show(state.title, symbol: state.symbol, avatar: state.avatar, live: state.live, count: state.count, alert: state.alert, selected: state.selected)
         }
         stripSource = UICollectionViewDiffableDataSource(collectionView: strip) { collectionView, indexPath, item in
             collectionView.dequeueConfiguredReusableCell(using: chip, for: indexPath, item: item)
@@ -361,11 +394,13 @@ final class ChatsViewController: UIViewController {
         let count: Int
         let alert: Bool
         let selected: Bool
+        var avatar: URL?
+        var live = false
 
         /// What decides the chip's width: a count that only changes value or color is redrawn in place, without asking
         /// the strip to measure its chips again.
         var widthKey: String {
-            "\(title)|\(symbol ?? "")|\(ChatChipCell.badgeText(count)?.count ?? 0)"
+            "\(title)|\(symbol ?? "")|\(avatar != nil)|\(ChatChipCell.badgeText(count)?.count ?? 0)"
         }
     }
 
@@ -381,7 +416,9 @@ final class ChatsViewController: UIViewController {
                 symbol: nil,
                 count: session?.unread ?? 0,
                 alert: (session?.highlights ?? 0) > 0,
-                selected: shown.contains(id)
+                selected: shown.contains(id),
+                avatar: avatars[id],
+                live: liveIDs.contains(id)
             )
         }
     }
@@ -398,7 +435,7 @@ final class ChatsViewController: UIViewController {
             for item in changed where !resized.contains(item) {
                 guard let state = states[item], let indexPath = stripSource.indexPath(for: item),
                       let cell = strip.cellForItem(at: indexPath) as? ChatChipCell else { continue }
-                cell.show(title: state.title, symbol: state.symbol, count: state.count, alert: state.alert, selected: state.selected)
+                cell.show(state.title, symbol: state.symbol, avatar: state.avatar, live: state.live, count: state.count, alert: state.alert, selected: state.selected)
             }
             guard !resized.isEmpty else { return }
             var snapshot = current
@@ -726,9 +763,14 @@ private final class ChatColumnView: UIView {
 private final class ChatChipCell: UICollectionViewCell {
     private var shownSymbol: String? = ""
     private let icon = UIImageView()
+    private let avatar = UIImageView()
     private let titleLabel = UILabel()
     private let badge = BadgeLabel()
     private let row = UIStackView()
+    private var shownAvatar: URL?
+    private var avatarTask: Task<Void, Never>?
+    private static let avatarSide: CGFloat = 22
+    private var rowLeading: NSLayoutConstraint!
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -747,14 +789,26 @@ private final class ChatChipCell: UICollectionViewCell {
             badge.heightAnchor.constraint(equalToConstant: 18),
             badge.widthAnchor.constraint(greaterThanOrEqualToConstant: 18),
         ])
-        [icon, titleLabel, badge].forEach(row.addArrangedSubview)
+        avatar.contentMode = .scaleAspectFill
+        avatar.clipsToBounds = true
+        avatar.backgroundColor = Theme.surface
+        avatar.layer.cornerRadius = Self.avatarSide / 2
+        avatar.layer.borderWidth = 1.5
+        avatar.isHidden = true
+        avatar.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            avatar.widthAnchor.constraint(equalToConstant: Self.avatarSide),
+            avatar.heightAnchor.constraint(equalToConstant: Self.avatarSide),
+        ])
+        [icon, avatar, titleLabel, badge].forEach(row.addArrangedSubview)
         row.axis = .horizontal
         row.alignment = .center
         row.spacing = 6
         row.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(row)
+        rowLeading = row.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 14)
         NSLayoutConstraint.activate([
-            row.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 14),
+            rowLeading,
             row.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -14),
             row.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
         ])
@@ -769,7 +823,31 @@ private final class ChatChipCell: UICollectionViewCell {
         count == 0 ? nil : count > 99 ? "99+" : "\(count)"
     }
 
-    func show(title: String, symbol: String?, count: Int, alert: Bool, selected: Bool) {
+    /// Shows the channel's picture before its name, ringed in red while the channel is live.
+    private func showAvatar(_ url: URL?, live: Bool, selected: Bool) {
+        avatar.layer.borderColor = live ? (selected ? UIColor.white : Theme.liveDot).cgColor : UIColor.clear.cgColor
+        guard url != shownAvatar else { return }
+        shownAvatar = url
+        avatarTask?.cancel()
+        avatar.image = nil
+        avatar.isHidden = url == nil
+        rowLeading.constant = url == nil ? 14 : 7
+        guard let url else { return }
+        let images = AppContainer.shared.images
+        let scale = traitCollection.displayScale
+        if let cached = images.cachedAvatar(for: url, side: Self.avatarSide, scale: scale) {
+            avatar.image = cached
+            return
+        }
+        avatarTask = Task { [weak self] in
+            let image = await images.avatarImage(for: url, side: Self.avatarSide, scale: scale)
+            guard let self, !Task.isCancelled, self.shownAvatar == url else { return }
+            self.avatar.image = image
+        }
+    }
+
+    func show(_ title: String, symbol: String?, avatar url: URL?, live: Bool, count: Int, alert: Bool, selected: Bool) {
+        showAvatar(url, live: live, selected: selected)
         if titleLabel.text != title { titleLabel.text = title }
         if symbol != shownSymbol {
             shownSymbol = symbol
@@ -786,7 +864,7 @@ private final class ChatChipCell: UICollectionViewCell {
         badge.backgroundColor = alert ? Theme.accent : Theme.secondaryText.withAlphaComponent(0.25)
         badge.textColor = alert ? .white : Theme.primaryText
         if selected, alert { badge.backgroundColor = .white; badge.textColor = Theme.accent }
-        accessibilityLabel = title
+        accessibilityLabel = live ? String(localized: "\(title), live") : title
         accessibilityValue = count > 0 ? String(localized: "\(count) unread") : nil
         accessibilityTraits = selected ? [.button, .selected] : .button
     }
