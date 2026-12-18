@@ -1,3 +1,4 @@
+import Combine
 import UIKit
 import EmbrCore
 
@@ -30,6 +31,8 @@ final class StreamInfoView: UIView {
     private let viewersIcon = UIImageView()
     private let viewersLabel = UILabel()
     private let viewersStack = UIStackView()
+    private lazy var chattersButton = ChattersButton(stat: viewersStack)
+    private var facesFeed: AnyCancellable?
 
     private let uptimeIcon = UIImageView()
     private let uptimeLabel = UILabel()
@@ -38,6 +41,7 @@ final class StreamInfoView: UIView {
     private let statusLabel = UILabel()
     private let matureBadge = UILabel()
     private let tagsRow = UIStackView()
+    private let tagChips = UIStackView()
 
     private var state: State = .loading
     private var channelName = ""
@@ -84,7 +88,8 @@ final class StreamInfoView: UIView {
 
         configureMatureBadge()
 
-        let liveCluster = UIStackView(arrangedSubviews: [livePill, viewersStack, uptimeStack, statusLabel])
+        chattersButton.addAction(UIAction { [weak self] _ in self?.onTapViewers?() }, for: .touchUpInside)
+        let liveCluster = UIStackView(arrangedSubviews: [livePill, chattersButton, statusLabel])
         liveCluster.axis = .horizontal
         liveCluster.spacing = 10
         liveCluster.alignment = .center
@@ -100,8 +105,16 @@ final class StreamInfoView: UIView {
         metaRow.spacing = 8
         metaRow.alignment = .center
 
+        tagChips.axis = .horizontal
+        tagChips.spacing = 6
+        tagChips.alignment = .center
+        let tagSpacer = UIView()
+        tagSpacer.setContentHuggingPriority(UILayoutPriority(1), for: .horizontal)
+        tagSpacer.setContentCompressionResistancePriority(UILayoutPriority(1), for: .horizontal)
+        uptimeStack.setContentCompressionResistancePriority(.required, for: .horizontal)
+        [tagChips, tagSpacer, uptimeStack].forEach(tagsRow.addArrangedSubview)
         tagsRow.axis = .horizontal
-        tagsRow.spacing = 6
+        tagsRow.spacing = 8
         tagsRow.alignment = .center
         tagsRow.isHidden = true
 
@@ -126,6 +139,7 @@ final class StreamInfoView: UIView {
 
         titleLabel.isAccessibilityElement = true
         viewersStack.isAccessibilityElement = false
+        chattersButton.isAccessibilityElement = false
         uptimeStack.isAccessibilityElement = false
         livePill.isAccessibilityElement = false
     }
@@ -178,15 +192,26 @@ final class StreamInfoView: UIView {
         stack.setContentHuggingPriority(.required, for: .horizontal)
     }
 
+    /// Shows the newest chatters of this chat on the viewer count, at most every 2.5 seconds so the line stays calm.
+    func follow(_ presence: ChatPresence) {
+        facesFeed = presence.changes
+            .prepend(())
+            .throttle(for: .seconds(2.5), scheduler: RunLoop.main, latest: true)
+            .sink { [weak self, weak presence] in
+                guard let self, let presence else { return }
+                self.chattersButton.show(ChatterFace.recent(in: presence.roster) { SupporterDirectory.shared.look(for: $0)?.color })
+            }
+    }
+
     @objc private func viewersTapped() {
         onTapViewers?()
     }
 
     private func updateViewersAccessibility() {
-        viewersStack.isAccessibilityElement = onTapViewers != nil
-        viewersStack.accessibilityTraits = .button
-        viewersStack.accessibilityLabel = String(localized: "\(viewerCount) viewers")
-        viewersStack.accessibilityHint = String(localized: "Shows who is in chat")
+        chattersButton.isAccessibilityElement = onTapViewers != nil
+        chattersButton.accessibilityTraits = .button
+        chattersButton.accessibilityLabel = String(localized: "\(viewerCount) viewers")
+        chattersButton.accessibilityHint = String(localized: "Shows who is in chat")
     }
 
     private func configureMatureBadge() {
@@ -274,8 +299,9 @@ final class StreamInfoView: UIView {
         state = new
         let live = new == .live
         livePill.isHidden = !live
-        viewersStack.isHidden = !live
+        chattersButton.isHidden = !live
         uptimeStack.isHidden = !live
+        updateTagsRow()
         statusLabel.isHidden = new != .offline
         if live {
             if !wasLive { setPulse(true) }
@@ -311,18 +337,19 @@ final class StreamInfoView: UIView {
     /// Chips keep their own width; a trailing spacer takes the rest of the row so a single tag
     /// is not stretched across it.
     private func setTags(_ tags: [String]) {
-        tagsRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        let chips = tags.prefix(3)
-        for tag in chips {
+        tagChips.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for tag in tags.prefix(3) {
             let chip = makeChip(tag)
             chip.setContentHuggingPriority(.required, for: .horizontal)
-            tagsRow.addArrangedSubview(chip)
+            tagChips.addArrangedSubview(chip)
         }
-        let spacer = UIView()
-        spacer.setContentHuggingPriority(UILayoutPriority(1), for: .horizontal)
-        spacer.setContentCompressionResistancePriority(UILayoutPriority(1), for: .horizontal)
-        tagsRow.addArrangedSubview(spacer)
-        tagsRow.isHidden = chips.isEmpty
+        tagChips.isHidden = tagChips.arrangedSubviews.isEmpty
+        updateTagsRow()
+    }
+
+    /// The second line carries the tags and the uptime, so it shows while either has something to say.
+    private func updateTagsRow() {
+        tagsRow.isHidden = tagChips.isHidden && uptimeStack.isHidden
     }
 
     private func makeChip(_ text: String) -> UIView {
@@ -367,6 +394,7 @@ final class StreamInfoView: UIView {
         } else {
             uptimeStack.isHidden = true
         }
+        updateTagsRow()
         updateAccessibility(category: gameButton.configuration?.title ?? "")
     }
 

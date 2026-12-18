@@ -944,6 +944,7 @@ final class ChannelViewController: UIViewController {
         ])
         chat.didMove(toParent: self)
         chatController = chat
+        infoView.follow(viewModel.presence)
         chatLoggedIn = loggedIn
         applyImmersive(currentLayout.arrangement == .immersive)
         applyFullscreenChat(currentLayout)
