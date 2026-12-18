@@ -306,7 +306,8 @@ final class TopViewController: UIViewController {
     }
 
     /// A phone-shaped window shows the whole recently-watched list as two rows that fit its width,
-    /// so no shortcut sits under the vertical bar.
+    /// so no shortcut sits under the vertical bar. It spans the same width as the stream rows below,
+    /// so its header lines up with theirs.
     private static func recentWrappingRows() -> NSCollectionLayoutSection {
         let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(
             widthDimension: .fractionalWidth(0.25), heightDimension: .absolute(86)))
@@ -318,7 +319,6 @@ final class TopViewController: UIViewController {
             repeatingSubitem: row, count: 2)
         group.interItemSpacing = .fixed(0)
         let section = NSCollectionLayoutSection(group: group)
-        section.contentInsetsReference = .layoutMargins
         section.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0)
         let header = NSCollectionLayoutBoundarySupplementaryItem(
             layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0), heightDimension: .absolute(28)),
