@@ -30,7 +30,7 @@ final class ChatViewController: UIViewController {
     let isReadOnly: Bool
     let currentUserLogin: String?
     let broadcasterLogin: String?
-    private(set) var canModerate = false {
+    var canModerate = false {
         didSet { composerIfLoaded?.isExemptFromSlowMode = canModerate }
     }
     private var composerIfLoaded: ChatInputView?

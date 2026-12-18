@@ -34,6 +34,34 @@ enum DemoChatters {
         return nil
     }
 
+    /// Twitch users for the invented chatters' ids, so their pictures load like real ones.
+    static func users(ids: [String]) -> [[String: Any]] {
+        DemoChat.chatters.indices.compactMap { index in
+            let user = DemoChat.user(DemoChat.chatters[index], index: index)
+            guard ids.contains(user.id) else { return nil }
+            return [
+                "id": user.id, "login": user.login, "display_name": user.displayName,
+                "profile_image_url": DemoWorld.avatarURL(login: user.login), "description": "Here for the chat.",
+                "broadcaster_type": "", "created_at": "2023-04-01T12:00:00Z"
+            ]
+        }
+    }
+
+    /// Everyone connected to the invented chat: its chatters, then 2,400 people watching quietly.
+    static func connected() -> [(id: String, login: String, name: String)] {
+        let talkers = DemoChat.chatters.indices.map { index in
+            let user = DemoChat.user(DemoChat.chatters[index], index: index)
+            return (id: user.id, login: user.login, name: user.displayName)
+        }
+        let syllables = ["mo", "ka", "ri", "zen", "lu", "pix", "ta", "no", "vee", "jo", "sol", "fin"]
+        var random = DemoRandom(seed: "connected")
+        let quiet = (0..<2_400).map { index -> (id: String, login: String, name: String) in
+            let name = (0..<3).map { _ in syllables[Int(random.next() % UInt64(syllables.count))] }.joined() + "\(index % 97)"
+            return (id: "7\(100_000 + index)", login: name, name: name)
+        }
+        return talkers + quiet
+    }
+
     private static func chatter(_ login: String) -> (DemoChat.Chatter, Int)? {
         guard let index = DemoChat.chatters.firstIndex(where: { $0.login == login.lowercased() }) else { return nil }
         return (DemoChat.chatters[index], index)

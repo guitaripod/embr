@@ -39,7 +39,7 @@ extension ChatViewController {
             guard let self else { return }
             let channelID = await self.viewModel.channelID
             let viewer = self.isAnonymous ? nil : await AuthService.shared.currentUser()
-            let canListLurkers = self.canModerate && viewer?.scopes.contains("moderator:read:chatters") == true
+            let canListLurkers = self.canModerate && (viewer?.scopes.contains("moderator:read:chatters") == true || Self.demoListsLurkers)
             let list = ChattersViewController(
                 context: ChattersViewController.Context(
                     channelID: channelID,
@@ -81,8 +81,15 @@ extension ChatViewController {
     #if DEBUG
     /// Opens the In Chat list, for a screenshot, and then the card of the named chatter over it; `busiest` picks
     /// whoever has said the most.
-    func presentChattersForScreenshot(openCardOf login: String?) {
+    func presentChattersForScreenshot(openCardOf login: String?, everyone: Bool, scrollToEnd: Bool) {
+        canModerate = canModerate || ScreenshotHarness.moderates
         presentChatters()
+        if everyone {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                let list = (self?.presentedViewController as? UINavigationController)?.viewControllers.first
+                (list as? ChattersViewController)?.showEveryoneForScreenshot(scrollToEnd: scrollToEnd)
+            }
+        }
         guard let login = login?.lowercased() else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
             guard let self, let sheet = self.presentedViewController else { return }
@@ -95,4 +102,13 @@ extension ChatViewController {
         }
     }
     #endif
+
+    /// A demo viewer is signed in without Twitch's scopes, so a posed moderator still sees everyone connected.
+    private static var demoListsLurkers: Bool {
+        #if DEBUG
+        DemoWorld.isActive
+        #else
+        false
+        #endif
+    }
 }

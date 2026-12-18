@@ -403,7 +403,11 @@ enum ScreenshotRouter {
             openChannel(channel, deepLinks: deepLinks, tabBar: tabBar)
             after(Double(option("ChattersAt") ?? "") ?? 8.0) {
                 let host = tabBar.selectedNavigationController?.topViewController
-                host.flatMap(chatController(in:))?.presentChattersForScreenshot(openCardOf: option("Profile"))
+                host.flatMap(chatController(in:))?.presentChattersForScreenshot(
+                    openCardOf: option("Profile"),
+                    everyone: option("ChattersMode") == "everyone",
+                    scrollToEnd: option("ChattersScroll") == "end"
+                )
             }
         case "thread":
             ScreenshotHarness.channelPose = .chat

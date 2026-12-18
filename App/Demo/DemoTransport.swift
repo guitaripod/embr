@@ -65,6 +65,7 @@ enum DemoTransport {
                 "emote_mode": false, "follower_mode": false, "slow_mode": false,
                 "subscriber_mode": false, "unique_chat_mode": false
             ] as [String: Any]]])
+        case "chat/chatters": return connectedChatters(query: query)
         case "chat/messages":
             return json(["data": [["message_id": "demo-sent", "is_sent": true] as [String: Any]]])
         default: return notFound()
@@ -198,6 +199,17 @@ enum DemoTransport {
         return page(items, from: query, total: items.count)
     }
 
+    /// The invented chat's connected list as Twitch gives it to a moderator: the chatters first, then quiet viewers,
+    /// a page at a time with the total.
+    private static func connectedChatters(query: Query) -> HTTPResponse {
+        let everyone = DemoChatters.connected()
+        let first = max(1, min(1000, query.int("first", default: 100)))
+        let offset = query.value("after").flatMap(Int.init) ?? 0
+        let slice = everyone.dropFirst(offset).prefix(first).map { ["user_id": $0.id, "user_login": $0.login, "user_name": $0.name] }
+        let next = offset + first < everyone.count ? ["cursor": String(offset + first)] : [String: Any]()
+        return json(["data": Array(slice), "pagination": next, "total": everyone.count] as [String: Any])
+    }
+
     private static func users(query: Query) -> HTTPResponse {
         let logins = query.values("login").map { $0.lowercased() }
         let ids = query.values("id")
@@ -222,6 +234,7 @@ enum DemoTransport {
                 "broadcaster_type": "", "created_at": iso(Date().addingTimeInterval(-2 * 365 * 86400))
             ])
         }
+        items += DemoChatters.users(ids: ids)
         if logins.contains(DemoWorld.userLogin) || ids.contains(DemoWorld.userID) {
             items.append([
                 "id": DemoWorld.userID, "login": DemoWorld.userLogin, "display_name": "EmberFan",
