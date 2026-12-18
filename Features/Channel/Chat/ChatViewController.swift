@@ -82,6 +82,7 @@ final class ChatViewController: UIViewController {
     private static let chatterIndexCap = 2000
     private var lastLayoutWidth: CGFloat = 0
     private var lastHighlightAlert = Date.distantPast
+    private var lastMomentTap = Date.distantPast
 
     /// Told the newest message as it lands, which the one-line ticker of a full-screen stream shows.
     var onNewestMessage: ((ChatMessage) -> Void)?
@@ -674,7 +675,9 @@ final class ChatViewController: UIViewController {
     /// Only messages that arrived since the last batch feed the mention index and the moderator check, and a message
     /// whose moderation or translation changed is redrawn in place.
     private func applyRows(_ snapshot: ChatSnapshot) {
+        let isFirstApply = appliedRows.isEmpty
         var fresh = Self.rowsAdded(to: appliedRows, in: snapshot.rows)
+        if !isFirstApply, !snapshot.relayout { tapForMoments(in: fresh) }
         if chatterIndex.count > Self.chatterIndexCap * 2 {
             chatterIndex.removeAll(keepingCapacity: true)
             fresh = snapshot.rows[...]
@@ -737,6 +740,25 @@ final class ChatViewController: UIViewController {
     }
 
     private static let highlightSound: SystemSoundID = 1057
+
+    /// A tap from the Taptic Engine for a raid landing or a gift bomb while the viewer watches this chat: a success
+    /// pattern for a raid, a firm tap for gifted subs. Only for messages that just arrived, only while the chat is on
+    /// screen with Embr in front, and at most once every ten seconds.
+    private func tapForMoments(in rows: ArraySlice<ChatRow>) {
+        let recent = Date().addingTimeInterval(-10)
+        guard let moment = rows.last(where: { row in
+            guard row.message.timestamp > recent, let kind = row.message.notice?.kind else { return false }
+            return kind == .raid || kind == .communitySubGift
+        })?.message.notice?.kind,
+              view.window != nil, UIApplication.shared.applicationState == .active,
+              Date().timeIntervalSince(lastMomentTap) > 10 else { return }
+        lastMomentTap = Date()
+        if moment == .raid {
+            Haptics.notify(.success)
+        } else {
+            Haptics.impact(.medium)
+        }
+    }
 
     /// Opens a chatter's card for their name in a message, or from the message's actions.
     func presentUserCard(for user: ChatUser, message: ChatMessage?) {
