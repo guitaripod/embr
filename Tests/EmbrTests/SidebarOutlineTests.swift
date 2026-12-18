@@ -6,7 +6,7 @@ import Testing
 @testable import Embr
 
 /// The iPhone's sidebar lists every room, live channel and section the iPad's sidebar lists, in the same order, leads
-/// with a live channel to watch and offers Founding Member only to someone who does not have it.
+/// with a live channel to watch and sets Founding Member on its stage only for someone who does not have it.
 @MainActor
 struct SidebarOutlineTests {
     private static let viewer = AuthenticatedUser(id: "1", login: "viewer", displayName: "Viewer", scopes: [])
@@ -87,9 +87,21 @@ struct SidebarOutlineTests {
         #expect(content.item(EmbrSidebarOutline.Identifier.studio)?.access.isLocked == false)
     }
 
-    @Test func foundingMemberIsOfferedLastAndOnlyToSomeoneWithoutIt() {
-        let offered = EmbrSidebarOutline.content(EmbrSidebarOutline.Facts(live: Self.live, isMember: false))
-        #expect(offered.sections.last?.items.map(\.id) == [EmbrSidebarOutline.Identifier.member])
+    /// Founding Member stands on its stage right under the rooms, priced once StoreKit says, with a flame of every color
+    /// for its hand; a member never sees it.
+    @Test func foundingMemberStandsUnderTheRoomsOnlyForSomeoneWithoutIt() throws {
+        let offered = EmbrSidebarOutline.content(EmbrSidebarOutline.Facts(live: Self.live, isMember: false, memberPrice: "$9.99"))
+        let sections = offered.sections.map(\.id)
+        #expect(sections.firstIndex(of: EmbrSidebarOutline.Identifier.cards) == sections.firstIndex(of: EmbrSidebarOutline.Identifier.places).map { $0 + 1 })
+        guard case .premium(let stage) = try #require(offered.item(EmbrSidebarOutline.Identifier.member)).kind else {
+            Issue.record("Founding Member is not on a stage")
+            return
+        }
+        #expect(stage.detail?.contains("$9.99") == true)
+        #expect(stage.cards.compactMap { EmbrSidebarOutline.flame(in: $0.art) } == SupporterHeroStage.sidebarFlames)
+        #expect(stage.cards.allSatisfy { $0.isCutout })
+        let unpriced = EmbrSidebarOutline.content(EmbrSidebarOutline.Facts(live: Self.live, isMember: false))
+        if case .premium(let stage) = unpriced.item(EmbrSidebarOutline.Identifier.member)?.kind { #expect(stage.detail == nil) }
         let member = EmbrSidebarOutline.content(EmbrSidebarOutline.Facts(live: Self.live, isMember: true))
         #expect(member.item(EmbrSidebarOutline.Identifier.member) == nil)
         #expect(offered.sections.flatMap(\.items).allSatisfy { !$0.access.isLocked })

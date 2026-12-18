@@ -21,6 +21,23 @@ enum SupporterHeroStage {
         )
     }
 
+    /// The colors the sidebar's stage hangs a flame of, in the order its hand shows them: the flame's own ember first.
+    static let sidebarFlames: [SupporterAccent] = [.ember, .violet, .rose, .gold, .mint, .ocean, .frost]
+
+    /// The sidebar's Founding Member stage: a fanned hand of flames in embers, lit by whichever flame is in front.
+    static var sidebarLook: MidgarHeroLook {
+        let ember = components(of: SupporterAccent.ember.color)
+        return MidgarHeroLook(
+            atmosphere: .glow,
+            palette: [ember, mixed(ember, toward: 1, by: 0.4), mixed(ember, toward: 0, by: 0.28), ember],
+            motes: .embers,
+            moteCount: 36,
+            arrangement: .fan,
+            lightFollowsCards: true,
+            cardHeight: 0.78
+        )
+    }
+
     /// The flame in `accent`, as the one card the stage hangs.
     static func card(for accent: SupporterAccent) -> [MidgarHeroCard] {
         guard let flame = accent.flameImage?.cgImage else { return [] }

@@ -1,11 +1,13 @@
 import EmbrCore
+import MidgarStage
 import MidgarUI
 import UIKit
 
 /// What the side of the window lists and in what order, read by the iPad's tab sidebar and the iPhone's sidebar alike,
 /// so the phone never lists less than the iPad, nor in another order or other words: the rooms, the channels live now,
 /// then the channel on screen, the open chats, the offline favorites and what was watched last. The phone adds the
-/// channel to watch now, Embr Studio, which the iPad reaches through Settings, and Founding Member.
+/// channel to watch now, Founding Member on its stage under the rooms, and Embr Studio, which the iPad reaches through
+/// Settings.
 @MainActor
 enum EmbrSidebarOutline {
     typealias Tab = RootTabBarController.Tab
@@ -18,6 +20,8 @@ enum EmbrSidebarOutline {
         static let studio = "studio"
         static let cards = "cards"
         static let member = "card.member"
+        /// The flames the Founding Member stage hangs, one per color: `flame.ember`.
+        static let flameArt = "flame."
         static let avatarArt = "avatar."
         static let thumbnailArt = "thumbnail."
         /// The art of a live channel whose avatar is not known yet: no picture comes for it, so its circle stays faint.
@@ -32,6 +36,8 @@ enum EmbrSidebarOutline {
         var avatars: Set<String> = []
         var groups: [SidebarModel.Group] = []
         var isMember = true
+        /// What Founding Member costs in the viewer's store, once StoreKit has said.
+        var memberPrice: String?
         var showsClips = true
     }
 
@@ -111,8 +117,8 @@ enum EmbrSidebarOutline {
         count == 0 ? String(localized: "No channels live right now") : String(localized: "\(count) live now")
     }
 
-    /// The channel to watch now, every room and section the iPad lists, Embr Studio, and Founding Member while it is
-    /// not yours.
+    /// The channel to watch now, every room, Founding Member on its stage while it is not yours, then every section the
+    /// iPad lists and Embr Studio.
     static func content(_ facts: Facts) -> MidgarSidebarContent {
         var result: [MidgarSidebarSection] = []
         if let first = facts.live.first {
@@ -122,6 +128,10 @@ enum EmbrSidebarOutline {
             MidgarSidebarItem.row(tab.rawValue, title: title(of: tab), symbol: symbol(of: tab), badge: facts.badges[tab])
         }
         result.append(MidgarSidebarSection(id: Identifier.places, items: rooms))
+        if !facts.isMember {
+            let card = MidgarSidebarItem(id: Identifier.member, kind: .premium(memberStage(price: facts.memberPrice)))
+            result.append(MidgarSidebarSection(id: Identifier.cards, items: [card]))
+        }
         if !facts.live.isEmpty {
             let rows = facts.live.map { liveRow($0.stream, hasAvatar: facts.avatars.contains($0.stream.userID)) }
             result.append(MidgarSidebarSection(id: Identifier.live, title: liveTitle, items: rows))
@@ -134,9 +144,6 @@ enum EmbrSidebarOutline {
             Identifier.studio, title: String(localized: "Embr Studio", comment: "Settings row"), symbol: "sparkles.tv.fill",
             tint: MidgarColor(hex: 0x9146FF), symbolStyle: .tile)
         result.append(MidgarSidebarSection(id: Identifier.more, items: [studio]))
-        if !facts.isMember {
-            result.append(MidgarSidebarSection(id: Identifier.cards, items: [MidgarSidebarItem(id: Identifier.member, kind: .offer(memberOffer))]))
-        }
         let header = MidgarSidebarHeader(name: accountName(facts.user), subtitle: accountLine(facts.user))
         let footer = MidgarSidebarFooter(text: liveLine(facts.live.count), symbol: liveSymbol)
         return MidgarSidebarContent(header: header, sections: result, footer: footer)
@@ -180,10 +187,22 @@ enum EmbrSidebarOutline {
         .row(row.id, title: row.title, symbol: row.symbol, badge: row.badge, spokenLabel: row.subtitle.map { "\(row.title), \($0)" })
     }
 
-    private static var memberOffer: MidgarSidebarOffer {
-        MidgarSidebarOffer(
-            symbol: "flame.fill", title: SupporterCopy.invitation,
-            body: String(localized: "Themes, app icons, chat fonts and a badge everyone sees."), action: String(localized: "Try It On"),
-            tint: MidgarColor(hex: 0xFF6A1A))
+    /// Founding Member on the stage its fitting room opens on: a hand of flames, one in each color a member can wear,
+    /// the light taking the color of the flame in front. The action opens the fitting room; nothing is bought from here.
+    static func memberStage(price: String?) -> MidgarSidebarPremium {
+        MidgarSidebarPremium(
+            name: SupporterCopy.name(number: nil), symbol: "flame.fill", title: SupporterCopy.invitation,
+            body: String(localized: "Themes, app icons, chat fonts and a badge everyone sees."),
+            action: String(localized: "Try It On"),
+            detail: price.map { String(localized: "\($0) once, yours on every device", comment: "Founding Member price in the sidebar") },
+            look: SupporterHeroStage.sidebarLook,
+            cards: SupporterHeroStage.sidebarFlames.map { MidgarSidebarPremium.Card(MidgarSidebarArt(Identifier.flameArt + $0.rawValue), isCutout: true) },
+            tint: MidgarColor(SupporterAccent.ember.color)
+        )
+    }
+
+    /// The accent whose flame `art` stands for, when it is one of the stage's.
+    static func flame(in art: MidgarSidebarArt) -> SupporterAccent? {
+        art.key.hasPrefix(Identifier.flameArt) ? SupporterAccent(rawValue: String(art.key.dropFirst(Identifier.flameArt.count))) : nil
     }
 }

@@ -5,7 +5,7 @@ import MidgarUI
 import UIKit
 
 /// The iPhone's sidebar over the first screen of each room, listing `EmbrSidebarOutline`: the channel to watch now,
-/// every room and section the iPad's sidebar lists, Embr Studio, and Founding Member while it is not yours. A swipe from the
+/// every room, Founding Member on its stage while it is not yours, every section the iPad's sidebar lists and Embr Studio. A swipe from the
 /// leading edge or the bar button opens it; a window with the system's sidebar keeps that instead.
 @MainActor
 final class EmbrPhoneSidebar: NSObject {
@@ -173,6 +173,7 @@ extension EmbrPhoneSidebar: MidgarSidebarDelegate {
     }
 
     func sidebar(_ sidebar: MidgarSidebar, imageFor art: MidgarSidebarArt) async -> UIImage? {
+        if let flame = EmbrSidebarOutline.flame(in: art) { return flame.flameImage }
         if let id = EmbrSidebarOutline.userID(in: art, prefix: ID.avatarArt) { return root?.liveAvatar(id) }
         guard let id = EmbrSidebarOutline.userID(in: art, prefix: ID.thumbnailArt),
               let stream = facts.live.first(where: { $0.stream.userID == id })?.stream,

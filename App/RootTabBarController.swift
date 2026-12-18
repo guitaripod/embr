@@ -944,6 +944,7 @@ extension RootTabBarController {
             avatars: Set(liveSidebar.avatars.keys),
             groups: sidebarSections.groups,
             isMember: SupporterStore.shared.isSupporter,
+            memberPrice: SupporterStore.shared.product?.displayPrice,
             showsClips: settings.current.showsClipsTabEnabled
         )
     }
