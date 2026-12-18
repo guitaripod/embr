@@ -73,12 +73,10 @@ extension RootTabBarController {
 
     private func applyRoomButtons(to controller: UIViewController?) {
         guard let controller else { return }
-        let search = searchButton()
-        switch (settingsIsTab, controller is SearchViewController) {
-        case (true, false): controller.navigationItem.leftBarButtonItems = [search]
-        case (false, false): controller.navigationItem.leftBarButtonItems = [settingsButton(), search]
-        default: controller.navigationItem.leftBarButtonItem = settingsIsTab ? nil : settingsButton()
-        }
+        var items: [UIBarButtonItem] = []
+        if !settingsIsTab { items.append(settingsButton()) }
+        if !hasSearchTab, !(controller is SearchViewController) { items.append(searchButton()) }
+        controller.navigationItem.leftBarButtonItems = items.isEmpty ? nil : items
     }
 
     private func searchButton() -> UIBarButtonItem {

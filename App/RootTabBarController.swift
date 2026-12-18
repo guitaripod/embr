@@ -269,7 +269,6 @@ final class RootTabBarController: UITabBarController {
         if sidebar {
             self.sidebar.delegate = self
         }
-        updateSettingsButtons()
         rebuildTabs()
         if let current, let restored = uiTab(for: current), tabs.contains(where: { $0 === restored }) {
             selectedTab = restored
@@ -462,7 +461,9 @@ final class RootTabBarController: UITabBarController {
     }
 
     /// Shows the rooms for who is signed in and the window's shape, keeping the room in front, or the preferred
-    /// start room until the viewer picks one, and gives each room's first screen the phone sidebar's button.
+    /// start room until the viewer picks one, and gives each room's first screen its tools and the phone sidebar's
+    /// button. The tools are read after the tabs are set, so a room made by this pass (Following, at sign-in) gets
+    /// them too and the magnifier knows whether Search is on the bar.
     func rebuildTabs() {
         hasBuiltTabs = true
         let tabs = assembledTabs()
@@ -477,6 +478,7 @@ final class RootTabBarController: UITabBarController {
         } else if let previous, tabs.contains(where: { $0 === previous }) {
             selectedTab = previous
         }
+        updateSettingsButtons()
         phoneSidebar.roomsChanged(roomStacks)
     }
 
