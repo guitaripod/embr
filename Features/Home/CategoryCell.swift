@@ -45,6 +45,21 @@ final class CategoryCell: UICollectionViewCell {
         boxArt.image = nil
     }
 
+    /// The category's name, set under the box art in up to two lines. The phone grid reads it to
+    /// make room for both, at the reader's text size up to the largest standard one: past that a
+    /// name like "Tidebreaker" no longer fits a tile's width and breaks inside the word.
+    static func nameFont(compatibleWith traits: UITraitCollection? = nil) -> UIFont {
+        let base = UIFont.systemFont(ofSize: 13, weight: .semibold)
+        let metrics = UIFontMetrics(forTextStyle: .footnote)
+        guard let traits else { return metrics.scaledFont(for: base) }
+        let size = min(traits.preferredContentSizeCategory, nameSizeLimit)
+        return metrics.scaledFont(for: base, compatibleWith: UITraitCollection(preferredContentSizeCategory: size))
+    }
+
+    static let nameSizeLimit = UIContentSizeCategory.extraExtraExtraLarge
+
+    static let nameSpacing: CGFloat = 6
+
     func configure(with category: GameCategory) {
         currentCategoryID = category.id
         nameLabel.text = category.name
@@ -84,8 +99,9 @@ final class CategoryCell: UICollectionViewCell {
         boxArt.layer.cornerRadius = 8
         boxArt.layer.cornerCurve = .continuous
 
-        nameLabel.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: 13, weight: .semibold))
+        nameLabel.font = Self.nameFont()
         nameLabel.adjustsFontForContentSizeCategory = true
+        nameLabel.maximumContentSizeCategory = Self.nameSizeLimit
         nameLabel.textColor = Theme.primaryText
         nameLabel.numberOfLines = 2
         nameLabel.lineBreakMode = .byTruncatingTail
@@ -100,10 +116,10 @@ final class CategoryCell: UICollectionViewCell {
             boxArt.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
             boxArt.heightAnchor.constraint(equalTo: boxArt.widthAnchor, multiplier: 4.0 / 3.0),
 
-            nameLabel.topAnchor.constraint(equalTo: boxArt.bottomAnchor, constant: 6),
+            nameLabel.topAnchor.constraint(equalTo: boxArt.bottomAnchor, constant: Self.nameSpacing),
             nameLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
             nameLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            nameLabel.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -6)
+            nameLabel.bottomAnchor.constraint(lessThanOrEqualTo: contentView.bottomAnchor, constant: -Self.nameSpacing)
         ])
     }
 }

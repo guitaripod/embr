@@ -199,13 +199,15 @@ enum StreamListLayout {
     }
 
     /// Box art for categories: three across on the phone, as many as fit at 100 points or more on a
-    /// window with no room to waste, and at least 150 on iPad.
+    /// window with no room to waste (130 at accessibility text sizes, so a name keeps its words
+    /// whole), and at least 150 on iPad.
     static func categoriesSection(environment: NSCollectionLayoutEnvironment, fold: FoldGrid? = nil) -> NSCollectionLayoutSection {
         guard usesCards(environment.traitCollection) else {
             let contentWidth = environment.container.effectiveContentSize.width
-            let columns = max(3, min(8, Int((contentWidth - 18) / 100)))
+            let minimumWidth: CGFloat = environment.traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 130 : 100
+            let columns = max(3, min(8, Int((contentWidth - 18) / minimumWidth)))
             let itemWidth = (contentWidth - 18 - CGFloat(columns * 10)) / CGFloat(columns)
-            let height = (itemWidth * 4.0 / 3.0 + 52).rounded(.up)
+            let height = (itemWidth * 4.0 / 3.0 + categoryNameHeight(environment.traitCollection) + 10).rounded(.up)
             let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(
                 widthDimension: .fractionalWidth(1.0 / CGFloat(columns)),
                 heightDimension: .absolute(height)
@@ -227,6 +229,13 @@ enum StreamListLayout {
         section.contentInsets.top = 8
         section.contentInsets.bottom = 24
         return section
+    }
+
+    /// Room under a phone category's box art for two lines of its name and the space around them,
+    /// with a point of rounding per line, so "Tidebreaker Tactics" wraps instead of losing its second word.
+    private static func categoryNameHeight(_ traits: UITraitCollection) -> CGFloat {
+        let font = CategoryCell.nameFont(compatibleWith: traits)
+        return (font.lineHeight * 2).rounded(.up) + 2 + CategoryCell.nameSpacing * 2
     }
 
     static func categoriesLayout(fold: @escaping @MainActor () -> FoldGrid? = { nil }) -> UICollectionViewCompositionalLayout {
