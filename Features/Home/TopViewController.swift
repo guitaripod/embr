@@ -34,6 +34,8 @@ final class TopViewController: UIViewController {
     }
 
     private let segmented = UISegmentedControl(items: [String(localized: "Streams"), String(localized: "Categories")])
+    private var segmentWordsWidth: CGFloat = 0
+    private var showsSegmentSymbols = false
     private lazy var titleBar = FoldTitleBar(content: segmented)
     private lazy var favoritesItem = UIBarButtonItem(
         image: UIImage(systemName: "star"),
@@ -255,10 +257,64 @@ final class TopViewController: UIViewController {
     private func setUpSegmentedControlIfNeeded() {
         guard mode == .top else { return }
         segmented.selectedSegmentIndex = 0
+        fitSegmentedControlInBar()
         segmented.addTarget(self, action: #selector(segmentChanged), for: .valueChanged)
         navigationItem.titleView = titleBar
         navigationItem.rightBarButtonItem = favoritesItem
         updateFavoritesItem()
+    }
+
+    /// The switch shares the phone's bar with the sidebar, Settings and Search on one side and the
+    /// favorites star on the other. Each half takes the width of its own word, the words stop
+    /// growing past the standard text size as bar titles do, and a long press shows them large.
+    private func fitSegmentedControlInBar() {
+        segmented.apportionsSegmentWidthsByContent = true
+        segmented.maximumContentSizeCategory = .large
+        segmented.showsLargeContentViewer = true
+        titleBar.widthChanged = { [weak self] given in
+            self?.fitSegments(in: given)
+        }
+        measureSegmentWords()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: TopViewController, _) in
+            controller.measureSegmentWords()
+        }
+    }
+
+    /// Asks the bar for the width the two words need, whatever the switch shows now.
+    private func measureSegmentWords() {
+        labelSegments(symbols: false)
+        segmentWordsWidth = segmented.intrinsicContentSize.width
+        titleBar.preferredWidth = segmentWordsWidth
+        fitSegments(in: titleBar.bounds.width)
+    }
+
+    /// When the bar gives the switch less than its words need (a 390-point phone with Search on
+    /// the bar, or larger text growing the buttons beside it), each half shows its symbol instead
+    /// of a truncated word and keeps its name for VoiceOver and the large content viewer.
+    private func fitSegments(in given: CGFloat) {
+        guard given > 0, segmentWordsWidth > 0 else { return }
+        labelSegments(symbols: given < segmentWordsWidth - 0.5)
+    }
+
+    private func labelSegments(symbols: Bool) {
+        guard symbols != showsSegmentSymbols else { return }
+        showsSegmentSymbols = symbols
+        for (index, segment) in Self.segments.enumerated() {
+            if symbols {
+                let image = UIImage(systemName: segment.symbol)
+                image?.accessibilityLabel = segment.title
+                segmented.setImage(image, forSegmentAt: index)
+            } else {
+                segmented.setTitle(segment.title, forSegmentAt: index)
+            }
+        }
+    }
+
+    private static var segments: [(title: String, symbol: String)] {
+        [
+            (String(localized: "Streams"), "dot.radiowaves.left.and.right"),
+            (String(localized: "Categories"), "square.grid.2x2")
+        ]
     }
 
     /// In book pose the fold lands where a centred title control would sit, so the bar takes the
