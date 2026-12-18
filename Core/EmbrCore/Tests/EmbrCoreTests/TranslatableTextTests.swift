@@ -26,6 +26,11 @@ import Testing
         #expect(TranslatableText.of(message, catalog: Self.catalog) == "qué buena jugada hermano")
     }
 
+    @Test func dropsTypedMentions() {
+        let message = Self.message([.text("@maskeiko01 Sim, está no começo do titulo.")])
+        #expect(TranslatableText.of(message, catalog: Self.catalog) == "Sim, está no começo do titulo.")
+    }
+
     @Test func dropsLinks() {
         let message = Self.message([.text("mira esto https://example.com/clip ahora mismo")])
         #expect(TranslatableText.of(message, catalog: Self.catalog) == "mira esto ahora mismo")
