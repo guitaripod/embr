@@ -5,7 +5,7 @@ import MidgarCore
 
 @MainActor
 final class FollowingViewController: UIViewController {
-    private enum Section: Hashable { case live, offline }
+    private enum Section: Hashable { case fresh, live, offline }
     private enum Item: Hashable {
         case stream(LiveStream)
         case channel(FollowedChannel)
@@ -192,6 +192,7 @@ final class FollowingViewController: UIViewController {
     }
 
     private func reconfigureLiveAvatars() {
+        reconfigureVisible(in: .fresh)
         reconfigureVisible(in: .live)
     }
 
@@ -278,10 +279,14 @@ final class FollowingViewController: UIViewController {
     private func makeLayout() -> UICollectionViewCompositionalLayout {
         UICollectionViewCompositionalLayout { [weak self] sectionIndex, environment in
             MainActor.assumeIsolated {
-                if self?.dataSource?.sectionIdentifier(for: sectionIndex) == .offline {
+                switch self?.dataSource?.sectionIdentifier(for: sectionIndex) {
+                case .offline:
                     return Self.offlineSection(environment: environment, fold: self?.foldGrid)
+                case .fresh:
+                    return Self.freshSection(environment: environment)
+                case .live, .none:
+                    return Self.liveSection(environment: environment, fold: self?.foldGrid)
                 }
-                return Self.liveSection(environment: environment, fold: self?.foldGrid)
             }
         }
     }
@@ -299,6 +304,14 @@ final class FollowingViewController: UIViewController {
         let cards = StreamListLayout.usesCards(environment.traitCollection)
         section.contentInsets.top = 6
         section.contentInsets.bottom = cards ? 24 : 10
+        StreamListLayout.attachHeader(headerItem(environment.traitCollection), to: section)
+        return section
+    }
+
+    /// The channels that went live within the hour, as big cards on a rail above the rest, which Twitch's own
+    /// Following lists in among the others.
+    private static func freshSection(environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
+        let section = StreamListLayout.spotlightRail(environment: environment)
         StreamListLayout.attachHeader(headerItem(environment.traitCollection), to: section)
         return section
     }
@@ -325,7 +338,8 @@ final class FollowingViewController: UIViewController {
         dataSource = UICollectionViewDiffableDataSource<Section, Item>(collectionView: collectionView) { [weak self] collectionView, indexPath, item in
             switch item {
             case .stream(let stream):
-                if StreamListLayout.usesCards(self?.traitCollection ?? collectionView.traitCollection) {
+                let fresh = self?.dataSource.sectionIdentifier(for: indexPath.section) == .fresh
+                if fresh || StreamListLayout.usesCards(self?.traitCollection ?? collectionView.traitCollection) {
                     return collectionView.dequeueConfiguredReusableCell(using: cardRegistration, for: indexPath, item: stream)
                 }
                 return collectionView.dequeueConfiguredReusableCell(using: streamRegistration, for: indexPath, item: stream)
@@ -336,12 +350,20 @@ final class FollowingViewController: UIViewController {
         let headerRegistration = UICollectionView.SupplementaryRegistration<SectionHeaderView>(elementKind: SectionHeaderView.elementKind) { [weak self] view, _, indexPath in
             let section = self?.dataSource.sectionIdentifier(for: indexPath.section)
             view.configure(
-                title: section == .offline ? String(localized: "Channels") : String(localized: "Live"),
+                title: Self.title(of: section),
                 alignsWithMargins: self?.usesCards ?? false
             )
         }
         dataSource.supplementaryViewProvider = { collectionView, _, indexPath in
             collectionView.dequeueConfiguredReusableSupplementary(using: headerRegistration, for: indexPath)
+        }
+    }
+
+    private static func title(of section: Section?) -> String {
+        switch section {
+        case .fresh: String(localized: "Just Went Live")
+        case .offline: String(localized: "Channels")
+        case .live, .none: String(localized: "Live")
         }
     }
 
@@ -426,9 +448,14 @@ final class FollowingViewController: UIViewController {
             .filter { !liveIDs.contains($0.id) }
             .sorted { $0.broadcasterName.localizedCaseInsensitiveCompare($1.broadcasterName) == .orderedAscending }
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
-        if !liveStreams.isEmpty {
+        let split = StreamListLayout.splitFresh(liveStreams)
+        if !split.fresh.isEmpty {
+            snapshot.appendSections([.fresh])
+            snapshot.appendItems(split.fresh.map(Item.stream), toSection: .fresh)
+        }
+        if !split.rest.isEmpty {
             snapshot.appendSections([.live])
-            snapshot.appendItems(liveStreams.map(Item.stream), toSection: .live)
+            snapshot.appendItems(split.rest.map(Item.stream), toSection: .live)
         }
         if !offline.isEmpty {
             snapshot.appendSections([.offline])

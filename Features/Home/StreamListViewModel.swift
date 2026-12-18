@@ -116,6 +116,41 @@ enum StreamListLayout {
         OrientationCoordinator.isSideways(traits) ? sidewaysHeaderHeight : portraitHeaderHeight
     }
 
+    /// How long a stream counts as just started, for the rails that lead with them.
+    static let freshWindow: TimeInterval = 60 * 60
+
+    /// The streams that started within `freshWindow`, newest first, and the rest as they came.
+    static func splitFresh(_ streams: [LiveStream], now: Date = Date()) -> (fresh: [LiveStream], rest: [LiveStream]) {
+        let fresh = streams
+            .filter { now.timeIntervalSince($0.startedAt) < freshWindow }
+            .sorted { $0.startedAt > $1.startedAt }
+        let freshIDs = Set(fresh.map(\.id))
+        return (fresh, streams.filter { !freshIDs.contains($0.id) })
+    }
+
+    /// Large stream cards on a rail that pages sideways, the next card peeking in: most of a phone's width, at most
+    /// 420 points on a wider window, lined up with the rows below it on a phone (each card carries the rows' gutter, so
+    /// the header sits where theirs does) and with the card grid on the margins of a wider window.
+    static func spotlightRail(environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
+        let cards = usesCards(environment.traitCollection)
+        let gutter: CGFloat = cards ? 0 : 14
+        let available = environment.container.effectiveContentSize.width - 40
+        let cardWidth = min(420, max(240, (available * 0.86).rounded()))
+        let height = (cardWidth * 9 / 16).rounded() + 96
+        let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(
+            widthDimension: .fractionalWidth(1.0), heightDimension: .estimated(height)))
+        item.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: gutter, bottom: 0, trailing: 0)
+        let group = NSCollectionLayoutGroup.horizontal(
+            layoutSize: NSCollectionLayoutSize(widthDimension: .absolute(cardWidth + gutter), heightDimension: .estimated(height)),
+            subitems: [item])
+        let section = NSCollectionLayoutSection(group: group)
+        section.interGroupSpacing = cards ? 14 : 0
+        section.orthogonalScrollingBehavior = .groupPaging
+        section.contentInsetsReference = cards ? .layoutMargins : .none
+        section.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 0, bottom: 22, trailing: gutter)
+        return section
+    }
+
     /// Cards at least 220 points wide on a phone-sized window and 280 on a wider one, as many to a
     /// row as the window fits, aligned with the large title on the layout margins.
     static func cardSection(environment: NSCollectionLayoutEnvironment, fold: FoldGrid? = nil) -> NSCollectionLayoutSection {
