@@ -2,7 +2,6 @@ import Combine
 import Foundation
 import EmbrCore
 import MidgarCore
-import Security
 
 /// The one stream a day anyone can try Hyper Low Latency on (D60). The taste starts when the viewer asks for it on a
 /// stream, is spent once that stream really plays in Hyper, and ends when the viewer leaves the stream. The day it was
@@ -21,11 +20,11 @@ final class HyperTasteStore {
     let changes = PassthroughSubject<Void, Never>()
 
     private(set) var tastingLogin: String?
-    private let days: HyperTasteDayStore
+    private let days: TasteDayStore
     private let supporter: SupporterStore
     private let now: () -> Date
 
-    init(days: HyperTasteDayStore = .live(), supporter: SupporterStore = .shared, now: @escaping () -> Date = Date.init) {
+    init(days: TasteDayStore = .live("hyper"), supporter: SupporterStore = .shared, now: @escaping () -> Date = Date.init) {
         self.days = days
         self.supporter = supporter
         self.now = now
@@ -37,7 +36,7 @@ final class HyperTasteStore {
         #if DEBUG
         if let posedSpent { return posedSpent ? .spent : .available }
         #endif
-        return HyperTasteDay.isAvailable(spent: days.spentDays(), now: now()) ? .available : .spent
+        return days.isAvailable(now: now()) ? .available : .spent
     }
 
     #if DEBUG
@@ -79,74 +78,5 @@ final class HyperTasteStore {
         guard tastingLogin == login else { return }
         tastingLogin = nil
         changes.send()
-    }
-}
-
-/// Where the taste's day is kept: the Keychain (this device only, added once a day) and defaults.
-nonisolated struct HyperTasteDayStore: Sendable {
-    private static let defaultsKey = "hyper.tasteDay"
-    private static let keychainService = "com.guitaripod.embr.hyper.taste"
-    private static let keychainAccount = "day"
-
-    private let defaultsSuite: String?
-    private let usesKeychain: Bool
-
-    static func live() -> HyperTasteDayStore {
-        HyperTasteDayStore(defaultsSuite: nil, usesKeychain: true)
-    }
-
-    static func local(suite: String) -> HyperTasteDayStore {
-        HyperTasteDayStore(defaultsSuite: suite, usesKeychain: false)
-    }
-
-    private var defaults: UserDefaults {
-        defaultsSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
-    }
-
-    func spentDays() -> [HyperTasteDay] {
-        [usesKeychain ? Self.keychainDay() : nil, defaults.string(forKey: Self.defaultsKey)]
-            .compactMap { $0 }
-            .map(HyperTasteDay.init(key:))
-    }
-
-    func save(_ day: HyperTasteDay) {
-        defaults.set(day.key, forKey: Self.defaultsKey)
-        if usesKeychain { Self.writeKeychainDay(day.key) }
-    }
-
-    private static var baseQuery: [String: Any] {
-        [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: keychainService,
-            kSecAttrAccount as String: keychainAccount,
-        ]
-    }
-
-    private static func keychainDay() -> String? {
-        var query = baseQuery
-        query[kSecReturnData as String] = true
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
-        var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data
-        else { return nil }
-        return String(data: data, encoding: .utf8)
-    }
-
-    /// Moves the stored day forward, or adds it the first time.
-    private static func writeKeychainDay(_ key: String) {
-        let data = Data(key.utf8)
-        let update = SecItemUpdate(baseQuery as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-        guard update == errSecItemNotFound else {
-            if update != errSecSuccess { MidgarLog.notice("Hyper taste day not updated in the keychain: \(update)", category: .playback) }
-            return
-        }
-        var query = baseQuery
-        query[kSecValueData as String] = data
-        query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let status = SecItemAdd(query as CFDictionary, nil)
-        if status != errSecSuccess {
-            MidgarLog.notice("Hyper taste day not written to the keychain: \(status)", category: .playback)
-        }
     }
 }

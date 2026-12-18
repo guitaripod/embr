@@ -22,6 +22,7 @@ final class SupporterDirectory: Sendable {
     private let changeCount = OSAllocatedUnfairLock<Int>(initialState: 0)
     private let lastRefresh = OSAllocatedUnfairLock<Date?>(initialState: nil)
     private let pinned = OSAllocatedUnfairLock<(id: String, profile: SupporterAPI.Profile)?>(initialState: nil)
+    private let worn = OSAllocatedUnfairLock<(id: String, look: Look)?>(initialState: nil)
     private let transport: HTTPTransport
     private let endpoints: WorkerEndpoints
     /// UserDefaults is safe to use from any thread; it predates Sendable.
@@ -77,9 +78,25 @@ final class SupporterDirectory: Sendable {
 
     /// The badge, color and name style of a supporter's messages, or nil for everyone else.
     func look(for userID: String) -> Look? {
+        if let worn = worn.withLock({ $0 }), worn.id == userID, !userID.isEmpty { return worn.look }
         guard let profile = profile(for: userID) else { return nil }
         let color = SupporterAccent(rawValue: profile.color) ?? .violet
         return Look(badge: color.badge, color: color, nameStyle: profile.style, number: profile.number)
+    }
+
+    /// Draws a look being tasted on the viewer's own messages, on this device only: nothing is kept or sent.
+    func wear(_ userID: String, look: Look) {
+        worn.withLock { $0 = (userID, look) }
+        changeCount.withLock { $0 += 1 }
+    }
+
+    /// Takes a tasted look off the viewer's own messages.
+    func takeOff() {
+        let had = worn.withLock { worn -> Bool in
+            defer { worn = nil }
+            return worn != nil
+        }
+        if had { changeCount.withLock { $0 += 1 } }
     }
 
     /// How many Founding Supporters there are, as of the last list.

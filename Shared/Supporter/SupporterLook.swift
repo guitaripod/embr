@@ -14,6 +14,24 @@ enum SupporterLook {
     static func setUnlocked(_ unlocked: Bool) {
         state.withLock { $0 = unlocked }
     }
+
+    private static let tasted = OSAllocatedUnfairLock<SupporterChatFont?>(initialState: nil)
+
+    /// The chat font of a look being tasted in the viewer's own chat, for the one visit it lasts.
+    static var tastedFont: SupporterChatFont? {
+        tasted.withLock { $0 }
+    }
+
+    /// Sets or clears the tasted look's chat font and tells open chats to draw again.
+    static func setTastedFont(_ font: SupporterChatFont?) {
+        tasted.withLock { $0 = font }
+        NotificationCenter.default.post(name: .supporterLookTasteChanged, object: nil)
+    }
+}
+
+extension Notification.Name {
+    /// A look started or stopped being tasted in the viewer's own chat.
+    static let supporterLookTasteChanged = Notification.Name("SupporterLookTasteChanged")
 }
 
 /// Every look a Founding Supporter picks, together: what a supporter has, or what someone tries on before buying.

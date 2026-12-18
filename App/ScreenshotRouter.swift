@@ -13,6 +13,22 @@ enum ScreenshotRouter {
     /// measures the sheet alone.
     private static let offerDelay: TimeInterval = 3
 
+    /// Picks a look to try in chat before the route opens: `wear` (Midnight, a glowing rose name, Rounded) or `spent`.
+    private static func poseLookTaste(_ pose: String) {
+        guard pose != "spent" else {
+            LookTasteStore.shared.poseForScreenshots(spent: true)
+            return
+        }
+        LookTasteStore.shared.poseForScreenshots(spent: false)
+        var look = SupporterLookChoice.tryOn
+        look.theme = .midnight
+        look.accent = .rose
+        look.badgeColor = .rose
+        look.nameStyle = .glow
+        look.chatFont = .rounded
+        LookTasteStore.shared.choose(look)
+    }
+
     static func option(_ name: String) -> String? {
         let args = ProcessInfo.processInfo.arguments
         if let index = args.firstIndex(of: "-screenshot" + name), index + 1 < args.count {
@@ -51,7 +67,8 @@ enum ScreenshotRouter {
             ScreenshotWalk.start(on: tabBar, deepLinks: deepLinks)
             return true
         }
-        let wantsSession = option("Auth") == "1" || route == "following" || route == "clipsgate"
+        if let look = option("LookTaste") { poseLookTaste(look) }
+        let wantsSession = option("Auth") == "1" || option("LookTaste") != nil || route == "following" || route == "clipsgate"
         Task { @MainActor in
             if wantsSession, DemoWorld.isActive {
                 await AuthService.shared.seedScreenshotAuth()

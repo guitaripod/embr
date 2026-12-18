@@ -66,7 +66,7 @@ final class ChatViewModel {
             .store(in: &cancellables)
         settings.changes
             .map { _ in () }
-            .merge(with: SupporterStore.shared.changes)
+            .merge(with: SupporterStore.shared.changes, NotificationCenter.default.publisher(for: .supporterLookTasteChanged).map { _ in () })
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.applyLayoutSettings() }
             .store(in: &cancellables)

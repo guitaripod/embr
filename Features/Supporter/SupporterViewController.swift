@@ -27,6 +27,10 @@ final class SupporterViewController: UIViewController {
     private var cancellables = Set<AnyCancellable>()
     private var purchasing = false
     private var draft = SupporterLookChoice.tryOn
+    private let tasteRow = UIStackView()
+    private let tasteButton = UIButton(configuration: .tinted())
+    private let tasteNote = UILabel()
+    private var signedIn = false
 
     /// The stage's height: the flame at the size it always had, with room for its light.
     private static let heroHeight: CGFloat = 146
@@ -49,14 +53,17 @@ final class SupporterViewController: UIViewController {
         title = SupporterCopy.name(number: nil)
         view.backgroundColor = Theme.background
         draft.icon = SupporterStore.currentIcon
+        if let worn = LookTasteStore.shared.worn { draft = worn }
         buildLayout()
         buildBuyBar()
         controls.onChange = { [weak self] choice in self?.choose(choice) }
         SupporterStore.shared.changes
+            .merge(with: LookTasteStore.shared.changes)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.render() }
             .store(in: &cancellables)
         SupporterStore.shared.loadProduct()
+        readSignIn()
         #if DEBUG
         poseForScreenshots()
         #endif
@@ -133,12 +140,14 @@ final class SupporterViewController: UIViewController {
         restoreButton.addAction(UIAction { [weak self] _ in self?.restore() }, for: .primaryActionTriggered)
 
         let hyper = makeHyperPerk()
-        [flame, titleLabel, bodyLabel, hyper, preview, badgeLabel, badgeRetry, controls, restoreButton].forEach(stack.addArrangedSubview)
+        buildTasteRow()
+        [flame, titleLabel, bodyLabel, hyper, preview, tasteRow, badgeLabel, badgeRetry, controls, restoreButton].forEach(stack.addArrangedSubview)
         stack.setCustomSpacing(4, after: flame)
         stack.setCustomSpacing(8, after: titleLabel)
         stack.setCustomSpacing(18, after: bodyLabel)
         stack.setCustomSpacing(22, after: hyper)
-        stack.setCustomSpacing(6, after: preview)
+        stack.setCustomSpacing(10, after: preview)
+        stack.setCustomSpacing(16, after: tasteRow)
         stack.setCustomSpacing(28, after: badgeRetry)
         stack.setCustomSpacing(28, after: controls)
 
@@ -307,6 +316,7 @@ final class SupporterViewController: UIViewController {
             bodyLabel.text = SupporterCopy.invitationBody
         }
         preview.show(look, number: supporter ? store.number : nil)
+        renderTaste()
         controls.show(look)
 
         badgeLabel.text = badgeText(store)
@@ -330,6 +340,79 @@ final class SupporterViewController: UIViewController {
         buyButton.configuration?.baseForegroundColor = look.accent.prefersDarkText ? .black : .white
         buyNote.text = buyNoteText(store)
         view.setNeedsLayout()
+    }
+
+    /// Wearing the look being tried on in the viewer's own chat for one stream (D60): a button and what it does, or
+    /// where the day's try stands.
+    private func buildTasteRow() {
+        tasteRow.axis = .vertical
+        tasteRow.alignment = .center
+        tasteRow.spacing = 6
+        tasteButton.configuration?.image = UIImage(systemName: "bubble.left.and.text.bubble.right.fill")
+        tasteButton.configuration?.imagePadding = 6
+        tasteButton.configuration?.cornerStyle = .capsule
+        tasteButton.configuration?.title = String(localized: "Wear It in My Chat")
+        tasteButton.addAction(UIAction { [weak self] _ in self?.wearInChat() }, for: .primaryActionTriggered)
+        tasteNote.font = .preferredFont(forTextStyle: .footnote)
+        tasteNote.adjustsFontForContentSizeCategory = true
+        tasteNote.textColor = Theme.secondaryText
+        tasteNote.textAlignment = .center
+        tasteNote.numberOfLines = 0
+        [tasteButton, tasteNote].forEach(tasteRow.addArrangedSubview)
+        tasteRow.isHidden = true
+    }
+
+    /// Whether a Twitch account is signed in, since the look is worn on the viewer's own messages.
+    private func readSignIn() {
+        Task { [weak self] in
+            let user = await AuthService.shared.currentUser()
+            guard let self else { return }
+            self.signedIn = user != nil
+            self.renderTaste()
+        }
+    }
+
+    private func renderTaste() {
+        let state = LookTasteStore.shared.state
+        let note: String?
+        var offersButton = false
+        switch state {
+        case .member:
+            note = nil
+        case .available:
+            offersButton = signedIn
+            note = signedIn
+                ? String(localized: "Try this look in your own chat for one stream a day. Only you see it, until you leave the stream.")
+                : nil
+        case .ready:
+            offersButton = true
+            note = String(localized: "Ready for the next stream you open. Pick another look to wear that one instead.")
+        case .wearing:
+            note = String(localized: "You're wearing a look in this stream's chat. It folds back when you leave.")
+        case .spent:
+            note = String(localized: "Tried in your chat today. Your next try is tomorrow.")
+        }
+        tasteButton.isHidden = !offersButton
+        if case .ready(let chosen) = state, chosen == draft {
+            tasteButton.configuration?.title = String(localized: "Wearing It Next")
+            tasteButton.configuration?.image = UIImage(systemName: "checkmark")
+            tasteButton.isEnabled = false
+        } else {
+            tasteButton.configuration?.title = String(localized: "Wear It in My Chat")
+            tasteButton.configuration?.image = UIImage(systemName: "bubble.left.and.text.bubble.right.fill")
+            tasteButton.isEnabled = true
+        }
+        tasteNote.text = note
+        tasteNote.isHidden = note == nil
+        tasteRow.isHidden = note == nil && !offersButton
+    }
+
+    /// Keeps the look on screen for the viewer's next stream, or the one behind this sheet, and goes back to it.
+    private func wearInChat() {
+        Haptics.selection()
+        LookTasteStore.shared.choose(draft)
+        guard presentingViewController != nil, navigationController?.viewControllers.first === self else { return }
+        dismiss(animated: true)
     }
 
     private func buyNoteText(_ store: SupporterStore) -> String {

@@ -43,7 +43,7 @@ extension Settings: MessageLayoutSettings {
     }
 
     var chatMessageFont: SupporterChatFont {
-        SupporterLook.unlocked ? supporterChatFont : .standard
+        SupporterLook.unlocked ? supporterChatFont : (SupporterLook.tastedFont ?? .standard)
     }
 
     var chatShowsSupporterNameEffects: Bool {

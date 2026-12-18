@@ -135,7 +135,21 @@ enum DemoChat {
                     badges: line.0.badges.map { MessageBadge(setID: $0, id: "1") }
                 )))
             }
+            guard ProcessInfo.processInfo.environment["SHOT_LOOKTASTE"] != nil, !Task.isCancelled else { return }
+            continuation.yield(.message(ownLine(channel: channel)))
         }
+    }
+
+    /// A line from the signed-in demo viewer, so a look tried on in chat (`SHOT_LOOKTASTE`) has a message to wear.
+    private static func ownLine(channel: ChannelInfo) -> ChatMessage {
+        ChatMessage(
+            id: "demo-own-\(channel.broadcasterLogin)",
+            channelID: channel.id,
+            timestamp: Date(),
+            author: ChatUser(id: DemoWorld.userID, login: DemoWorld.userLogin, displayName: DemoWorld.userLogin, color: ChatColor(hex: "#8E8E93")),
+            fragments: [.text("trying the new look, chat feels so cozy now catbop")],
+            badges: []
+        )
     }
 
     /// Messages per second asked for with `-screenshotChatRate`, read straight from the launch arguments since chat

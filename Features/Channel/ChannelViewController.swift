@@ -71,6 +71,30 @@ final class ChannelViewController: UIViewController {
         playerChrome.setShowsActions(!VerticalBar.isPresent(in: traitCollection))
     }
 
+    /// Wears a look the viewer picked to try in their own chat (D60): put on when it is picked with this page behind the
+    /// fitting room, its theme and accent drawn on this page until the visit ends.
+    private func observeLookTaste() {
+        LookTasteStore.shared.changes
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                guard let self else { return }
+                if self.view.window != nil { LookTasteStore.shared.visitBegan(self) }
+                self.applyWornLook()
+            }
+            .store(in: &cancellables)
+        applyWornLook()
+    }
+
+    private func applyWornLook() {
+        if let worn = LookTasteStore.shared.worn {
+            traitOverrides[SupporterThemeTrait.self] = worn.theme
+            view.tintColor = worn.accent.color
+        } else if traitOverrides.contains(SupporterThemeTrait.self) {
+            traitOverrides.remove(SupporterThemeTrait.self)
+            view.tintColor = nil
+        }
+    }
+
     private func observeFavorites() {
         FavoritesStore.shared.changes
             .receive(on: DispatchQueue.main)
@@ -380,6 +404,7 @@ final class ChannelViewController: UIViewController {
         eventsPoller.start()
         liveStatsPoller.start()
         eventCard.resume()
+        LookTasteStore.shared.visitBegan(self)
     }
 
     /// Stage Manager and the app switcher label the window with the channel being watched.
@@ -445,6 +470,7 @@ final class ChannelViewController: UIViewController {
         if isMovingFromParent {
             (tabBarController as? RootTabBarController)?.endPlayback()
             reportVisitEnded()
+            LookTasteStore.shared.visitEnded(self)
         }
         if isMovingFromParent, let video = videoController, video.canHandOff {
             video.beginSessionOwnership()
@@ -516,6 +542,7 @@ final class ChannelViewController: UIViewController {
         updateFavoriteButton()
         observeFavorites()
         observeClipSuppression()
+        observeLookTaste()
         prefersFullscreen = store.current.opensStreamsFullscreenEnabled
         setUpLayout()
         observeOverlayChatSettings()

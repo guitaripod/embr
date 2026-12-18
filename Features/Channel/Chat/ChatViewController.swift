@@ -61,6 +61,7 @@ final class ChatViewController: UIViewController {
     private lazy var guestBar = GuestChatBar()
     private let statusBar = ConnectionStatusBar()
     private let newMessagesPill = NewMessagesPill()
+    private let lookTastePill = LookTastePill()
     let moderationBar = ModerationBar()
     var composerKeyboardBottom: NSLayoutConstraint?
     private var moderationBarHeight: NSLayoutConstraint?
@@ -337,6 +338,12 @@ final class ChatViewController: UIViewController {
         newMessagesPill.onTap = { [weak self] in self?.jumpToLatest() }
         view.addSubview(newMessagesPill)
 
+        lookTastePill.translatesAutoresizingMaskIntoConstraints = false
+        lookTastePill.onKeep = { [weak self] in self?.presentFittingRoom() }
+        lookTastePill.onShownChange = { [weak self] _ in self?.applyFootRoom() }
+        view.addSubview(lookTastePill)
+        applyFootRoom()
+
         NSLayoutConstraint.activate([
             statusBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             statusBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -345,6 +352,9 @@ final class ChatViewController: UIViewController {
             searchField.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: ChatMetrics.rowSpacing),
             searchField.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: ChatMetrics.edge),
             searchField.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -ChatMetrics.edge),
+
+            lookTastePill.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            lookTastePill.bottomAnchor.constraint(equalTo: collectionView.bottomAnchor, constant: -ChatMetrics.edge),
 
             newMessagesPill.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             newMessagesPill.bottomAnchor.constraint(equalTo: collectionView.bottomAnchor, constant: -ChatMetrics.edge)
@@ -608,6 +618,21 @@ final class ChatViewController: UIViewController {
         UIView.animate(withDuration: 0.2) { self.view.layoutIfNeeded() }
     }
 
+    /// Keeps the newest line (the list runs upside down, so its top inset is the chat's foot) clear of the look pill.
+    private func applyFootRoom() {
+        let room = lookTastePill.reservesRoom ? lookTastePill.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height + ChatMetrics.edge : 0
+        let top = ChatMetrics.rowVertical + room
+        guard collectionView.contentInset.top != top else { return }
+        let atNewest = collectionView.contentOffset.y <= -collectionView.adjustedContentInset.top + 1
+        collectionView.contentInset.top = top
+        if atNewest { collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: false) }
+    }
+
+    /// The fitting room, from the look being tried on in this chat.
+    private func presentFittingRoom() {
+        present(SupporterViewController.sheet(placement: .feature), animated: true)
+    }
+
     private func presentModerationQueue() {
         Haptics.selection()
         let queue = viewModel.moderation
@@ -637,8 +662,10 @@ final class ChatViewController: UIViewController {
         if snapshot.isPaused, snapshot.newCount > 0 {
             newMessagesPill.setCount(snapshot.newCount)
             newMessagesPill.setShown(true)
+            lookTastePill.givesWay = true
         } else {
             newMessagesPill.setShown(false)
+            lookTastePill.givesWay = false
         }
         if snapshot.alerts > 0 { alertHighlight() }
     }
