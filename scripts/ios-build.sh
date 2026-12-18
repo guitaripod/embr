@@ -24,6 +24,7 @@ xcodegen generate
 
 echo "==> xcodebuild ($DESTINATION)"
 LOG="$(mktemp)"
+trap 'rm -f "$LOG"' EXIT
 set -o pipefail
 if ! xcodebuild \
     -project Embr.xcodeproj \
@@ -37,7 +38,10 @@ if ! xcodebuild \
   exit 1
 fi
 
-APP="$(find ~/Library/Developer/Xcode/DerivedData -name 'Embr.app' -path '*Debug-iphoneos*' -not -path '*Index.noindex*' -print 2>/dev/null | head -1)"
+APP="$(grep -oE '/[^ ]*/Build/Products/[^/ ]+/Embr\.app' "$LOG" | tail -1 || true)"
+if [ -z "$APP" ]; then
+  APP="$(find ~/Library/Developer/Xcode/DerivedData -name 'Embr.app' -path '*Debug-iphoneos*' -not -path '*Index.noindex*' -print 2>/dev/null | head -1)"
+fi
 if [ -z "$APP" ]; then
   APP="$(find ~/Library/Developer/Xcode/DerivedData -name 'Embr.app' -not -path '*Index.noindex*' -print 2>/dev/null | head -1)"
 fi
