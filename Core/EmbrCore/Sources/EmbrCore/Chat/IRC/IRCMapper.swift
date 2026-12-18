@@ -15,7 +15,7 @@ public enum IRCMapper {
         let fragments = buildFragments(text: rawText, emotesTag: msg.tags["emotes"])
 
         let author = buildUser(from: msg)
-        let badges = buildBadges(msg.tags["badges"])
+        let badges = buildBadges(msg.tags["badges"], info: msg.tags["badge-info"])
         let reply = buildReply(from: msg.tags)
         let notice = buildNotice(from: msg)
         let messageType = resolveMessageType(from: msg.tags)
@@ -102,13 +102,23 @@ public enum IRCMapper {
         )
     }
 
-    private static func buildBadges(_ tag: String?) -> [MessageBadge] {
+    private static func buildBadges(_ tag: String?, info infoTag: String?) -> [MessageBadge] {
+        guard let tag, !tag.isEmpty else { return [] }
+        let info = badgePairs(infoTag)
+        return badgePairs(tag).map { setID, version in
+            MessageBadge(setID: setID, id: version, info: info.first { $0.setID == setID }?.version)
+        }
+    }
+
+    /// Reads a `badges` or `badge-info` tag: comma-separated `set/version` pairs, where `badge-info` carries the
+    /// subscriber's months in the version's place.
+    private static func badgePairs(_ tag: String?) -> [(setID: String, version: String)] {
         guard let tag, !tag.isEmpty else { return [] }
         return tag.split(separator: ",", omittingEmptySubsequences: true).compactMap { entry in
             let parts = entry.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false)
             guard let setID = parts.first, !setID.isEmpty else { return nil }
             let version = parts.count > 1 ? String(parts[1]) : ""
-            return MessageBadge(setID: String(setID), id: version)
+            return (String(setID), version)
         }
     }
 

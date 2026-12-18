@@ -59,13 +59,17 @@ public struct BadgeCatalog: Sendable, Equatable {
     }
 
     public func resolve(message: ChatMessage) -> [Badge] {
+        resolve(badges: message.badges, userID: message.author.id)
+    }
+
+    public func resolve(badges: [MessageBadge], userID: String) -> [Badge] {
         var resolved: [Badge] = []
-        for badge in message.badges {
+        for badge in badges {
             if let twitchBadge = twitch[Badge.key(setID: badge.setID, version: badge.id)] {
                 resolved.append(twitchBadge)
             }
         }
-        resolved.append(contentsOf: userBadges[message.author.id] ?? [])
+        resolved.append(contentsOf: userBadges[userID] ?? [])
         return resolved
     }
 }

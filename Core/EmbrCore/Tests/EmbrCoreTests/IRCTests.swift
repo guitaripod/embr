@@ -72,7 +72,7 @@ struct IRCMapperTests {
 
         #expect(chat.badges == [
             MessageBadge(setID: "moderator", id: "1"),
-            MessageBadge(setID: "subscriber", id: "12"),
+            MessageBadge(setID: "subscriber", id: "12", info: "12"),
         ])
 
         #expect(chat.reply == ReplyContext(
