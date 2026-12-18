@@ -439,7 +439,7 @@ extension SearchViewController: UISearchBarDelegate {
 extension SearchViewController: UICollectionViewDragDelegate {
     func collectionView(_ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath) -> [UIDragItem] {
         guard case let .channel(channel)? = dataSource.itemIdentifier(for: indexPath) else { return [] }
-        return ChannelActions.dragItems(login: channel.broadcasterLogin, name: channel.broadcasterName)
+        return ChannelActions.dragItems(id: channel.id, login: channel.broadcasterLogin, name: channel.broadcasterName)
     }
 }
 

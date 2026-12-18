@@ -19,11 +19,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
 
-        let window = UIWindow(windowScene: windowScene)
-        window.tintColor = Theme.accent
-        window.traitOverrides[SupporterThemeTrait.self] = SupporterStore.shared.theme
-        window.backgroundColor = Theme.background
-        window.overrideUserInterfaceStyle = Self.interfaceStyle(for: SettingsStore.shared.current.theme)
+        let window = Self.dressedWindow(for: windowScene)
 
         let tabBar = RootTabBarController()
         self.root = tabBar
@@ -31,7 +27,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         self.window = window
         window.makeKeyAndVisible()
 
-        observeThemeChanges(window)
+        Self.followTheme(window).store(in: &cancellables)
 
         #if DEBUG
         if ScreenshotRouter.option("Orientation") == "landscape" {
@@ -64,13 +60,23 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         presentOnboardingIfNeeded(over: root, then: [])
     }
 
-    private func observeThemeChanges(_ window: UIWindow) {
+    /// A window in Embr's colors, accent and theme, for the main window and every stream window.
+    static func dressedWindow(for scene: UIWindowScene) -> UIWindow {
+        let window = UIWindow(windowScene: scene)
+        window.tintColor = Theme.accent
+        window.traitOverrides[SupporterThemeTrait.self] = SupporterStore.shared.theme
+        window.backgroundColor = Theme.background
+        window.overrideUserInterfaceStyle = interfaceStyle(for: SettingsStore.shared.current.theme)
+        return window
+    }
+
+    /// Keeps a window light, dark or with the system as the viewer's setting changes.
+    static func followTheme(_ window: UIWindow) -> AnyCancellable {
         SettingsStore.shared.changes
             .receive(on: DispatchQueue.main)
             .sink { [weak window] settings in
                 window?.overrideUserInterfaceStyle = SceneDelegate.interfaceStyle(for: settings.theme)
             }
-            .store(in: &cancellables)
     }
 
     private static func interfaceStyle(for theme: Settings.ThemePreference) -> UIUserInterfaceStyle {

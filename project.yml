@@ -89,7 +89,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         UIApplicationSceneManifest:
-          UIApplicationSupportsMultipleScenes: false
+          UIApplicationSupportsMultipleScenes: true
           UISceneConfigurations:
             UIWindowSceneSessionRoleApplication:
               - UISceneConfigurationName: Default Configuration
@@ -112,6 +112,8 @@ targets:
               - embr
               - com.guitaripod.embr
         CADisableMinimumFrameDurationOnPhone: true
+        NSUserActivityTypes:
+          - com.guitaripod.embr.stream
         LSApplicationQueriesSchemes:
           - com.guitaripod.embr
           - com.guitaripod.helia

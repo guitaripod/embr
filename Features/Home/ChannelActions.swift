@@ -3,7 +3,8 @@ import UIKit
 @MainActor
 enum ChannelActions {
     static func menu(login: String, broadcasterID: String, name: String, from vc: UIViewController, extraActions: [UIAction] = []) -> UIMenu {
-        UIMenu(children: [
+        let window = vc is ChannelViewController ? nil : StreamWindow.openAction(id: broadcasterID, login: login, name: name, from: vc)
+        return UIMenu(children: [window].compactMap { $0 } + [
             favoriteAction(login: login, broadcasterID: broadcasterID, name: name),
             openInChatsAction(login: login, broadcasterID: broadcasterID, name: name, from: vc),
             UIAction(title: String(localized: "View Profile"), image: UIImage(systemName: "person.crop.circle")) { [weak vc] _ in
@@ -35,11 +36,15 @@ enum ChannelActions {
     }
 
     /// A channel dragged out of a list carries its twitch.tv link, so on iPad it drops into
-    /// Messages, Notes or Safari as the channel's page.
-    static func dragItems(login: String, name: String) -> [UIDragItem] {
+    /// Messages, Notes or Safari as the channel's page, and dropped at the edge of the screen it opens in a window of
+    /// its own beside Embr.
+    static func dragItems(id: String, login: String, name: String) -> [UIDragItem] {
         guard let url = URL(string: "https://www.twitch.tv/\(login)") else { return [] }
         let provider = NSItemProvider(object: url as NSURL)
         provider.suggestedName = name
+        if StreamWindow.isAvailable, !id.isEmpty {
+            provider.registerObject(StreamWindow.activity(id: id, login: login, name: name), visibility: .all)
+        }
         let item = UIDragItem(itemProvider: provider)
         item.localObject = login
         return [item]

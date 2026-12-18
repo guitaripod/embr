@@ -199,7 +199,7 @@ final class FloatingPlayerController: UIViewController {
     /// Keeps the bar in step with the session: a new player is attached, a player taken back by its
     /// page is let go, and an empty session hides the bar.
     private func sync() {
-        guard let player = PlaybackSession.shared.player, let channel = PlaybackSession.shared.channel else {
+        guard let player = PlaybackSession.shared.player, let channel = PlaybackSession.shared.channel, carriesSession else {
             detach()
             setShown(false)
             return
@@ -211,6 +211,12 @@ final class FloatingPlayerController: UIViewController {
         apply(channel)
         applyState(player.currentState)
         setShown(true)
+    }
+
+    /// Whether this window's bar carries the stream: the one it was handed to in, or any when no window was named.
+    private var carriesSession: Bool {
+        guard let scene = PlaybackSession.shared.scene, let own = view.window?.windowScene else { return true }
+        return scene === own
     }
 
     private func attach(_ player: VideoViewController) {

@@ -319,9 +319,9 @@ extension FavoritesViewController: UICollectionViewDragDelegate {
     func collectionView(_ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath) -> [UIDragItem] {
         switch dataSource.itemIdentifier(for: indexPath) {
         case .stream(let stream):
-            return ChannelActions.dragItems(login: stream.userLogin, name: stream.userName)
+            return ChannelActions.dragItems(id: stream.userID, login: stream.userLogin, name: stream.userName)
         case .channel(let channel):
-            return ChannelActions.dragItems(login: channel.login, name: channel.displayName)
+            return ChannelActions.dragItems(id: channel.id, login: channel.login, name: channel.displayName)
         case .none:
             return []
         }

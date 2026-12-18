@@ -14,6 +14,15 @@ enum ScreenshotRouter {
     private static let offerDelay: TimeInterval = 3
 
     /// Picks a look to try in chat before the route opens: `wear` (Midnight, a glowing rose name, Rounded) or `spent`.
+    /// Opens a channel in a stream window three seconds in, beside the main window, as dragging it out would.
+    private static func openStreamWindow(_ login: String, beside tabBar: RootTabBarController) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak tabBar] in
+            let name = DemoWorld.channel(login: login)?.name ?? login
+            let id = DemoWorld.channel(login: login)?.id ?? login
+            StreamWindow.open(id: id, login: login, name: name, from: tabBar?.view.window?.windowScene)
+        }
+    }
+
     private static func poseLookTaste(_ pose: String) {
         guard pose != "spent" else {
             LookTasteStore.shared.poseForScreenshots(spent: true)
@@ -49,6 +58,7 @@ enum ScreenshotRouter {
         if let translate = option("TranslateChat") { SettingsStore.shared.update { $0.translateChat = translate == "1" } }
         if option("Sidebar") == "shown" { tabBar.sidebar.isHidden = false }
         if option("FrameWatch") != nil { MidgarFrameWatch.shared.start() }
+        if let login = option("StreamWindow") { openStreamWindow(login, beside: tabBar) }
         if let seconds = option("PopAfter").flatMap(Double.init) {
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak tabBar] in
                 MidgarFrameWatch.shared.report("until leaving the page")

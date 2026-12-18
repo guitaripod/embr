@@ -40,6 +40,13 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         configurationForConnecting connectingSceneSession: UISceneSession,
         options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
+        let activity = options.userActivities.first { $0.activityType == StreamWindow.activityType }
+            ?? connectingSceneSession.stateRestorationActivity
+        if StreamWindow.channel(from: activity) != nil {
+            let configuration = UISceneConfiguration(name: "Stream Window", sessionRole: connectingSceneSession.role)
+            configuration.delegateClass = StreamSceneDelegate.self
+            return configuration
+        }
         let configuration = UISceneConfiguration(
             name: "Default Configuration",
             sessionRole: connectingSceneSession.role

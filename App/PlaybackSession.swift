@@ -41,6 +41,8 @@ final class PlaybackSession {
 
     private(set) var channel: Channel?
     private(set) var player: VideoViewController?
+    /// The window whose floating bar carries the stream, so a second main window on iPad leaves it alone.
+    private(set) weak var scene: UIWindowScene?
 
     /// Whether the clips feed is holding every live stream quiet, floated or still on its page.
     private(set) var isSuppressedForClips: Bool = false
@@ -52,13 +54,14 @@ final class PlaybackSession {
     /// Takes a player whose page is going away, so the stream keeps playing in the floating bar.
     /// A player that has nothing left to play, or has given up, is refused and torn down by its page.
     @discardableResult
-    func adopt(_ player: VideoViewController, channel: Channel) -> Bool {
+    func adopt(_ player: VideoViewController, channel: Channel, in scene: UIWindowScene? = nil) -> Bool {
         guard player.canHandOff else { return false }
         if let existing = self.player, existing !== player {
             stop()
         }
         self.player = player
         self.channel = channel
+        self.scene = scene
         player.beginSessionOwnership()
         changes.send()
         return true

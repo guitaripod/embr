@@ -128,13 +128,27 @@ enum KeyCommands {
     }
 
     static var activeRoot: RootTabBarController? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.filter { !($0.delegate is StreamSceneDelegate) }
         let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
         return scene?.windows.lazy.compactMap { $0.rootViewController as? RootTabBarController }.first
     }
 
+    /// The channel page of the stream window in front on iPad, unless a sheet covers it, so the keyboard's playback
+    /// shortcuts work in the window being watched.
+    private static var activeStreamWindowPage: ChannelViewController? {
+        let scene = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive && $0.delegate is StreamSceneDelegate }
+        guard let window = scene?.keyWindow, window.rootViewController?.presentedViewController == nil,
+              let navigation = window.rootViewController as? UINavigationController else { return nil }
+        return navigation.topViewController as? ChannelViewController
+    }
+
     /// The channel page or standalone video on top of the selected tab, unless a sheet covers it.
     static var visiblePlayback: (channel: ChannelViewController?, player: VideoViewController)? {
+        if let page = activeStreamWindowPage {
+            return page.player.map { (page, $0) }
+        }
         guard presentedSheet() == nil, let root = activeRoot,
               let top = root.selectedNavigationController?.topViewController else { return nil }
         if let channel = top as? ChannelViewController, let player = channel.player {

@@ -212,6 +212,10 @@ final class ChannelViewController: UIViewController {
 
     func goBack() {
         guard let navigationController else { return }
+        if navigationController.viewControllers.first === self, StreamWindow.contains(view) {
+            StreamWindow.close(view)
+            return
+        }
         guard navigationController.viewControllers.first !== self else {
             navigationController.dismiss(animated: true)
             return
@@ -433,11 +437,22 @@ final class ChannelViewController: UIViewController {
         navigation.setNavigationBarHidden(hides, animated: false)
     }
 
+    /// Stops everything the page started when the stream window holding it closes: the stream, its pollers and the
+    /// system's Now Playing.
+    func windowClosed() {
+        eventsPoller.stop()
+        liveStatsPoller.stop()
+        eventCard.pause()
+        NowPlaying.shared.clear(channel.id)
+        videoController?.teardownPlayerIfNeeded()
+        MidgarLog.info("stream window closed for \(channel.broadcasterLogin)", category: .ui)
+    }
+
     /// A page leaving the stack hands its live player to the floating bar rather than stopping it,
     /// so browsing continues with the stream still playing. The bar reopens this page on the same
     /// player when the viewer taps it.
     private func handOffPlayback() -> Bool {
-        guard let video = videoController, video.canHandOff else { return false }
+        guard let video = videoController, video.canHandOff, !StreamWindow.contains(navigationController?.view) else { return false }
         let session = PlaybackSession.Channel(
             id: channel.id,
             login: channel.broadcasterLogin,
@@ -445,11 +460,12 @@ final class ChannelViewController: UIViewController {
             title: lastAppliedTitle ?? channel.title,
             avatar: avatarImage
         )
+        let scene = navigationController?.view.window?.windowScene
         video.willMove(toParent: nil)
         video.view.removeFromSuperview()
         video.removeFromParent()
         videoController = nil
-        guard PlaybackSession.shared.adopt(video, channel: session) else {
+        guard PlaybackSession.shared.adopt(video, channel: session, in: scene) else {
             video.endSessionOwnership()
             video.teardownPlayerIfNeeded()
             return false
