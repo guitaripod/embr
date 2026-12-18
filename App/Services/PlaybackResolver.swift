@@ -16,11 +16,11 @@ actor PlaybackResolver: PlaybackResolving {
         self.endpoints = endpoints
     }
 
-    func resolveLive(channelLogin: String, hyperProof: String?) async throws -> PlaybackResolution {
-        guard let hyperProof else {
+    func resolveLive(channelLogin: String, hyper: HyperPass?) async throws -> PlaybackResolution {
+        guard let hyper else {
             return try await resolve(request: endpoints.playbackLive(login: channelLogin), label: channelLogin)
         }
-        return try await resolve(request: endpoints.playbackLive(login: channelLogin, purchaseProof: hyperProof), label: channelLogin)
+        return try await resolve(request: endpoints.playbackLive(login: channelLogin, hyper: hyper), label: channelLogin)
     }
 
     func resolveVOD(videoID: String) async throws -> PlaybackResolution {

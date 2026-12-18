@@ -43,7 +43,7 @@ final class HyperLatencyInfoViewController: UIViewController {
             symbol: "flame.fill",
             tint: .systemOrange,
             title: String(localized: "Comes with Founding Member"),
-            body: String(localized: "Each Hyper viewer costs Embr's server about twice as much as a standard one, so Hyper Low Latency comes with Founding Member, a one-time purchase.")
+            body: String(localized: "Hyper Low Latency stays on for every stream with Founding Member, a one-time purchase. Anyone can try it on one stream a day.")
         ),
         Topic(
             symbol: "flask.fill",
@@ -55,16 +55,38 @@ final class HyperLatencyInfoViewController: UIViewController {
 
     private let store: SettingsStore
     private let supporter: SupporterStore
+    private let taste: HyperTasteStore
+    private let tasteLogin: String?
+    private let onTaste: (() -> Void)?
     private let toggle = UISwitch()
     private let accessSlot = UIStackView()
-    private var showsSwitch: Bool?
+    private var shownAccess: Access?
     private var bars: [(empty: NSLayoutConstraint, full: NSLayoutConstraint)] = []
     private var barsShown = false
     private var cancellables = Set<AnyCancellable>()
 
-    init(store: SettingsStore = .shared, supporter: SupporterStore = .shared) {
+    /// What the access card shows: the switch, today's taste to start, the taste running on this stream, or the
+    /// offer alone once the day's taste is spent or nothing is playing to try it on.
+    private enum Access: Equatable {
+        case member
+        case tasteReady
+        case tasting
+        case offer(spentToday: Bool)
+    }
+
+    /// `tasteLogin` is the live stream playing behind the sheet, which today's taste would start on through `onTaste`.
+    init(
+        store: SettingsStore = .shared,
+        supporter: SupporterStore = .shared,
+        taste: HyperTasteStore = .shared,
+        tasteLogin: String? = nil,
+        onTaste: (() -> Void)? = nil
+    ) {
         self.store = store
         self.supporter = supporter
+        self.taste = taste
+        self.tasteLogin = tasteLogin
+        self.onTaste = onTaste
         super.init(nibName: nil, bundle: nil)
         if let sheet = sheetPresentationController {
             sheet.detents = [.medium(), .large()]
@@ -81,7 +103,7 @@ final class HyperLatencyInfoViewController: UIViewController {
         view.backgroundColor = Theme.background
         build()
         store.changes.map { _ in () }
-            .merge(with: supporter.changes)
+            .merge(with: supporter.changes, taste.changes)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.renderAccess() }
             .store(in: &cancellables)
@@ -266,49 +288,115 @@ final class HyperLatencyInfoViewController: UIViewController {
         }
     }
 
-    /// The switch for a Founding Member, and for anyone else the offer it comes with; drawn again when either changes.
+    private var access: Access {
+        switch taste.state {
+        case .member: .member
+        case .tasting(let login) where login == tasteLogin: .tasting
+        case .available where tasteLogin != nil && onTaste != nil: .tasteReady
+        case .spent: .offer(spentToday: true)
+        case .available, .tasting: .offer(spentToday: false)
+        }
+    }
+
+    /// The switch for a Founding Member, and for anyone else today's taste or the offer it comes with; drawn again
+    /// when any of them changes.
     private func renderAccess() {
         let member = supporter.isSupporter
         let on = member && store.current.hyperLowLatencyEnabled
         if toggle.isOn != on { toggle.setOn(on, animated: view.window != nil) }
-        guard showsSwitch != member else { return }
-        showsSwitch = member
+        let next = access
+        guard shownAccess != next else { return }
+        shownAccess = next
         accessSlot.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        accessSlot.addArrangedSubview(member ? makeToggleCard() : makeOfferCard())
+        accessSlot.addArrangedSubview(makeAccessCard(next))
     }
 
-    /// What a viewer without Founding Member sees where the switch would be: what Hyper comes with, and the way there.
-    private func makeOfferCard() -> UIView {
+    private func makeAccessCard(_ access: Access) -> UIView {
+        switch access {
+        case .member:
+            makeToggleCard()
+        case .tasteReady:
+            makeOfferCard(
+                title: String(localized: "Try it on this stream"),
+                detail: String(localized: "One stream a day plays in Hyper Low Latency until you leave it. Founding Member keeps it on for every stream."),
+                primary: (String(localized: "Try Hyper Now"), "bolt.fill", { [weak self] in self?.startTaste() }),
+                secondary: String(localized: "See Founding Member")
+            )
+        case .tasting:
+            makeOfferCard(
+                title: String(localized: "Playing in Hyper"),
+                detail: String(localized: "Today's try stays on until you leave this stream. Founding Member keeps Hyper Low Latency on for every stream, along with themes, app icons, chat fonts and a badge everyone sees."),
+                primary: (String(localized: "Keep Hyper Low Latency On"), "flame.fill", { [weak self] in self?.presentFoundingMember() }),
+                secondary: nil
+            )
+        case .offer(let spentToday):
+            makeOfferCard(
+                title: spentToday ? String(localized: "Tried today") : String(localized: "Comes with Founding Member"),
+                detail: spentToday
+                    ? String(localized: "Your next try is tomorrow. Founding Member keeps Hyper Low Latency on for every stream, along with themes, app icons, chat fonts and a badge everyone sees.")
+                    : String(localized: "A one-time purchase that also brings themes, app icons, chat fonts and a badge everyone sees."),
+                primary: (spentToday ? String(localized: "Keep Hyper Low Latency On") : String(localized: "See Founding Member"), "flame.fill", { [weak self] in self?.presentFoundingMember() }),
+                secondary: nil
+            )
+        }
+    }
+
+    /// Starts today's taste on the stream behind the sheet and gets out of its way.
+    private func startTaste() {
+        onTaste?()
+        dismiss(animated: true)
+    }
+
+    /// What a viewer without Founding Member sees where the switch would be: a title, what it means, the main action,
+    /// and the way to Founding Member when the main action is something else.
+    private func makeOfferCard(
+        title titleText: String,
+        detail detailText: String,
+        primary: (title: String, symbol: String, action: () -> Void),
+        secondary: String?
+    ) -> UIView {
         let title = UILabel()
-        title.text = String(localized: "Comes with Founding Member")
+        title.text = titleText
         title.font = .preferredFont(forTextStyle: .body).withWeight(.semibold)
         title.adjustsFontForContentSizeCategory = true
         title.textColor = Theme.primaryText
         title.numberOfLines = 0
 
         let detail = UILabel()
-        detail.text = String(localized: "A one-time purchase that also brings themes, app icons, chat fonts and a badge everyone sees.")
+        detail.text = detailText
         detail.font = .preferredFont(forTextStyle: .footnote)
         detail.adjustsFontForContentSizeCategory = true
         detail.textColor = Theme.secondaryText
         detail.numberOfLines = 0
 
         var config = UIButton.Configuration.filled()
-        var label = AttributedString(String(localized: "See Founding Member"))
+        var label = AttributedString(primary.title)
         label.font = UIFont.preferredFont(forTextStyle: .headline)
         config.attributedTitle = label
-        config.image = UIImage(systemName: "flame.fill")
+        config.image = UIImage(systemName: primary.symbol)
         config.imagePadding = 6
         config.baseBackgroundColor = ExperimentalBadge.colors[0]
         config.baseForegroundColor = .white
         config.cornerStyle = .large
         let button = UIButton(configuration: config)
-        button.addAction(UIAction { [weak self] _ in self?.presentFoundingMember() }, for: .touchUpInside)
+        let action = primary.action
+        button.addAction(UIAction { _ in action() }, for: .touchUpInside)
 
         let stack = UIStackView(arrangedSubviews: [title, detail, button])
         stack.axis = .vertical
         stack.spacing = 4
         stack.setCustomSpacing(14, after: detail)
+        if let secondary {
+            var plain = UIButton.Configuration.plain()
+            var text = AttributedString(secondary)
+            text.font = UIFont.preferredFont(forTextStyle: .subheadline).withWeight(.semibold)
+            plain.attributedTitle = text
+            plain.baseForegroundColor = ExperimentalBadge.colors[0]
+            let link = UIButton(configuration: plain)
+            link.addAction(UIAction { [weak self] _ in self?.presentFoundingMember() }, for: .touchUpInside)
+            stack.setCustomSpacing(6, after: button)
+            stack.addArrangedSubview(link)
+        }
         return card(around: stack)
     }
 

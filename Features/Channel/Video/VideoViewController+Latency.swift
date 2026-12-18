@@ -3,21 +3,63 @@ import EmbrCore
 import MidgarCore
 
 extension VideoViewController {
-    /// The latency mode Settings asks for: Hyper only for a Founding Member who turned it on; every other source plays
-    /// as it always has.
+    /// The latency mode asked for: Hyper for a Founding Member who turned it on, or on the stream today's taste is
+    /// tried on; every other source plays as it always has.
     var requestedLatency: LiveLatency {
-        guard case .live = source else { return .standard }
+        guard case .live(let login) = source else { return .standard }
         #if DEBUG
         if ScreenshotHarness.hyperLatency { return .hyper }
         #endif
+        if HyperTasteStore.shared.isTasting(login) { return .hyper }
         return store.current.hyperLowLatencyEnabled && SupporterStore.shared.isSupporter ? .hyper : .standard
     }
 
-    /// Whether a live resolve proves the Founding Member purchase, so the session comes with its Hyper link whether or
-    /// not Hyper is on, and turning it on later keeps the session.
+    /// Whether a live resolve asks for the session's Hyper link: a Founding Member always does, so turning Hyper on
+    /// later keeps the session, and so does the stream today's taste is tried on.
     var wantsHyperLink: Bool {
-        guard case .live = source else { return false }
-        return SupporterStore.shared.isSupporter
+        guard case .live(let login) = source else { return false }
+        return SupporterStore.shared.isSupporter || HyperTasteStore.shared.isTasting(login)
+    }
+
+    /// The pass a live resolve shows the worker for the Hyper link.
+    func hyperPass() async -> HyperPass? {
+        guard case .live(let login) = source else { return nil }
+        if SupporterStore.shared.isSupporter, let proof = await SupporterStore.purchaseProof() {
+            return .member(proof: proof)
+        }
+        return HyperTasteStore.shared.isTasting(login) ? .taste : nil
+    }
+
+    /// Tries Hyper Low Latency on this stream as today's taste, on a fresh session that carries the Hyper link.
+    func startHyperTaste() {
+        guard case .live(let login) = source, HyperTasteStore.shared.start(on: login) else { return }
+        switchLatency(to: .hyper)
+    }
+
+    /// Spends the taste once its stream plays in Hyper, or hands it back when the worker gave no Hyper link, so a
+    /// taste that never played costs nothing.
+    func settleHyperTaste(playing latency: LiveLatency, offered: Bool) {
+        guard case .live(let login) = source, HyperTasteStore.shared.isTasting(login) else { return }
+        if latency == .hyper {
+            HyperTasteStore.shared.markPlaying(login)
+        } else if !offered, (player as? HLSVideoPlayer)?.routesToTV != true {
+            HyperTasteStore.shared.end(on: login)
+        }
+    }
+
+    /// The taste ends with the stream it was tried on.
+    func endHyperTaste() {
+        guard case .live(let login) = source else { return }
+        HyperTasteStore.shared.end(on: login)
+    }
+
+    /// What Hyper Low Latency is, with the switch, today's taste or the way to Founding Member.
+    func presentHyperInfo() {
+        var login: String?
+        if case .live(let channel) = source, player is HLSVideoPlayer, !isPlayingExternally { login = channel }
+        let info = HyperLatencyInfoViewController(tasteLogin: login) { [weak self] in self?.startHyperTaste() }
+        SheetShape.prepare(info, from: self)
+        present(info, animated: true)
     }
 
     /// The mode a resolution plays in now: Hyper when Settings asks for it and the worker handed over the link, which

@@ -41,7 +41,13 @@ public struct WorkerEndpoints: Sendable {
     /// A Founding Member's live playback request, which also asks for the session's Hyper Low Latency link with the
     /// supporter purchase as proof.
     public func playbackLive(login: String, purchaseProof: String) -> HTTPRequest {
-        jsonPost("/playback/\(escape(login))", body: WorkerAPI.HyperPlaybackRequest(signedTransaction: purchaseProof))
+        playbackLive(login: login, hyper: .member(proof: purchaseProof))
+    }
+
+    /// A live playback request that also asks for the session's Hyper Low Latency link, as a Founding Member or as the
+    /// day's taste.
+    public func playbackLive(login: String, hyper: HyperPass) -> HTTPRequest {
+        jsonPost("/playback/\(escape(login))", body: WorkerAPI.HyperPlaybackRequest(pass: hyper))
     }
 
     public func playbackVOD(id: String) -> HTTPRequest {

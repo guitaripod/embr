@@ -71,14 +71,15 @@ public protocol EmoteCataloging: Sendable {
 }
 
 public protocol PlaybackResolving: Sendable {
-    /// A live stream; with a Founding Member's purchase proof the resolution also carries the Hyper Low Latency link.
-    func resolveLive(channelLogin: String, hyperProof: String?) async throws -> PlaybackResolution
+    /// A live stream; with a pass for Hyper (a Founding Member's purchase proof or the day's taste) the resolution
+    /// also carries the Hyper Low Latency link.
+    func resolveLive(channelLogin: String, hyper: HyperPass?) async throws -> PlaybackResolution
     func resolveVOD(videoID: String) async throws -> PlaybackResolution
 }
 
 extension PlaybackResolving {
     public func resolveLive(channelLogin: String) async throws -> PlaybackResolution {
-        try await resolveLive(channelLogin: channelLogin, hyperProof: nil)
+        try await resolveLive(channelLogin: channelLogin, hyper: nil)
     }
 }
 

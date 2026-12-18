@@ -99,7 +99,7 @@ public enum WorkerAPI {
         public let expiresAt: Double?
         /// The same session in Hyper Low Latency, handed to a Founding Member while Hyper is switched on.
         public let hyperUrl: String?
-        /// What a Founding Member's request got: "on", "off" (switched off for everyone) or "denied".
+        /// What a request for Hyper got: "on", "taste" (the day's taste), "off" (switched off for everyone) or "denied".
         public let hyper: String?
         public init(url: String, expiresAt: Double?, hyperUrl: String? = nil, hyper: String? = nil) {
             self.url = url
@@ -109,12 +109,24 @@ public enum WorkerAPI {
         }
     }
 
-    /// A Founding Member's live playback request: the signed StoreKit transaction of the supporter purchase, which the
-    /// worker verifies before it hands out a Hyper Low Latency link.
+    /// A live playback request that asks for the session's Hyper Low Latency link: a Founding Member's carries the
+    /// signed StoreKit transaction of the supporter purchase, which the worker verifies; the day's taste says so instead.
     public struct HyperPlaybackRequest: Codable, Sendable, Equatable {
-        public let signedTransaction: String
+        public let signedTransaction: String?
+        public let taste: Bool?
         public init(signedTransaction: String) {
             self.signedTransaction = signedTransaction
+            self.taste = nil
+        }
+        public init(pass: HyperPass) {
+            switch pass {
+            case .member(let proof):
+                signedTransaction = proof
+                taste = nil
+            case .taste:
+                signedTransaction = nil
+                taste = true
+            }
         }
     }
 

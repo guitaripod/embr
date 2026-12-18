@@ -14,7 +14,7 @@ extension VideoViewController {
         }
         if offersHyperLatency {
             sheet.addAction(UIAlertAction(title: String(localized: "Hyper Low Latency"), style: .default) { [weak self] _ in
-                self?.present(HyperLatencyInfoViewController(), animated: true)
+                self?.presentHyperInfo()
             })
         }
         sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))

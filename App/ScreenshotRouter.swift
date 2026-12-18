@@ -140,7 +140,11 @@ enum ScreenshotRouter {
             }
             if let detent = option("HyperInfo") {
                 after(1.4) {
-                    let info = HyperLatencyInfoViewController()
+                    let pose = option("HyperTaste")
+                    if let pose { HyperTasteStore.shared.poseForScreenshots(pose == "tasting" ? "tasting:demo" : pose) }
+                    let info = pose == nil
+                        ? HyperLatencyInfoViewController()
+                        : HyperLatencyInfoViewController(tasteLogin: "demo") { HyperTasteStore.shared.start(on: "demo") }
                     if detent == "large" { info.sheetPresentationController?.selectedDetentIdentifier = .large }
                     tabBar.settingsNavigationController.topViewController?.present(info, animated: false)
                 }

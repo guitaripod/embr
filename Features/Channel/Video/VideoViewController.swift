@@ -728,6 +728,7 @@ final class VideoViewController: UIViewController {
     func teardownPlayerIfNeeded() {
         guard !didTeardownPlayer else { return }
         didTeardownPlayer = true
+        endHyperTaste()
         cancelRecoveryTimers()
         cancelResolve()
         overlay.setReconnecting(false)
@@ -897,7 +898,8 @@ final class VideoViewController: UIViewController {
         resolveTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let resolved = try await self.resolve(wantsHyperLink: wantsHyperLink)
+                let pass = wantsHyperLink ? await self.hyperPass() : nil
+                let resolved = try await self.resolve(hyper: pass)
                 if Task.isCancelled || generation != self.resolveGeneration { return }
                 self.isResolving = false
                 let current = self.effectiveLatency(for: resolved)
@@ -910,6 +912,7 @@ final class VideoViewController: UIViewController {
                     hls.readsTwitchDirectly = self.source.isLive
                 }
                 self.overlay.setHyperLatency(hyper)
+                self.settleHyperTaste(playing: current, offered: resolved.offersHyper)
                 self.player.load(resolution)
                 self.scheduleTokenRefresh(resolution.expiresAt)
             } catch {
@@ -942,11 +945,10 @@ final class VideoViewController: UIViewController {
         return String(localized: "This content isn't available right now.")
     }
 
-    private func resolve(wantsHyperLink: Bool) async throws -> PlaybackResolution {
+    private func resolve(hyper: HyperPass?) async throws -> PlaybackResolution {
         switch source {
         case .live(let login):
-            let proof = wantsHyperLink ? await SupporterStore.purchaseProof() : nil
-            return try await resolver.resolveLive(channelLogin: login, hyperProof: proof)
+            return try await resolver.resolveLive(channelLogin: login, hyper: hyper)
         case .vod(let id):
             return try await resolver.resolveVOD(videoID: id)
         case .clip(let url):
