@@ -32,7 +32,9 @@ enum HelixMappers {
             gameName: dto.gameName,
             title: dto.title,
             language: "",
-            tags: dto.tags ?? []
+            tags: dto.tags ?? [],
+            isLive: dto.isLive,
+            thumbnailURL: dto.thumbnailURL.isEmpty ? nil : dto.thumbnailURL
         )
     }
 

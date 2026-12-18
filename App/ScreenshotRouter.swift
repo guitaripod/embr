@@ -58,6 +58,9 @@ enum ScreenshotRouter {
             after(seconds) { snapshotWindow(of: tabBar, named: option("SnapshotName") ?? route) }
         }
         ScreenshotHarness.searchQuery = option("Query")
+        if let recents = option("Recents") {
+            for query in recents.split(separator: ",").reversed() { RecentSearches().record(String(query)) }
+        }
         ScreenshotHarness.moderates = option("Moderator") == "1"
         ScreenshotHarness.hidesStatusBar = option("StatusBar") == "hidden"
         tabBar.setNeedsStatusBarAppearanceUpdate()

@@ -303,7 +303,8 @@ private extension TwitchAPIClient {
             title: dto.title,
             language: "",
             tags: dto.tags ?? [],
-            isLive: dto.isLive
+            isLive: dto.isLive,
+            thumbnailURL: dto.thumbnailURL.isEmpty ? nil : dto.thumbnailURL
         )
     }
 

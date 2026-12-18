@@ -6,11 +6,13 @@ import MidgarCore
 @MainActor
 final class SearchViewController: UIViewController {
     private enum Section: Int, Hashable, CaseIterable {
+        case recent
         case channels
         case categories
 
         var title: String {
             switch self {
+            case .recent: return String(localized: "Recent Searches")
             case .channels: return String(localized: "Channels")
             case .categories: return String(localized: "Categories")
             }
@@ -18,6 +20,7 @@ final class SearchViewController: UIViewController {
     }
 
     private enum Item: Hashable {
+        case recent(String)
         case channel(ChannelInfo)
         case category(GameCategory)
     }
@@ -40,6 +43,7 @@ final class SearchViewController: UIViewController {
     private var discoverTask: Task<Void, Never>?
     private let widthWatch = LayoutWidthWatch()
     private var keyboardFocus: ListKeyboardFocus?
+    private let recents = RecentSearches()
 
     /// Whether the screen is showing the categories it browses when nothing is typed, rather than
     /// results. A search screen on a wide canvas otherwise leaves most of the window empty.
@@ -105,13 +109,20 @@ final class SearchViewController: UIViewController {
     }
 
     private func applyDiscover() {
-        guard !discoverCategories.isEmpty else { return }
+        let recent = recents.all
+        guard !discoverCategories.isEmpty || !recent.isEmpty else { return }
         keyboardFocus?.clear()
         emptyView.isHidden = true
         loadingIndicator.stopAnimating()
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
-        snapshot.appendSections([.categories])
-        snapshot.appendItems(discoverCategories.map(Item.category), toSection: .categories)
+        if !recent.isEmpty {
+            snapshot.appendSections([.recent])
+            snapshot.appendItems(recent.map(Item.recent), toSection: .recent)
+        }
+        if !discoverCategories.isEmpty {
+            snapshot.appendSections([.categories])
+            snapshot.appendItems(discoverCategories.map(Item.category), toSection: .categories)
+        }
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
@@ -162,6 +173,7 @@ final class SearchViewController: UIViewController {
     }
 
     private func setUpSearch() {
+        searchController.searchBar.delegate = self
         searchController.searchResultsUpdater = self
         searchController.delegate = self
         searchController.obscuresBackgroundDuringPresentation = false
@@ -211,6 +223,9 @@ final class SearchViewController: UIViewController {
             MainActor.assumeIsolated {
                 let section = self?.dataSource?.sectionIdentifier(for: index) ?? .channels
                 let grid = StreamListLayout.usesCards(environment.traitCollection)
+                if section == .recent {
+                    return self?.recentSection(grid: grid)
+                }
                 if section == .categories {
                     let layoutSection = StreamListLayout.categoriesSection(environment: environment, fold: StreamListLayout.foldGrid(in: self?.collectionView))
                     if let header = self?.headerItem() {
@@ -235,6 +250,20 @@ final class SearchViewController: UIViewController {
         }
     }
 
+    /// Recent searches as capsules on a rail that scrolls sideways, lined up with the headers.
+    private func recentSection(grid: Bool) -> NSCollectionLayoutSection {
+        let size = NSCollectionLayoutSize(widthDimension: .estimated(120), heightDimension: .estimated(34))
+        let group = NSCollectionLayoutGroup.horizontal(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)])
+        let section = NSCollectionLayoutSection(group: group)
+        section.interGroupSpacing = 8
+        section.orthogonalScrollingBehavior = .continuous
+        section.contentInsetsReference = grid ? .layoutMargins : .none
+        section.contentInsets = NSDirectionalEdgeInsets(top: 2, leading: grid ? 0 : 16, bottom: 14, trailing: grid ? 0 : 16)
+        section.supplementaryContentInsetsReference = .none
+        section.boundarySupplementaryItems = [headerItem()]
+        return section
+    }
+
     private var usesGrid: Bool { StreamListLayout.usesCards(traitCollection) }
 
     private func title(for section: Section) -> String {
@@ -253,29 +282,11 @@ final class SearchViewController: UIViewController {
     }
 
     private func setUpDataSource() {
-        let channelRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, ChannelInfo> { [weak self] cell, _, channel in
-            var content = cell.defaultContentConfiguration()
-            if self?.usesGrid == true {
-                content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 0, bottom: 10, trailing: 0)
-            }
-            content.text = channel.broadcasterName
-            content.secondaryText = channel.gameName.isEmpty ? channel.title : channel.gameName
-            content.textProperties.color = Theme.primaryText
-            content.secondaryTextProperties.color = Theme.secondaryText
-            content.image = UIImage(systemName: channel.isLive ? "dot.radiowaves.left.and.right" : "play.tv")
-            content.imageProperties.tintColor = channel.isLive ? Theme.liveDot : Theme.secondaryText
-            cell.contentConfiguration = content
-            var background = UIBackgroundConfiguration.listCell()
-            background.backgroundColor = .clear
-            if self?.usesGrid == true {
-                background.cornerRadius = 10
-                background.backgroundInsets = NSDirectionalEdgeInsets(top: 0, leading: -8, bottom: 0, trailing: -8)
-            }
-            cell.backgroundConfiguration = background
-            cell.accessories = [.disclosureIndicator()]
-            cell.isAccessibilityElement = true
-            cell.accessibilityLabel = channel.isLive ? String(localized: "\(channel.broadcasterName), live") : channel.broadcasterName
-            cell.accessibilityTraits = .button
+        let channelRegistration = UICollectionView.CellRegistration<SearchChannelCell, ChannelInfo> { [weak self] cell, _, channel in
+            cell.configure(with: channel, alignsWithMargins: self?.usesGrid == true)
+        }
+        let recentRegistration = UICollectionView.CellRegistration<RecentSearchChipCell, String> { cell, _, query in
+            cell.configure(with: query)
         }
         let categoryRegistration = UICollectionView.CellRegistration<CategoryCell, GameCategory> { cell, _, category in
             cell.configure(with: category)
@@ -292,11 +303,17 @@ final class SearchViewController: UIViewController {
             content.text = self.title(for: section)
             content.textProperties.color = Theme.secondaryText
             content.textProperties.font = .systemFont(ofSize: 13, weight: .semibold)
+            if section == .recent, !self.usesGrid {
+                content.directionalLayoutMargins.leading = 16
+            }
             header.contentConfiguration = content
+            header.accessories = section == .recent ? [.customView(configuration: self.clearRecentsAccessory())] : []
         }
 
         dataSource = UICollectionViewDiffableDataSource<Section, Item>(collectionView: collectionView) { collectionView, indexPath, item in
             switch item {
+            case .recent(let query):
+                return collectionView.dequeueConfiguredReusableCell(using: recentRegistration, for: indexPath, item: query)
             case .channel(let channel):
                 return collectionView.dequeueConfiguredReusableCell(using: channelRegistration, for: indexPath, item: channel)
             case .category(let category):
@@ -306,6 +323,21 @@ final class SearchViewController: UIViewController {
         dataSource.supplementaryViewProvider = { collectionView, _, indexPath in
             collectionView.dequeueConfiguredReusableSupplementary(using: headerRegistration, for: indexPath)
         }
+    }
+
+    private func clearRecentsAccessory() -> UICellAccessory.CustomViewConfiguration {
+        var config = UIButton.Configuration.plain()
+        config.title = String(localized: "Clear")
+        config.buttonSize = .small
+        config.baseForegroundColor = Theme.accent
+        let button = UIButton(configuration: config)
+        button.addAction(UIAction { [weak self] _ in self?.clearRecents() }, for: .primaryActionTriggered)
+        return .init(customView: button, placement: .trailing(), reservedLayoutWidth: .actual)
+    }
+
+    private func clearRecents() {
+        recents.clear()
+        applyDiscover()
     }
 
     private func setUpEmptyState() {
@@ -329,13 +361,14 @@ final class SearchViewController: UIViewController {
             searchTask?.cancel()
             searchTask = nil
             loadingIndicator.stopAnimating()
-            if discoverCategories.isEmpty {
+            if discoverCategories.isEmpty && recents.all.isEmpty {
                 applyResults(channels: [], categories: [])
                 emptyView.setMessage(String(localized: "Search for channels and categories."))
                 emptyView.isHidden = false
                 loadDiscover()
             } else {
                 applyDiscover()
+                if discoverCategories.isEmpty { loadDiscover() }
             }
             return
         }
@@ -352,7 +385,7 @@ final class SearchViewController: UIViewController {
             if Task.isCancelled { return }
             guard let self else { return }
             self.loadingIndicator.stopAnimating()
-            let channels = channelsPage?.items ?? []
+            let channels = Self.liveFirst(channelsPage?.items ?? [])
             let categories = categoriesPage?.items ?? []
             self.applyResults(channels: channels, categories: categories)
             if channelsPage == nil && categoriesPage == nil {
@@ -362,6 +395,11 @@ final class SearchViewController: UIViewController {
             }
             self.emptyView.isHidden = !(channels.isEmpty && categories.isEmpty)
         }
+    }
+
+    /// Live channels ahead of offline ones, each group in Twitch's order of relevance.
+    private static func liveFirst(_ channels: [ChannelInfo]) -> [ChannelInfo] {
+        channels.filter(\.isLive) + channels.filter { !$0.isLive }
     }
 
     private func applyResults(channels: [ChannelInfo], categories: [GameCategory]) {
@@ -388,6 +426,13 @@ extension SearchViewController: UISearchResultsUpdating {
             if Task.isCancelled { return }
             self?.performSearch(text)
         }
+    }
+}
+
+extension SearchViewController: UISearchBarDelegate {
+    func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
+        recents.record(searchBar.text ?? "")
+        searchBar.resignFirstResponder()
     }
 }
 
@@ -431,7 +476,14 @@ extension SearchViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
         guard let item = dataSource.itemIdentifier(for: indexPath) else { return }
+        if case .recent(let query) = item {
+            searchAgain(query)
+            return
+        }
+        recents.record(searchController.searchBar.text ?? "")
         switch item {
+        case .recent:
+            break
         case .channel(let channel):
             navigationController?.pushViewController(ChannelViewController(channel: channel), animated: true)
         case .category(let category):
@@ -439,7 +491,22 @@ extension SearchViewController: UICollectionViewDelegate {
         }
     }
 
+    /// Runs a recent search again, as if it had been typed.
+    private func searchAgain(_ query: String) {
+        searchController.isActive = true
+        searchController.searchBar.text = query
+        performSearch(query)
+    }
+
     func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration? {
+        if case .recent(let query)? = dataSource.itemIdentifier(for: indexPath) {
+            return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
+                UIMenu(children: [UIAction(title: String(localized: "Remove"), image: UIImage(systemName: "xmark"), attributes: .destructive) { _ in
+                    self?.recents.remove(query)
+                    self?.applyDiscover()
+                }])
+            })
+        }
         guard case let .channel(channel)? = dataSource.itemIdentifier(for: indexPath) else { return nil }
         return ChannelActions.configuration(login: channel.broadcasterLogin, broadcasterID: channel.id, name: channel.broadcasterName, from: self)
     }

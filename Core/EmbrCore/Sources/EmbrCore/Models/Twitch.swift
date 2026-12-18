@@ -110,6 +110,8 @@ public struct ChannelInfo: Codable, Sendable, Equatable, Hashable, Identifiable 
     public let language: String
     public let tags: [String]
     public let isLive: Bool
+    /// The channel's profile picture, which only a search result carries.
+    public let thumbnailURL: String?
 
     public init(
         id: String,
@@ -120,7 +122,8 @@ public struct ChannelInfo: Codable, Sendable, Equatable, Hashable, Identifiable 
         title: String,
         language: String,
         tags: [String] = [],
-        isLive: Bool = false
+        isLive: Bool = false,
+        thumbnailURL: String? = nil
     ) {
         self.id = id
         self.broadcasterLogin = broadcasterLogin
@@ -131,6 +134,7 @@ public struct ChannelInfo: Codable, Sendable, Equatable, Hashable, Identifiable 
         self.language = language
         self.tags = tags
         self.isLive = isLive
+        self.thumbnailURL = thumbnailURL
     }
 }
 
