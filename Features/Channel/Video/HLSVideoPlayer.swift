@@ -587,6 +587,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         liveLatencyConfigured = false
         item.preferredPeakBitRate = peakBitRate(for: currentQuality)
         item.preferredMaximumResolution = maximumResolution
+        item.allowedAudioSpatializationFormats = .monoStereoAndMultichannel
 
         item.add(metadataCollector)
         adRanges = []
