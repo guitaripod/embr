@@ -71,6 +71,7 @@ enum LegalText {
             privacyTwitchSignIn,
             privacyReports,
             privacyServices,
+            privacyChatterDetails,
             privacyFullPolicy,
             privacyContact,
         ].joined(separator: "\n\n")
@@ -154,6 +155,15 @@ enum LegalText {
     Video and chat come from Twitch, whose privacy policy governs the data Twitch collects when its \
     embedded player and services are used. Emotes come from 7TV, BetterTTV and FrankerFaceZ and recent \
     chat from recent-messages.robotty.de; they receive the channel name and your IP address.
+    """)
+
+    private static let privacyChatterDetails = String(localized: """
+    Chatter Details
+    When you open the In Chat list or a chatter's card, the app asks IVR's public services how many people are \
+    connected to the chat and how long that person has followed and subscribed to the channel (api.ivr.fi), and \
+    what they said there before (logs.ivr.fi). They receive the Twitch names involved and your IP address. The \
+    answers stay in memory on your device for ten minutes and are never saved. You can turn this off in Settings \
+    › Chat › Chatter Details.
     """)
 
     private static let privacyFullPolicy = String(localized: """

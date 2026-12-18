@@ -398,6 +398,13 @@ enum ScreenshotRouter {
                 let host = tabBar.selectedNavigationController?.topViewController
                 host.flatMap(chatController(in:))?.presentUserCardForScreenshot(login: option("Profile"))
             }
+        case "chatters":
+            ScreenshotHarness.channelPose = .chat
+            openChannel(channel, deepLinks: deepLinks, tabBar: tabBar)
+            after(Double(option("ChattersAt") ?? "") ?? 8.0) {
+                let host = tabBar.selectedNavigationController?.topViewController
+                host.flatMap(chatController(in:))?.presentChattersForScreenshot(openCardOf: option("Profile"))
+            }
         case "chats":
             let logins = option("Chats")?.split(separator: ",").map(String.init) ?? ["lumenfox", "pixelpilgrim", "northerncrane"]
             if DemoWorld.isActive {

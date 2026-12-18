@@ -4,6 +4,10 @@ import EmbrCore
 @MainActor
 final class StreamInfoView: UIView {
     var onTapGame: (() -> Void)?
+    /// Told when the live line (the pill, viewers and uptime) is tapped, to show who is in chat.
+    var onTapViewers: (() -> Void)? {
+        didSet { updateViewersAccessibility() }
+    }
 
     private enum State: Equatable { case loading, live, offline }
 
@@ -86,6 +90,7 @@ final class StreamInfoView: UIView {
         liveCluster.alignment = .center
         liveCluster.setContentHuggingPriority(.required, for: .horizontal)
         liveCluster.setContentCompressionResistancePriority(.required, for: .horizontal)
+        liveCluster.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(viewersTapped)))
 
         let metaSpacer = UIView()
         metaSpacer.setContentHuggingPriority(UILayoutPriority(1), for: .horizontal)
@@ -173,6 +178,17 @@ final class StreamInfoView: UIView {
         stack.setContentHuggingPriority(.required, for: .horizontal)
     }
 
+    @objc private func viewersTapped() {
+        onTapViewers?()
+    }
+
+    private func updateViewersAccessibility() {
+        viewersStack.isAccessibilityElement = onTapViewers != nil
+        viewersStack.accessibilityTraits = .button
+        viewersStack.accessibilityLabel = String(localized: "\(viewerCount) viewers")
+        viewersStack.accessibilityHint = String(localized: "Shows who is in chat")
+    }
+
     private func configureMatureBadge() {
         matureBadge.text = "18+"
         matureBadge.font = .systemFont(ofSize: 10, weight: .heavy)
@@ -222,6 +238,7 @@ final class StreamInfoView: UIView {
         channelName = stream.userName
         startedAt = stream.startedAt
         viewerCount = stream.viewerCount
+        updateViewersAccessibility()
         let apply = {
             self.titleLabel.text = stream.title
             self.setGame(stream.gameName)

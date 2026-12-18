@@ -34,6 +34,12 @@ final class ChannelViewController: UIViewController {
         action: #selector(showVideos)
     )
 
+    private lazy var chattersItem = UIBarButtonItem(
+        title: String(localized: "In Chat"),
+        image: UIImage(systemName: "person.2"),
+        primaryAction: UIAction { [weak self] _ in self?.chatController?.presentChatters() }
+    )
+
     private lazy var favoriteItem = UIBarButtonItem(
         title: String(localized: "Favorite"),
         image: UIImage(systemName: "star"),
@@ -66,7 +72,7 @@ final class ChannelViewController: UIViewController {
     /// a vertical bar the same items sit in the navigation bar, and a page whose video holds the top
     /// of the screen carries them in the chrome floated over the picture.
     private func applyScreenBar() {
-        screenBar.set([chatOnlyItem, videosItem, favoriteItem])
+        screenBar.set([chatOnlyItem, chattersItem, videosItem, favoriteItem])
         screenBar.setKeyboardDismiss(true)
         playerChrome.setShowsActions(!VerticalBar.isPresent(in: traitCollection))
     }
@@ -163,6 +169,9 @@ final class ChannelViewController: UIViewController {
     /// leaves full screen to the windows that have it.
     private func chatMenu() -> UIMenu {
         var items: [UIMenuElement] = [
+            UIAction(title: String(localized: "In Chat"), image: UIImage(systemName: "person.2")) { [weak self] _ in
+                self?.chatController?.presentChatters()
+            },
             UIAction(
                 title: mode.chatOnly ? String(localized: "Show Video") : String(localized: "Chat Only"),
                 image: UIImage(systemName: mode.chatOnly ? "tv" : "bubble.left.and.bubble.right"),
@@ -637,6 +646,7 @@ final class ChannelViewController: UIViewController {
         miniPlayer.configure(name: channel.broadcasterName, title: channel.title)
         videoController?.setNowPlayingMetadata(title: channel.title, channelName: channel.broadcasterName)
         gameToOpen = channel.gameName.isEmpty ? nil : GameCategory(id: channel.gameID, name: channel.gameName, boxArtURLTemplate: "")
+        infoView.onTapViewers = { [weak self] in self?.chatController?.presentChatters() }
         infoView.onTapGame = { [weak self] in
             guard let self, let game = self.gameToOpen else { return }
             self.navigationController?.pushViewController(TopViewController(mode: .game(game), api: AppContainer.shared.api), animated: true)

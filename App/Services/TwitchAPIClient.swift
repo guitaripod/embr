@@ -221,6 +221,26 @@ final class TwitchAPIClient: TwitchAPIProviding {
         return ids
     }
 
+    /// Everyone connected to a channel's chat, lurkers included, which Twitch tells only the broadcaster and their
+    /// moderators (`moderator:read:chatters`): at most `limit` of them, with Twitch's count of all.
+    func chatters(broadcasterID: String, moderatorID: String, limit: Int = 5000) async throws -> (users: [ChannelUser], total: Int) {
+        let token = try await userToken()
+        var users: [ChannelUser] = []
+        var total = 0
+        var cursor: String?
+        repeat {
+            let response = try await transport.send(factory.chatters(
+                broadcasterID: broadcasterID, moderatorID: moderatorID, first: 1000, after: cursor, token: token
+            ))
+            guard response.isSuccess else { throw mappedError(response) }
+            let decoded = try TwitchJSON.decode(HelixResponse<ChannelUser>.self, from: response.body)
+            users += decoded.data
+            total = decoded.total ?? users.count
+            cursor = decoded.pagination?.cursor
+        } while users.count < limit && !(cursor ?? "").isEmpty
+        return (users, total)
+    }
+
     private func userToken() async throws -> String {
         try await auth.validAccessToken()
     }

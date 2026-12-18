@@ -14,6 +14,7 @@ final class ChatViewModel {
     /// Each batch of live messages as it arrives, for Studio's spam-wave check.
     let arrivalsSubject = PassthroughSubject<[ChatMessage], Never>()
     private(set) var moderation = ModerationQueue()
+    let presence = ChatPresence()
 
     private let room: ChatRoom
     private let reporter: ReportClient
@@ -52,6 +53,7 @@ final class ChatViewModel {
         Task { [weak self] in
             guard let self else { return }
             let ids = Set(await DatabaseManager.shared.blockedUsers().map(\.userID))
+            self.presence.block(ids)
             if let snapshot = await self.store.setBlocked(ids) {
                 self.snapshotSubject.send(snapshot)
             }
@@ -113,6 +115,7 @@ final class ChatViewModel {
             noticeSubject.send(SystemNotice(text: String(localized: "Blocked \(login).")))
             return
         }
+        presence.block([userID])
         Task { [weak self] in
             guard let self else { return }
             await DatabaseManager.shared.setBlockedUser(userID: userID, login: login)
@@ -217,9 +220,10 @@ final class ChatViewModel {
         moderate(String(localized: "unban")) { try await self.room.unbanUser(userID: userID) }
     }
 
-    /// What one chatter said while this chat was open, laid out at the width of their card.
-    func history(of user: ChatUser, width: CGFloat) async -> [ChatRow] {
-        await store.history(of: user, width: width)
+    /// What one chatter said while this chat was open, after what they said `earlier`, laid out at the width of their
+    /// card.
+    func history(of user: ChatUser, earlier: [ChatMessage] = [], width: CGFloat) async -> [ChatRow] {
+        await store.history(of: user, earlier: earlier, width: width)
     }
 
     private func moderate(_ label: String, _ op: @escaping () async throws -> Void) {
@@ -406,6 +410,7 @@ final class ChatViewModel {
             catalogSubject.send(catalog)
         case .messages(let messages):
             arrivalsSubject.send(messages)
+            presence.record(messages)
             if let (snapshot, activity) = await store.append(messages) {
                 snapshotSubject.send(snapshot)
                 if activity.added > 0 { activitySubject.send(activity) }
@@ -414,6 +419,7 @@ final class ChatViewModel {
             translateArrivals(messages)
             #endif
         case .backfill(let messages):
+            presence.record(messages)
             if let snapshot = await store.merge(messages) {
                 snapshotSubject.send(snapshot)
             }
@@ -839,14 +845,18 @@ private actor MessageStore {
         return currentSnapshot()
     }
 
-    func history(of user: ChatUser, width: CGFloat) -> [ChatRow] {
+    func history(of user: ChatUser, earlier: [ChatMessage], width: CGFloat) -> [ChatRow] {
         guard width > 0 else { return [] }
         let layout = MessageLayout(width: width, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin)
         let login = user.login.lowercased()
-        return rows
+        let session = rows
             .filter { user.id.isEmpty ? $0.message.author.login.lowercased() == login : $0.message.author.id == user.id }
-            .suffix(200)
-            .map { ChatRow(message: $0.message, laidOut: layout.layout($0.message)) }
+            .map(\.message)
+        let seen = Set(session.map(\.id))
+        return (earlier.filter { !seen.contains($0.id) && !isSuppressed($0) } + session)
+            .sorted { $0.timestamp < $1.timestamp }
+            .suffix(400)
+            .map { ChatRow(message: $0, laidOut: layout.layout($0)) }
     }
 
     /// Narrows the paused chat to messages matching the query, and keeps it narrowed while new messages arrive; an

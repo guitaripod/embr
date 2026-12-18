@@ -5,14 +5,14 @@ import EmbrCore
 /// Scripted chat for the invented channels: a believable crowd of fictional chatters, a few
 /// replies, a gifted sub, a raid and an announcement, the same every launch.
 enum DemoChat {
-    private struct Chatter {
+    struct Chatter {
         let login: String
         let name: String
         let color: String
         let badges: [String]
     }
 
-    private static let chatters: [Chatter] = [
+    static let chatters: [Chatter] = [
         Chatter(login: "marnie_k", name: "Marnie_K", color: "#FF6B8B", badges: ["subscriber"]),
         Chatter(login: "tobias_ward", name: "tobias_ward", color: "#5AA9FF", badges: ["moderator"]),
         Chatter(login: "yuki_nine", name: "yuki_nine", color: "#7BDCB5", badges: ["subscriber", "vip"]),
@@ -35,7 +35,7 @@ enum DemoChat {
         Chatter(login: "ahmed_t", name: "Ahmed_T", color: "#7EE787", badges: ["subscriber"])
     ]
 
-    private static let general = [
+    static let general = [
         "hello everyone pogfox", "just got here, what did I miss?", "this is so good heartbeat", "clapfox clapfox clapfox",
         "lurking with tea cozycup", "first time catching you live!", "gg gg gg", "no way that just happened",
         "the music is perfect tonight", "o7", "chat is on fire today hypefox", "my cat is watching this with me",
@@ -77,7 +77,7 @@ enum DemoChat {
         }
     }
 
-    private static func user(_ chatter: Chatter, index: Int) -> ChatUser {
+    static func user(_ chatter: Chatter, index: Int) -> ChatUser {
         ChatUser(id: "8\(String(format: "%04d", index))", login: chatter.login, displayName: chatter.name, color: ChatColor(hex: chatter.color))
     }
 
@@ -134,7 +134,7 @@ enum DemoChat {
                     timestamp: Date(),
                     author: user(line.0, index: position),
                     fragments: [.text(line.1)],
-                    badges: line.0.badges.map { MessageBadge(setID: $0, id: "1") }
+                    badges: DemoChatters.badges(of: line.0)
                 )))
             }
             guard ProcessInfo.processInfo.environment["SHOT_LOOKTASTE"] != nil, !Task.isCancelled else { return }
@@ -182,7 +182,7 @@ enum DemoChat {
                         timestamp: Date(),
                         author: user(chatter, index: position),
                         fragments: [.text(lines[Int(random.next() % UInt64(lines.count))])],
-                        badges: chatter.badges.map { MessageBadge(setID: $0, id: "1") }
+                        badges: DemoChatters.badges(of: chatter)
                     )))
                 }
             }
@@ -200,7 +200,7 @@ enum DemoChat {
             let chatter = chatters[position]
             let line = lines[Int(random.next() % UInt64(lines.count))]
             let stamp = now.addingTimeInterval(-TimeInterval(count - index) * 4.5)
-            let badges = chatter.badges.map { MessageBadge(setID: $0, id: "1") }
+            let badges = DemoChatters.badges(of: chatter)
             var fragments = [ChatFragment.text(line)]
             var reply: ReplyContext?
             var notice: ChannelNotice?

@@ -2,8 +2,9 @@ import UIKit
 import EmbrCore
 import MidgarCore
 
-/// A chatter's card, opened by tapping their name: who they are, what they said while this chat was open, and what the
-/// viewer can do about them. Anyone can mention, highlight, block or report them; a moderator can also delete the
+/// A chatter's card, opened by tapping their name: who they are, how long they have followed and subscribed, how
+/// they chat here (messages, days, favorite emotes, who they talk to), what they said while this chat was open and
+/// before it where IVR logs the channel, and what the viewer can do about them. Anyone can mention, highlight, block or report them; a moderator can also delete the
 /// message, time them out, ban or unban.
 @MainActor
 final class ChatUserCardViewController: UIViewController {
@@ -24,12 +25,19 @@ final class ChatUserCardViewController: UIViewController {
     private let api: TwitchAPIProviding
     private let images: ImageLoading
     private let settings: SettingsStore
+    private let lookups: ChatterLookupClient
     private let animator = EmoteAnimator.shared
 
     private let avatar = UIImageView()
     private let nameLabel = UILabel()
     private let detailLabel = UILabel()
     private let sinceLabel = UILabel()
+    private let tenureLabel = UILabel()
+    private lazy var insightView = ChatterInsightView(images: images)
+    private var earlier: [ChatMessage] = []
+    private var isLogged = false
+    private var loggedSince: Date?
+    private var loggedPartially = false
     private let supporterTag = SupporterTag()
     private let historyTitle = UILabel()
     private let emptyLabel = UILabel()
@@ -43,13 +51,15 @@ final class ChatUserCardViewController: UIViewController {
         viewModel: ChatViewModel,
         api: TwitchAPIProviding = AppContainer.shared.api,
         images: ImageLoading = AppContainer.shared.images,
-        settings: SettingsStore = .shared
+        settings: SettingsStore = .shared,
+        lookups: ChatterLookupClient = .shared
     ) {
         self.context = context
         self.viewModel = viewModel
         self.api = api
         self.images = images
         self.settings = settings
+        self.lookups = lookups
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .pageSheet
         if let sheet = sheetPresentationController {
@@ -70,7 +80,7 @@ final class ChatUserCardViewController: UIViewController {
         let moderation = context.canModerate && !context.isSelf ? makeModeration() : nil
         setUpHistory()
 
-        let stack = UIStackView(arrangedSubviews: [header, actions] + [moderation].compactMap { $0 } + [historyTitle])
+        let stack = UIStackView(arrangedSubviews: [header, actions] + [moderation].compactMap { $0 } + [insightView, historyTitle])
         stack.axis = .vertical
         stack.spacing = 16
         stack.setCustomSpacing(20, after: header)
@@ -93,6 +103,7 @@ final class ChatUserCardViewController: UIViewController {
             emptyLabel.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -20),
         ])
         loadUser()
+        loadLookups()
     }
 
     override func viewDidLayoutSubviews() {
@@ -145,9 +156,19 @@ final class ChatUserCardViewController: UIViewController {
         sinceLabel.textColor = Theme.secondaryText
         sinceLabel.isHidden = true
 
-        supporterTag.show(userID: context.user.id)
+        tenureLabel.font = .preferredFont(forTextStyle: .footnote)
+        tenureLabel.adjustsFontForContentSizeCategory = true
+        tenureLabel.textColor = Theme.secondaryText
+        tenureLabel.numberOfLines = 0
+        tenureLabel.isHidden = true
 
-        let names = UIStackView(arrangedSubviews: [nameLabel, detailLabel, sinceLabel])
+        supporterTag.show(userID: context.user.id)
+        if let look = SupporterDirectory.shared.look(for: context.user.id) {
+            avatar.layer.borderColor = look.color.color.cgColor
+            avatar.layer.borderWidth = 2.5
+        }
+
+        let names = UIStackView(arrangedSubviews: [nameLabel, detailLabel, sinceLabel, tenureLabel])
         names.axis = .vertical
         names.spacing = 2
         let row = UIStackView(arrangedSubviews: [avatar, names])
@@ -339,7 +360,7 @@ final class ChatUserCardViewController: UIViewController {
     private func loadHistory(width: CGFloat) {
         Task { [weak self] in
             guard let self else { return }
-            let rows = await self.viewModel.history(of: self.context.user, width: width)
+            let rows = await self.viewModel.history(of: self.context.user, earlier: self.earlier, width: width)
             var snapshot = NSDiffableDataSourceSnapshot<Int, ChatRow>()
             snapshot.appendSections([0])
             snapshot.appendItems(rows.reversed(), toSection: 0)
@@ -347,10 +368,71 @@ final class ChatUserCardViewController: UIViewController {
             self.collectionView.layoutIfNeeded()
             self.settleHistory()
             self.emptyLabel.isHidden = !rows.isEmpty
-            self.historyTitle.text = rows.isEmpty
-                ? String(localized: "In this chat")
-                : String(localized: "In this chat · \(rows.count)")
+            self.historyTitle.text = self.historyTitleText(count: rows.count)
+            self.showInsight(rows.map(\.message))
         }
+    }
+
+    private func historyTitleText(count: Int) -> String {
+        guard isLogged else {
+            return count == 0 ? String(localized: "In this chat") : String(localized: "In this chat · \(count)")
+        }
+        return String(localized: "In this channel · \(count) · earlier messages from logs.ivr.fi")
+    }
+
+    private func showInsight(_ messages: [ChatMessage]) {
+        let catalog = viewModel.catalog
+        let names = Set(catalog.global.keys).union(catalog.channel.keys)
+        let accent = SupporterDirectory.shared.look(for: context.user.id)?.color.color ?? Theme.accent
+        let insight = ChatterInsight(messages: messages, emoteNames: names)
+        insightView.show(insight, since: loggedSince, partial: loggedPartially, catalog: catalog, accent: accent)
+    }
+
+    /// Asks IVR how long the chatter has followed and subscribed here and what they said before this chat opened,
+    /// unless the viewer turned Chatter Details off.
+    private func loadLookups() {
+        guard settings.current.chatterLookupsEnabled, let channel = context.channelLogin else { return }
+        let login = context.user.login
+        Task { [weak self] in
+            guard let self else { return }
+            async let tenure = self.lookups.tenure(user: login, channel: channel)
+            async let history = self.lookups.history(user: login, channel: channel, channelID: channel)
+            self.showTenure(await tenure)
+            let logged = await history
+            self.isLogged = logged.isLogged
+            self.earlier = logged.messages
+            self.loggedSince = logged.months.last.flatMap(Self.firstDay)
+            self.loggedPartially = logged.isPartial
+            guard self.loadedWidth > 0, logged.isLogged else { return }
+            self.loadHistory(width: self.loadedWidth)
+        }
+    }
+
+    private static func firstDay(of month: ChatLogMonth) -> Date? {
+        DateComponents(calendar: Calendar(identifier: .gregorian), timeZone: .gmt, year: month.year, month: month.month, day: 1).date
+    }
+
+    private func showTenure(_ tenure: ChatterTenure?) {
+        guard let tenure else { return }
+        var parts: [String] = []
+        if let followed = tenure.followedAt {
+            parts.append(String(localized: "Following since \(followed.formatted(.dateTime.month(.abbreviated).year()))"))
+        } else if !context.isSelf, context.user.login.lowercased() != context.channelLogin?.lowercased() {
+            parts.append(String(localized: "Not following"))
+        }
+        if let months = tenure.subscribedMonths {
+            let current = tenure.tier != nil
+            var text = current
+                ? String(localized: "Subscribed \(months) months")
+                : String(localized: "Was subscribed \(months) months")
+            if let streak = tenure.streakMonths, streak > 1, streak < months {
+                text += " · " + String(localized: "\(streak)-month streak")
+            }
+            if tenure.isGift { text += " · " + String(localized: "gifted") }
+            parts.append(text)
+        }
+        tenureLabel.text = parts.joined(separator: " · ")
+        tenureLabel.isHidden = parts.isEmpty
     }
 
     private var isHighlighted: Bool {

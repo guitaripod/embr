@@ -70,6 +70,7 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     var livePreviews: Bool?
     var hyperLowLatency: Bool?
     var translateChat: Bool?
+    var chatterLookups: Bool?
 
     enum ChatPlacement: String, Codable, Sendable, Equatable, CaseIterable {
         case right
@@ -119,6 +120,12 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     /// Whether chat written in another language is translated on the device as it arrives.
     var translateChatEnabled: Bool {
         translateChat ?? false
+    }
+
+    /// Whether a chatter's card asks IVR's free services for their follow and subscription age and their earlier
+    /// messages in the channel.
+    var chatterLookupsEnabled: Bool {
+        chatterLookups ?? true
     }
 
     var showsRecentlyWatchedEnabled: Bool {

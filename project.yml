@@ -194,6 +194,7 @@ targets:
       - path: Features/Channel/Chat/ChatRoom.swift
       - path: Features/Channel/Chat/ChatRow.swift
       - path: Features/Channel/Chat/ChatViewModel.swift
+      - path: Features/Channel/Chat/ChatPresence.swift
       - path: Features/Channel/Chat/EventSubChatSource.swift
       - path: Features/Channel/Chat/EventSubChatHub.swift
       - path: Features/Channel/Chat/ModerationSummary.swift

@@ -15,6 +15,7 @@ enum DemoTransport {
         if url.host == mount.host, path.hasPrefix(mount.path) {
             return worker(path: String(path.dropFirst(mount.path.count)))
         }
+        if let payload = DemoChatters.lookup(url) { return json(payload) }
         if let payload = DemoEmotes.thirdParty(url) { return json(payload) }
         return notFound()
     }

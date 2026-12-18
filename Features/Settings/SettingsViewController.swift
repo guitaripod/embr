@@ -304,6 +304,7 @@ final class SettingsViewController: SettingsPageViewController {
             ] + translateItems(settings) + [
                 toggle("compactChat", String(localized: "Compact Chat"), settings.compactChat) { $0.compactChat = $1 },
                 toggle("recentMessagesBackfill", String(localized: "Backfill Recent Messages"), settings.recentMessagesBackfill) { $0.recentMessagesBackfill = $1 },
+                toggle("chatterLookups", String(localized: "Chatter Details"), settings.chatterLookupsEnabled) { $0.chatterLookups = $1 },
                 toggle("supporterNameEffects", String(localized: "Founding Member Name Colors"), settings.supporterNameEffectsEnabled) { $0.supporterNameEffects = $1 },
                 SettingsItem(id: "highlights", title: String(localized: "Highlights"), keywords: [String(localized: "Mentions")], kind: .link(value: Self.highlightSummary(settings)) { [weak self] presenter in
                     self?.push(HighlightsViewController(), from: presenter)
@@ -325,6 +326,7 @@ final class SettingsViewController: SettingsPageViewController {
 
     private static var messagesFooter: String {
         let backfill = String(localized: "Backfill shows the messages sent just before you joined, loaded from recent-messages.robotty.de.")
+            + " " + String(localized: "Chatter Details adds how long someone has followed and subscribed, from api.ivr.fi, and what they said here before, from logs.ivr.fi, when you open their card.")
         guard ChatTranslator.isSupported else { return backfill }
         let translate = String(localized: "Translate Chat puts your language under messages written in another one, translated on your device, for every language you have downloaded in Settings › Apps › Translate.")
         return translate + "\n\n" + backfill

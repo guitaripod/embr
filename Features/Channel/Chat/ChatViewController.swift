@@ -25,12 +25,12 @@ final class ChatViewController: UIViewController {
     weak var delegate: ChatViewControllerDelegate?
 
     let viewModel: ChatViewModel
-    private let images: ImageLoading
+    let images: ImageLoading
     let isAnonymous: Bool
-    private let isReadOnly: Bool
-    private let currentUserLogin: String?
-    private let broadcasterLogin: String?
-    private var canModerate = false {
+    let isReadOnly: Bool
+    let currentUserLogin: String?
+    let broadcasterLogin: String?
+    private(set) var canModerate = false {
         didSet { composerIfLoaded?.isExemptFromSlowMode = canModerate }
     }
     private var composerIfLoaded: ChatInputView?
@@ -758,33 +758,6 @@ final class ChatViewController: UIViewController {
         } else {
             Haptics.impact(.medium)
         }
-    }
-
-    /// Opens a chatter's card for their name in a message, or from the message's actions.
-    func presentUserCard(for user: ChatUser, message: ChatMessage?) {
-        Haptics.selection()
-        let isSelf = user.login.lowercased() == currentUserLogin?.lowercased()
-        let card = ChatUserCardViewController(
-            context: ChatUserCardViewController.Context(
-                user: user,
-                message: message,
-                channelLogin: broadcasterLogin,
-                canChat: !isAnonymous && !isReadOnly,
-                canModerate: canModerate && user.login.lowercased() != broadcasterLogin?.lowercased(),
-                isSelf: isSelf
-            ),
-            viewModel: viewModel
-        )
-        card.onMention = { [weak self] user in
-            guard let self else { return }
-            self.composer.insertMention(user.login)
-            self.focusComposer()
-        }
-        card.onOpenProfile = { [weak self] user in
-            guard let self else { return }
-            self.delegate?.chatViewController(self, didTapUsername: user)
-        }
-        present(card, animated: true)
     }
 
     /// Opens the card for an emote tapped in chat; where the viewer can chat it offers to put the emote in their message.
