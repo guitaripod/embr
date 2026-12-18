@@ -945,6 +945,7 @@ extension RootTabBarController {
             groups: sidebarSections.groups,
             isMember: SupporterStore.shared.isSupporter,
             memberPrice: SupporterStore.shared.product?.displayPrice,
+            memberAccent: SupporterStore.shared.accent,
             showsClips: settings.current.showsClipsTabEnabled
         )
     }

@@ -87,8 +87,8 @@ struct SidebarOutlineTests {
         #expect(content.item(EmbrSidebarOutline.Identifier.studio)?.access.isLocked == false)
     }
 
-    /// Founding Member stands on its stage right under the rooms, priced once StoreKit says, with a flame of every color
-    /// for its hand; a member never sees it.
+    /// Founding Member stands on its stage (the sidebar fuses it into its top), priced once StoreKit says, with a flame
+    /// of every color for its hand; a member never sees it, and their sidebar's floor glows in the color they wear.
     @Test func foundingMemberStandsUnderTheRoomsOnlyForSomeoneWithoutIt() throws {
         let offered = EmbrSidebarOutline.content(EmbrSidebarOutline.Facts(live: Self.live, isMember: false, memberPrice: "$9.99"))
         let sections = offered.sections.map(\.id)
@@ -102,8 +102,10 @@ struct SidebarOutlineTests {
         #expect(stage.cards.allSatisfy { $0.isCutout })
         let unpriced = EmbrSidebarOutline.content(EmbrSidebarOutline.Facts(live: Self.live, isMember: false))
         if case .premium(let stage) = unpriced.item(EmbrSidebarOutline.Identifier.member)?.kind { #expect(stage.detail == nil) }
-        let member = EmbrSidebarOutline.content(EmbrSidebarOutline.Facts(live: Self.live, isMember: true))
+        let member = EmbrSidebarOutline.content(EmbrSidebarOutline.Facts(live: Self.live, isMember: true, memberAccent: .mint))
         #expect(member.item(EmbrSidebarOutline.Identifier.member) == nil)
+        #expect(member.floor == SupporterHeroStage.look(for: .mint))
+        #expect(offered.floor == nil)
         #expect(offered.sections.flatMap(\.items).allSatisfy { !$0.access.isLocked })
     }
 

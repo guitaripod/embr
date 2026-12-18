@@ -38,6 +38,8 @@ enum EmbrSidebarOutline {
         var isMember = true
         /// What Founding Member costs in the viewer's store, once StoreKit has said.
         var memberPrice: String?
+        /// The color a member wears, which their sidebar's floor glows in.
+        var memberAccent = SupporterAccent.ember
         var showsClips = true
     }
 
@@ -117,8 +119,8 @@ enum EmbrSidebarOutline {
         count == 0 ? String(localized: "No channels live right now") : String(localized: "\(count) live now")
     }
 
-    /// The channel to watch now, every room, Founding Member on its stage while it is not yours, then every section the
-    /// iPad lists and Embr Studio.
+    /// The channel to watch now, every room, Founding Member on its stage at the top while it is not yours, then every
+    /// section the iPad lists and Embr Studio; a member's floor glows in the color they wear.
     static func content(_ facts: Facts) -> MidgarSidebarContent {
         var result: [MidgarSidebarSection] = []
         if let first = facts.live.first {
@@ -146,7 +148,8 @@ enum EmbrSidebarOutline {
         result.append(MidgarSidebarSection(id: Identifier.more, items: [studio]))
         let header = MidgarSidebarHeader(name: accountName(facts.user), subtitle: accountLine(facts.user))
         let footer = MidgarSidebarFooter(text: liveLine(facts.live.count), symbol: liveSymbol)
-        return MidgarSidebarContent(header: header, sections: result, footer: footer)
+        let floor = facts.isMember ? SupporterHeroStage.look(for: facts.memberAccent) : nil
+        return MidgarSidebarContent(header: header, sections: result, footer: footer, floor: floor)
     }
 
     /// The ids the iPhone lists from the outline, in order, without what only the phone adds: what a test holds to the
