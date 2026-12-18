@@ -15,6 +15,8 @@ struct ChatMessageActions {
     let viewModel: ChatViewModel
     let onReply: () -> Void
     let onViewProfile: () -> Void
+    /// Set when the message is part of a thread, which the menu then offers to open.
+    var onViewThread: (() -> Void)?
 
     func menu(from host: UIViewController) -> UIMenu {
         let sections = grouped(items(host: host))
@@ -37,6 +39,9 @@ struct ChatMessageActions {
         var items: [Item] = []
         if canChat {
             items.append(Item(String(localized: "Reply"), symbol: "arrowshape.turn.up.left") { onReply() })
+        }
+        if let onViewThread {
+            items.append(Item(String(localized: "View Thread"), symbol: "bubble.left.and.text.bubble.right") { onViewThread() })
         }
         items.append(Item(String(localized: "View Profile"), symbol: "person.crop.circle") { onViewProfile() })
         let text = message.plainText

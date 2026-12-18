@@ -11,6 +11,7 @@ final class ChatPresence {
     let changes = PassthroughSubject<Void, Never>()
 
     private(set) var roster = ChatRoster()
+    private(set) var threads = ChatThreadIndex()
     private var seenIDs = Set<String>()
     private var seenOrder: [String] = []
     private var blocked = Set<String>()
@@ -28,6 +29,7 @@ final class ChatPresence {
         forgetOldIDs()
         guard !fresh.isEmpty else { return }
         roster.record(fresh)
+        threads.record(fresh)
         announceChange()
     }
 

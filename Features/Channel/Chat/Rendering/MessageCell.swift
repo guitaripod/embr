@@ -26,13 +26,15 @@ final class MessageCell: UICollectionViewCell {
 
     private weak var animator: EmoteAnimator?
     private var laidOut: LaidOutMessage?
-    private var message: ChatMessage?
+    private(set) var message: ChatMessage?
 
     var onTapUser: ((ChatUser) -> Void)?
     var onTapEmote: ((Emote) -> Void)?
     var onTapLink: ((URL) -> Void)?
     var onSwipeReply: (() -> Void)?
     var onShowActions: (() -> Void)?
+    /// Told when the line naming the message a reply answers is tapped, to open the thread.
+    var onTapReplyLine: (() -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -154,6 +156,10 @@ final class MessageCell: UICollectionViewCell {
     @objc private func handleTap(_ recognizer: UITapGestureRecognizer) {
         guard let laidOut, let message else { return }
         let point = recognizer.location(in: contentView)
+        if let onTapReplyLine, !replyPreview.isHidden, replyPreview.frame.insetBy(dx: 0, dy: -4).contains(point) {
+            onTapReplyLine()
+            return
+        }
         for placement in laidOut.emotePlacements where placement.frame.contains(point) {
             onTapEmote?(placement.emote)
             return
@@ -281,6 +287,12 @@ final class MessageCell: UICollectionViewCell {
         if let reply = onSwipeReply {
             actions.append(UIAccessibilityCustomAction(name: String(localized: "Reply")) { _ in
                 reply()
+                return true
+            })
+        }
+        if let thread = onTapReplyLine, message?.reply != nil {
+            actions.append(UIAccessibilityCustomAction(name: String(localized: "View Thread")) { _ in
+                thread()
                 return true
             })
         }
@@ -475,6 +487,7 @@ final class MessageCell: UICollectionViewCell {
         onTapLink = nil
         onSwipeReply = nil
         onShowActions = nil
+        onTapReplyLine = nil
         contentView.transform = CGAffineTransform(scaleX: 1, y: -1)
     }
 }

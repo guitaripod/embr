@@ -53,10 +53,10 @@ final class ChatViewController: UIViewController {
     private var foldedBottom: NSLayoutConstraint?
     private let animator = EmoteAnimator.shared
 
-    private var collectionView: UICollectionView!
+    private(set) var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
     private var rowsByID: [String: ChatRow] = [:]
-    private var appliedRows: [ChatRow] = []
+    private(set) var appliedRows: [ChatRow] = []
     lazy var composer = ChatInputView(images: images)
     private lazy var guestBar = GuestChatBar()
     private let statusBar = ConnectionStatusBar()
@@ -297,10 +297,11 @@ final class ChatViewController: UIViewController {
                 guard let self else { return }
                 self.delegate?.chatViewController(self, didRequestReplyTo: row.message)
             }
+            cell.onTapReplyLine = { [weak self, weak cell] in self?.presentThread(for: row.message, from: cell) }
             cell.onShowActions = { [weak self, weak cell] in
                 guard let self else { return }
                 let sourceRect = cell.map { self.view.convert($0.bounds, from: $0) } ?? .zero
-                self.presentMessageActions(for: row.message, sourceRect: sourceRect)
+                self.presentMessageActions(for: row.message, sourceRect: sourceRect, cell: cell)
             }
         }
         dataSource = UICollectionViewDiffableDataSource<Int, String>(collectionView: collectionView) { collectionView, indexPath, id in
@@ -921,9 +922,10 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
               collectionView === self.collectionView,
               let id = dataSource.itemIdentifier(for: indexPath),
               let row = rowsByID[id] else { return nil }
-        return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self] _ in
+        let cell = collectionView.cellForItem(at: indexPath)
+        return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self, weak cell] _ in
             guard let self else { return nil }
-            return self.messageActions(for: row.message).menu(from: self)
+            return self.messageActions(for: row.message, cell: cell).menu(from: self)
         }
     }
 
@@ -940,12 +942,12 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
         return MessageMenuPreview.make(for: cell, in: view)
     }
 
-    private func presentMessageActions(for message: ChatMessage, sourceRect: CGRect) {
-        messageActions(for: message).present(from: self, sourceRect: sourceRect)
+    private func presentMessageActions(for message: ChatMessage, sourceRect: CGRect, cell: UIView?) {
+        messageActions(for: message, cell: cell).present(from: self, sourceRect: sourceRect)
     }
 
-    private func messageActions(for message: ChatMessage) -> ChatMessageActions {
-        ChatMessageActions(
+    private func messageActions(for message: ChatMessage, cell: UIView? = nil) -> ChatMessageActions {
+        var actions = ChatMessageActions(
             message: message,
             isOwn: message.author.login.lowercased() == currentUserLogin?.lowercased(),
             canChat: canCompose,
@@ -958,5 +960,9 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
             },
             onViewProfile: { [weak self] in self?.presentUserCard(for: message.author, message: message) }
         )
+        if threadID(of: message) != nil {
+            actions.onViewThread = { [weak self, weak cell] in self?.presentThread(for: message, from: cell) }
+        }
+        return actions
     }
 }

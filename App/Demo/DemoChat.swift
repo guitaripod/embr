@@ -232,6 +232,10 @@ enum DemoChat {
             if let text = scriptedLine(at: count - index, channel: channel) {
                 fragments = [.text(text)]
             }
+            if let line = DemoThread.line(at: count - index, earlier: result, count: count) {
+                fragments = [.text(line.text)]
+                reply = line.reply
+            }
             result.append(ChatMessage(
                 id: "demo-\(channel.broadcasterLogin)-\(index)",
                 channelID: channel.id,
@@ -274,9 +278,11 @@ final class DemoChatSource: ChatSource {
                 }
             }
             let arrivals = DemoChat.arrivals(for: channel, into: continuation)
+            let replies = DemoThread.arrivals(for: channel, into: continuation)
             let flow = DemoChat.liveRate.flatMap { $0 > 0 ? DemoChat.live(for: channel, perSecond: $0, into: continuation) : nil }
             continuation.onTermination = { _ in
                 arrivals.cancel()
+                replies.cancel()
                 flow?.cancel()
             }
         }

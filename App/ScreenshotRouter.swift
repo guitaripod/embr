@@ -405,6 +405,13 @@ enum ScreenshotRouter {
                 let host = tabBar.selectedNavigationController?.topViewController
                 host.flatMap(chatController(in:))?.presentChattersForScreenshot(openCardOf: option("Profile"))
             }
+        case "thread":
+            ScreenshotHarness.channelPose = .chat
+            openChannel(channel, deepLinks: deepLinks, tabBar: tabBar)
+            after(Double(option("ThreadAt") ?? "") ?? 5.0) {
+                let host = tabBar.selectedNavigationController?.topViewController
+                host.flatMap(chatController(in:))?.presentThreadForScreenshot()
+            }
         case "chats":
             let logins = option("Chats")?.split(separator: ",").map(String.init) ?? ["lumenfox", "pixelpilgrim", "northerncrane"]
             if DemoWorld.isActive {

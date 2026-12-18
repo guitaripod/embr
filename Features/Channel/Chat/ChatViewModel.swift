@@ -226,6 +226,15 @@ final class ChatViewModel {
         await store.history(of: user, earlier: earlier, width: width)
     }
 
+    func thread(_ rootID: String, rootWidth: CGFloat, replyWidth: CGFloat) async -> ChatThreadRows? {
+        await store.thread(rootID, rootWidth: rootWidth, replyWidth: replyWidth)
+    }
+
+    /// Sends a reply from a thread, leaving the reply the chat's own composer may have set alone.
+    func send(_ text: String, replyingTo parentID: String) async throws -> SendResult {
+        try await room.send(text, replyParentID: parentID)
+    }
+
     private func moderate(_ label: String, _ op: @escaping () async throws -> Void) {
         Task {
             do { try await op() }
@@ -843,6 +852,13 @@ private actor MessageStore {
             }
         }
         return currentSnapshot()
+    }
+
+    func thread(_ rootID: String, rootWidth: CGFloat, replyWidth: CGFloat) -> ChatThreadRows? {
+        guard rootWidth > 0, let thread = ChatThread(rootID: rootID, in: rows.map(\.message).filter { !isSuppressed($0) }) else { return nil }
+        let rootLayout = MessageLayout(width: rootWidth, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin)
+        let replyLayout = MessageLayout(width: replyWidth, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin)
+        return ChatThreadRows(thread: thread, rootLayout: rootLayout, replyLayout: replyLayout)
     }
 
     func history(of user: ChatUser, earlier: [ChatMessage], width: CGFloat) -> [ChatRow] {
