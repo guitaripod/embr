@@ -44,7 +44,9 @@ enum DemoChat {
         "hi from Lisbon!", "greetings from rainy Helsinki", "noodlelove noodlelove", "refreshing the page just to see more of this",
         "frogvibe frogvibe frogvibe", "catbop the beat in this one", "rocketgo LET'S GO", "bonk", "crowned king of the run",
         "thinkhard what if you go left", "dogwave hi chat", "teatime", "partyhat happy stream day!", "brainmelt",
-        "sparkle so pretty sparkle", "zoomies", "pizzatime anyone else hungry?", "ghosty spooky hours"
+        "sparkle so pretty sparkle", "zoomies", "pizzatime anyone else hungry?", "ghosty spooky hours",
+        "qué buena jugada, no lo puedo creer", "das war wirklich unglaublich gut gespielt", "c'est incroyable, je regarde depuis Paris",
+        "tämä on aivan mahtavaa katsottavaa tänään"
     ]
 
     private static let flavor: [String: [String]] = [

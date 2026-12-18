@@ -672,7 +672,7 @@ final class ChatViewController: UIViewController {
 
     /// Hands the rows to the list by id, the cheapest thing for the diffable data source to compare five times a second.
     /// Only messages that arrived since the last batch feed the mention index and the moderator check, and a message
-    /// whose moderation changed is redrawn in place.
+    /// whose moderation or translation changed is redrawn in place.
     private func applyRows(_ snapshot: ChatSnapshot) {
         var fresh = Self.rowsAdded(to: appliedRows, in: snapshot.rows)
         if chatterIndex.count > Self.chatterIndexCap * 2 {
@@ -691,7 +691,10 @@ final class ChatViewController: UIViewController {
         var next: [String: ChatRow] = [:]
         next.reserveCapacity(snapshot.rows.count)
         for row in snapshot.rows {
-            if let old = rowsByID[row.id], old.message.moderation != row.message.moderation { changed.append(row.id) }
+            if let old = rowsByID[row.id],
+               old.message.moderation != row.message.moderation || old.message.translation != row.message.translation {
+                changed.append(row.id)
+            }
             next[row.id] = row
         }
         rowsByID = next

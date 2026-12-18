@@ -14,6 +14,8 @@ public struct ChatMessage: Sendable, Equatable, Identifiable {
     public let notice: ChannelNotice?
     public let sharedChatSource: SharedChatSource?
     public var moderation: ModerationState
+    /// The message in the viewer's language, translated on the device, drawn under the original.
+    public var translation: String?
 
     public init(
         id: String,

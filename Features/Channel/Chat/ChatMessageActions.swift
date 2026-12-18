@@ -44,6 +44,9 @@ struct ChatMessageActions {
             UIPasteboard.general.string = text
             Haptics.selection()
         })
+        if let translate = translateItem(host: host) {
+            items.append(translate)
+        }
         if canModerate, !isOwn {
             items.append(contentsOf: moderationItems(from: host).map { item in
                 var item = item
@@ -59,6 +62,23 @@ struct ChatMessageActions {
             }
         }
         return items
+    }
+
+    /// Show Original for a translated message; otherwise Translate from the language the words are in, on devices
+    /// that can translate and only when it is not the viewer's own.
+    private func translateItem(host: UIViewController) -> Item? {
+        let message = self.message
+        let viewModel = self.viewModel
+        if message.translation != nil {
+            return Item(String(localized: "Show Original"), symbol: "character.bubble") { viewModel.showOriginal(message) }
+        }
+        guard ChatTranslator.isSupported,
+              let text = TranslatableText.of(message, catalog: viewModel.catalog),
+              let source = ChatTranslator.foreignLanguage(of: text, target: ChatTranslator.shared.target) else { return nil }
+        let language = ChatTranslator.shared.name(of: source)
+        return Item(String(localized: "Translate from \(language)"), symbol: "translate") { [weak host] in
+            viewModel.translate(message, presenter: host)
+        }
     }
 
     private func grouped(_ items: [Item]) -> [[Item]] {

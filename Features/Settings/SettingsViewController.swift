@@ -299,8 +299,9 @@ final class SettingsViewController: SettingsPageViewController {
                     value: Double(settings.fontSizeDelta), range: -4...8, step: 1, format: { $0 >= 0 ? "+\(Int($0))" : "\(Int($0))" }
                 ) { [weak self] value in self?.store.update { $0.fontSizeDelta = Int(value.rounded()) } }),
             ]),
-            SettingsSection(id: "chat.messages", header: String(localized: "Messages"), footer: String(localized: "Backfill shows the messages sent just before you joined, loaded from recent-messages.robotty.de."), items: [
+            SettingsSection(id: "chat.messages", header: String(localized: "Messages"), footer: Self.messagesFooter, items: [
                 toggle("showTimestamps", String(localized: "Show Timestamps"), settings.showTimestamps) { $0.showTimestamps = $1 },
+            ] + translateItems(settings) + [
                 toggle("compactChat", String(localized: "Compact Chat"), settings.compactChat) { $0.compactChat = $1 },
                 toggle("recentMessagesBackfill", String(localized: "Backfill Recent Messages"), settings.recentMessagesBackfill) { $0.recentMessagesBackfill = $1 },
                 toggle("supporterNameEffects", String(localized: "Founding Member Name Colors"), settings.supporterNameEffectsEnabled) { $0.supporterNameEffects = $1 },
@@ -314,6 +315,19 @@ final class SettingsViewController: SettingsPageViewController {
                 toggle("emotes.\(provider.displayName)", String(localized: "\(provider.displayName) Emotes"), settings.thirdPartyEmotesEnabled(provider)) { $0.showThirdPartyEmotes[provider] = $1 }
             }),
         ]
+    }
+
+    /// Translate Chat, on devices whose Translation models can run it.
+    private func translateItems(_ settings: Settings) -> [SettingsItem] {
+        guard ChatTranslator.isSupported else { return [] }
+        return [toggle("translateChat", String(localized: "Translate Chat"), settings.translateChatEnabled) { $0.translateChat = $1 }]
+    }
+
+    private static var messagesFooter: String {
+        let backfill = String(localized: "Backfill shows the messages sent just before you joined, loaded from recent-messages.robotty.de.")
+        guard ChatTranslator.isSupported else { return backfill }
+        let translate = String(localized: "Translate Chat puts your language under messages written in another one, translated on your device, for every language you have downloaded in Settings › Apps › Translate.")
+        return translate + "\n\n" + backfill
     }
 
     /// The Highlights row's value: how many words and people stand out besides mentions, or Off when nothing does.

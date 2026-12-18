@@ -46,6 +46,7 @@ enum ScreenshotRouter {
         applyAppearance()
         if DemoWorld.isActive { seedDemoState() }
         if option("ShowClipsTab") == "0" { SettingsStore.shared.update { $0.showClipsTab = false } }
+        if let translate = option("TranslateChat") { SettingsStore.shared.update { $0.translateChat = translate == "1" } }
         if option("Sidebar") == "shown" { tabBar.sidebar.isHidden = false }
         if option("FrameWatch") != nil { MidgarFrameWatch.shared.start() }
         if let seconds = option("PopAfter").flatMap(Double.init) {

@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 import Combine
 import EmbrCore
 
@@ -29,6 +29,11 @@ final class ChatViewModel {
     private var lastCatalog: EmoteCatalog?
     private var lastRoomState: RoomState?
     private var lastConnection: ConnectionStatus?
+    private var translationQueue: [PendingTranslation] = []
+    private var translationTask: Task<Void, Never>?
+
+    /// The emotes the chat knows, so a translation leaves them alone.
+    var catalog: EmoteCatalog { lastCatalog ?? EmoteCatalog() }
 
     init(
         room: ChatRoom,
@@ -307,6 +312,8 @@ final class ChatViewModel {
 
     func stop() {
         consumeTask?.cancel()
+        translationTask?.cancel()
+        translationQueue = []
         consumeTask = nil
         Task { await room.stop() }
     }
@@ -403,6 +410,9 @@ final class ChatViewModel {
                 snapshotSubject.send(snapshot)
                 if activity.added > 0 { activitySubject.send(activity) }
             }
+            #if os(iOS)
+            translateArrivals(messages)
+            #endif
         case .backfill(let messages):
             if let snapshot = await store.merge(messages) {
                 snapshotSubject.send(snapshot)
@@ -457,6 +467,107 @@ final class ChatViewModel {
         moderationSubject.send(moderation)
     }
 }
+
+extension ChatViewModel {
+    struct PendingTranslation: Sendable {
+        let messageID: String
+        let text: String
+        let source: Locale.Language
+    }
+}
+
+#if os(iOS)
+extension ChatViewModel {
+
+    /// How many foreign messages may wait for the translator before the oldest are let go: in a chat faster than the
+    /// models, the ones on screen now matter and the ones that scrolled away do not.
+    private static let translationBacklog = 24
+
+    /// Translates the message the viewer chose and puts the translation under it, or says why it could not.
+    func translate(_ message: ChatMessage, presenter: UIViewController?) {
+        guard let text = TranslatableText.of(message, catalog: catalog) else {
+            noticeSubject.send(SystemNotice(text: String(localized: "There are no words to translate in that message.")))
+            return
+        }
+        Task { [weak self] in
+            let translator = ChatTranslator.shared
+            let outcome = await translator.translate(text, presenter: presenter)
+            guard let self else { return }
+            switch outcome {
+            case .translated(let translation):
+                Haptics.selection()
+                if let snapshot = await self.store.setTranslations([message.id: translation]) {
+                    self.snapshotSubject.send(snapshot)
+                }
+            case .sameLanguage:
+                self.noticeSubject.send(SystemNotice(text: String(localized: "That message is already in your language.")))
+            case .needsDownload:
+                self.noticeSubject.send(SystemNotice(text: String(localized: "Download the language in Settings › Apps › Translate to translate it.")))
+            case .unsupported:
+                self.noticeSubject.send(SystemNotice(text: String(localized: "This device can't translate that language yet.")))
+            case .failed:
+                self.noticeSubject.send(SystemNotice(text: String(localized: "That message couldn't be translated.")))
+            }
+        }
+    }
+
+    /// Takes a translation away and leaves the message as it was written.
+    func showOriginal(_ message: ChatMessage) {
+        Task { [weak self] in
+            guard let self, let snapshot = await self.store.setTranslations([message.id: nil]) else { return }
+            self.snapshotSubject.send(snapshot)
+        }
+    }
+
+    /// With Translate Chat on, sorts each batch off the main thread for messages written in another language, and
+    /// queues those whose languages are on the device.
+    fileprivate func translateArrivals(_ messages: [ChatMessage]) {
+        guard ChatTranslator.isSupported, settings.current.translateChatEnabled else { return }
+        let catalog = self.catalog
+        let target = ChatTranslator.shared.target
+        Task.detached(priority: .utility) { [weak self] in
+            let found = messages.compactMap { message -> PendingTranslation? in
+                guard let text = TranslatableText.of(message, catalog: catalog),
+                      let source = ChatTranslator.foreignLanguage(of: text, target: target) else { return nil }
+                return PendingTranslation(messageID: message.id, text: text, source: source)
+            }
+            guard !found.isEmpty else { return }
+            await self?.enqueueTranslations(found)
+        }
+    }
+
+    private func enqueueTranslations(_ found: [PendingTranslation]) {
+        translationQueue.append(contentsOf: found)
+        if translationQueue.count > Self.translationBacklog {
+            translationQueue.removeFirst(translationQueue.count - Self.translationBacklog)
+        }
+        guard translationTask == nil else { return }
+        translationTask = Task { [weak self] in
+            await self?.drainTranslations()
+            self?.translationTask = nil
+        }
+    }
+
+    /// Works through the queue one message at a time and hands the list what is done at most every 0.4 s, so a
+    /// translating chat redraws no more often than the chat itself.
+    private func drainTranslations() async {
+        var done: [String: String?] = [:]
+        var lastFlush = Date()
+        while !translationQueue.isEmpty, !Task.isCancelled {
+            let next = translationQueue.removeFirst()
+            if let translation = await ChatTranslator.shared.translate(next.text, from: next.source) {
+                done[next.messageID] = translation
+            }
+            if !done.isEmpty, translationQueue.isEmpty || Date().timeIntervalSince(lastFlush) > 0.4 {
+                if let snapshot = await store.setTranslations(done) { snapshotSubject.send(snapshot) }
+                done = [:]
+                lastFlush = Date()
+            }
+        }
+    }
+}
+
+#endif
 
 private actor MessageStore {
     private var rows: [ChatRow] = []
@@ -678,6 +789,28 @@ private actor MessageStore {
             frozenRows[i] = frozenRows[i].withModeration(state)
         }
         return currentSnapshot()
+    }
+
+    /// Puts translations under their messages, or takes one away for nil, laying each out again where it is shown.
+    func setTranslations(_ translations: [String: String?]) -> ChatSnapshot? {
+        var changed = false
+        for (messageID, translation) in translations {
+            guard let position = index[messageID], rows[position].message.translation != translation else { continue }
+            rows[position] = translated(rows[position], translation)
+            if let i = frozenRows.firstIndex(where: { $0.message.id == messageID }) {
+                frozenRows[i] = translated(frozenRows[i], translation)
+            }
+            searchLayouts[messageID] = nil
+            changed = true
+        }
+        return changed ? currentSnapshot() : nil
+    }
+
+    private func translated(_ row: ChatRow, _ translation: String?) -> ChatRow {
+        var message = row.message
+        message.translation = translation
+        let laidOut = row.laidOut == nil ? nil : layout?.layout(message)
+        return ChatRow(message: message, laidOut: laidOut)
     }
 
     func clearUser(_ userID: String) -> ChatSnapshot? {

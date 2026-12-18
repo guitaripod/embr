@@ -156,6 +156,10 @@ struct MessageLayout {
             }
         }
 
+        if let translation = message.translation {
+            attributed.append(translationLine(translation))
+        }
+
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = lineSpacing
         paragraph.lineBreakMode = .byWordWrapping
@@ -199,6 +203,22 @@ struct MessageLayout {
             isCheer: cheerBits > 0,
             notice: message.notice.map(\.kind).flatMap { $0 == .moderation ? nil : $0 }
         )
+    }
+
+    /// The translation under a message: a new line led by an arrow, in the secondary color, so it reads as the app's
+    /// rendering and never as something the chatter wrote. Plain text only: an image attachment measures differently
+    /// in the label that draws the row than in the TextKit layout that sized it, and the line would be cut.
+    private func translationLine(_ translation: String) -> NSAttributedString {
+        let line = NSMutableAttributedString(string: "\n", attributes: [.font: font])
+        line.append(NSAttributedString(string: "↳ " + translation, attributes: [
+            .font: translationFont,
+            .foregroundColor: Theme.secondaryText,
+        ]))
+        return line
+    }
+
+    private var translationFont: UIFont {
+        font.withSize(max(11, font.pointSize - 1))
     }
 
     /// The author's name color: their Twitch color, or a supporter's flame color when they picked it and this viewer

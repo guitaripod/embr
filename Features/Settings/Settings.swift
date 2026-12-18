@@ -69,6 +69,7 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     var tvChatTextSize: ChatTextSize?
     var livePreviews: Bool?
     var hyperLowLatency: Bool?
+    var translateChat: Bool?
 
     enum ChatPlacement: String, Codable, Sendable, Equatable, CaseIterable {
         case right
@@ -113,6 +114,11 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
 
     func thirdPartyEmotesEnabled(_ provider: EmoteProvider) -> Bool {
         showThirdPartyEmotes[provider] ?? true
+    }
+
+    /// Whether chat written in another language is translated on the device as it arrives.
+    var translateChatEnabled: Bool {
+        translateChat ?? false
     }
 
     var showsRecentlyWatchedEnabled: Bool {
