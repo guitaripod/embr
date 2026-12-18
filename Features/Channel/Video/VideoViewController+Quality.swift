@@ -4,7 +4,7 @@ import EmbrCore
 extension VideoViewController {
     func presentQualityPicker(from sourceView: UIView) {
         let qualities = player.availableQualities
-        let sheet = UIAlertController(title: String(localized: "Quality"), message: nil, preferredStyle: .actionSheet)
+        let sheet = UIAlertController(title: String(localized: "Quality"), message: heatNote, preferredStyle: .actionSheet)
 
         sheet.addAction(qualityAction(named: String(localized: "Auto"), quality: autoQuality, isSelected: !isAudioOnly && player.currentQuality == nil))
         for quality in qualities where isOffered(quality) {
@@ -24,6 +24,12 @@ extension VideoViewController {
             popover.sourceRect = sourceView.bounds
         }
         present(sheet, animated: true)
+    }
+
+    /// Why Auto plays below the stream's best right now, when the device's heat or Low Power Mode caps it.
+    private var heatNote: String? {
+        guard let hls = player as? HLSVideoPlayer, hls.currentQuality == nil, !hls.pinsVariant else { return nil }
+        return hls.heatCap.note
     }
 
     /// Whether the picker ends with Hyper Low Latency's row, which opens what it does, its switch for a Founding

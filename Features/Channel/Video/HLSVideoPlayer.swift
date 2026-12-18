@@ -43,7 +43,9 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     var routesToTV: Bool { tvRouteSubject.value }
 
     private(set) var availableQualities: [StreamQuality] = []
-    private(set) var currentQuality: StreamQuality?
+    private(set) var currentQuality: StreamQuality? {
+        didSet { currentItem?.preferredMaximumResolution = maximumResolution }
+    }
 
     /// The player itself, for `AVPlayerViewController` on Apple TV, which draws the video and the transport controls.
     var avPlayer: AVPlayer { player }
@@ -112,6 +114,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     private var appliedAudioOnlyName: String?
     private var qualityBeforeAudioOnly: StreamQuality?
     private var wasAutoBeforeAudioOnly = false
+    private(set) var heatCap = PlaybackHeatCap.current()
 
     private enum PendingResume {
         case time(CMTime)
@@ -124,6 +127,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         playerView.player = player
         metadataCollector.setDelegate(self, queue: .main)
         observeAudioSession()
+        observeDeviceHeat()
         observeExternalPlayback()
         configurePictureInPicture()
     }
@@ -141,6 +145,31 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             let reasonValue = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
             MainActor.assumeIsolated { self?.handleRouteChange(reasonValue: reasonValue) }
         })
+    }
+
+    /// Follows the device's temperature and Low Power Mode, which arrive on any thread.
+    private func observeDeviceHeat() {
+        let center = NotificationCenter.default
+        for name in [ProcessInfo.thermalStateDidChangeNotification, Notification.Name.NSProcessInfoPowerStateDidChange] {
+            audioObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.applyHeatCap() }
+            })
+        }
+    }
+
+    /// Caps Auto at the resolution the device's heat or power allows, and lifts the cap once it has cooled.
+    private func applyHeatCap() {
+        let cap = PlaybackHeatCap.current()
+        guard cap != heatCap else { return }
+        heatCap = cap
+        if let item = currentItem { item.preferredMaximumResolution = maximumResolution }
+        MidgarLog.info("HLS heat cap \(cap.label) thermal=\(ProcessInfo.processInfo.thermalState.rawValue) lowPower=\(ProcessInfo.processInfo.isLowPowerModeEnabled)", category: .playback)
+    }
+
+    /// The largest picture AVPlayer may pick: the heat cap under Auto, nothing for a quality the viewer chose or
+    /// Hyper's pinned variant.
+    private var maximumResolution: CGSize {
+        currentQuality == nil && !pinsVariant ? heatCap.maximumResolution : .zero
     }
 
     private func handleInterruption(typeValue: UInt?, optionsValue: UInt?) {
@@ -557,6 +586,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         itemConfigurator?(item)
         liveLatencyConfigured = false
         item.preferredPeakBitRate = peakBitRate(for: currentQuality)
+        item.preferredMaximumResolution = maximumResolution
 
         item.add(metadataCollector)
         adRanges = []

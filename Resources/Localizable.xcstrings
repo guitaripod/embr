@@ -99741,6 +99741,288 @@
           }
         }
       }
+    },
+    "Auto plays up to 480p while your %@ cools down.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto afspiller op til 480p, mens din %@ køler ned."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch spielt bis 480p, während dein %@ abkühlt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automática reproduce hasta 480p mientras tu %@ se enfría."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automaattinen toistaa enintään 480p, kunnes %@ jäähtyy."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto lit jusqu’à 480p le temps que ton %@ refroidisse."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sjálfvirkt spilar upp í 480p á meðan %@ kólnar."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatica riproduce fino a 480p finché il tuo %@ si raffredda."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@が冷えるまで、自動は最大480pで再生します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 열이 식을 때까지 자동은 최대 480p로 재생합니다."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto spiller opptil 480p mens %@ kjøles ned."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatyczna odtwarza do 480p, dopóki %@ nie ostygnie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automática reproduz até 480p enquanto seu %@ esfria."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto spelar upp till 480p medan din %@ svalnar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你的 %@ 降温前，自动最高播放 480p。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你的 %@ 降溫前，自動最高播放 480p。"
+          }
+        }
+      }
+    },
+    "Auto plays up to 720p while your %@ cools down.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto afspiller op til 720p, mens din %@ køler ned."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch spielt bis 720p, während dein %@ abkühlt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automática reproduce hasta 720p mientras tu %@ se enfría."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automaattinen toistaa enintään 720p, kunnes %@ jäähtyy."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto lit jusqu’à 720p le temps que ton %@ refroidisse."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sjálfvirkt spilar upp í 720p á meðan %@ kólnar."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatica riproduce fino a 720p finché il tuo %@ si raffredda."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@が冷えるまで、自動は最大720pで再生します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 열이 식을 때까지 자동은 최대 720p로 재생합니다."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto spiller opptil 720p mens %@ kjøles ned."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatyczna odtwarza do 720p, dopóki %@ nie ostygnie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automática reproduz até 720p enquanto seu %@ esfria."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto spelar upp till 720p medan din %@ svalnar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你的 %@ 降温前，自动最高播放 720p。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你的 %@ 降溫前，自動最高播放 720p。"
+          }
+        }
+      }
+    },
+    "Auto plays up to 720p in Low Power Mode.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto afspiller op til 720p i Strømsparetilstand."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch spielt im Stromsparmodus bis 720p."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automática reproduce hasta 720p en modo de bajo consumo."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automaattinen toistaa virransäästötilassa enintään 720p."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto lit jusqu’à 720p en mode Économie d’énergie."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sjálfvirkt spilar upp í 720p í orkusparnaðarstillingu."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatica riproduce fino a 720p in modalità Risparmio energetico."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "低電力モードでは、自動は最大720pで再生します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저전력 모드에서는 자동이 최대 720p로 재생합니다."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto spiller opptil 720p i strømsparingsmodus."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W trybie niskiego zużycia energii automatyczna odtwarza do 720p."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automática reproduz até 720p no Modo de Pouca Energia."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto spelar upp till 720p i strömsparläge."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在低电量模式下，自动最高播放 720p。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在低耗電模式下，自動最高播放 720p。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
