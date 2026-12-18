@@ -4,6 +4,7 @@ import Combine
 import UIKit
 import EmbrCore
 import MidgarCore
+import os
 
 @MainActor
 final class HLSVideoPlayer: NSObject, VideoPlaying {
@@ -150,7 +151,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         case .ended:
             if let optionsValue, AVAudioSession.InterruptionOptions(rawValue: optionsValue).contains(.shouldResume),
                playbackIntended {
-                try? AVAudioSession.sharedInstance().setActive(true)
+                try? HLSAudioSessionGate.activate { try AVAudioSession.sharedInstance().setActive(true) }
                 player.play()
             }
         @unknown default:
@@ -772,9 +773,11 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         let options: AVAudioSession.CategoryOptions = isMuted ? [.mixWithOthers] : []
         guard options != appliedAudioOptions else { return }
         do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .moviePlayback, options: options)
-            try session.setActive(true)
+            try HLSAudioSessionGate.activate {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.playback, mode: .moviePlayback, options: options)
+                try session.setActive(true)
+            }
             appliedAudioOptions = options
         } catch {
             MidgarLog.notice("HLS audio session activate failed: \(error.localizedDescription)", category: .playback)
@@ -782,13 +785,11 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     }
 
     /// `setActive(false)` is a synchronous round-trip to the media server that can block the main
-    /// thread for hundreds of milliseconds, so it runs detached: closing the mini player must not
-    /// stall the run loop.
+    /// thread for hundreds of milliseconds, so it runs off the main thread: closing the mini player
+    /// must not stall the run loop.
     private func deactivateAudioSession() {
         appliedAudioOptions = nil
-        Task.detached(priority: .userInitiated) {
-            try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
-        }
+        HLSAudioSessionGate.deactivate()
     }
 
     private func installAdTimeObserver() {
@@ -877,6 +878,28 @@ extension HLSVideoPlayer: AVPlayerItemMetadataCollectorPushDelegate {
             }
             self.adRanges = ranges
             self.evaluateAdBreak()
+        }
+    }
+}
+
+/// Orders the players' audio session changes on one serial queue. Deactivation runs there
+/// asynchronously so it never blocks the main thread, and an activation made after it was asked for
+/// cancels it: a late `setActive(false)` would otherwise stop the audio of a player opened right
+/// after the last one closed. An activation waits for a deactivation already under way, then runs.
+enum HLSAudioSessionGate {
+    private static let queue = DispatchQueue(label: "com.midgar.embr.hls-audio-session", qos: .userInitiated)
+    private static let activations = OSAllocatedUnfairLock(initialState: 0)
+
+    static func activate(_ change: () throws -> Void) throws {
+        activations.withLock { $0 &+= 1 }
+        try queue.sync(execute: change)
+    }
+
+    static func deactivate() {
+        let asked = activations.withLock { $0 }
+        queue.async {
+            guard activations.withLock({ $0 }) == asked else { return }
+            try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         }
     }
 }
