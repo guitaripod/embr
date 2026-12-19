@@ -343,6 +343,9 @@ final class ChannelViewController: UIViewController {
     let fullscreenPageDivider = ColumnDividerView()
     var glassBackdrop: UIView?
     let fullscreenChatControl = FullscreenChatControl()
+    let fullscreenNotice = FullscreenNoticeView()
+    let fullscreenMemory = ChannelFullscreenMemory.shared
+    var hasAnnouncedFullscreenSetup = false
     lazy var fullscreenFocusTap = Self.makeFullscreenFocusTap(self)
     let chatTicker = ChatTickerView()
     let bandDivider = BandDividerView()
@@ -375,6 +378,7 @@ final class ChannelViewController: UIViewController {
     required init?(coder: NSCoder) { fatalError() }
 
     var broadcasterID: String { channel.id }
+    var broadcasterName: String { channel.broadcasterName }
 
     var player: VideoViewController? { videoController }
 
@@ -623,14 +627,15 @@ final class ChannelViewController: UIViewController {
     private func observeOverlayChatSettings() {
         store.changes
             .map { settings in
-                [String(settings.overlayChatBackdrop.rawValue), String(settings.overlayChatComposerShown), String(settings.overlayChatHiddenEnabled), settings.overlayChatEdge.rawValue, settings.overlayChatSize.rawValue, String(settings.overlayChatWidthPoints ?? 0)]
+                [String(settings.overlayChatBackdrop.rawValue), String(settings.overlayChatComposerShown), String(settings.overlayChatHiddenEnabled), settings.overlayChatEdge.rawValue, settings.overlayChatSize.rawValue, String(settings.overlayChatWidthPoints ?? 0), String(settings.remembersFullscreenPerChannelEnabled)]
             }
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 guard let self, self.fullscreenChatStage != nil else { return }
-                if self.chosenFullscreenChatLayout == .glass, self.fullscreenChatHidden != self.store.current.overlayChatHiddenEnabled {
-                    self.fullscreenChatHidden = self.store.current.overlayChatHiddenEnabled
+                let hidden = self.fullscreenSettings.overlayChatHiddenEnabled
+                if self.chosenFullscreenChatLayout == .glass, self.fullscreenChatHidden != hidden {
+                    self.fullscreenChatHidden = hidden
                     if self.fullscreenChatHidden { self.chatController?.endComposing() }
                 }
                 self.applyFullscreenChat(self.currentLayout)

@@ -194,7 +194,7 @@ extension ChannelViewController {
         fullscreenChatControl.isHidden = true
         fullscreenChatControl.onStep = { [weak self] in self?.stepFullscreenChatLayout() }
         fullscreenChatControl.onSelect = { [weak self] layout in self?.setFullscreenChatLayout(layout) }
-        fullscreenChatControl.extraMenuElements = { [weak self] in self?.overlayChatMenuElements ?? [] }
+        fullscreenChatControl.extraMenuElements = { [weak self] in self?.fullscreenChatExtraMenuElements ?? [] }
         chatTicker.isHidden = true
         chatTicker.onExpand = { [weak self] in self?.setFullscreenChatLayout(.glass) }
         let dividerPan = UIPanGestureRecognizer(target: self, action: #selector(handleFullscreenDividerPan(_:)))
@@ -211,6 +211,17 @@ extension ChannelViewController {
             fullscreenChatControl.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -10)
         ]
         NSLayoutConstraint.activate(fullscreenChatControlConstraints)
+        setUpFullscreenNotice()
+    }
+
+    private func setUpFullscreenNotice() {
+        view.addSubview(fullscreenNotice)
+        NSLayoutConstraint.activate([
+            fullscreenNotice.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 12),
+            fullscreenNotice.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            fullscreenNotice.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor, constant: -120),
+            fullscreenNotice.widthAnchor.constraint(lessThanOrEqualToConstant: 460)
+        ])
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -452,10 +463,12 @@ extension ChannelViewController {
         guard immersive != isVideoFullscreen else { return }
         isVideoFullscreen = immersive
         if immersive {
-            fullscreenChatHidden = chosenFullscreenChatLayout == .glass && store.current.overlayChatHiddenEnabled
+            fullscreenChatHidden = chosenFullscreenChatLayout == .glass && fullscreenSettings.overlayChatHiddenEnabled
             applyFullscreenChat(currentLayout)
+            announceRememberedFullscreenSetup()
         } else {
             fullscreenChatHidden = false
+            fullscreenNotice.dismiss()
             removeFullscreenChatStage()
         }
     }

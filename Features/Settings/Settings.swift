@@ -43,6 +43,7 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     var overlayChatWidth: String?
     var overlayChatWidthPoints: Double?
     var opensStreamsFullscreen: Bool?
+    var remembersFullscreenPerChannel: Bool?
     var controlsHideDelay: Double?
     var backgroundAudio: Bool?
     var showsRecentlyWatched: Bool?
@@ -221,6 +222,12 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     /// The width the viewer dragged the Overlay chat card to, in points; nil keeps the chosen preset.
     var overlayChatWidthPoint: CGFloat? {
         overlayChatWidthPoints.flatMap { $0 > 0 ? CGFloat($0) : nil }
+    }
+
+    /// Whether each channel keeps the full-screen chat layout and Overlay options the viewer last picked while watching
+    /// it, on until the viewer turns it off.
+    var remembersFullscreenPerChannelEnabled: Bool {
+        remembersFullscreenPerChannel ?? true
     }
 
     /// Whether an iPad opens a stream straight into full screen instead of beside or above its chat.

@@ -287,6 +287,21 @@ final class SettingsViewController: SettingsPageViewController {
         presenter.present(alert, animated: true)
     }
 
+    private func confirmForgetFullscreenSetups(from presenter: UIViewController) {
+        let alert = UIAlertController(
+            title: String(localized: "Forget Saved Layouts?"),
+            message: String(localized: "Every channel goes back to the full screen layout chosen here."),
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: String(localized: "Forget"), style: .destructive) { [weak self] _ in
+            ChannelFullscreenMemory.shared.forgetAll()
+            Haptics.notify(.success)
+            self?.refresh.send()
+        })
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        presenter.present(alert, animated: true)
+    }
+
     private func chatSections() -> [SettingsSection] {
         let settings = store.current
         let providers: [EmoteProvider] = [.sevenTV, .betterTTV, .frankerFaceZ]
@@ -361,8 +376,18 @@ final class SettingsViewController: SettingsPageViewController {
                 keywords: [String(localized: "Full Screen")]
             ) { $0.opensStreamsFullscreen = $1 ? true : nil })
         }
+        var memoryItems = [toggle(
+            "remembersFullscreenPerChannel", String(localized: "Remember Per Channel"), settings.remembersFullscreenPerChannelEnabled,
+            keywords: [String(localized: "Full Screen"), String(localized: "Chat Layout"), String(localized: "Overlay"), String(localized: "Channel")]
+        ) { $0.remembersFullscreenPerChannel = $1 ? nil : false }]
+        if settings.remembersFullscreenPerChannelEnabled, ChannelFullscreenMemory.shared.count > 0 {
+            memoryItems.append(SettingsItem(id: "forgetFullscreenSetups", title: String(localized: "Forget Saved Layouts"), kind: .action(role: .destructive) { [weak self] presenter, _ in
+                self?.confirmForgetFullscreenSetups(from: presenter)
+            }))
+        }
         return [
             SettingsSection(id: "fullscreen.layout", footer: String(localized: "How chat and the picture share the screen when you watch full screen. Tap the chat layout button over the picture, or press and hold the chat button there, to change it as you watch."), items: layoutItems),
+            SettingsSection(id: "fullscreen.memory", footer: String(localized: "Embr remembers the chat layout and Overlay options you pick while watching a channel full screen, and brings them back the next time you watch it. Channels you haven't set up use the layout above."), items: memoryItems),
             SettingsSection(id: "fullscreen.overlay", header: String(localized: "Overlay Chat"), footer: String(localized: "How the Overlay layout's chat card sits on the picture. With the message box hidden, press and hold the chat layout button and choose Send a Message to write."), items: [
                 toggle(
                     "overlayChatHidden",

@@ -8,8 +8,80 @@ import MidgarCore
 extension ChannelViewController {
 
     var chosenFullscreenChatLayout: FullscreenChatLayout {
-        store.current.fullscreenChat.flatMap(FullscreenChatLayout.init(rawValue:))
+        fullscreenSettings.fullscreenChat.flatMap(FullscreenChatLayout.init(rawValue:))
             ?? .automatic(for: view.bounds.size)
+    }
+
+    /// The settings with this channel's remembered full-screen setup in place of the defaults, while the viewer keeps
+    /// Remember Per Channel on and has set this channel up.
+    var fullscreenSettings: Settings {
+        rememberedFullscreenSetup.map { $0.applied(to: store.current) } ?? store.current
+    }
+
+    private var rememberedFullscreenSetup: FullscreenSetup? {
+        guard store.current.remembersFullscreenPerChannelEnabled else { return nil }
+        return fullscreenMemory.setup(for: broadcasterID)
+    }
+
+    /// Makes a full-screen chat change for this channel, remembered for it while Remember Per Channel is on, and for
+    /// every channel the viewer has not set up, as the defaults in Settings.
+    private func updateFullscreenSetup(_ change: (inout Settings) -> Void) {
+        if store.current.remembersFullscreenPerChannelEnabled {
+            let first = fullscreenMemory.setup(for: broadcasterID) == nil
+            var effective = fullscreenSettings
+            change(&effective)
+            fullscreenMemory.remember(FullscreenSetup(effective), for: broadcasterID)
+            if first { announceFirstRememberedSetup() }
+        }
+        store.update(change)
+    }
+
+    /// Tells the viewer, the first time they change the layout on a channel, that Embr keeps it for that channel; the
+    /// very first time ever it also says where to turn it off.
+    private func announceFirstRememberedSetup() {
+        hasAnnouncedFullscreenSetup = true
+        let explainedKey = "channel.fullscreenSetups.explained"
+        let explained = UserDefaults.standard.bool(forKey: explainedKey)
+        UserDefaults.standard.set(true, forKey: explainedKey)
+        fullscreenNotice.show(
+            explained
+                ? String(localized: "Layout saved for \(broadcasterName)")
+                : String(localized: "Embr will remember this layout for \(broadcasterName). Turn it off in Settings › Full Screen."),
+            for: explained ? 2.6 : 5
+        )
+    }
+
+    /// Says once a visit, as the picture goes full screen, that the layout in force is the one kept for this channel.
+    func announceRememberedFullscreenSetup() {
+        guard !hasAnnouncedFullscreenSetup, rememberedFullscreenSetup != nil else { return }
+        hasAnnouncedFullscreenSetup = true
+        fullscreenNotice.show(String(localized: "Your layout for \(broadcasterName)"), for: 2.6)
+    }
+
+    /// Drops this channel's remembered setup, so it opens full screen with the defaults from Settings again.
+    private func forgetFullscreenSetup() {
+        fullscreenMemory.forget(broadcasterID)
+        chatController?.endComposing()
+        fullscreenChatHidden = chosenFullscreenChatLayout == .glass && fullscreenSettings.overlayChatHiddenEnabled
+        Haptics.selection()
+        fullscreenNotice.show(String(localized: "\(broadcasterName) uses your default layout"), for: 2.6)
+        rebuildFullscreenChat()
+    }
+
+    /// The chip's and the chat menu's last section while this channel has a remembered setup: what it is, and the way
+    /// back to the defaults.
+    private var rememberedSetupMenuElements: [UIMenuElement] {
+        guard rememberedFullscreenSetup != nil else { return [] }
+        let forget = UIAction(
+            title: String(localized: "Use Default Layout"),
+            image: UIImage(systemName: "arrow.uturn.backward")
+        ) { [weak self] _ in self?.forgetFullscreenSetup() }
+        return [UIMenu(title: String(localized: "Saved for \(broadcasterName)"), options: .displayInline, children: [forget])]
+    }
+
+    /// What the chip's menu offers after the layouts.
+    var fullscreenChatExtraMenuElements: [UIMenuElement] {
+        overlayChatMenuElements + rememberedSetupMenuElements
     }
 
     /// Builds the full-screen stage the chosen layout, the fold and the window call for, or takes
@@ -23,11 +95,11 @@ extension ChannelViewController {
             layout: chosenFullscreenChatLayout,
             hidesChat: fullscreenChatHidden,
             composing: isChatComposing,
-            backdrop: store.current.overlayChatBackdrop,
-            showsComposer: store.current.overlayChatComposerShown,
-            edge: store.current.overlayChatEdge,
-            overlaySize: store.current.overlayChatSize,
-            overlayWidth: store.current.overlayChatWidthPoint ?? 0,
+            backdrop: fullscreenSettings.overlayChatBackdrop,
+            showsComposer: fullscreenSettings.overlayChatComposerShown,
+            edge: fullscreenSettings.overlayChatEdge,
+            overlaySize: fullscreenSettings.overlayChatSize,
+            overlayWidth: fullscreenSettings.overlayChatWidthPoint ?? 0,
             fold: Fold.region(in: view),
             size: view.bounds.size,
             chat: ObjectIdentifier(chat)
@@ -80,8 +152,8 @@ extension ChannelViewController {
 
     func setFullscreenChatLayout(_ layout: FullscreenChatLayout) {
         chatController?.endComposing()
-        fullscreenChatHidden = layout == .glass && store.current.overlayChatHiddenEnabled
-        store.update { $0.fullscreenChat = layout.rawValue }
+        updateFullscreenSetup { $0.fullscreenChat = layout.rawValue }
+        fullscreenChatHidden = layout == .glass && fullscreenSettings.overlayChatHiddenEnabled
         Haptics.selection()
         rebuildFullscreenChat()
     }
@@ -93,7 +165,7 @@ extension ChannelViewController {
         fullscreenChatHidden = hidden
         if hidden { chatController?.endComposing() }
         if chosenFullscreenChatLayout == .glass {
-            store.update { $0.overlayChatHidden = hidden ? true : nil }
+            updateFullscreenSetup { $0.overlayChatHidden = hidden ? true : nil }
         }
         Haptics.impact(.light)
         rebuildFullscreenChat()
@@ -102,14 +174,14 @@ extension ChannelViewController {
     /// Offers the five layouts from the player's chat menu, so they are findable before the picture
     /// is full screen as well as after it, followed by the Overlay card's own options while it is in force.
     var fullscreenChatMenuActions: [UIMenuElement] {
-        fullscreenChatLayoutActions + overlayChatMenuElements
+        fullscreenChatLayoutActions + fullscreenChatExtraMenuElements
     }
 
     /// The Overlay card's hide toggle, backdrop, side, width and message box, offered wherever its layout is in force.
     var overlayChatMenuElements: [UIMenuElement] {
         guard chosenFullscreenChatLayout == .glass else { return [] }
         return OverlayChatMenu.elements(
-            settings: store.current,
+            settings: fullscreenSettings,
             hidden: fullscreenChatHidden,
             canCompose: true,
             onToggleHidden: { [weak self] in
@@ -122,13 +194,13 @@ extension ChannelViewController {
     }
 
     private func setOverlayChat(_ change: (inout Settings) -> Void) {
-        store.update(change)
+        updateFullscreenSetup(change)
         Haptics.selection()
         rebuildFullscreenChat()
     }
 
     func commitOverlayChatWidth(_ width: CGFloat) {
-        store.update { $0.overlayChatWidthPoints = Double(width) }
+        updateFullscreenSetup { $0.overlayChatWidthPoints = Double(width) }
         Haptics.selection()
     }
 
@@ -156,6 +228,7 @@ extension ChannelViewController {
         }
         fullscreenChatControl.apply(layout: chosenFullscreenChatLayout, chatHidden: fullscreenChatHidden)
         view.bringSubviewToFront(fullscreenChatControl)
+        view.bringSubviewToFront(fullscreenNotice)
         updateFullscreenChatChromeVisibility()
     }
 
