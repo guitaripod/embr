@@ -7,6 +7,9 @@ struct HearthFrame {
     float4 look;
     float4 accent;
     float4 lights[8];
+    float4 lightTones[8];
+    float4 haloTone;
+    float4 waveTone;
 };
 
 struct HearthOrb {
@@ -59,6 +62,12 @@ static float hearth_fbm(float2 point, int octaves) {
         amplitude *= 0.5;
     }
     return sum;
+}
+
+/// Half a step of 8-bit colour, up or down at random per pixel and frame, so the backdrop's soft gradients keep no
+/// bands when they are stored in eight bits a channel.
+static float hearth_grain(float2 pixel, float time) {
+    return (hearth_hash(pixel + fract(time) * 37.0) - 0.5) / 255.0;
 }
 
 /// The flame's colours from its root to its tip: white heat, gold, ember orange, rose, then the accent, as in Embr's
@@ -119,42 +128,49 @@ fragment float4 hearth_backdrop_fragment(HearthQuadOut in [[stage_in]], constant
         if (light.w <= 0.0) { continue; }
         float2 offset = (pixel - light.xy) / max(light.z, 1.0);
         float falloff = exp(-dot(offset, offset) * 1.6);
-        float tone = clamp(0.55 + light.w * 0.45, 0.0, 1.0);
-        glow += hearth_ramp(tone * 0.8, accent, isLight) * falloff * light.w * 0.34;
+        glow += frame.lightTones[index].rgb * falloff * light.w * 0.34;
         float across = (pixel.x - light.x) / max(light.z * 0.9, 1.0);
         column += exp(-across * across) * light.w;
     }
 
-    float2 drift = float2(x * 0.021, above * 0.016 - time * 0.62);
-    float warp = hearth_fbm(drift * 1.7 + float2(time * 0.07, 0.0), 3);
-    float tongues = hearth_fbm(drift + float2(warp * 0.9, warp * 0.4), 4);
     float reach = bedHeight * 0.8 + mix(18.0, 64.0, blaze) + min(column, 1.6) * 34.0;
-    float rise = clamp(above / max(reach, 1.0), -1.0, 2.0);
-    float flame = smoothstep(0.12, 0.62, tongues * 1.2 - rise * 1.05);
-    flame *= smoothstep(-0.25, 0.25, above / max(reach, 1.0));
-    float3 fire = hearth_ramp(clamp(flame * (0.86 - rise * 0.5), 0.0, 1.0), accent, isLight) * flame * (0.30 + 0.22 * blaze);
+    float height01 = above / max(reach, 1.0);
+    float3 fire = float3(0.0);
+    if (height01 > -0.26 && height01 < 0.97) {
+        float2 drift = float2(x * 0.021, above * 0.016 - time * 0.62);
+        float warp = hearth_fbm(drift * 1.7 + float2(time * 0.07, 0.0), 3);
+        float tongues = hearth_fbm(drift + float2(warp * 0.9, warp * 0.4), 4);
+        float rise = clamp(height01, -1.0, 2.0);
+        float flame = smoothstep(0.12, 0.62, tongues * 1.2 - rise * 1.05);
+        flame *= smoothstep(-0.25, 0.25, height01);
+        fire = hearth_ramp(clamp(flame * (0.86 - rise * 0.5), 0.0, 1.0), accent, isLight) * flame * (0.30 + 0.22 * blaze);
+    }
 
     float bedDistance = max(above - bedHeight * 0.6, 0.0) / max(bedHeight + 18.0, 1.0);
     float breathe = 0.82 + 0.18 * sin(time * 1.1 + x * 0.03);
     float3 bed = float3(1.0, 0.36, 0.14) * exp(-bedDistance * bedDistance * 2.2) * smoothstep(-30.0, 10.0, above) * 0.20 * breathe;
 
-    float2 smokePoint = float2(x * 0.012, above * 0.009 - time * 0.12);
-    float smoke = hearth_fbm(smokePoint + hearth_fbm(smokePoint * 2.0, 2), 3);
     float smokeBand = smoothstep(0.2, 0.9, above / max(height, 1.0) + 0.25);
-    float3 haze = mix(accent, float3(1.0, 0.5, 0.3), 0.3) * smoothstep(0.42, 0.78, smoke) * smokeBand * (0.05 + 0.07 * blaze);
-    haze += glow * smoothstep(0.3, 0.8, smoke) * 0.6;
+    float3 haze = float3(0.0);
+    if (smokeBand > 0.0 || dot(glow, glow) > 0.000004) {
+        float2 smokePoint = float2(x * 0.012, above * 0.009 - time * 0.12);
+        float smoke = hearth_fbm(smokePoint + hearth_fbm(smokePoint * 2.0, 2), 3);
+        haze = mix(accent, float3(1.0, 0.5, 0.3), 0.3) * smoothstep(0.42, 0.78, smoke) * smokeBand * (0.05 + 0.07 * blaze);
+        haze += glow * smoothstep(0.3, 0.8, smoke) * 0.6;
+    }
 
     float3 light = fire + bed + glow + haze;
     float bottomFade = smoothstep(-frame.field.x, 0.0, -max(pixel.y - floorY, 0.0));
     if (isLight > 0.5) {
-        float4 film = hearth_emit(fire * 0.9 + bed * 0.7 + (glow + haze) * 0.45, 1.0);
-        return film * bottomFade;
+        float4 film = hearth_emit(fire * 0.9 + bed * 0.7 + (glow + haze) * 0.45, 1.0) * bottomFade;
+        film.rgb = max(film.rgb + hearth_grain(in.position.xy, time) * film.a, 0.0);
+        return film;
     }
     float depth = clamp(pixel.y / max(floorY, 1.0), 0.0, 1.0);
     float3 ground = mix(float3(0.030, 0.024, 0.044), float3(0.066, 0.030, 0.042), depth * depth);
     float side = abs(in.uv.x - 0.5) * 2.0;
     ground *= 1.0 - side * side * 0.35;
-    float3 color = ground + light;
+    float3 color = max(ground + light + hearth_grain(in.position.xy, time), 0.0);
     return float4(color, 1.0) * bottomFade;
 }
 
@@ -171,20 +187,94 @@ fragment float4 hearth_composite_fragment(
     return color * dawn * dawn * (3.0 - 2.0 * dawn);
 }
 
+constant uint hearth_orb_sides = 12;
+
+/// A favorite is drawn on a twelve-sided fan around the circle of everything it can light, a fifth fewer pixels than
+/// the square around it; the fan's corners sit just outside that circle.
 vertex HearthQuadOut hearth_orb_vertex(uint vertexID [[vertex_id]], constant HearthFrame &frame [[buffer(0)]], constant HearthOrb &orb [[buffer(1)]]) {
-    float2 corner = float2(vertexID & 1, (vertexID >> 1) & 1);
-    float2 pixel = orb.frame.xy + (corner * 2.0 - 1.0) * orb.frame.w;
+    uint corner = vertexID % 3;
+    uint side = vertexID / 3 + (corner == 2 ? 1 : 0);
+    float reach = orb.frame.w / cos(M_PI_F / float(hearth_orb_sides));
+    float angle = float(side) * 2.0 * M_PI_F / float(hearth_orb_sides);
+    float2 pixel = corner == 0 ? orb.frame.xy : orb.frame.xy + float2(cos(angle), sin(angle)) * reach;
     HearthQuadOut out;
     out.position = float4(pixel / frame.viewport.xy * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
     out.pixel = pixel;
-    out.uv = corner;
+    out.uv = float2(0.0);
     return out;
+}
+
+/// A coal: the favorite's picture dimmed to embers, its edge and cracks glowing as it breathes, lifted by a finger.
+/// The same look as a coal in ``hearth_orb_fragment`` with none of a live channel's work, for the many that rest.
+fragment float4 hearth_coal_fragment(
+    HearthQuadOut in [[stage_in]],
+    constant HearthFrame &frame [[buffer(0)]],
+    constant HearthOrb &orb [[buffer(1)]],
+    texture2d<float> picture [[texture(0)]],
+    sampler smooth [[sampler(0)]]
+) {
+    float time = frame.viewport.w;
+    float isLight = frame.look.x;
+    float radius = orb.frame.z;
+    float presence = orb.state.z;
+    float press = orb.state.w;
+    float seed = orb.motion.y;
+
+    float2 p = (in.pixel - orb.frame.xy) / radius;
+    float2 uv = p * 0.5 + 0.5;
+    float2 uvAcross = dfdx(uv);
+    float2 uvDown = dfdy(uv);
+    float d = length(p);
+    float outside = max(d - 1.0, 0.0);
+    float edge = 1.4 / radius;
+    float breath = 0.5 + 0.5 * sin(time * 1.25 + seed * 31.0);
+    float3 emberTone = float3(1.0, 0.42, 0.16);
+
+    float4 solid = float4(0.0);
+    float disc = 0.0;
+    if (d < 1.0 + edge * 0.5) {
+        disc = 1.0 - smoothstep(1.0 - edge, 1.0 + edge * 0.5, d);
+        float3 face = picture.sample(smooth, uv, gradient2d(uvAcross, uvDown)).rgb;
+        float luminance = dot(face, float3(0.299, 0.587, 0.114));
+        float vein = 0.0;
+        if (d > 0.45) {
+            float crust = hearth_noise(p * 3.4 + seed * 50.0);
+            vein = (1.0 - smoothstep(0.0, 0.06, abs(crust - 0.5))) * smoothstep(0.45, 0.95, d) * (0.45 + 0.55 * breath);
+        }
+        float wake = press * 0.65;
+        float3 coalFace = mix(float3(luminance), face, 0.22 + wake * 0.6) * (0.40 + wake * 0.45);
+        coalFace *= mix(float3(1.0, 0.80, 0.70), float3(1.0), wake);
+        coalFace += emberTone * (smoothstep(0.72, 1.0, d) * (0.22 + 0.22 * breath) + vein * 0.28);
+        if (isLight > 0.5) {
+            coalFace = mix(coalFace, float3(luminance) * 0.85 + 0.08, 0.35 * (1.0 - wake));
+        }
+        solid = float4(coalFace * disc, disc);
+    }
+
+    float3 ring = float3(0.0);
+    if (d > 1.0 - edge && d < 1.05) {
+        float coalRing = smoothstep(1.0 - edge, 1.0, d) * (1.0 - smoothstep(1.0 + 0.03, 1.05, d));
+        ring = emberTone * coalRing * (0.25 + 0.2 * breath);
+    }
+    float3 embers = float3(0.0);
+    if (outside > 0.0) {
+        embers = emberTone * exp(-outside * 7.0) * smoothstep(0.0, edge * 3.0, outside) * 0.16 * (0.6 + 0.4 * breath);
+    }
+
+    float3 light = embers + ring * (1.0 - disc * 0.5);
+    float4 emitted = hearth_emit(light, isLight);
+    float4 color = solid + emitted * (1.0 - solid.a);
+    color.rgb += ring * disc * 0.5 * (isLight > 0.5 ? 0.0 : 1.0);
+    return color * presence;
 }
 
 /// A favorite: its picture in a disc. Live, the disc burns in a corona of flames that leap highest at its top and
 /// grow with its audience, a ring of the icon's colours turns round its edge and the fire under it lights it from
 /// below; a channel that just caught fire flashes and throws a ring of light outwards. At rest it is a coal: its
 /// picture dimmed to embers, its edge and cracks glowing as it breathes. A finger on either lifts it.
+///
+/// Each part is worked out only where it can show: the picture inside the disc, the ring at its edge, the flames'
+/// noise only as far out as the tallest tongue could reach, so most of the quad costs a few instructions.
 fragment float4 hearth_orb_fragment(
     HearthQuadOut in [[stage_in]],
     constant HearthFrame &frame [[buffer(0)]],
@@ -202,70 +292,93 @@ fragment float4 hearth_orb_fragment(
     float press = orb.state.w;
     float ignition = orb.motion.x;
     float seed = orb.motion.y;
+    float coal = 1.0 - glowing;
 
     float2 p = (in.pixel - orb.frame.xy) / radius;
+    float2 uv = p * 0.5 + 0.5;
+    float2 uvAcross = dfdx(uv);
+    float2 uvDown = dfdy(uv);
     float d = length(p);
+    float outside = max(d - 1.0, 0.0);
     float edge = 1.4 / radius;
-    float disc = 1.0 - smoothstep(1.0 - edge, 1.0 + edge * 0.5, d);
-
-    float4 sampled = picture.sample(smooth, p * 0.5 + 0.5);
-    float3 face = sampled.rgb;
-    float luminance = dot(face, float3(0.299, 0.587, 0.114));
-
     float breath = 0.5 + 0.5 * sin(time * 1.25 + seed * 31.0);
     float3 emberTone = float3(1.0, 0.42, 0.16);
-    float crust = hearth_noise(p * 3.4 + seed * 50.0);
-    float vein = 1.0 - smoothstep(0.0, 0.06, abs(crust - 0.5));
-    vein *= smoothstep(0.45, 0.95, d) * (0.45 + 0.55 * breath);
-    float wake = press * 0.65;
-    float3 coalFace = mix(float3(luminance), face, 0.22 + wake * 0.6) * (0.40 + wake * 0.45);
-    coalFace *= mix(float3(1.0, 0.80, 0.70), float3(1.0), wake);
-    coalFace += emberTone * (smoothstep(0.72, 1.0, d) * (0.22 + 0.22 * breath) + vein * 0.28);
-    if (isLight > 0.5) {
-        coalFace = mix(coalFace, float3(luminance) * 0.85 + 0.08, 0.35 * (1.0 - wake));
+    float flash = ignition < 3.0 ? exp(-ignition * 3.2) : 0.0;
+
+    float4 solid = float4(0.0);
+    float disc = 0.0;
+    if (d < 1.0 + edge * 0.5) {
+        disc = 1.0 - smoothstep(1.0 - edge, 1.0 + edge * 0.5, d);
+        float3 face = picture.sample(smooth, uv, gradient2d(uvAcross, uvDown)).rgb;
+        float3 liveFace = face * mix(1.0, 0.78, smoothstep(0.55, 1.0, d));
+        liveFace += emberTone * smoothstep(0.6, 1.0, d) * clamp(p.y, 0.0, 1.0) * (0.25 + 0.35 * heat);
+        liveFace += press * 0.10;
+        float3 surface = liveFace;
+        if (coal > 0.001) {
+            float luminance = dot(face, float3(0.299, 0.587, 0.114));
+            float vein = 0.0;
+            if (d > 0.45) {
+                float crust = hearth_noise(p * 3.4 + seed * 50.0);
+                vein = (1.0 - smoothstep(0.0, 0.06, abs(crust - 0.5))) * smoothstep(0.45, 0.95, d) * (0.45 + 0.55 * breath);
+            }
+            float wake = press * 0.65;
+            float3 coalFace = mix(float3(luminance), face, 0.22 + wake * 0.6) * (0.40 + wake * 0.45);
+            coalFace *= mix(float3(1.0, 0.80, 0.70), float3(1.0), wake);
+            coalFace += emberTone * (smoothstep(0.72, 1.0, d) * (0.22 + 0.22 * breath) + vein * 0.28);
+            if (isLight > 0.5) {
+                coalFace = mix(coalFace, float3(luminance) * 0.85 + 0.08, 0.35 * (1.0 - wake));
+            }
+            surface = mix(coalFace, liveFace, glowing);
+        }
+        surface = mix(surface, float3(1.0, 0.95, 0.85), flash * 0.75);
+        solid = float4(surface * disc, disc);
     }
 
-    float3 liveFace = face * mix(1.0, 0.78, smoothstep(0.55, 1.0, d));
-    liveFace += emberTone * smoothstep(0.6, 1.0, d) * clamp(p.y, 0.0, 1.0) * (0.25 + 0.35 * heat);
-    liveFace += press * 0.10;
-    float3 surface = mix(coalFace, liveFace, glowing);
-
-    float flash = ignition < 3.0 ? exp(-ignition * 3.2) : 0.0;
-    surface = mix(surface, float3(1.0, 0.95, 0.85), flash * 0.75);
-
-    float angle = atan2(p.x, -p.y);
-    float spin = angle / 6.2831853 + time * 0.06 + seed;
+    float3 ring = float3(0.0);
     float ringWidth = 0.05 + 0.035 * heat + 0.03 * press;
-    float ringBand = smoothstep(1.0 - edge, 1.0, d) * (1.0 - smoothstep(1.0 + ringWidth, 1.0 + ringWidth + edge * 1.5, d));
-    float3 ringTone = hearth_ramp(0.12 + 0.76 * (0.5 + 0.5 * sin(spin * 6.2831853)), accent, isLight);
-    float3 ring = ringTone * ringBand * glowing * 1.15;
-    float coalRing = smoothstep(1.0 - edge, 1.0, d) * (1.0 - smoothstep(1.0 + 0.03, 1.05, d));
-    ring += emberTone * coalRing * (1.0 - glowing) * (0.25 + 0.2 * breath);
+    if (d > 1.0 - edge && d < 1.0 + ringWidth + edge * 1.5) {
+        if (glowing > 0.001) {
+            float ringBand = smoothstep(1.0 - edge, 1.0, d) * (1.0 - smoothstep(1.0 + ringWidth, 1.0 + ringWidth + edge * 1.5, d));
+            float spin = atan2(p.x, -p.y) / 6.2831853 + time * 0.06 + seed;
+            float3 ringTone = hearth_ramp(0.12 + 0.76 * (0.5 + 0.5 * sin(spin * 6.2831853)), accent, isLight);
+            ring = ringTone * ringBand * glowing * 1.15;
+        }
+        float coalRing = smoothstep(1.0 - edge, 1.0, d) * (1.0 - smoothstep(1.0 + 0.03, 1.05, d));
+        ring += emberTone * coalRing * coal * (0.25 + 0.2 * breath);
+    }
 
-    float outside = max(d - 1.0, 0.0);
-    float upward = clamp(-p.y / max(d, 0.001), 0.0, 1.0);
-    float reachLength = (0.18 + 0.45 * heat) * (0.55 + 0.75 * upward * upward) * (1.0 + press * 0.2);
-    float licks = hearth_fbm(float2(angle * 2.6 + seed * 20.0, outside * 3.4 - time * 2.3), 4);
-    float tongue = outside / max(reachLength * (0.45 + 0.9 * licks), 0.001);
-    float corona = clamp(1.0 - tongue, 0.0, 1.0);
-    corona = corona * corona * smoothstep(0.0, edge * 2.0, outside);
-    float3 flames = hearth_ramp(clamp(corona * 1.15, 0.0, 1.0), accent, isLight) * corona * glowing * 1.25;
-    float halo = exp(-outside * 3.6) * smoothstep(0.0, edge * 3.0, outside);
-    flames += hearth_ramp(0.5, accent, isLight) * halo * (0.10 + 0.22 * heat) * glowing;
-    flames += emberTone * exp(-outside * 7.0) * smoothstep(0.0, edge * 3.0, outside) * 0.16 * (1.0 - glowing) * (0.6 + 0.4 * breath);
-
-    float wave = 0.0;
+    float3 flames = float3(0.0);
+    if (outside > 0.0) {
+        if (glowing > 0.001) {
+            float upward = clamp(-p.y / max(d, 0.001), 0.0, 1.0);
+            float reachLength = (0.18 + 0.45 * heat) * (0.55 + 0.75 * upward * upward) * (1.0 + press * 0.2);
+            if (outside < reachLength * 1.3) {
+                float angle = atan2(p.x, -p.y);
+                float licks = hearth_fbm(float2(angle * 2.6 + seed * 20.0, outside * 3.4 - time * 2.3), 4);
+                float tongue = outside / max(reachLength * (0.45 + 0.9 * licks), 0.001);
+                float corona = clamp(1.0 - tongue, 0.0, 1.0);
+                corona = corona * corona * smoothstep(0.0, edge * 2.0, outside);
+                flames += hearth_ramp(clamp(corona * 1.15, 0.0, 1.0), accent, isLight) * corona * glowing * 1.25;
+            }
+            float halo = exp(-outside * 3.6) * smoothstep(0.0, edge * 3.0, outside);
+            flames += frame.haloTone.rgb * halo * (0.10 + 0.22 * heat) * glowing;
+        }
+        if (coal > 0.001) {
+            flames += emberTone * exp(-outside * 7.0) * smoothstep(0.0, edge * 3.0, outside) * 0.16 * coal * (0.6 + 0.4 * breath);
+        }
+        if (flash > 0.0) {
+            flames += float3(1.0, 0.9, 0.7) * flash * exp(-outside * 2.0) * smoothstep(0.0, edge * 2.0, outside) * 0.8;
+        }
+    }
     if (ignition < 2.4) {
         float front = 1.0 + ignition * 2.0;
         float band = exp(-pow((d - front) / (0.10 + ignition * 0.08), 2.0));
-        wave = band * pow(max(1.0 - ignition / 2.4, 0.0), 1.6);
+        float wave = band * pow(max(1.0 - ignition / 2.4, 0.0), 1.6);
+        flames += frame.waveTone.rgb * wave * 1.4;
     }
-    flames += hearth_ramp(0.75, accent, isLight) * wave * 1.4;
-    flames += float3(1.0, 0.9, 0.7) * flash * exp(-outside * 2.0) * smoothstep(0.0, edge * 2.0, outside) * 0.8;
 
     float3 light = flames + ring * (1.0 - disc * 0.5);
     float4 emitted = hearth_emit(light, isLight);
-    float4 solid = float4(surface * disc, disc);
     float4 color = solid + emitted * (1.0 - solid.a);
     color.rgb += ring * disc * 0.5 * (isLight > 0.5 ? 0.0 : 1.0);
     return color * presence;

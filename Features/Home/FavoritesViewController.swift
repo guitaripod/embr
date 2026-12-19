@@ -41,9 +41,6 @@ final class FavoritesViewController: UIViewController {
     private var posedLive: [String: LiveStream] = [:]
     #endif
 
-    /// How far above the hearth's own top the fire reaches: behind the navigation bar and the large title, and on into
-    /// the room a pull to refresh opens.
-    private static let pullRoom: CGFloat = 120
     /// How often the page asks which favorites are live while it is on screen, so one that goes live catches fire in
     /// front of the viewer.
     private static let refreshWhileOpen: TimeInterval = 75
@@ -111,7 +108,7 @@ final class FavoritesViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         widthWatch.invalidateIfNeeded(collectionView)
-        hearth.rise = collectionView.adjustedContentInset.top + Self.pullRoom
+        hearth.rise = collectionView.adjustedContentInset.top
         updateHearthHeight()
         updateHearthSight()
     }
@@ -248,10 +245,12 @@ final class FavoritesViewController: UIViewController {
         collectionView.collectionViewLayout.invalidateLayout()
     }
 
-    /// The hearth holds its last frame once it has scrolled up behind the navigation bar.
+    /// The hearth holds its last frame once it has scrolled up behind the navigation bar, and its fire stretches up into
+    /// the room a pull down opens above it.
     private func updateHearthSight() {
         let visibleTop = collectionView.contentOffset.y + collectionView.adjustedContentInset.top
         hearth.isOutOfSight = hearthHeight < visibleTop + 1
+        hearth.pull = max(-visibleTop, 0)
     }
 
     /// The favorites that went live within the hour, as big cards on a rail above the rest.

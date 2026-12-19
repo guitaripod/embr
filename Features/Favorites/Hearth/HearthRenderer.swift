@@ -9,19 +9,49 @@ struct HearthFrameUniforms: Sendable {
     var look = SIMD4<Float>()
     var accent = SIMD4<Float>()
     var lights: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>) = (.zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero)
+    var lightTones: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>) = (.zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero)
+    var haloTone = SIMD4<Float>()
+    var waveTone = SIMD4<Float>()
 
-    mutating func setLight(_ index: Int, _ value: SIMD4<Float>) {
+    mutating func setLight(_ index: Int, _ value: SIMD4<Float>, tone: SIMD3<Float>) {
+        let tone = SIMD4(tone, 1)
         switch index {
-        case 0: lights.0 = value
-        case 1: lights.1 = value
-        case 2: lights.2 = value
-        case 3: lights.3 = value
-        case 4: lights.4 = value
-        case 5: lights.5 = value
-        case 6: lights.6 = value
-        case 7: lights.7 = value
+        case 0: lights.0 = value; lightTones.0 = tone
+        case 1: lights.1 = value; lightTones.1 = tone
+        case 2: lights.2 = value; lightTones.2 = tone
+        case 3: lights.3 = value; lightTones.3 = tone
+        case 4: lights.4 = value; lightTones.4 = tone
+        case 5: lights.5 = value; lightTones.5 = tone
+        case 6: lights.6 = value; lightTones.6 = tone
+        case 7: lights.7 = value; lightTones.7 = tone
         default: break
         }
+    }
+}
+
+/// The flame's colours from root to tip, the same ramp as `hearth_ramp` in `HearthShader.metal`, for the tones that
+/// are the same over a whole frame and so are worked out once here instead of in every pixel.
+enum HearthTone {
+    static func ramp(_ heat: Float, accent: SIMD3<Float>, isLight: Bool) -> SIMD3<Float> {
+        let white: SIMD3<Float> = isLight ? SIMD3(1.0, 0.72, 0.30) : SIMD3(1.0, 0.97, 0.88)
+        let gold: SIMD3<Float> = isLight ? SIMD3(1.0, 0.58, 0.16) : SIMD3(1.0, 0.82, 0.38)
+        let ember = SIMD3<Float>(1.0, 0.45, 0.18)
+        let rose = SIMD3<Float>(0.96, 0.30, 0.52)
+        var color = accent
+        color = blend(color, rose, smoothstep(0.08, 0.38, heat))
+        color = blend(color, ember, smoothstep(0.36, 0.62, heat))
+        color = blend(color, gold, smoothstep(0.6, 0.84, heat))
+        color = blend(color, white, smoothstep(0.84, 1.0, heat))
+        return color
+    }
+
+    private static func blend(_ from: SIMD3<Float>, _ to: SIMD3<Float>, _ amount: Float) -> SIMD3<Float> {
+        from + (to - from) * amount
+    }
+
+    private static func smoothstep(_ low: Float, _ high: Float, _ value: Float) -> Float {
+        let t = min(max((value - low) / (high - low), 0), 1)
+        return t * t * (3 - 2 * t)
     }
 }
 
@@ -52,7 +82,8 @@ enum HearthRenderer {
     }
 
     static let pixelFormat: MTLPixelFormat = .bgra8Unorm
-    static let backdropFormat: MTLPixelFormat = .rgba16Float
+    /// Eight bits a channel, grained against banding, since the backdrop is read once for every pixel of the stage.
+    static let backdropFormat: MTLPixelFormat = .rgba8Unorm
     /// The backdrop is soft everywhere, so it is drawn at a third of the pixels along each edge and stretched.
     static let backdropShare = 3
 
@@ -62,6 +93,7 @@ enum HearthRenderer {
         let backdrop: MTLRenderPipelineState
         let composite: MTLRenderPipelineState
         let orb: MTLRenderPipelineState
+        let coal: MTLRenderPipelineState
         let label: MTLRenderPipelineState
         let spark: MTLRenderPipelineState
         let sampler: MTLSamplerState
@@ -86,6 +118,7 @@ enum HearthRenderer {
             backdrop = try Self.pipeline(device, library, "hearth_screen_vertex", "hearth_backdrop_fragment", format: HearthRenderer.backdropFormat, blends: false)
             composite = try Self.pipeline(device, library, "hearth_screen_vertex", "hearth_composite_fragment", format: pixelFormat, blends: false)
             orb = try Self.pipeline(device, library, "hearth_orb_vertex", "hearth_orb_fragment", format: pixelFormat, blends: true)
+            coal = try Self.pipeline(device, library, "hearth_orb_vertex", "hearth_coal_fragment", format: pixelFormat, blends: true)
             label = try Self.pipeline(device, library, "hearth_label_vertex", "hearth_label_fragment", format: pixelFormat, blends: true)
             spark = try Self.pipeline(device, library, "hearth_spark_vertex", "hearth_spark_fragment", format: pixelFormat, blends: true)
             guard let queue = device.makeCommandQueue() else { throw Failure.queue }

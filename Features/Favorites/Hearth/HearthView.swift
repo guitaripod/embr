@@ -20,7 +20,8 @@ struct HearthEntry: Equatable {
 /// reads each favorite as a button in its place.
 ///
 /// The view is the size of the field; the stage reaches above it by ``rise`` points, behind the navigation bar and
-/// the large title up to the top of the screen, so the fire has no top edge on a page scrolled to the top.
+/// the large title up to the top of the screen, so the fire has no top edge on a page scrolled to the top, and
+/// stretches further up by ``pull`` while the page is pulled down.
 @MainActor
 final class HearthView: UIView {
     var onOpen: ((HearthEntry) -> Void)?
@@ -34,6 +35,15 @@ final class HearthView: UIView {
         didSet {
             guard abs(rise - oldValue) > 0.5 else { return }
             setNeedsLayout()
+        }
+    }
+
+    /// Points a pull down has opened above the page's top. The stage stretches up over them from its foot, a change of
+    /// the layer's transform only, so the fire draws no pixels above the screen while the page rests.
+    var pull: CGFloat = 0 {
+        didSet {
+            guard abs(pull - oldValue) > 0.25 else { return }
+            stretchIntoPull()
         }
     }
 
@@ -131,12 +141,27 @@ final class HearthView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        stage?.frame = CGRect(x: 0, y: -rise, width: bounds.width, height: bounds.height + rise + Self.fadeBelow)
+        if let stage {
+            let size = CGSize(width: bounds.width, height: bounds.height + rise + Self.fadeBelow)
+            stage.bounds = CGRect(origin: .zero, size: size)
+            stage.center = CGPoint(x: bounds.midX, y: -rise + size.height / 2)
+            stretchIntoPull()
+        }
         if bounds.width > 1, bounds.height > 1 {
             scene?.resize(to: SIMD2(Double(bounds.width), Double(bounds.height)))
         }
         updateLook()
         rebuildLabelsIfNeeded()
+    }
+
+    private func stretchIntoPull() {
+        guard let stage else { return }
+        let height = stage.bounds.height
+        guard pull > 0, height > 1 else {
+            stage.transform = .identity
+            return
+        }
+        stage.transform = CGAffineTransform(translationX: 0, y: -pull / 2).scaledBy(x: 1, y: (height + pull) / height)
     }
 
     override func didMoveToWindow() {

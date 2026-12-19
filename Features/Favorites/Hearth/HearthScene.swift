@@ -36,7 +36,16 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
     private var quietSince = 0.0
     private var paceHint = MidgarStagePace.full
     private var backdrop: MTLTexture?
+    private var backdropTime: Double?
+    private var lookChanged = true
+    /// The room behind the favorites moves slowly, so at 120 frames a second it is drawn on every other frame.
+    private static let backdropInterval = 0.012
     private var drewFirstFrame = false
+    private let cost = HearthCost()
+    private let backdropPass = MTLRenderPassDescriptor()
+    private let screenPass = MTLRenderPassDescriptor()
+    private var packedSparks: [SIMD4<Float>] = []
+    private var costedPace: MidgarStagePace?
     private let onFirstFrame: (@Sendable () -> Void)?
 
     /// Seconds the stage stays at full rate after the field last moved, so settling bodies do not flick it between rates.
@@ -48,7 +57,24 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
         self.parts = parts
         field = HearthField(size: size)
         self.onFirstFrame = onFirstFrame
+        backdropPass.colorAttachments[0].loadAction = .dontCare
+        backdropPass.colorAttachments[0].storeAction = .store
+        screenPass.colorAttachments[0].loadAction = .dontCare
+        screenPass.colorAttachments[0].storeAction = .store
+        packedSparks.reserveCapacity(Self.mostSparks)
     }
+
+    #if DEBUG
+    /// `SHOT_HEARTHBENCH=<n>` draws every frame `n` more times into a texture off screen and logs the GPU's time for
+    /// one of them, which keeps the GPU at its full clock: a frame's real cost, where the time a lone frame takes
+    /// mostly says how far the GPU slowed its clock down.
+    private static let benchRepeats = max(Int(ProcessInfo.processInfo.environment["SHOT_HEARTHBENCH"] ?? "0") ?? 0, 0)
+    #else
+    private static let benchRepeats = 0
+    #endif
+
+    /// Sparks drawn in one frame at most; the field keeps fewer.
+    private static let mostSparks = 250
 
     @discardableResult
     func show(_ members: [HearthMember]) -> [String] {
@@ -71,6 +97,7 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
             guard next != look else { return }
             let motionChanged = next.reducedMotion != look.reducedMotion
             look = next
+            lookChanged = true
             field.drifts = !next.reducedMotion
             field.sparksRise = !next.reducedMotion
             field.sparkBudget = next.lowPower ? 70 : 150
@@ -133,30 +160,87 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
     }
 
     func phase(at time: Double) -> String {
-        switch lock.withLock({ paceHint }) {
+        Self.name(of: lock.withLock { paceHint })
+    }
+
+    private static func name(of pace: MidgarStagePace) -> String {
+        switch pace {
         case .full: "stirring"
         case .calm: "burning"
         case .rest: "resting"
         }
     }
 
+    private func reportCostIfThePaceChanged(to pace: MidgarStagePace) {
+        defer { costedPace = pace }
+        guard let costedPace, costedPace != pace else { return }
+        cost.report(Self.name(of: costedPace))
+    }
+
     func draw(_ tick: MidgarStageTick, to drawable: CAMetalDrawable) {
         let width = drawable.texture.width
         let height = drawable.texture.height
         guard width > 1, height > 1, let buffer = parts.queue.makeCommandBuffer() else { return }
+        let began = CACurrentMediaTime()
         let frame = advance(to: tick.time)
+        reportCostIfThePaceChanged(to: frame.pace)
         var uniforms = frame.uniforms(width: width, height: height)
         guard let backdrop = backdropTexture(width: width, height: height) else { return }
-        encodeBackdrop(into: backdrop, uniforms: &uniforms, buffer: buffer)
-        let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = drawable.texture
-        pass.colorAttachments[0].loadAction = .clear
-        pass.colorAttachments[0].storeAction = .store
-        pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
-        guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else {
+        let redrawsBackdrop = frame.lookChanged || backdropTime.map { tick.time - $0 >= Self.backdropInterval || tick.time < $0 } ?? true
+        if redrawsBackdrop { backdropTime = tick.time }
+        guard encodeFrame(frame, uniforms: &uniforms, backdrop: backdrop, redrawsBackdrop: redrawsBackdrop, target: drawable.texture, buffer: buffer) else {
             buffer.commit()
             return
         }
+        buffer.present(drawable)
+        let cost = cost
+        if Self.benchRepeats == 0 {
+            buffer.addCompletedHandler { done in cost.addGPU(done.gpuEndTime - done.gpuStartTime) }
+        }
+        buffer.commit()
+        bench(frame, uniforms: &uniforms, backdrop: backdrop, like: drawable.texture)
+        if self.cost.addCPU(CACurrentMediaTime() - began) >= HearthCost.longestStretch {
+            self.cost.report(Self.name(of: frame.pace))
+        }
+        if !drewFirstFrame {
+            drewFirstFrame = true
+            onFirstFrame?()
+        }
+    }
+
+    private var benchTarget: MTLTexture?
+
+    /// Draws the frame again off screen for `SHOT_HEARTHBENCH` and logs its GPU time instead of the screen frame's.
+    private func bench(_ frame: Frame, uniforms: inout HearthFrameUniforms, backdrop: MTLTexture, like drawable: MTLTexture) {
+        let repeats = Self.benchRepeats
+        guard repeats > 0, let bench = parts.queue.makeCommandBuffer() else { return }
+        if benchTarget?.width != drawable.width || benchTarget?.height != drawable.height {
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: drawable.pixelFormat, width: drawable.width, height: drawable.height, mipmapped: false)
+            descriptor.usage = [.renderTarget]
+            descriptor.storageMode = .private
+            benchTarget = parts.device.makeTexture(descriptor: descriptor)
+        }
+        guard let benchTarget else { return }
+        for _ in 0..<repeats {
+            _ = encodeFrame(frame, uniforms: &uniforms, backdrop: backdrop, redrawsBackdrop: true, target: benchTarget, buffer: bench)
+        }
+        let cost = cost
+        bench.addCompletedHandler { done in cost.addGPU((done.gpuEndTime - done.gpuStartTime) / Double(repeats)) }
+        bench.commit()
+    }
+
+    private func encodeFrame(
+        _ frame: Frame,
+        uniforms: inout HearthFrameUniforms,
+        backdrop: MTLTexture,
+        redrawsBackdrop: Bool,
+        target: MTLTexture,
+        buffer: MTLCommandBuffer
+    ) -> Bool {
+        if redrawsBackdrop { encodeBackdrop(into: backdrop, uniforms: &uniforms, buffer: buffer) }
+        screenPass.colorAttachments[0].texture = target
+        defer { screenPass.colorAttachments[0].texture = nil }
+        guard let encoder = buffer.makeRenderCommandEncoder(descriptor: screenPass) else { return false }
         encoder.setRenderPipelineState(parts.composite)
         encoder.setVertexBytes(&uniforms, length: MemoryLayout<HearthFrameUniforms>.stride, index: 0)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<HearthFrameUniforms>.stride, index: 0)
@@ -167,12 +251,7 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
         encodeSparks(frame, uniforms: &uniforms, encoder: encoder)
         encodeLabels(frame, uniforms: &uniforms, encoder: encoder)
         encoder.endEncoding()
-        buffer.present(drawable)
-        buffer.commit()
-        if !drewFirstFrame {
-            drewFirstFrame = true
-            onFirstFrame?()
-        }
+        return true
     }
 
     /// One frame's copy of the field and the look, taken under the lock so the encoding that follows runs without it.
@@ -187,6 +266,8 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
         var bedTop: Double
         var blaze: Double
         var fieldHeight: Double
+        var pace: MidgarStagePace
+        var lookChanged: Bool
 
         /// How long the room takes to fade in the first time the hearth draws.
         static let dawnLength = 0.35
@@ -207,6 +288,8 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
             let dawn = look.reducedMotion ? 1 : Float(min(time / Self.dawnLength, 1))
             uniforms.look = SIMD4(look.isLight ? 1 : 0, look.lowPower ? 1 : 0, dawn, 0)
             uniforms.accent = SIMD4(look.accent, 1)
+            uniforms.haloTone = SIMD4(HearthTone.ramp(0.5, accent: look.accent, isLight: look.isLight), 1)
+            uniforms.waveTone = SIMD4(HearthTone.ramp(0.75, accent: look.accent, isLight: look.isLight), 1)
             let lit = bodies
                 .filter { $0.glow > 0.02 && $0.isShown }
                 .sorted { $0.heat * $0.glow > $1.heat * $1.glow }
@@ -215,7 +298,8 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
                 let flash = body.ignitionAge < 2 ? exp(-body.ignitionAge * 2) * 0.8 : 0
                 let strength = Float((0.35 + 0.65 * body.heat) * body.glow * body.presence + flash)
                 let center = point(body.position)
-                uniforms.setLight(index, SIMD4(center.x, center.y, Float(body.radius * 2.6 * look.scale), strength))
+                let tone = HearthTone.ramp(min(max(0.55 + strength * 0.45, 0), 1) * 0.8, accent: look.accent, isLight: look.isLight)
+                uniforms.setLight(index, SIMD4(center.x, center.y, Float(body.radius * 2.6 * look.scale), strength), tone: tone)
             }
             return uniforms
         }
@@ -235,6 +319,8 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
             let still = field.time - quietSince
             paceHint = still < Self.fullAfterMotion ? .full : still < Self.calmAfterMotion ? .calm : .rest
         }
+        let changed = lookChanged
+        lookChanged = false
         return Frame(
             bodies: field.bodies,
             sparks: field.sparks,
@@ -245,7 +331,9 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
             floor: field.floor,
             bedTop: field.bedTop,
             blaze: field.blaze,
-            fieldHeight: field.size.y
+            fieldHeight: field.size.y,
+            pace: paceHint,
+            lookChanged: changed
         )
     }
 
@@ -254,6 +342,7 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
         let lowWidth = max((width + share - 1) / share, 1)
         let lowHeight = max((height + share - 1) / share, 1)
         if let backdrop, backdrop.width == lowWidth, backdrop.height == lowHeight { return backdrop }
+        backdropTime = nil
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: HearthRenderer.backdropFormat, width: lowWidth, height: lowHeight, mipmapped: false)
         descriptor.usage = [.renderTarget, .shaderRead]
         descriptor.storageMode = .private
@@ -262,11 +351,8 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
     }
 
     private func encodeBackdrop(into texture: MTLTexture, uniforms: inout HearthFrameUniforms, buffer: MTLCommandBuffer) {
-        let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = texture
-        pass.colorAttachments[0].loadAction = .dontCare
-        pass.colorAttachments[0].storeAction = .store
-        guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+        backdropPass.colorAttachments[0].texture = texture
+        guard let encoder = buffer.makeRenderCommandEncoder(descriptor: backdropPass) else { return }
         encoder.setRenderPipelineState(parts.backdrop)
         encoder.setVertexBytes(&uniforms, length: MemoryLayout<HearthFrameUniforms>.stride, index: 0)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<HearthFrameUniforms>.stride, index: 0)
@@ -283,7 +369,7 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
                 return lhs.heat + lhs.press < rhs.heat + rhs.press
             }
         guard !order.isEmpty else { return }
-        encoder.setRenderPipelineState(parts.orb)
+        var current: MTLRenderPipelineState?
         encoder.setVertexBytes(&uniforms, length: MemoryLayout<HearthFrameUniforms>.stride, index: 0)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<HearthFrameUniforms>.stride, index: 0)
         encoder.setFragmentSamplerState(parts.sampler, index: 0)
@@ -291,32 +377,60 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
             var orb = HearthOrbUniforms()
             let swell = 0.55 + 0.45 * body.presence
             let radius = body.radius * swell * (1 + 0.07 * body.press) * frame.look.scale
-            let reach = body.ignitionAge < 2.4 ? 5.9 : (body.glow > 0.01 ? 2.45 : 1.4)
+            let reach = Self.reach(of: body)
             let center = frame.point(body.position)
             orb.frame = SIMD4(center.x, center.y, Float(radius), Float(radius * reach))
             orb.state = SIMD4(Float(body.heat), Float(body.glow), Float(body.presence), Float(body.press))
             orb.motion = SIMD4(Float(min(body.ignitionAge, 99)), Float(body.seed), 0, 0)
+            let pipeline = Self.isCoal(body) ? parts.coal : parts.orb
+            if current !== pipeline {
+                encoder.setRenderPipelineState(pipeline)
+                current = pipeline
+            }
             encoder.setVertexBytes(&orb, length: MemoryLayout<HearthOrbUniforms>.stride, index: 1)
             encoder.setFragmentBytes(&orb, length: MemoryLayout<HearthOrbUniforms>.stride, index: 1)
             encoder.setFragmentTexture(frame.pictures[body.id] ?? parts.blank, index: 0)
-            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: Self.orbVertices)
         }
+    }
+
+    /// Three corners for each of the twelve slices of an orb's fan (`hearth_orb_vertex`).
+    private static let orbVertices = 36
+
+    /// A favorite with no glow left and no ignition still showing draws with the coal shader alone.
+    private static func isCoal(_ body: HearthBody) -> Bool {
+        body.glow < 0.001 && body.ignitionAge >= 3
+    }
+
+    /// How far out from its centre, in radii, anything of a favorite can be seen: a channel catching fire throws its
+    /// ring of light far; a live one as far as its tallest tongue or its halo fading under one step of colour; a coal
+    /// its embers' glow.
+    private static func reach(of body: HearthBody) -> Double {
+        guard body.ignitionAge >= 2.4 else { return 5.9 }
+        guard body.glow > 0.01 else { return 1.4 }
+        let heat = body.heat
+        let corona = (0.18 + 0.45 * heat) * 1.3 * (1 + 0.2 * body.press) * 1.3
+        let halo = log(max((0.10 + 0.22 * heat) * body.glow / 0.003, 1)) / 3.6
+        return min(max(1.4, 1 + max(corona, halo) + 0.04), 2.45)
     }
 
     /// Up to 256 sparks go in one draw; each is its position, size and, packed into one number, its heat and age.
     private func encodeSparks(_ frame: Frame, uniforms: inout HearthFrameUniforms, encoder: MTLRenderCommandEncoder) {
         guard !frame.sparks.isEmpty else { return }
         let scale = Float(frame.look.scale)
-        var packed = frame.sparks.prefix(250).map { spark -> SIMD4<Float> in
+        packedSparks.removeAll(keepingCapacity: true)
+        for spark in frame.sparks.prefix(Self.mostSparks) {
             let center = frame.point(spark.position)
             let heat = Float((min(max(spark.heat, 0), 0.99) * 100).rounded(.down))
-            return SIMD4(center.x, center.y, Float(spark.size) * scale * 0.5, heat + Float(min(spark.fraction, 0.999)))
+            packedSparks.append(SIMD4(center.x, center.y, Float(spark.size) * scale * 0.5, heat + Float(min(spark.fraction, 0.999))))
         }
         encoder.setRenderPipelineState(parts.spark)
         encoder.setVertexBytes(&uniforms, length: MemoryLayout<HearthFrameUniforms>.stride, index: 0)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<HearthFrameUniforms>.stride, index: 0)
-        encoder.setVertexBytes(&packed, length: MemoryLayout<SIMD4<Float>>.stride * packed.count, index: 1)
-        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: packed.count)
+        packedSparks.withUnsafeBytes { bytes in
+            encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 1)
+        }
+        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: packedSparks.count)
     }
 
     /// A live channel's name under its disc, and a coal's while a finger rests on it.
