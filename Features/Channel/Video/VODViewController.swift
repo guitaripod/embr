@@ -12,6 +12,7 @@ final class VODViewController: UIViewController {
     let playerChrome = PlayerChromeView()
     let overlayStageView = FullscreenChatStageView()
     let overlayControl = OverlayChatControl()
+    let overlayChromeFader = IdleChromeFader()
 
     var chat: ChatViewController?
     private var chatViewModel: ChatViewModel?
@@ -112,6 +113,7 @@ final class VODViewController: UIViewController {
             self?.toggleVideoFullscreen()
         }
         video.onControlsVisibilityChanged = { [weak self] visible in
+            if !visible { self?.overlayChromeFader.wake() }
             self?.updateOverlayChromeVisibility(controlsVisible: visible)
         }
     }
@@ -146,6 +148,12 @@ final class VODViewController: UIViewController {
                 onSendMessage: nil,
                 onChange: { [weak self] change in self?.applyOverlayChange(change) }
             )
+        }
+        overlayControl.onMenuPresented = { [weak self] open in self?.overlayChromeFader.hold(open) }
+        overlayChromeFader.attach(to: view)
+        overlayChromeFader.onChange = { [weak self] _ in
+            guard let self else { return }
+            self.updateOverlayChromeVisibility(controlsVisible: self.video.overlay.controlsVisible)
         }
         overlayControl.setPresented(false, animated: false)
         view.addSubview(overlayControl)

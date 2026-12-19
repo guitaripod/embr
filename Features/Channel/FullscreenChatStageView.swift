@@ -18,6 +18,8 @@ final class FullscreenChatStageView: UIView {
     /// The Overlay card's width in points once the viewer has dragged it; zero keeps the preset scale.
     var overlayWidth: CGFloat = 0 { didSet { if overlayWidth != oldValue { setNeedsLayout() } } }
     var onOverlayWidthChange: ((CGFloat) -> Void)?
+    /// Called on every step of a drag on the Overlay card's handle, so the chrome stays awake while it is in use.
+    var onOverlayResizeActivity: (() -> Void)?
 
     private static let inset: CGFloat = 12
     /// Room kept beside the floating picture for the layout chip, which holds the window's top-right corner.
@@ -109,6 +111,12 @@ final class FullscreenChatStageView: UIView {
         layoutOverlayResizeHandle(in: chat.integral)
     }
 
+    /// Fades the Overlay card's handle in or out of sight. It keeps catching a finger while faded, so the card's edge
+    /// can be dragged straight away; the touch wakes it.
+    func setOverlayResizeHandleRevealed(_ revealed: Bool, animated: Bool) {
+        overlayResizeHandle.setRevealed(revealed, animated: animated)
+    }
+
     private func layoutOverlayResizeHandle(in chat: CGRect) {
         let shows = layout == .glass && !hidesChat && !chat.isEmpty
         overlayResizeHandle.isHidden = !shows
@@ -137,6 +145,7 @@ final class FullscreenChatStageView: UIView {
 
     @objc private func handleOverlayResizePan(_ recognizer: UIPanGestureRecognizer) {
         let area = bounds.inset(by: safeAreaInsets)
+        onOverlayResizeActivity?()
         switch recognizer.state {
         case .began:
             overlayDragStartWidth = resolvedOverlayWidth(in: area)
@@ -210,6 +219,26 @@ final class OverlayResizeHandleView: UIView {
         super.layoutSubviews()
         line.frame = CGRect(x: (bounds.width - 1) / 2, y: 0, width: 1, height: bounds.height)
         grip.frame = CGRect(x: (bounds.width - 5) / 2, y: (bounds.height - 44) / 2, width: 5, height: 44)
+    }
+
+    /// Shows or fades the hairline and grip, leaving the view itself in place to take a drag.
+    func setRevealed(_ revealed: Bool, animated: Bool) {
+        let target: CGFloat = revealed ? 1 : 0
+        guard line.alpha != target || grip.alpha != target else { return }
+        let changes = {
+            self.line.alpha = target
+            self.grip.alpha = target
+        }
+        guard animated, !Motion.reduced, window != nil else {
+            changes()
+            return
+        }
+        UIView.animate(
+            withDuration: revealed ? 0.18 : 0.35,
+            delay: 0,
+            options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction],
+            animations: changes
+        )
     }
 
     func setDragging(_ dragging: Bool) {

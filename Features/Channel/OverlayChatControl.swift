@@ -44,6 +44,27 @@ final class OverlayChatControl: UIButton {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// Tells the page when the menu opens and closes, so the chrome stays awake while it is open.
+    var onMenuPresented: ((Bool) -> Void)?
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willDisplayMenuFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
+        onMenuPresented?(true)
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willEndFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+        onMenuPresented?(false)
+    }
+
     func setPresented(_ presented: Bool, animated: Bool) {
         isUserInteractionEnabled = presented
         accessibilityElementsHidden = !presented

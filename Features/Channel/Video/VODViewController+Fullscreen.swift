@@ -30,6 +30,8 @@ extension VODViewController {
         overlayStageView.onOverlayWidthChange = { [weak self] width in
             self?.commitOverlayWidth(width)
         }
+        overlayStageView.onOverlayResizeActivity = { [weak self] in self?.overlayChromeFader.wake() }
+        overlayChromeFader.wake()
         applyOverlayStageConfiguration(reapplyBackdrop: true)
         video.setImmersiveState(true)
         video.setBackButtonHidden(true)
@@ -126,8 +128,10 @@ extension VODViewController {
 
     func updateOverlayChromeVisibility(controlsVisible: Bool) {
         let fullscreen = isFullscreenApplied
+        let awake = overlayChromeFader.isAwake
         playerChrome.setVisible(fullscreen && controlsVisible, animated: true)
-        overlayControl.setPresented(fullscreen && !controlsVisible, animated: true)
+        overlayControl.setPresented(fullscreen && !controlsVisible && awake, animated: true)
+        overlayStageView.setOverlayResizeHandleRevealed(awake, animated: true)
     }
 
     func commitOverlayWidth(_ width: CGFloat) {

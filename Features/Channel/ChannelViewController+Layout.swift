@@ -195,6 +195,10 @@ extension ChannelViewController {
         fullscreenChatControl.onStep = { [weak self] in self?.stepFullscreenChatLayout() }
         fullscreenChatControl.onSelect = { [weak self] layout in self?.setFullscreenChatLayout(layout) }
         fullscreenChatControl.extraMenuElements = { [weak self] in self?.fullscreenChatExtraMenuElements ?? [] }
+        fullscreenChatControl.onMenuPresented = { [weak self] open in self?.fullscreenChromeFader.hold(open) }
+        fullscreenChromeFader.attach(to: view)
+        fullscreenChromeFader.onChange = { [weak self] _ in self?.updateFullscreenChatChromeVisibility() }
+        fullscreenStageView.onOverlayResizeActivity = { [weak self] in self?.fullscreenChromeFader.wake() }
         chatTicker.isHidden = true
         chatTicker.onExpand = { [weak self] in self?.setFullscreenChatLayout(.glass) }
         let dividerPan = UIPanGestureRecognizer(target: self, action: #selector(handleFullscreenDividerPan(_:)))

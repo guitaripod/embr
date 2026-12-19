@@ -344,6 +344,7 @@ final class ChannelViewController: UIViewController {
     var glassBackdrop: UIView?
     let fullscreenChatControl = FullscreenChatControl()
     let fullscreenNotice = FullscreenNoticeView()
+    let fullscreenChromeFader = IdleChromeFader()
     let fullscreenMemory = ChannelFullscreenMemory.shared
     var hasAnnouncedFullscreenSetup = false
     lazy var fullscreenFocusTap = Self.makeFullscreenFocusTap(self)
@@ -881,6 +882,7 @@ final class ChannelViewController: UIViewController {
         }
         video.onControlsVisibilityChanged = { [weak self] visible in
             self?.playerChrome.setVisible(visible)
+            if !visible { self?.fullscreenChromeFader.wake() }
             self?.updateFullscreenChatChromeVisibility(controlsVisible: visible)
         }
         video.hostImmersiveState = { [weak self] in

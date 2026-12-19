@@ -110,6 +110,7 @@ extension ChannelViewController {
         }
         fullscreenChatStage = stage
         buildFullscreenChat(stage, chat: chat)
+        fullscreenChromeFader.wake()
         updateFullscreenChatChrome()
     }
 
@@ -233,10 +234,13 @@ extension ChannelViewController {
     }
 
     /// The chip and the ticker come and go with the player's own controls, which hold the same
-    /// corners, so neither ever sits on top of them.
+    /// corners, so neither ever sits on top of them. The chip and the Overlay card's handle also fade once the viewer
+    /// has left the window alone for a moment, and a touch anywhere brings them back.
     func updateFullscreenChatChromeVisibility(controlsVisible: Bool? = nil) {
         let controlsVisible = controlsVisible ?? videoController?.overlay.controlsVisible ?? true
-        let shows = isVideoFullscreen && !controlsVisible && !fullscreenChatControl.isHidden
+        let awake = fullscreenChromeFader.isAwake
+        fullscreenStageView.setOverlayResizeHandleRevealed(awake, animated: true)
+        let shows = isVideoFullscreen && !controlsVisible && awake && !fullscreenChatControl.isHidden
         fullscreenChatControl.setPresented(shows, animated: true)
         let ticker = isVideoFullscreen && fullscreenChatStage?.layout == .ticker && !fullscreenChatHidden
         chatTicker.isHidden = !ticker
