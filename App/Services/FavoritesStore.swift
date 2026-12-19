@@ -22,6 +22,8 @@ final class FavoritesStore {
 
     private(set) var channels: [FavoriteChannel] = []
     private(set) var isLoaded = false
+    /// True once a capture has posed an invented list: it stays on this screen and never reaches iCloud.
+    private(set) var isPosed = false
     private var ids: Set<String> = []
     private let database: DatabaseManager
 
@@ -77,6 +79,7 @@ final class FavoritesStore {
     /// Poses the Favorites tab for screenshots without writing to the device's real list.
     func seedForScreenshots(_ seeded: [FavoriteChannel]) {
         isLoaded = true
+        isPosed = true
         apply(seeded)
     }
     #endif

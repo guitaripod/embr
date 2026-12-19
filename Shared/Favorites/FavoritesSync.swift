@@ -53,6 +53,7 @@ final class FavoritesSync {
     /// Records the stars that exist on this device but never reached the ledger: the ones made before sync existed, or
     /// the ones a restored database brought back.
     private func adoptLocalFavorites() {
+        guard !favorites.isPosed else { return }
         for channel in favorites.channels where ledger.favorites[channel.id] == nil {
             ledger.add(SyncedFavorite(id: channel.id, login: channel.login, name: channel.name, addedAt: channel.addedAt))
         }
@@ -60,6 +61,7 @@ final class FavoritesSync {
     }
 
     private func recordLocalChange(_ channels: [FavoriteChannel]) {
+        guard !favorites.isPosed else { return }
         guard !applyingMerge else {
             applied = channels
             return
@@ -78,6 +80,7 @@ final class FavoritesSync {
     }
 
     private func mergeCloud() {
+        guard !favorites.isPosed else { return }
         let remote = Self.decode(cloud.data(forKey: Self.cloudKey))
         let merged = (remote.map { ledger.merged(with: $0) } ?? ledger).pruned(now: Date())
         ledger = merged
