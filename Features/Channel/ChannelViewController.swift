@@ -488,7 +488,7 @@ final class ChannelViewController: UIViewController {
         cancelWatchCount()
         endLiveStretch()
         applySwipeBack(enabled: false)
-        navigationController?.setNavigationBarHidden(false, animated: animated)
+        revealNavigationBarOnLeaving(animated: animated)
         if navigationController?.topViewController !== self {
             navigationController?.setToolbarHidden(true, animated: false)
         }

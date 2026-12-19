@@ -94,7 +94,7 @@ final class ClipsViewController: UIViewController {
         setRoomBarHidden(false, animated: animated)
         isOnScreen = false
         roomBarHidden = nil
-        navigationController?.setNavigationBarHidden(false, animated: animated)
+        revealNavigationBarOnLeaving(animated: animated)
         setNeedsStatusBarAppearanceUpdate()
         setNeedsUpdateOfHomeIndicatorAutoHidden()
     }
