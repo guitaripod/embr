@@ -172,9 +172,10 @@ final class ListKeyboardFocus {
         return nil
     }
 
+    /// A row the keys can reach: one that exists and that the list lets a finger open.
     private func isValid(_ path: IndexPath) -> Bool {
-        guard path.section < collectionView.numberOfSections else { return false }
-        return path.item < collectionView.numberOfItems(inSection: path.section)
+        guard path.section < collectionView.numberOfSections, path.item < collectionView.numberOfItems(inSection: path.section) else { return false }
+        return collectionView.delegate?.collectionView?(collectionView, shouldSelectItemAt: path) ?? true
     }
 
     private func frame(of path: IndexPath) -> CGRect? {

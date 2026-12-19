@@ -209,6 +209,7 @@ enum ScreenshotRouter {
                 let logins = option("Favorites")?.split(separator: ",").map(String.init)
                 Task { await seedLiveFavorites(logins ?? ScreenshotHarness.curatedFollowLogins) }
             }
+            poseHearth(on: tabBar)
         case "videos":
             guard let channel else { return }
             Task {
@@ -611,6 +612,24 @@ enum ScreenshotRouter {
     private static func seedLiveChats(count: Int) async {
         let streams = (try? await AppContainer.shared.api.topStreams(after: nil, first: count).items) ?? []
         ChatsModel.shared.seedForScreenshots(streams.map { ChatsModel.Entry(id: $0.userID, login: $0.userLogin, name: $0.userName) })
+    }
+
+    /// `-screenshotHearthIgnite <seconds>` makes the first coal in the Favorites hearth go live then,
+    /// `-screenshotHearthStir <seconds>` drags a finger through the fire for four seconds from then, and
+    /// `-screenshotHearthReads <seconds>` logs what VoiceOver reads in it then.
+    private static func poseHearth(on tabBar: RootTabBarController) {
+        let favoritesPage = {
+            (tabBar.selectedNavigationController?.viewControllers.first as? FavoritesViewController)
+        }
+        if let seconds = option("HearthIgnite").flatMap(Double.init) {
+            after(seconds) { favoritesPage()?.poseIgnitionForScreenshot() }
+        }
+        if let seconds = option("HearthStir").flatMap(Double.init) {
+            after(seconds) { favoritesPage()?.poseStirForScreenshot(seconds: 4) }
+        }
+        if let seconds = option("HearthReads").flatMap(Double.init) {
+            after(seconds) { favoritesPage()?.logHearthReadingForScreenshot() }
+        }
     }
 
     /// Stars the given channels in memory only, resolving their ids live.

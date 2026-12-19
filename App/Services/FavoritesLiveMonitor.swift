@@ -21,6 +21,9 @@ final class FavoritesLiveMonitor {
     private(set) var liveStreams: [LiveStream] = []
     private(set) var avatars: [String: URL] = [:]
     private(set) var status: Status = .idle
+    /// The favorites the last successful refresh asked Twitch about, so a list can tell a channel known to be offline
+    /// from one not yet checked.
+    private(set) var checkedIDs: Set<String> = []
 
     private let favorites: FavoritesStore
     private let api: TwitchAPIProviding
@@ -65,6 +68,7 @@ final class FavoritesLiveMonitor {
         guard !channels.isEmpty else {
             refreshTask?.cancel()
             liveStreams = []
+            checkedIDs = []
             status = .loaded
             changes.send()
             return
@@ -86,6 +90,7 @@ final class FavoritesLiveMonitor {
                     .filter { self.knownIDs.contains($0.userID) }
                     .sorted { $0.viewerCount > $1.viewerCount }
                 self.lastRefreshAt = Date()
+                self.checkedIDs = Set(ids)
                 self.status = .loaded
             } catch {
                 guard !Task.isCancelled else { return }
