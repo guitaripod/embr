@@ -64,10 +64,10 @@ final class HearthView: UIView {
     private var pictureKeys: [String: String] = [:]
     private var labelKeys: [String: String] = [:]
     private var pictureTasks: [String: Task<Void, Never>] = [:]
+    private var pictureImages: [String: UIImage] = [:]
     private var lastTouch: (point: CGPoint, time: TimeInterval)?
     private var pressed: String?
     private var settleHold: Task<Void, Never>?
-    private var menuPreview: UIView?
     /// Points the fire's glow runs on below the hearth, under the first header, as it fades into the page.
     static let fadeBelow: CGFloat = 40
 
@@ -192,6 +192,7 @@ final class HearthView: UIView {
             pictureTasks[id] = nil
         }
         pictureKeys = pictureKeys.filter { ids.contains($0.key) }
+        pictureImages = pictureImages.filter { ids.contains($0.key) }
         labelKeys = labelKeys.filter { ids.contains($0.key) }
         for entry in next {
             loadPicture(for: entry)
@@ -275,6 +276,7 @@ final class HearthView: UIView {
                 image = nil
             }
             guard !Task.isCancelled else { return }
+            self?.pictureImages[id] = image
             let texture = await artwork.picture(from: image, name: name, seed: seed)
             guard !Task.isCancelled, let texture else { return }
             scene.setPicture(texture, for: id)
@@ -477,32 +479,40 @@ extension HearthView: UIContextMenuInteractionDelegate {
     }
 
     func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration, animator: (any UIContextMenuInteractionAnimating)?) {
-        animator?.addCompletion { [weak self] in
-            self?.menuPreview?.removeFromSuperview()
-            self?.menuPreview = nil
+        guard let animator else {
+            putBackLifted()
+            return
+        }
+        animator.addCompletion { [weak self] in
+            self?.putBackLifted()
         }
     }
 
-    /// The favorite lifted out of the fire as its own disc: its picture where it stands, round, since the Metal layer
-    /// itself cannot be lifted.
+    /// Puts the lifted favorite back into the fire once its picture has landed where the orb stands.
+    fileprivate func putBackLifted() {
+        scene?.lift(nil)
+        refreshHoldUnderReducedMotion()
+    }
+
+    /// The favorite lifted out of the fire as its own disc, the size the fire draws it, while the fire leaves it out:
+    /// the Metal layer itself cannot be lifted, and UIKit moves the lifted picture to make room for the menu, so an
+    /// orb left behind would show beside it. The disc is in no window until UIKit places it at the orb.
     fileprivate func preview(of id: String) -> UITargetedPreview? {
-        guard let frame = frame(of: id), let entry = entries[id] else { return nil }
-        menuPreview?.removeFromSuperview()
-        let disc = UIImageView(frame: frame)
+        guard let body = scene?.bodies.first(where: { $0.id == id }), let entry = entries[id] else { return nil }
+        let radius = CGFloat(body.radius * (0.55 + 0.45 * body.presence))
+        let center = CGPoint(x: body.position.x, y: body.position.y)
+        let disc = UIImageView(frame: CGRect(x: 0, y: 0, width: radius * 2, height: radius * 2))
         disc.contentMode = .scaleAspectFill
         disc.clipsToBounds = true
-        disc.layer.cornerRadius = frame.width / 2
+        disc.layer.cornerRadius = radius
         disc.backgroundColor = Theme.surfaceElevated
-        if let url = entry.avatarURL {
-            disc.image = images.cachedAvatar(for: url, side: 64, scale: 3)
-        }
-        disc.alpha = 0
-        addSubview(disc)
-        menuPreview = disc
+        disc.image = pictureImages[id] ?? HearthArtwork.letterImage(of: entry.name, seed: entry.member.seed, side: radius * 2, scale: traitCollection.displayScale)
+        scene?.lift(id)
+        refreshHoldUnderReducedMotion()
         let parameters = UIPreviewParameters()
         parameters.visiblePath = UIBezierPath(ovalIn: disc.bounds)
         parameters.backgroundColor = .clear
-        return UITargetedPreview(view: disc, parameters: parameters, target: UIPreviewTarget(container: self, center: CGPoint(x: frame.midX, y: frame.midY)))
+        return UITargetedPreview(view: disc, parameters: parameters, target: UIPreviewTarget(container: self, center: center))
     }
 }
 
@@ -517,6 +527,10 @@ extension HearthView: UIDragInteractionDelegate {
     func dragInteraction(_ interaction: UIDragInteraction, previewForLifting item: UIDragItem, session: any UIDragSession) -> UITargetedDragPreview? {
         guard let id = item.localObject as? String, let preview = preview(of: id) else { return nil }
         return UITargetedDragPreview(view: preview.view, parameters: preview.parameters, target: preview.target)
+    }
+
+    func dragInteraction(_ interaction: UIDragInteraction, session: any UIDragSession, didEndWith operation: UIDropOperation) {
+        putBackLifted()
     }
 }
 

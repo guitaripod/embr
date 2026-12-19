@@ -50,6 +50,14 @@ final class HearthArtwork: @unchecked Sendable {
         }
     }
 
+    /// The lettered disc the fire draws for a channel without a picture, as an image for a view to show.
+    static func letterImage(of name: String, seed: Double, side: CGFloat, scale: CGFloat) -> UIImage? {
+        let pixels = max(Int((side * scale).rounded(.up)), 1)
+        guard let context = colorContext(side: pixels) else { return nil }
+        drawLetter(of: name, seed: seed, in: context, side: pixels)
+        return context.makeImage().map { UIImage(cgImage: $0, scale: scale, orientation: .up) }
+    }
+
     private static func colorContext(side: Int) -> CGContext? {
         CGContext(
             data: nil,

@@ -32,6 +32,7 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
     private var look = HearthLook()
     private var pictures: [String: MTLTexture] = [:]
     private var labels: [String: HearthLabelArt] = [:]
+    private var lifted: String?
     private var lastTick: Double?
     private var quietSince = 0.0
     private var paceHint = MidgarStagePace.full
@@ -111,6 +112,11 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
 
     func setLabel(_ art: HearthLabelArt?, for id: String) {
         lock.withLock { labels[id] = art }
+    }
+
+    /// Leaves out the favorite a menu or a drag has lifted out of the fire, so only its lifted picture shows.
+    func lift(_ id: String?) {
+        lock.withLock { lifted = id }
     }
 
     func forget(keeping ids: Set<String>) {
@@ -321,8 +327,9 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
         }
         let changed = lookChanged
         lookChanged = false
+        let lifted = lifted
         return Frame(
-            bodies: field.bodies,
+            bodies: lifted.map { id in field.bodies.filter { $0.id != id } } ?? field.bodies,
             sparks: field.sparks,
             pictures: pictures,
             labels: labels,
