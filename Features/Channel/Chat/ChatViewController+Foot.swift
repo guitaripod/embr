@@ -252,6 +252,17 @@ extension ChatViewController {
         focusComposer()
     }
 
+    /// While the composer rests at the foot a quick tap on a name opens the composer like the rest of the chat, and a
+    /// press and hold on it opens the author's card, so a thumb reaching for the chat never lands on a profile.
+    @objc func nameHeld(_ hold: UILongPressGestureRecognizer) {
+        guard hold.state == .began else { return }
+        let point = hold.location(in: collectionView)
+        guard let path = collectionView.indexPathForItem(at: point),
+              let cell = collectionView.cellForItem(at: path) as? MessageCell,
+              cell.holdName(at: cell.contentView.convert(point, from: collectionView)) else { return }
+        Haptics.impact(.light)
+    }
+
     /// A tap on the chat at its newest line opens the composer resting at the foot, unless it landed on something a
     /// message answers itself (a name, an emote, a link, a reply's thread), stopped a scroll, or came while the
     /// viewer reads back or searches.

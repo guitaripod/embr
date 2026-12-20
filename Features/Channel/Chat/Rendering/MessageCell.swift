@@ -29,6 +29,8 @@ final class MessageCell: UICollectionViewCell {
     private(set) var message: ChatMessage?
 
     var onTapUser: ((ChatUser) -> Void)?
+    /// Whether the author's name opens their card only on a press and hold, leaving a quick tap on it to the chat.
+    var nameNeedsHold: () -> Bool = { false }
     var onTapEmote: ((Emote) -> Void)?
     var onTapLink: ((URL) -> Void)?
     var onSwipeReply: (() -> Void)?
@@ -163,13 +165,30 @@ final class MessageCell: UICollectionViewCell {
         action(at: point) != nil
     }
 
+    /// Opens the author's card when a press and hold lands on their name, and says whether it did.
+    func holdName(at point: CGPoint) -> Bool {
+        guard nameNeedsHold(), let target = target(at: point), target.isName else { return false }
+        target.run()
+        return true
+    }
+
+    /// Whether a press here lands on the author's name while the name waits for a hold.
+    func holdsName(at point: CGPoint) -> Bool {
+        nameNeedsHold() && target(at: point)?.isName == true
+    }
+
     private func action(at point: CGPoint) -> (() -> Void)? {
+        guard let target = target(at: point), !(target.isName && nameNeedsHold()) else { return nil }
+        return target.run
+    }
+
+    private func target(at point: CGPoint) -> (isName: Bool, run: () -> Void)? {
         guard let laidOut, let message else { return nil }
         if let onTapReplyLine, !replyPreview.isHidden, replyPreview.frame.insetBy(dx: 0, dy: -4).contains(point) {
-            return onTapReplyLine
+            return (false, onTapReplyLine)
         }
         if let placement = laidOut.emotePlacements.first(where: { $0.frame.contains(point) }), let onTapEmote {
-            return { onTapEmote(placement.emote) }
+            return (false, { onTapEmote(placement.emote) })
         }
         guard laidOut.textWidth > 0 else { return nil }
         let local = CGPoint(x: point.x - laidOut.textOrigin.x, y: point.y - laidOut.textOrigin.y)
@@ -188,10 +207,10 @@ final class MessageCell: UICollectionViewCell {
         guard glyphBox.insetBy(dx: -8, dy: -6).contains(local) else { return nil }
         let charIndex = manager.characterIndexForGlyph(at: glyphIndex)
         if NSLocationInRange(charIndex, laidOut.usernameRange), let onTapUser {
-            return { onTapUser(message.author) }
+            return (true, { onTapUser(message.author) })
         }
         if let link = laidOut.links.first(where: { NSLocationInRange(charIndex, $0.range) }), let onTapLink {
-            return { onTapLink(link.url) }
+            return (false, { onTapLink(link.url) })
         }
         return nil
     }
@@ -495,6 +514,7 @@ final class MessageCell: UICollectionViewCell {
         message = nil
         animator = nil
         onTapUser = nil
+        nameNeedsHold = { false }
         onTapEmote = nil
         onTapLink = nil
         onSwipeReply = nil
