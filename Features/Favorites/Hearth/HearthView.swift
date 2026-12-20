@@ -641,9 +641,10 @@ extension HearthView: UIContextMenuInteractionDelegate {
 
     /// The favorite lifted out of the fire as its own disc, the size the fire draws it, while the fire leaves it out:
     /// the Metal layer itself cannot be lifted, and UIKit moves the lifted picture to make room for the menu, so an
-    /// orb left behind would show beside it. The disc is in no window until UIKit places it at the orb.
+    /// orb left behind would show beside it. The disc is in no window until UIKit places it at the orb. A hearth that
+    /// has left its window (an action that switched rooms) gives none, since UIKit aborts on a target outside a window.
     fileprivate func preview(of id: String) -> UITargetedPreview? {
-        guard let body = scene?.bodies.first(where: { $0.id == id }), let entry = entries[id] else { return nil }
+        guard window != nil, let body = scene?.bodies.first(where: { $0.id == id }), let entry = entries[id] else { return nil }
         let radius = CGFloat(body.radius * (0.55 + 0.45 * body.presence))
         let center = CGPoint(x: body.position.x, y: body.position.y)
         let disc = UIImageView(frame: CGRect(x: 0, y: 0, width: radius * 2, height: radius * 2))
