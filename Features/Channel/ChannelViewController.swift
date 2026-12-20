@@ -16,7 +16,7 @@ final class ChannelViewController: UIViewController {
     private var chatLoggedIn: Bool?
     var mode = ChannelPlaybackMode()
     let miniPlayer = MiniPlayerBarView()
-    private var cancellables = Set<AnyCancellable>()
+    var cancellables = Set<AnyCancellable>()
     private var clipsSuppressed = false
 
     lazy var screenBar = ScreenBar(controller: self)
@@ -202,6 +202,7 @@ final class ChannelViewController: UIViewController {
                 children: fullscreenChatMenuActions
             ))
         }
+        items.append(beamMenuAction)
         items.append(UIAction(
             title: String(localized: "Open in Chats"),
             image: UIImage(systemName: "bubble.left.and.bubble.right")
@@ -422,6 +423,7 @@ final class ChannelViewController: UIViewController {
         liveStatsPoller.start()
         events.resume()
         LookTasteStore.shared.visitBegan(self)
+        ChatBeamStore.shared.visitBegan(self)
     }
 
     /// Stage Manager and the app switcher label the window with the channel being watched.
@@ -500,6 +502,7 @@ final class ChannelViewController: UIViewController {
             (tabBarController as? RootTabBarController)?.endPlayback()
             reportVisitEnded()
             LookTasteStore.shared.visitEnded(self)
+            ChatBeamStore.shared.visitEnded(self)
         }
         if isMovingFromParent, let video = videoController, video.canHandOff {
             video.beginSessionOwnership()
@@ -575,6 +578,7 @@ final class ChannelViewController: UIViewController {
         observeFavorites()
         observeClipSuppression()
         observeLookTaste()
+        observeBeam()
         prefersFullscreen = store.current.opensStreamsFullscreenEnabled
         setUpLayout()
         observeOverlayChatSettings()
@@ -925,6 +929,7 @@ final class ChannelViewController: UIViewController {
         let chat = ChatViewController(viewModel: viewModel, isAnonymous: !loggedIn, currentUserLogin: user?.login, broadcasterLogin: channel.broadcasterLogin)
         chat.delegate = self
         chat.setComposerDock(.foot)
+        chat.setBeam(ChatBeamStore.shared.beam(for: self))
         chat.onNewestMessage = { [weak self] message in
             self?.chatTicker.show(ChatTickerContent(message: message), animated: true)
         }

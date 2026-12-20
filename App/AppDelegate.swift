@@ -26,6 +26,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         MidgarHeroRenderer.prepare()
         ClipModeTransition.prepare()
         HearthRenderer.prepare()
+        ChatBeamRenderer.prepare()
         ReviewPrompt.start()
         NetworkMonitor.shared.start()
         RemoteConfigService.shared.start()

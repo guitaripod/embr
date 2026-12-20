@@ -35,7 +35,27 @@ extension ChannelViewController {
         }
     }
 
+    /// `SHOT_BEAM=<preset>` shows a beam in memory only, as a member's own, or as today's taste with
+    /// `SHOT_BEAMWORN=1`; `SHOT_BEAMSURGE=<seconds>` sweeps it as a sub would; `SHOT_BEAMSHEET=<seconds>` opens its
+    /// sheet (`SHOT_BEAMTEMPLATE`, `SHOT_BEAMSCROLL` pose the sheet).
+    private func poseBeamForScreenshot() {
+        if let id = ScreenshotRouter.option("Beam"), let beam = ChatBeam.template(id: id) {
+            ChatBeamStore.shared.poseForScreenshots(beam, wornOn: ScreenshotRouter.option("BeamWorn") == "1" ? self : nil)
+        }
+        if let at = ScreenshotRouter.option("BeamSurge").flatMap(Double.init) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + at) { [weak self] in
+                self?.chatController?.beamView?.surge()
+            }
+        }
+        if let at = ScreenshotRouter.option("BeamSheet").flatMap(Double.init) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + at) { [weak self] in
+                self?.presentBeamSheet()
+            }
+        }
+    }
+
     func applyScreenshotPose() {
+        poseBeamForScreenshot()
         if let keyboard = ScreenshotRouter.option("Keyboard") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { [weak self] in
                 self?.chatController?.raiseKeyboardForScreenshot(emotes: keyboard.hasPrefix("emotes"), raised: keyboard == "emotesraised")

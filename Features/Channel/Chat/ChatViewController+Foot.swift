@@ -71,6 +71,7 @@ extension ChatViewController {
         ]
         for (constraint, active) in constraints where !active { constraint?.isActive = false }
         for (constraint, active) in constraints where active { constraint?.isActive = true }
+        updateBeam()
         let opens = target == .docked
         if opens { composer.isHidden = false }
         guard animated, view.window != nil, !Motion.reduced else {
@@ -90,6 +91,11 @@ extension ChatViewController {
         })
     }
 
+    /// The room under the newest line while the composer rests at the foot.
+    private var footResting: CGFloat {
+        moderationBar.frame.height > 0 ? max(0, view.bounds.maxY - moderationBar.frame.minY) : ChatMetrics.footRoom
+    }
+
     @objc func voiceOverChanged() {
         guard composerDock == .foot, !composerOpen else { return }
         applyComposerPlacement(animated: false)
@@ -102,14 +108,14 @@ extension ChatViewController {
     }
 
     /// The list runs upside down, so its top inset is the chat's foot: room under the newest line for the look pill
-    /// and, while the composer rests at the foot, the moderation bar when it shows; otherwise the newest line runs to
-    /// the screen's bottom edge, under the home indicator. Its bottom inset keeps the oldest lines clear of the
+    /// and, while the composer rests at the foot, everything from the moderation bar's top down when it shows, else a
+    /// little room over the screen's bottom edge, where the beam glows. Its bottom inset keeps the oldest lines clear of the
     /// safe area over the chat's top. A list at its newest line stays there as the foot moves; one being read back
     /// keeps the line in view where it was while the list's bottom edge moves under it. A finger on the list, or a
     /// list still moving from one, is left alone.
     func applyListInsets() {
         guard let collectionView else { return }
-        let resting = placement == .foot ? moderationBar.frame.height : 0
+        let resting = placement == .foot ? footResting : 0
         let foot = ChatMetrics.rowVertical + pillRoom + resting
         let far = view.safeAreaInsets.top
         let listBottom = collectionView.frame.maxY

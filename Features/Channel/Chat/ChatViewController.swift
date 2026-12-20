@@ -63,6 +63,8 @@ final class ChatViewController: UIViewController {
     var lastListBottom: CGFloat?
     private let animator = EmoteAnimator.shared
     var messageLift: MessageMenuLift?
+    var beamView: ChatBeamView?
+    var beamChoice: ChatBeam?
 
     private(set) var collectionView: UICollectionView!
     private(set) var dataSource: UICollectionViewDiffableDataSource<Int, String>!
@@ -86,7 +88,7 @@ final class ChatViewController: UIViewController {
     private var lastContentOffsetY: CGFloat = 0
     private var fastScroll = false
 
-    private var catalog = EmoteCatalog() {
+    private(set) var catalog = EmoteCatalog() {
         didSet { emoteIndex = Self.suggestionIndex(for: catalog) }
     }
     private(set) var emoteIndex: [(key: String, emote: Emote)] = []
@@ -662,7 +664,10 @@ final class ChatViewController: UIViewController {
             newMessagesPill.setShown(false)
             lookTastePill.givesWay = false
         }
-        if snapshot.alerts > 0 { alertHighlight() }
+        if snapshot.alerts > 0 {
+            alertHighlight()
+            beamView?.surge()
+        }
     }
 
     /// Hands the rows to the list by id, the cheapest thing for the diffable data source to compare five times a second.
@@ -683,6 +688,7 @@ final class ChatViewController: UIViewController {
         if let newest = fresh.last(where: { $0.message.moderation == .visible })?.message {
             onNewestMessage?(newest)
         }
+        if !isFirstApply, !snapshot.relayout { beamView?.note(messages: min(fresh.count, 12)) }
 
         var changed: [String] = []
         var next: [String: ChatRow] = [:]

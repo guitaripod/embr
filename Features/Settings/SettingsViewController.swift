@@ -355,12 +355,25 @@ final class SettingsViewController: SettingsPageViewController {
                     settings.eventCards = arrival == .open ? nil : arrival.rawValue
                 },
             ]),
+            beamSection(settings),
             SettingsSection(id: "chat.emotes", header: String(localized: "Emotes"), items: [
                 toggle("animateEmotes", String(localized: "Animate Emotes"), settings.animateEmotes) { $0.animateEmotes = $1 },
             ] + providers.map { provider in
                 toggle("emotes.\(provider.displayName)", String(localized: "\(provider.displayName) Emotes"), settings.thirdPartyEmotesEnabled(provider)) { $0.showThirdPartyEmotes[provider] = $1 }
             }),
         ]
+    }
+
+    /// The beam along the foot of a stream's chat: on or off for everyone, and its sheet, where a Founding Member makes
+    /// it their own and anyone can try a beam on.
+    private func beamSection(_ settings: Settings) -> SettingsSection {
+        let footer = String(localized: "A beam of light along the bottom of a stream's chat that flares with each message. Founding Member picks its form, colors and motion; anyone can try one on and wear it for one stream a day.")
+        return SettingsSection(id: "chat.beam", header: String(localized: "Chat Beam"), footer: footer, items: [
+            toggle("chatBeam", String(localized: "Chat Beam"), settings.chatBeamEnabled) { $0.chatBeam = $1 ? nil : false },
+            SettingsItem(id: "chatBeam.customize", title: String(localized: "Customize Beam"), keywords: [String(localized: "Beam"), String(localized: "Founding Member")], kind: .link(value: settings.chatBeamEnabled ? ChatBeamStore.shared.startingBeam.title : String(localized: "Off")) { presenter in
+                presenter.present(ChatBeamViewController.sheet(visit: nil, messages: [], catalog: EmoteCatalog(), from: presenter), animated: true)
+            }),
+        ])
     }
 
     /// Translate Chat, on devices whose Translation models can run it.

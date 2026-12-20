@@ -73,6 +73,7 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     var translateChat: Bool?
     var chatterLookups: Bool?
     var eventCards: String?
+    var chatBeam: Bool?
     var notifications: NotificationPreferences?
 
     enum ChatPlacement: String, Codable, Sendable, Equatable, CaseIterable {
@@ -124,6 +125,11 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     /// at all.
     var eventCardArrival: EventCardPolicy.Arrival {
         eventCards.flatMap(EventCardPolicy.Arrival.init(rawValue:)) ?? .open
+    }
+
+    /// Whether the beam of light runs along the foot of a stream's chat.
+    var chatBeamEnabled: Bool {
+        chatBeam ?? true
     }
 
     /// Whether chat written in another language is translated on the device as it arrives.
