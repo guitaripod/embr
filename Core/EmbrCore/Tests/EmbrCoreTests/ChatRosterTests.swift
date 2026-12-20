@@ -109,6 +109,39 @@ struct ChatRosterTests {
             #expect(section.chatters.map(\.lastSeen) == section.chatters.map(\.lastSeen).sorted(by: >))
         }
     }
+
+    @Test func topTalkersRankByMessagesLeavingOutBotsAndNotices() {
+        var roster = ChatRoster()
+        roster.record([
+            Self.message("early", at: 1),
+            Self.message("nightbot", at: 2), Self.message("nightbot", at: 3), Self.message("nightbot", at: 4),
+            Self.message("loud", at: 5), Self.message("loud", at: 6), Self.message("loud", at: 7),
+            Self.message("late", at: 8),
+            Self.message("gifter", at: 9, notice: true), Self.message("gifter", at: 10, notice: true),
+            Self.message("middle", at: 11), Self.message("middle", at: 12),
+        ])
+        #expect(roster.topTalkers(3).map(\.user.login) == ["loud", "middle", "early"])
+        #expect(roster.topTalkers(0).isEmpty)
+    }
+
+    /// The single pass gives exactly what sorting everyone would.
+    @Test(arguments: 0..<40)
+    func topTalkersMatchAFullSort(seed: Int) {
+        var generator = SeededGenerator(seed: UInt64(seed + 100))
+        var roster = ChatRoster()
+        var clock: TimeInterval = 0
+        for _ in 0..<Int.random(in: 0...300, using: &generator) {
+            clock += Double(Int.random(in: 0...1, using: &generator))
+            roster.record([Self.message("user\(Int.random(in: 0..<40, using: &generator))", at: clock)])
+        }
+        let limit = Int.random(in: 1...6, using: &generator)
+        let sorted = roster.sections().flatMap(\.chatters).sorted {
+            if $0.messageCount != $1.messageCount { return $0.messageCount > $1.messageCount }
+            if $0.firstSeen != $1.firstSeen { return $0.firstSeen < $1.firstSeen }
+            return $0.user.login < $1.user.login
+        }
+        #expect(roster.topTalkers(limit).map(\.id) == sorted.prefix(limit).map(\.id))
+    }
 }
 
 @Suite("Chatter insight")

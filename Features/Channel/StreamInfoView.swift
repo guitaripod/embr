@@ -192,14 +192,14 @@ final class StreamInfoView: UIView {
         stack.setContentHuggingPriority(.required, for: .horizontal)
     }
 
-    /// Shows the newest chatters of this chat on the viewer count, at most every 2.5 seconds so the line stays calm.
+    /// Shows this chat's top talkers on the viewer count, at most every 2.5 seconds so the line stays calm.
     func follow(_ presence: ChatPresence) {
         facesFeed = presence.changes
             .prepend(())
             .throttle(for: .seconds(2.5), scheduler: RunLoop.main, latest: true)
             .sink { [weak self, weak presence] in
                 guard let self, let presence else { return }
-                self.chattersButton.show(ChatterFace.recent(in: presence.roster) { SupporterDirectory.shared.look(for: $0)?.color })
+                self.chattersButton.show(ChatterFace.top(in: presence.roster) { SupporterDirectory.shared.look(for: $0)?.color })
             }
     }
 

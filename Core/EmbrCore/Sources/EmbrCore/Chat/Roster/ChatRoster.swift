@@ -136,6 +136,28 @@ public struct ChatRoster: Sendable, Equatable {
         }
     }
 
+    /// The people who have said the most since the chat opened, most first, in one pass over the roster. Bots and
+    /// those who only sent notices are left out; a tie goes to whoever arrived first, so the list holds still while
+    /// counts are level.
+    public func topTalkers(_ limit: Int) -> [Chatter] {
+        guard limit > 0 else { return [] }
+        var top: [Chatter] = []
+        top.reserveCapacity(limit + 1)
+        for chatter in chatters.values where chatter.role != .bot && chatter.messageCount > 0 {
+            if top.count == limit, let last = top.last, !Self.talksMore(chatter, than: last) { continue }
+            let index = top.firstIndex { Self.talksMore(chatter, than: $0) } ?? top.endIndex
+            top.insert(chatter, at: index)
+            if top.count > limit { top.removeLast() }
+        }
+        return top
+    }
+
+    private static func talksMore(_ lhs: Chatter, than rhs: Chatter) -> Bool {
+        if lhs.messageCount != rhs.messageCount { return lhs.messageCount > rhs.messageCount }
+        if lhs.firstSeen != rhs.firstSeen { return lhs.firstSeen < rhs.firstSeen }
+        return lhs.user.login < rhs.user.login
+    }
+
     private static func mostRecentFirst(_ lhs: Chatter, _ rhs: Chatter) -> Bool {
         if lhs.lastSeen != rhs.lastSeen { return lhs.lastSeen > rhs.lastSeen }
         return lhs.user.login < rhs.user.login
