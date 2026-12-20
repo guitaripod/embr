@@ -45,7 +45,8 @@ extension ChatViewController {
                     channelID: channelID,
                     channelLogin: channelLogin,
                     viewerID: viewer?.id,
-                    canListLurkers: canListLurkers
+                    canListLurkers: canListLurkers,
+                    badges: self.viewModel.badgeCatalog
                 ),
                 presence: self.viewModel.presence
             )

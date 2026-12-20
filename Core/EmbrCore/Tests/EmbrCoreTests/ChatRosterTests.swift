@@ -47,6 +47,28 @@ struct ChatRosterTests {
         #expect(roster.chatter(for: ChatUser(id: "id-bob", login: "bob", displayName: "Bob"))?.subscriberMonths == 14)
     }
 
+    @Test func keepsWhatTheyLastSaidAndTheBitsTheyCheered() {
+        var roster = ChatRoster()
+        let late = Self.message("alice", at: 9, text: "second\nline")
+        roster.record([
+            Self.message("alice", at: 5, text: "first"),
+            late,
+            Self.message("alice", at: 7, text: "arrived late"),
+            Self.message("alice", at: 10, notice: true),
+            Self.message("bob", at: 1, text: String(repeating: "a", count: 400)),
+        ])
+        var cheer = Self.message("alice", at: 11, text: "Cheer100 nice")
+        cheer = ChatMessage(id: cheer.id, channelID: "c", timestamp: cheer.timestamp, author: cheer.author, fragments: cheer.fragments, bits: 100)
+        roster.record([cheer, ChatMessage(id: "x", channelID: "c", timestamp: cheer.timestamp, author: cheer.author, fragments: [.text("Cheer50")], bits: 50)])
+        let alice = roster.chatter(for: late.author)
+        #expect(alice?.lastMessage == "Cheer50")
+        #expect(alice?.bits == 150)
+        #expect(roster.chatter(for: ChatUser(id: "id-bob", login: "bob", displayName: "Bob"))?.lastMessage?.count == Chatter.lastMessageLimit)
+        var quiet = ChatRoster()
+        quiet.record([Self.message("carol", at: 1, text: "one\ntwo"), Self.message("carol", at: 2, notice: true)])
+        #expect(quiet.chatter(for: ChatUser(id: "id-carol", login: "carol", displayName: "Carol"))?.lastMessage == "one two")
+    }
+
     @Test func countsSpokenMessagesAndKeepsTheLatestLook() {
         var roster = ChatRoster()
         roster.record([

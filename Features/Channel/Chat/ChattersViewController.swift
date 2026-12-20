@@ -16,6 +16,7 @@ final class ChattersViewController: UIViewController {
         let channelLogin: String
         let viewerID: String?
         let canListLurkers: Bool
+        let badges: BadgeCatalog
     }
 
     enum Section: Hashable {
@@ -35,7 +36,7 @@ final class ChattersViewController: UIViewController {
         case everyone
     }
 
-    private enum Sort: CaseIterable {
+    private enum Sort: String, CaseIterable {
         case recent
         case messages
         case name
@@ -74,7 +75,7 @@ final class ChattersViewController: UIViewController {
     private let emptyLabel = UILabel()
     private let searchController = UISearchController(searchResultsController: nil)
     private var mode = Mode.chatting
-    private var sort = Sort.recent
+    private lazy var sort = settings.current.chattersSort.flatMap(Sort.init(rawValue:)) ?? .recent
     private var connectedCount: Int?
     private var everyone: [ChannelUser] = []
     private var everyoneIDs = Set<String>()
@@ -88,7 +89,7 @@ final class ChattersViewController: UIViewController {
     private var lastReorder = Date.distantPast
     private var reorderTask: Task<Void, Never>?
     private static let reorderInterval: TimeInterval = 2
-    private static let rowSide: CGFloat = 30
+    private let images: ImageLoading = AppContainer.shared.images
     private static let pageSize = 1000
     private static let relative: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
@@ -227,6 +228,7 @@ final class ChattersViewController: UIViewController {
                 guard let self, self.sort != option else { return }
                 Haptics.selection()
                 self.sort = option
+                self.settings.update { $0.chattersSort = option == .recent ? nil : option.rawValue }
                 self.updateSortButton()
                 self.reload()
             }
@@ -264,19 +266,27 @@ final class ChattersViewController: UIViewController {
         collectionView.delegate = self
         collectionView.translatesAutoresizingMaskIntoConstraints = false
 
-        let cell = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, _, item in
-            guard let self else { return }
-            cell.contentConfiguration = self.content(for: item, traits: cell.traitCollection)
+        let person = UICollectionView.CellRegistration<ChatterCell, Item> { [weak self] cell, _, item in
+            guard let self, let model = self.model(for: item, traits: cell.traitCollection) else { return }
+            cell.configure(model, images: self.images)
             cell.backgroundConfiguration = UIBackgroundConfiguration.listCell()
-            cell.accessories = self.accessories(for: item)
             cell.accessibilityLabel = self.spokenLabel(for: item)
+        }
+        let loading = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { cell, _, _ in
+            var content = UIListContentConfiguration.cell()
+            content.text = String(localized: "Loading more…")
+            content.textProperties.color = Theme.secondaryText
+            content.textProperties.alignment = .center
+            cell.contentConfiguration = content
         }
         let header = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: UICollectionView.elementKindSectionHeader) { [weak self] view, _, indexPath in
             guard let self, let section = self.dataSource.sectionIdentifier(for: indexPath.section) else { return }
             self.configure(header: view, for: section)
         }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, item in
-            collectionView.dequeueConfiguredReusableCell(using: cell, for: indexPath, item: item)
+            item == .loadMore
+                ? collectionView.dequeueConfiguredReusableCell(using: loading, for: indexPath, item: item)
+                : collectionView.dequeueConfiguredReusableCell(using: person, for: indexPath, item: item)
         }
         dataSource.supplementaryViewProvider = { collectionView, _, indexPath in
             collectionView.dequeueConfiguredReusableSupplementary(using: header, for: indexPath)
@@ -320,73 +330,62 @@ final class ChattersViewController: UIViewController {
         return sectionCounts[section].map { $0.formatted() }
     }
 
-    private func content(for item: Item, traits: UITraitCollection) -> UIContentConfiguration {
-        if item == .loadMore {
-            var content = UIListContentConfiguration.cell()
-            content.text = String(localized: "Loading more…")
-            content.textProperties.color = Theme.secondaryText
-            content.textProperties.alignment = .center
-            return content
-        }
-        var content = UIListContentConfiguration.subtitleCell()
-        content.secondaryTextProperties.color = Theme.secondaryText
-        content.secondaryTextProperties.font = .preferredFont(forTextStyle: .caption1)
-        content.secondaryTextProperties.numberOfLines = 1
-        content.textProperties.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .systemFont(ofSize: 15, weight: .semibold))
-        content.textProperties.numberOfLines = 1
-        content.textToSecondaryTextVerticalPadding = 1
-        content.directionalLayoutMargins.top = 7
-        content.directionalLayoutMargins.bottom = 7
-        let side = Self.rowSide
-        content.imageProperties.reservedLayoutSize = CGSize(width: side, height: side)
-        content.imageProperties.maximumSize = CGSize(width: side, height: side)
-        content.imageProperties.cornerRadius = side / 2
-        content.imageToTextPadding = 10
+    private func model(for item: Item, traits: UITraitCollection) -> ChatterCell.Model? {
         switch item {
         case .chatter(let id):
-            guard let chatter = chatters[id] else { return content }
+            guard let chatter = chatters[id] else { return nil }
             let look = SupporterDirectory.shared.look(for: chatter.user.id)
             let nameColor = look.map { Theme.readableNameColor($0.color.color) } ?? Theme.readableUsernameColor(chatter.user.color)
-            content.text = chatter.user.displayName
-            content.textProperties.color = nameColor
-            content.secondaryAttributedText = compactDetail(for: chatter, number: look?.number)
-            content.image = avatars.picture(for: chatter.user.id) ?? avatars.letter(chatter.user.displayName, color: nameColor, traits: traits)
+            var badges = context.badges.resolve(badges: chatter.badges, userID: chatter.user.id)
+            if let look { badges.append(look.badge) }
+            let now = Date()
+            return ChatterCell.Model(
+                name: chatter.user.displayName,
+                nameColor: nameColor,
+                picture: avatars.picture(for: chatter.user.id) ?? avatars.letter(chatter.user.displayName, color: nameColor, traits: traits),
+                badges: badges,
+                when: Self.relative.localizedString(for: min(chatter.lastSeen, now), relativeTo: now),
+                line: chatter.lastMessage ?? String(localized: "\(chatter.messageCount) messages"),
+                lineIsQuote: chatter.lastMessage != nil,
+                stats: stats(for: chatter, number: look?.number)
+            )
         case .connected(let id):
-            guard let user = connectedUsers[id] else { return content }
-            content.text = user.userName
-            content.textProperties.color = Theme.primaryText
-            content.secondaryText = String(localized: "Watching, hasn't chatted")
-            content.image = avatars.picture(for: user.userID) ?? avatars.letter(user.userName, color: Theme.secondaryText, traits: traits)
+            guard let user = connectedUsers[id] else { return nil }
+            return ChatterCell.Model(
+                name: user.userName,
+                nameColor: Theme.primaryText,
+                picture: avatars.picture(for: user.userID) ?? avatars.letter(user.userName, color: Theme.secondaryText, traits: traits),
+                badges: [],
+                when: nil,
+                line: String(localized: "Watching, hasn't chatted"),
+                lineIsQuote: false,
+                stats: NSAttributedString()
+            )
         case .loadMore:
-            break
+            return nil
         }
-        return content
     }
 
-    /// The channel's own people wear their role at the row's end, since Everyone and Founding Members mix them.
-    private func accessories(for item: Item) -> [UICellAccessory] {
-        guard case .chatter(let id) = item, let chatter = chatters[id],
-              [.broadcaster, .staff, .moderator, .vip].contains(chatter.role) else { return [] }
-        let icon = UIImageView(image: UIImage(systemName: Self.symbol(chatter.role), withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote)))
-        icon.tintColor = Self.tint(chatter.role)
-        icon.accessibilityLabel = title(for: .role(chatter.role))
-        return [.customView(configuration: .init(customView: icon, placement: .trailing(), reservedLayoutWidth: .actual))]
-    }
-
-    /// The detail line on one line: the counts as words, and a subscriber's months as a star and a number in the
-    /// accent color, the way Twitch's sub badge carries them.
-    private func compactDetail(for chatter: Chatter, number: Int?) -> NSAttributedString {
-        let font = UIFont.preferredFont(forTextStyle: .caption1)
-        let line = NSMutableAttributedString(string: detail(for: chatter, number: number, months: false), attributes: [
-            .font: font, .foregroundColor: Theme.secondaryText,
-        ])
-        guard let months = chatter.subscriberMonths, months > 0 else { return line }
-        let star = NSTextAttachment(image: UIImage(systemName: "star.fill", withConfiguration: UIImage.SymbolConfiguration(font: font.withSize(font.pointSize * 0.8)))!.withTintColor(Theme.accent, renderingMode: .alwaysOriginal))
-        line.append(NSAttributedString(string: "  ", attributes: [.font: font]))
-        line.append(NSAttributedString(attachment: star))
-        line.append(NSAttributedString(string: "\u{2009}\(months)", attributes: [
-            .font: font.withWeight(.semibold), .foregroundColor: Theme.accent,
-        ]))
+    /// What stands out about someone, as symbols and numbers at the end of their row: a first-timer's sparkles, their
+    /// Founding Member number, bits cheered here, subscription months and how many messages they sent.
+    private func stats(for chatter: Chatter, number: Int?) -> NSAttributedString {
+        let font = UIFont.monospacedDigitSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .caption2).pointSize, weight: .semibold)
+        let line = NSMutableAttributedString()
+        func add(_ symbol: String, _ value: String?, _ color: UIColor) {
+            if line.length > 0 { line.append(NSAttributedString(string: "  ", attributes: [.font: font])) }
+            if let image = UIImage(systemName: symbol)?.withTintColor(color, renderingMode: .alwaysOriginal) {
+                let attachment = NSTextAttachment(image: image)
+                let height = font.capHeight + 1
+                attachment.bounds = CGRect(x: 0, y: -0.5, width: height * image.size.width / max(image.size.height, 1), height: height)
+                line.append(NSAttributedString(attachment: attachment))
+            }
+            if let value { line.append(NSAttributedString(string: "\u{2009}" + value, attributes: [.font: font, .foregroundColor: color])) }
+        }
+        if chatter.isFirstTimeChatter { add("sparkles", nil, .systemGreen) }
+        if let number { add("flame.fill", "\(number)", SupporterAccent.ember.color) }
+        if chatter.bits > 0 { add("suit.diamond.fill", chatter.bits.formatted(.number.notation(.compactName)), .systemPurple) }
+        if let months = chatter.subscriberMonths, months > 0 { add("star.fill", "\(months)", Theme.accent) }
+        if chatter.messageCount > 0 { add("text.bubble.fill", chatter.messageCount.formatted(.number.notation(.compactName)), Theme.secondaryText) }
         return line
     }
 
@@ -395,7 +394,9 @@ final class ChattersViewController: UIViewController {
         case .chatter(let id):
             guard let chatter = chatters[id] else { return nil }
             let number = SupporterDirectory.shared.look(for: chatter.user.id)?.number
-            return [chatter.user.displayName, detail(for: chatter, number: number, months: true)].joined(separator: ", ")
+            return [chatter.user.displayName, detail(for: chatter, number: number), chatter.lastMessage]
+                .compactMap { $0 }
+                .joined(separator: ", ")
         case .connected(let id):
             return connectedUsers[id].map { "\($0.userName), \(String(localized: "Watching, hasn't chatted"))" }
         case .loadMore:
@@ -403,7 +404,7 @@ final class ChattersViewController: UIViewController {
         }
     }
 
-    private func detail(for chatter: Chatter, number: Int?, months includesMonths: Bool) -> String {
+    private func detail(for chatter: Chatter, number: Int?) -> String {
         var parts: [String] = []
         if let number { parts.append(String(localized: "Founding Member #\(number)")) }
         if chatter.messageCount > 0 {
@@ -411,7 +412,7 @@ final class ChattersViewController: UIViewController {
         }
         let now = Date()
         parts.append(Self.relative.localizedString(for: min(chatter.lastSeen, now), relativeTo: now))
-        if includesMonths, let months = chatter.subscriberMonths, months > 0 {
+        if let months = chatter.subscriberMonths, months > 0 {
             parts.append(String(localized: "Subscribed \(months) months"))
         }
         if chatter.isFirstTimeChatter {

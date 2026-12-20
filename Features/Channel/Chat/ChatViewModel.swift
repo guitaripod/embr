@@ -36,6 +36,8 @@ final class ChatViewModel {
 
     /// The emotes the chat knows, so a translation leaves them alone.
     var catalog: EmoteCatalog { lastCatalog ?? EmoteCatalog() }
+    /// The channel's and Twitch's badges as last loaded, for drawing them outside the chat.
+    private(set) var badgeCatalog = BadgeCatalog()
 
     init(
         room: ChatRoom,
@@ -424,6 +426,7 @@ final class ChatViewModel {
         case .catalog(let catalog, let badges):
             await store.setCatalogs(catalog: catalog, badges: badges)
             lastCatalog = catalog
+            badgeCatalog = badges
             catalogSubject.send(catalog)
         case .messages(let messages):
             arrivalsSubject.send(messages)

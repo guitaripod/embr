@@ -73,6 +73,8 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     var translateChat: Bool?
     var chatterLookups: Bool?
     var eventCards: String?
+    /// How the In Chat list is sorted, as its `Sort` raw value; nil is Recent.
+    var chattersSort: String?
     var chatBeam: Bool?
     var notifications: NotificationPreferences?
 

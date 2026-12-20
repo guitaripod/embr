@@ -48,6 +48,12 @@ public struct Chatter: Sendable, Equatable, Hashable, Identifiable {
     public var subscriberMonths: Int?
     /// They said their first words ever in this channel while the chat was open.
     public var isFirstTimeChatter: Bool
+    /// What they said last, as plain text, cut at ``lastMessageLimit`` characters.
+    public var lastMessage: String?
+    /// The bits they cheered since the chat opened.
+    public var bits: Int
+
+    public static let lastMessageLimit = 160
 
     public init(
         user: ChatUser,
@@ -57,7 +63,9 @@ public struct Chatter: Sendable, Equatable, Hashable, Identifiable {
         firstSeen: Date,
         lastSeen: Date,
         subscriberMonths: Int? = nil,
-        isFirstTimeChatter: Bool = false
+        isFirstTimeChatter: Bool = false,
+        lastMessage: String? = nil,
+        bits: Int = 0
     ) {
         self.id = Chatter.key(for: user)
         self.user = user
@@ -68,6 +76,8 @@ public struct Chatter: Sendable, Equatable, Hashable, Identifiable {
         self.lastSeen = lastSeen
         self.subscriberMonths = subscriberMonths
         self.isFirstTimeChatter = isFirstTimeChatter
+        self.lastMessage = lastMessage
+        self.bits = bits
     }
 
     public static func key(for user: ChatUser) -> String {
@@ -170,6 +180,8 @@ public struct ChatRoster: Sendable, Equatable {
         let spoke = message.notice == nil
         let months = Self.subscriberMonths(message.badges)
         let role = ChatterRole.of(login: author.login, badges: message.badges)
+        let said = spoke ? Self.line(of: message) : nil
+        let cheered = max(message.bits ?? 0, 0)
         guard var chatter = chatters[key] else {
             chatters[key] = Chatter(
                 user: author,
@@ -179,11 +191,14 @@ public struct ChatRoster: Sendable, Equatable {
                 firstSeen: message.timestamp,
                 lastSeen: message.timestamp,
                 subscriberMonths: months,
-                isFirstTimeChatter: message.messageType == .userIntro
+                isFirstTimeChatter: message.messageType == .userIntro,
+                lastMessage: said,
+                bits: cheered
             )
             return
         }
         if spoke { chatter.messageCount += 1 }
+        chatter.bits += cheered
         chatter.firstSeen = min(chatter.firstSeen, message.timestamp)
         if message.timestamp >= chatter.lastSeen {
             chatter.lastSeen = message.timestamp
@@ -193,9 +208,20 @@ public struct ChatRoster: Sendable, Equatable {
                 chatter.badges = message.badges
             }
             chatter.subscriberMonths = months ?? chatter.subscriberMonths
+            if let said { chatter.lastMessage = said }
         }
         if message.messageType == .userIntro { chatter.isFirstTimeChatter = true }
         chatters[key] = chatter
+    }
+
+    /// A message's words on one line, or nil when it said nothing to show.
+    private static func line(of message: ChatMessage) -> String? {
+        let text = message.plainText
+            .components(separatedBy: .newlines)
+            .joined(separator: " ")
+            .trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return nil }
+        return text.count > Chatter.lastMessageLimit ? String(text.prefix(Chatter.lastMessageLimit)) : text
     }
 
     private mutating func evictIfNeeded() {
