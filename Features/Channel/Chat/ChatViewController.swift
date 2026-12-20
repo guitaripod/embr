@@ -581,7 +581,6 @@ final class ChatViewController: UIViewController {
             .sink { [weak self] state in
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    self.statusBar.update(roomState: state)
                     if !self.isAnonymous {
                         self.composer.setRoomState(state)
                         self.onComposerSummaryChanged?()

@@ -60,7 +60,6 @@ final class ConnectionStatusBar: UIView {
 
     private let icon = UIImageView()
     private let label = UILabel()
-    private let roomStateLabel = UILabel()
     private let statusRow = UIStackView()
     private var noticeDismiss: DispatchWorkItem?
     private var lastStatus: ConnectionStatus = .idle
@@ -122,20 +121,6 @@ final class ConnectionStatusBar: UIView {
         }
     }
 
-    func update(roomState: RoomState) {
-        var parts: [String] = []
-        if roomState.emoteOnly { parts.append(String(localized: "Emote-only")) }
-        if roomState.subscribersOnly { parts.append(String(localized: "Subs-only")) }
-        if let seconds = roomState.followersOnly {
-            parts.append(seconds == 0 ? String(localized: "Followers-only") : String(localized: "Followers \(seconds)m"))
-        }
-        if let slow = roomState.slowMode { parts.append(String(localized: "Slow \(slow)s")) }
-        if roomState.uniqueChat { parts.append(String(localized: "Unique")) }
-        roomStateLabel.text = parts.joined(separator: " · ")
-        roomStateLabel.isHidden = parts.isEmpty
-        updateContainerVisibility()
-    }
-
     private func show(text: String, symbol: String, pulse: Bool, color: UIColor) {
         statusRow.isHidden = false
         label.text = text
@@ -148,7 +133,7 @@ final class ConnectionStatusBar: UIView {
     }
 
     private func updateContainerVisibility() {
-        isHidden = statusRow.isHidden && roomStateLabel.isHidden
+        isHidden = statusRow.isHidden
     }
 
     private func setUp() {
@@ -167,9 +152,6 @@ final class ConnectionStatusBar: UIView {
         }
         icon.contentMode = .scaleAspectFit
         label.font = .systemFont(ofSize: 13, weight: .medium)
-        roomStateLabel.font = .systemFont(ofSize: 11, weight: .regular)
-        roomStateLabel.textColor = Theme.secondaryText
-        roomStateLabel.isHidden = true
 
         statusRow.addArrangedSubview(icon)
         statusRow.addArrangedSubview(label)
@@ -178,7 +160,7 @@ final class ConnectionStatusBar: UIView {
         statusRow.alignment = .center
         statusRow.isHidden = true
 
-        let stack = UIStackView(arrangedSubviews: [statusRow, roomStateLabel])
+        let stack = UIStackView(arrangedSubviews: [statusRow])
         stack.axis = .vertical
         stack.spacing = 2
         stack.alignment = .center

@@ -154,13 +154,22 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
         var parts: [String] = []
         if state.emoteOnly { parts.append(String(localized: "emote-only")) }
         if state.subscribersOnly { parts.append(String(localized: "subs-only")) }
-        if let seconds = state.followersOnly {
-            parts.append(seconds == 0 ? String(localized: "followers-only") : String(localized: "followers \(seconds)m"))
+        if let minutes = state.followersOnly {
+            parts.append(minutes == 0 ? String(localized: "followers-only") : String(localized: "followers \(followingAge(minutes: minutes))"))
         }
         if let slow = state.slowMode { parts.append(String(localized: "slow \(slow)s")) }
         if state.uniqueChat { parts.append(String(localized: "unique")) }
         guard !parts.isEmpty else { return String(localized: "Send a message") }
         return String(localized: "Send a message · \(parts.joined(separator: ", "))")
+    }
+
+    /// How long someone must have followed to chat, in its largest unit ("1d", "3w"), as Twitch keeps it in minutes.
+    private static func followingAge(minutes: Int) -> String {
+        let formatter = DateComponentsFormatter()
+        formatter.unitsStyle = .abbreviated
+        formatter.maximumUnitCount = 1
+        formatter.allowedUnits = [.month, .weekOfMonth, .day, .hour, .minute]
+        return formatter.string(from: TimeInterval(minutes * 60)) ?? "\(minutes)m"
     }
 
     /// Shows why a message did not go out, with a shake of the field; nil clears it.
