@@ -102,12 +102,12 @@ IPAD = Canvas(2064, 2752, 100, 196, 66, 210, 0.80)
 
 IPHONE_PANELS = [
     Panel("watch", "channel", brand=True),
+    Panel("hearth", "favorites"),
     Panel("emotes", "chats-emotes", callout=Callout((0, 1850, 1320, 300), 0.95, (0.5, 0.72))),
     Panel("chats", "chats", callout=Callout((0, 385, 1320, 95), 0.97, (0.5, 0.43))),
     Panel("fullscreen", "fullchat", layout="turned", callout=Callout((1712, 40, 1000, 1150), 0.7, (0.5, 0.775))),
-    Panel("mentions", "mentions"),
-    Panel("usercard", "usercard", callout=Callout((30, 1880, 1260, 240), 0.95, (0.5, 0.80))),
-    Panel("favorites", "favorites"),
+    Panel("inchat", "chatters"),
+    Panel("usercard", "usercard", callout=Callout((60, 2215, 1200, 390), 0.93, (0.5, 0.80))),
     Panel("audio", "audio", callout=Callout((0, 335, 1320, 120), 0.97, (0.5, 0.47))),
     Panel("moderate", "moderate", callout=Callout((40, 1660, 1240, 560), 0.93, (0.5, 0.76))),
     Panel("supporter", "supporter"),
@@ -133,11 +133,12 @@ FRAME_COLORS = {"iphone": "Black", "ipad": "default", "duo": "Night Sky"}
 
 IPAD_PANELS = [
     Panel("watch", "channel", brand=True),
+    Panel("hearth", "favorites"),
     Panel("sidebyside", "chats"),
     Panel("emotes", "chats-emotes"),
-    Panel("mentions", "mentions"),
+    Panel("inchat", "chatters"),
     Panel("usercard", "usercard"),
-    Panel("favorites", "favorites"),
+    Panel("mentions", "mentions"),
     Panel("audio", "audio"),
     Panel("moderate", "moderate"),
     Panel("supporter", "supporter"),

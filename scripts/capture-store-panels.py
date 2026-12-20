@@ -46,6 +46,7 @@ PHONE = [
     ("chats", ["-screenshotRoute", "chats"], 11),
     ("fullchat", ["-screenshotRoute", "channelfullchat", "-screenshotChannel", "lumenfox"], 10),
     ("mentions", ["-screenshotRoute", "chats", "-screenshotSheet", "mentions"], 13),
+    ("chatters", ["-screenshotRoute", "chatters", "-screenshotChannel", "lumenfox"], 13),
     ("usercard", ["-screenshotRoute", "usercard", "-screenshotChannel", "lumenfox", "-screenshotModerator", "1"], 9),
     ("favorites", ["-screenshotRoute", "favorites"], 6),
     ("audio", ["-screenshotRoute", "channelaudio", "-screenshotChannel", "quietmoth"], 8),

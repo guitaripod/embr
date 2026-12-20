@@ -87,6 +87,22 @@
       ],
       "accent": 1,
       "sub": "Keep up to three chats open at once on iPad."
+    },
+    "hearth": {
+      "title": [
+        "Your favorites,",
+        "on fire."
+      ],
+      "accent": 1,
+      "sub": "Live channels burn brightest. Offline ones wait as coals."
+    },
+    "inchat": {
+      "title": [
+        "See who's",
+        "in chat."
+      ],
+      "accent": 1,
+      "sub": "Every chatter by role, with their picture, follow age and subs."
     }
   },
   "en-AU": {
@@ -177,6 +193,22 @@
       ],
       "accent": 1,
       "sub": "Keep up to three chats open at once on iPad."
+    },
+    "hearth": {
+      "title": [
+        "Your favourites,",
+        "on fire."
+      ],
+      "accent": 1,
+      "sub": "Live channels burn brightest. Offline ones wait as coals."
+    },
+    "inchat": {
+      "title": [
+        "See who's",
+        "in chat."
+      ],
+      "accent": 1,
+      "sub": "Every chatter by role, with their picture, follow age and subs."
     }
   },
   "en-GB": {
@@ -267,6 +299,22 @@
       ],
       "accent": 1,
       "sub": "Keep up to three chats open at once on iPad."
+    },
+    "hearth": {
+      "title": [
+        "Your favourites,",
+        "on fire."
+      ],
+      "accent": 1,
+      "sub": "Live channels burn brightest. Offline ones wait as coals."
+    },
+    "inchat": {
+      "title": [
+        "See who's",
+        "in chat."
+      ],
+      "accent": 1,
+      "sub": "Every chatter by role, with their picture, follow age and subs."
     }
   },
   "de-DE": {
@@ -357,6 +405,22 @@
       ],
       "accent": 1,
       "sub": "Bis zu drei Chats gleichzeitig offen halten, auf dem iPad."
+    },
+    "hearth": {
+      "title": [
+        "Deine Favoriten,",
+        "in Flammen."
+      ],
+      "accent": 1,
+      "sub": "Live-Kanäle brennen am hellsten. Offline-Kanäle warten als Glut."
+    },
+    "inchat": {
+      "title": [
+        "Sieh, wer",
+        "im Chat ist."
+      ],
+      "accent": 1,
+      "sub": "Alle Chatter nach Rolle, mit Bild, Follow-Dauer und Subs."
     }
   },
   "es-ES": {
@@ -447,6 +511,22 @@
       ],
       "accent": 1,
       "sub": "Mantén hasta tres chats abiertos a la vez en iPad."
+    },
+    "hearth": {
+      "title": [
+        "Tus favoritos,",
+        "en llamas."
+      ],
+      "accent": 1,
+      "sub": "Los canales en directo arden con más fuerza. Los demás esperan como brasas."
+    },
+    "inchat": {
+      "title": [
+        "Mira quién",
+        "está en el chat."
+      ],
+      "accent": 1,
+      "sub": "Cada participante por rol, con su foto, antigüedad de follow y subs."
     }
   },
   "es-MX": {
@@ -537,6 +617,22 @@
       ],
       "accent": 1,
       "sub": "Mantén hasta tres chats abiertos al mismo tiempo en iPad."
+    },
+    "hearth": {
+      "title": [
+        "Tus favoritos,",
+        "en llamas."
+      ],
+      "accent": 1,
+      "sub": "Los canales en vivo arden con más fuerza. Los demás esperan como brasas."
+    },
+    "inchat": {
+      "title": [
+        "Mira quién",
+        "está en el chat."
+      ],
+      "accent": 1,
+      "sub": "Cada participante por rol, con su foto, antigüedad de follow y subs."
     }
   },
   "fr-FR": {
@@ -627,6 +723,22 @@
       ],
       "accent": 1,
       "sub": "Garde jusqu'à trois chats ouverts en même temps sur iPad."
+    },
+    "hearth": {
+      "title": [
+        "Vos favoris,",
+        "en flammes."
+      ],
+      "accent": 1,
+      "sub": "Les chaînes en direct brûlent plus fort. Les autres attendent en braises."
+    },
+    "inchat": {
+      "title": [
+        "Voyez qui",
+        "est dans le chat."
+      ],
+      "accent": 1,
+      "sub": "Chaque participant par rôle, avec sa photo, son ancienneté et ses subs."
     }
   },
   "id": {
@@ -717,6 +829,22 @@
       ],
       "accent": 1,
       "sub": "Buka hingga tiga chat sekaligus di iPad."
+    },
+    "hearth": {
+      "title": [
+        "Favoritmu,",
+        "menyala."
+      ],
+      "accent": 1,
+      "sub": "Kanal yang live menyala paling terang. Yang offline menunggu sebagai bara."
+    },
+    "inchat": {
+      "title": [
+        "Lihat siapa",
+        "di chat."
+      ],
+      "accent": 1,
+      "sub": "Setiap chatter menurut peran, dengan foto, lama follow, dan sub."
     }
   },
   "it": {
@@ -807,6 +935,22 @@
       ],
       "accent": 1,
       "sub": "Tieni aperte fino a tre chat contemporaneamente su iPad."
+    },
+    "hearth": {
+      "title": [
+        "I tuoi preferiti,",
+        "in fiamme."
+      ],
+      "accent": 1,
+      "sub": "I canali in diretta ardono di più. Gli altri attendono come braci."
+    },
+    "inchat": {
+      "title": [
+        "Scopri chi",
+        "è in chat."
+      ],
+      "accent": 1,
+      "sub": "Ogni utente per ruolo, con foto, anzianità di follow e sub."
     }
   },
   "ja": {
@@ -897,6 +1041,22 @@
       ],
       "accent": 1,
       "sub": "iPadで最大3つのチャットを同時に開いておけます。"
+    },
+    "hearth": {
+      "title": [
+        "お気に入りが、",
+        "燃えている。"
+      ],
+      "accent": 1,
+      "sub": "配信中のチャンネルは炎に、オフラインは熾火になって待つ。"
+    },
+    "inchat": {
+      "title": [
+        "チャットに",
+        "誰がいるか。"
+      ],
+      "accent": 1,
+      "sub": "役割ごとに全員を表示。アイコン、フォロー歴、サブ歴も。"
     }
   },
   "ko": {
@@ -987,6 +1147,22 @@
       ],
       "accent": 1,
       "sub": "iPad에서 채팅을 최대 3개까지 동시에 열어 두세요."
+    },
+    "hearth": {
+      "title": [
+        "즐겨찾기가",
+        "불타오른다."
+      ],
+      "accent": 1,
+      "sub": "라이브 채널은 가장 밝게 타오르고, 오프라인 채널은 숯불로 기다립니다."
+    },
+    "inchat": {
+      "title": [
+        "채팅에 누가",
+        "있는지 한눈에."
+      ],
+      "accent": 1,
+      "sub": "역할별 채팅 참여자와 프로필 사진, 팔로우 기간, 구독 정보."
     }
   },
   "pl": {
@@ -1077,6 +1253,22 @@
       ],
       "accent": 1,
       "sub": "Miej otwarte nawet trzy czaty naraz na iPadzie."
+    },
+    "hearth": {
+      "title": [
+        "Ulubione,",
+        "w ogniu."
+      ],
+      "accent": 1,
+      "sub": "Kanały na żywo płoną najjaśniej. Offline czekają jak żar."
+    },
+    "inchat": {
+      "title": [
+        "Zobacz, kto",
+        "jest na czacie."
+      ],
+      "accent": 1,
+      "sub": "Każdy czatujący według roli, ze zdjęciem, stażem followa i subami."
     }
   },
   "pt-BR": {
@@ -1167,6 +1359,22 @@
       ],
       "accent": 1,
       "sub": "Mantenha até três chats abertos ao mesmo tempo no iPad."
+    },
+    "hearth": {
+      "title": [
+        "Seus favoritos,",
+        "em chamas."
+      ],
+      "accent": 1,
+      "sub": "Canais ao vivo queimam mais forte. Os offline esperam como brasas."
+    },
+    "inchat": {
+      "title": [
+        "Veja quem",
+        "está no chat."
+      ],
+      "accent": 1,
+      "sub": "Cada pessoa por função, com foto, tempo de follow e subs."
     }
   },
   "ru": {
@@ -1257,6 +1465,22 @@
       ],
       "accent": 1,
       "sub": "Открой до трёх чатов одновременно на iPad."
+    },
+    "hearth": {
+      "title": [
+        "Избранное",
+        "в огне."
+      ],
+      "accent": 1,
+      "sub": "Каналы в эфире горят ярче всех. Офлайн-каналы ждут углями."
+    },
+    "inchat": {
+      "title": [
+        "Кто сейчас",
+        "в чате."
+      ],
+      "accent": 1,
+      "sub": "Все участники по ролям: аватар, стаж фолловера и подписки."
     }
   },
   "th": {
@@ -1347,6 +1571,22 @@
       ],
       "accent": 1,
       "sub": "เปิดแชตได้สูงสุดสามรายการพร้อมกันบน iPad"
+    },
+    "hearth": {
+      "title": [
+        "รายการโปรด",
+        "ลุกเป็นไฟ"
+      ],
+      "accent": 1,
+      "sub": "ช่องที่ไลฟ์อยู่ลุกโชนที่สุด ช่องออฟไลน์รอเป็นถ่านคุ"
+    },
+    "inchat": {
+      "title": [
+        "ดูว่าใคร",
+        "อยู่ในแชท"
+      ],
+      "accent": 1,
+      "sub": "ทุกคนในแชทแยกตามบทบาท พร้อมรูป อายุการติดตาม และการซับ"
     }
   },
   "tr": {
@@ -1437,6 +1677,22 @@
       ],
       "accent": 1,
       "sub": "iPad'de aynı anda en fazla üç sohbeti açık tut."
+    },
+    "hearth": {
+      "title": [
+        "Favorilerin",
+        "alev alev."
+      ],
+      "accent": 1,
+      "sub": "Canlı kanallar en parlak yanar. Çevrimdışı olanlar köz olarak bekler."
+    },
+    "inchat": {
+      "title": [
+        "Sohbette",
+        "kim var?"
+      ],
+      "accent": 1,
+      "sub": "Herkes rolüne göre; profil resmi, takip süresi ve abonelikleriyle."
     }
   },
   "vi": {
@@ -1527,6 +1783,22 @@
       ],
       "accent": 1,
       "sub": "Mở tối đa ba chat cùng lúc trên iPad."
+    },
+    "hearth": {
+      "title": [
+        "Kênh yêu thích,",
+        "rực lửa."
+      ],
+      "accent": 1,
+      "sub": "Kênh đang live cháy sáng nhất. Kênh offline chờ như than hồng."
+    },
+    "inchat": {
+      "title": [
+        "Xem ai",
+        "trong chat."
+      ],
+      "accent": 1,
+      "sub": "Mọi người chat theo vai trò, kèm ảnh, thời gian follow và sub."
     }
   },
   "zh-Hans": {
@@ -1617,6 +1889,22 @@
       ],
       "accent": 1,
       "sub": "在 iPad 上最多同时打开三个聊天。"
+    },
+    "hearth": {
+      "title": [
+        "你的收藏，",
+        "燃起来了。"
+      ],
+      "accent": 1,
+      "sub": "直播中的频道烧得最旺，离线的化作余烬等待。"
+    },
+    "inchat": {
+      "title": [
+        "看看谁",
+        "在聊天室。"
+      ],
+      "accent": 1,
+      "sub": "按身份列出每位聊天者，附头像、关注时长和订阅。"
     }
   },
   "zh-Hant": {
@@ -1707,6 +1995,22 @@
       ],
       "accent": 1,
       "sub": "在 iPad 上最多同時開啟三個聊天。"
+    },
+    "hearth": {
+      "title": [
+        "你的收藏，",
+        "燃起來了。"
+      ],
+      "accent": 1,
+      "sub": "直播中的頻道燒得最旺，離線的化作餘燼等待。"
+    },
+    "inchat": {
+      "title": [
+        "看看誰",
+        "在聊天室。"
+      ],
+      "accent": 1,
+      "sub": "依身分列出每位聊天者，附頭像、追隨時長和訂閱。"
     }
   },
   "ar-SA": {
@@ -1797,6 +2101,22 @@
       ],
       "accent": 1,
       "sub": "افتح حتى ثلاث دردشات في وقت واحد على iPad."
+    },
+    "hearth": {
+      "title": [
+        "مفضلتك",
+        "مشتعلة."
+      ],
+      "accent": 1,
+      "sub": "القنوات المباشرة تشتعل أكثر، وغير المتصلة تنتظر جمرًا."
+    },
+    "inchat": {
+      "title": [
+        "اعرف من",
+        "في الدردشة."
+      ],
+      "accent": 1,
+      "sub": "كل مشارك حسب دوره، مع صورته ومدة متابعته واشتراكاته."
     }
   },
   "sv": {
@@ -1887,6 +2207,22 @@
       ],
       "accent": 1,
       "sub": "Ha upp till tre chattar öppna samtidigt på iPad."
+    },
+    "hearth": {
+      "title": [
+        "Dina favoriter,",
+        "i lågor."
+      ],
+      "accent": 1,
+      "sub": "Livekanaler brinner starkast. Offline-kanaler väntar som glöd."
+    },
+    "inchat": {
+      "title": [
+        "Se vem som",
+        "är i chatten."
+      ],
+      "accent": 1,
+      "sub": "Alla chattare efter roll, med bild, följartid och subs."
     }
   },
   "da": {
@@ -1977,6 +2313,22 @@
       ],
       "accent": 1,
       "sub": "Hold op til tre chats åbne samtidig på iPad."
+    },
+    "hearth": {
+      "title": [
+        "Dine favoritter,",
+        "i flammer."
+      ],
+      "accent": 1,
+      "sub": "Livekanaler brænder klarest. Offline-kanaler venter som gløder."
+    },
+    "inchat": {
+      "title": [
+        "Se hvem der",
+        "er i chatten."
+      ],
+      "accent": 1,
+      "sub": "Alle i chatten efter rolle, med billede, følgetid og subs."
     }
   },
   "no": {
@@ -2067,6 +2419,22 @@
       ],
       "accent": 1,
       "sub": "Ha opptil tre chatter åpne samtidig på iPad."
+    },
+    "hearth": {
+      "title": [
+        "Favorittene dine,",
+        "i flammer."
+      ],
+      "accent": 1,
+      "sub": "Direktekanaler brenner sterkest. Frakoblede venter som glør."
+    },
+    "inchat": {
+      "title": [
+        "Se hvem som",
+        "er i chatten."
+      ],
+      "accent": 1,
+      "sub": "Alle i chatten etter rolle, med bilde, følgetid og subs."
     }
   },
   "fi": {
@@ -2157,6 +2525,22 @@
       ],
       "accent": 1,
       "sub": "Pidä enintään kolme chatia auki samaan aikaan iPadilla."
+    },
+    "hearth": {
+      "title": [
+        "Suosikkisi,",
+        "liekeissä."
+      ],
+      "accent": 1,
+      "sub": "Live-kanavat palavat kirkkaimmin. Offline-kanavat odottavat hiillokseina."
+    },
+    "inchat": {
+      "title": [
+        "Katso, kuka",
+        "on chatissa."
+      ],
+      "accent": 1,
+      "sub": "Jokainen chattaaja roolin mukaan, kuvan, seuraamisajan ja tilausten kera."
     }
   }
 }
