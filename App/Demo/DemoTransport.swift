@@ -47,9 +47,12 @@ enum DemoTransport {
             let followed = Set(DemoWorld.followedLogins)
             return streams(query: query, pool: DemoWorld.liveChannels.filter { followed.contains($0.login) }, filtersByUserID: false)
         case "games/top": return categories(DemoWorld.games, query: query)
+        case "games":
+            let ids = Set(query.values("id"))
+            return categories(DemoWorld.games.filter { ids.contains($0.id) }, query: query)
         case "search/categories":
             let text = (query.value("query") ?? "").lowercased()
-            return categories(DemoWorld.games.filter { $0.name.lowercased().contains(text) }, query: query)
+            return categories(DemoWorld.games.filter { $0.name.lowercased().contains(text) }, query: query, fixedArtSize: true)
         case "search/channels": return searchChannels(query: query)
         case "users": return users(query: query)
         case "channels": return channelInformation(query: query)
@@ -153,19 +156,23 @@ enum DemoTransport {
             let wanted = Set(query.values("user_id"))
             if !wanted.isEmpty { matching = matching.filter { wanted.contains($0.id) } }
         }
-        if let gameID = query.value("game_id") {
-            matching = matching.filter { $0.gameID == gameID }
+        let gameIDs = Set(query.values("game_id"))
+        if !gameIDs.isEmpty {
+            matching = matching.filter { gameIDs.contains($0.gameID) }.sorted { $0.viewers > $1.viewers }
         }
         return page(matching.map(streamObject), from: query, total: matching.count)
     }
 
-    private static func categoryObject(_ game: DemoGame) -> [String: Any] {
-        ["id": game.id, "name": game.name, "box_art_url": DemoWorld.boxArtTemplate(gameID: game.id)]
+    /// A category as Helix sends it. Search sends art already sized at 52 by 72, as Twitch does, not a template.
+    private static func categoryObject(_ game: DemoGame, fixedArtSize: Bool) -> [String: Any] {
+        let template = DemoWorld.boxArtTemplate(gameID: game.id)
+        let art = fixedArtSize ? template.replacingOccurrences(of: "{width}x{height}", with: "52x72") : template
+        return ["id": game.id, "name": game.name, "box_art_url": art]
     }
 
-    private static func categories(_ games: [DemoGame], query: Query) -> HTTPResponse {
+    private static func categories(_ games: [DemoGame], query: Query, fixedArtSize: Bool = false) -> HTTPResponse {
         let ranked = games.sorted { viewers(of: $0) > viewers(of: $1) }
-        return page(ranked.map(categoryObject), from: query, total: ranked.count)
+        return page(ranked.map { categoryObject($0, fixedArtSize: fixedArtSize) }, from: query, total: ranked.count)
     }
 
     private static func viewers(of game: DemoGame) -> Int {

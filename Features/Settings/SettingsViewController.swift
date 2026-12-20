@@ -276,11 +276,12 @@ final class SettingsViewController: SettingsPageViewController {
     private func confirmClearWatchHistory(from presenter: UIViewController) {
         let alert = UIAlertController(
             title: String(localized: "Clear Recently Watched?"),
-            message: String(localized: "This removes every channel from Recently Watched. Your favorites are not affected."),
+            message: String(localized: "This removes every channel from Recently Watched and forgets the categories Search suggests from them. Your favorites are not affected."),
             preferredStyle: .alert
         )
         alert.addAction(UIAlertAction(title: String(localized: "Clear"), style: .destructive) { _ in
             WatchHistoryStore.shared.clear()
+            SearchTasteStore.shared.clearTaste()
             Haptics.notify(.success)
         })
         alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))

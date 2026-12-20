@@ -236,13 +236,13 @@ enum StreamListLayout {
     /// Box art for categories: three across on the phone, as many as fit at 100 points or more on a
     /// window with no room to waste (130 at accessibility text sizes, so a name keeps its words
     /// whole), and at least 150 on iPad.
-    static func categoriesSection(environment: NSCollectionLayoutEnvironment, fold: FoldGrid? = nil) -> NSCollectionLayoutSection {
+    /// `withDetail` makes room for ``CategoryCell``'s line under the name.
+    static func categoriesSection(environment: NSCollectionLayoutEnvironment, fold: FoldGrid? = nil, withDetail: Bool = false) -> NSCollectionLayoutSection {
         guard usesCards(environment.traitCollection) else {
             let contentWidth = environment.container.effectiveContentSize.width
-            let minimumWidth: CGFloat = environment.traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 130 : 100
-            let columns = max(3, min(8, Int((contentWidth - 18) / minimumWidth)))
+            let columns = phoneCategoryColumns(environment)
             let itemWidth = (contentWidth - 18 - CGFloat(columns * 10)) / CGFloat(columns)
-            let height = (itemWidth * 4.0 / 3.0 + categoryNameHeight(environment.traitCollection) + 10).rounded(.up)
+            let height = categoryTileHeight(width: itemWidth, traits: environment.traitCollection, withDetail: withDetail) + 10
             let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(
                 widthDimension: .fractionalWidth(1.0 / CGFloat(columns)),
                 heightDimension: .absolute(height)
@@ -263,6 +263,60 @@ enum StreamListLayout {
         section.interGroupSpacing = 18
         section.contentInsets.top = 8
         section.contentInsets.bottom = 24
+        return section
+    }
+
+    private static func phoneCategoryColumns(_ environment: NSCollectionLayoutEnvironment) -> Int {
+        let contentWidth = environment.container.effectiveContentSize.width
+        let minimumWidth: CGFloat = environment.traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 130 : 100
+        return max(3, min(8, Int((contentWidth - 18) / minimumWidth)))
+    }
+
+    /// A category tile's height at `width`: the art, two lines of name and, `withDetail`, the line under them.
+    static func categoryTileHeight(width: CGFloat, traits: UITraitCollection, withDetail: Bool) -> CGFloat {
+        let detail = withDetail ? CategoryCell.detailFont(compatibleWith: traits).lineHeight.rounded(.up) + 1 : 0
+        return (width * 4.0 / 3.0 + categoryNameHeight(traits) + detail).rounded(.up)
+    }
+
+    /// Box art on a rail that scrolls sideways, each tile as wide as one in the grid below it would be, so a rail of
+    /// categories and the grid read as one size; a little narrower on the phone so the next tile peeks in.
+    static func categoryRail(environment: NSCollectionLayoutEnvironment, withDetail: Bool) -> NSCollectionLayoutSection {
+        let traits = environment.traitCollection
+        let cards = usesCards(traits)
+        let contentWidth = environment.container.effectiveContentSize.width
+        let width: CGFloat
+        if cards {
+            let columns = max(4, columnCount(environment: environment, minimumWidth: 150, spacing: 16))
+            width = ((contentWidth - 2 * regularMargin - CGFloat(columns - 1) * 16) / CGFloat(columns)).rounded(.down)
+        } else {
+            let columns = CGFloat(phoneCategoryColumns(environment)) + 0.35
+            width = ((contentWidth - 16 - (columns.rounded(.down)) * 10) / columns).rounded(.down)
+        }
+        let height = categoryTileHeight(width: width, traits: traits, withDetail: withDetail)
+        let size = NSCollectionLayoutSize(widthDimension: .absolute(width), heightDimension: .absolute(height))
+        let group = NSCollectionLayoutGroup.horizontal(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)])
+        let section = NSCollectionLayoutSection(group: group)
+        section.interGroupSpacing = cards ? 16 : 10
+        section.orthogonalScrollingBehavior = .continuous
+        section.contentInsetsReference = cards ? .layoutMargins : .none
+        section.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: cards ? 0 : 16, bottom: 20, trailing: cards ? 0 : 16)
+        return section
+    }
+
+    /// Stream cards on a rail that scrolls sideways, `fraction` of the window's width each within `range`, lined up
+    /// with the rows on a phone and the margins on a wider window.
+    static func streamRail(environment: NSCollectionLayoutEnvironment, fraction: CGFloat, range: ClosedRange<CGFloat>) -> NSCollectionLayoutSection {
+        let cards = usesCards(environment.traitCollection)
+        let available = environment.container.effectiveContentSize.width - (cards ? 2 * regularMargin : 32)
+        let cardWidth = min(range.upperBound, max(range.lowerBound, (available * fraction).rounded()))
+        let height = (cardWidth * 9 / 16).rounded() + 96
+        let size = NSCollectionLayoutSize(widthDimension: .absolute(cardWidth), heightDimension: .estimated(height))
+        let group = NSCollectionLayoutGroup.horizontal(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)])
+        let section = NSCollectionLayoutSection(group: group)
+        section.interGroupSpacing = cards ? 16 : 12
+        section.orthogonalScrollingBehavior = .continuous
+        section.contentInsetsReference = cards ? .layoutMargins : .none
+        section.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: cards ? 0 : 16, bottom: 22, trailing: cards ? 0 : 16)
         return section
     }
 

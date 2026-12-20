@@ -519,6 +519,9 @@ final class ChannelViewController: UIViewController {
             guard let self, self.hasConfirmedLiveStream, !self.isStreamOffline, !self.hasCountedWatch else { return }
             self.hasCountedWatch = true
             WatchOffer.shared.noteStreamWatched(isMember: SupporterStore.shared.isSupporter)
+            if let game = self.gameToOpen {
+                SearchTasteStore.shared.noteWatched(gameID: game.id, name: game.name)
+            }
         }
         watchCountWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + ReviewPrompt.watchedAfter, execute: work)
@@ -698,6 +701,7 @@ final class ChannelViewController: UIViewController {
 
     private var isStreamOffline = false
     private var hasConfirmedLiveStream = false
+    private var tasteNotedGameID: String?
     private var lastAppliedTitle: String?
 
     private func applyLiveStream(_ stream: LiveStream) {
@@ -707,9 +711,17 @@ final class ChannelViewController: UIViewController {
         if !stream.gameName.isEmpty {
             gameToOpen = GameCategory(id: stream.gameID, name: stream.gameName, boxArtURLTemplate: "")
         }
+        noteTaste(stream)
         guard lastAppliedTitle != stream.title else { return }
         lastAppliedTitle = stream.title
         applyMetadata(title: stream.title)
+    }
+
+    /// Teaches Search the category of the stream on screen, once per category a visit shows.
+    private func noteTaste(_ stream: LiveStream) {
+        guard !stream.gameID.isEmpty, tasteNotedGameID != stream.gameID else { return }
+        tasteNotedGameID = stream.gameID
+        SearchTasteStore.shared.noteVisit(gameID: stream.gameID, name: stream.gameName)
     }
 
     private func applyOffline() {

@@ -1,8 +1,9 @@
 import UIKit
 import EmbrCore
 
-/// A channel in search results: its picture ringed in red while it is live, the name, a LIVE tag with the category
-/// (or the category it last streamed), and the stream's title, so the result says whether it is worth opening.
+/// A channel in search results: its picture ringed in red while it is live, the name with what was typed in bold, a
+/// LIVE tag with the category (or the category it last streamed) and who is watching for how long, and the stream's
+/// title, so the result says whether it is worth opening.
 @MainActor
 final class SearchChannelCell: UICollectionViewListCell {
     private let avatar = UIImageView()
@@ -10,6 +11,7 @@ final class SearchChannelCell: UICollectionViewListCell {
     private let nameLabel = UILabel()
     private let liveTag = PaddedTagLabel()
     private let categoryLabel = UILabel()
+    private let statsLabel = UILabel()
     private let titleLabel = UILabel()
     private let images: ImageLoading = AppContainer.shared.images
     private var imageTask: Task<Void, Never>?
@@ -32,27 +34,67 @@ final class SearchChannelCell: UICollectionViewListCell {
         avatar.image = nil
     }
 
-    func configure(with channel: ChannelInfo, alignsWithMargins: Bool) {
+    /// `query` is drawn in bold where the name answers it; a live channel's stream adds who is watching and for how
+    /// long. `avatarURL` stands in for a channel that came from somewhere other than Twitch's search.
+    func configure(with result: RankedChannel, query: String, alignsWithMargins: Bool, avatarURL: URL? = nil) {
+        let channel = result.channel
         currentID = channel.id
-        nameLabel.text = channel.broadcasterName.isEmpty ? channel.broadcasterLogin : channel.broadcasterName
-        liveTag.isHidden = !channel.isLive
-        ring.layer.borderColor = channel.isLive ? Theme.liveDot.cgColor : UIColor.clear.cgColor
-        categoryLabel.text = channel.gameName.isEmpty ? (channel.isLive ? nil : String(localized: "Offline")) : channel.gameName
+        let name = channel.broadcasterName.isEmpty ? channel.broadcasterLogin : channel.broadcasterName
+        nameLabel.attributedText = Self.highlighted(name, query: query, font: Self.nameFont(traitCollection))
+        let live = result.isLive
+        liveTag.isHidden = !live
+        ring.layer.borderColor = live ? Theme.liveDot.cgColor : UIColor.clear.cgColor
+        let game = result.stream?.gameName ?? channel.gameName
+        categoryLabel.text = game.isEmpty ? (live ? nil : String(localized: "Offline")) : game
         categoryLabel.isHidden = categoryLabel.text == nil
-        titleLabel.text = channel.title
-        titleLabel.isHidden = channel.title.isEmpty
-        titleLabel.textColor = channel.isLive ? Theme.secondaryText : Theme.secondaryText.withAlphaComponent(0.75)
+        statsLabel.text = result.stream.map(Self.stats)
+        statsLabel.isHidden = statsLabel.text == nil
+        let title = result.stream?.title ?? channel.title
+        titleLabel.text = title
+        titleLabel.isHidden = title.isEmpty
+        titleLabel.textColor = live ? Theme.secondaryText : Theme.secondaryText.withAlphaComponent(0.75)
         applyBackground(alignsWithMargins: alignsWithMargins)
         accessories = [.disclosureIndicator()]
         isAccessibilityElement = true
         accessibilityTraits = .button
         accessibilityLabel = [
-            nameLabel.text,
-            channel.isLive ? String(localized: "live") : String(localized: "offline"),
-            channel.gameName.isEmpty ? nil : channel.gameName,
-            channel.title.isEmpty ? nil : channel.title,
+            name,
+            live ? String(localized: "live") : String(localized: "offline"),
+            game.isEmpty ? nil : game,
+            result.stream.map { String(localized: "\($0.viewerCount) viewers") },
+            title.isEmpty ? nil : title,
         ].compactMap { $0 }.joined(separator: ", ")
-        loadAvatar(channel)
+        loadAvatar(id: channel.id, url: avatarURL ?? channel.thumbnailURL.flatMap(URL.init(string:)))
+    }
+
+    private static func nameFont(_ traits: UITraitCollection) -> UIFont {
+        UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 16, weight: .semibold), compatibleWith: traits)
+    }
+
+    /// "1.2K · 3h 05m": who is watching and how long the stream has run.
+    private static func stats(_ stream: LiveStream) -> String {
+        let viewers = ViewerFormat.string(stream.viewerCount)
+        let elapsed = max(0, Int(Date().timeIntervalSince(stream.startedAt)))
+        let hours = elapsed / 3600
+        let minutes = (elapsed % 3600) / 60
+        let uptime = hours > 0 ? String(localized: "\(hours)h \(minutes)m") : String(localized: "\(minutes)m")
+        return "\(viewers) · \(uptime)"
+    }
+
+    /// `text` with the words `query` begins set in the font's heavier weight and the rest in its regular one, the way
+    /// a search answers what was typed.
+    static func highlighted(_ text: String, query: String, font: UIFont) -> NSAttributedString {
+        let regular = UIFont.systemFont(ofSize: font.pointSize, weight: .regular)
+        let result = NSMutableAttributedString(string: text, attributes: [.font: regular, .foregroundColor: Theme.primaryText])
+        let ranges = SearchText.highlights(of: query, in: text)
+        guard !ranges.isEmpty else {
+            result.addAttribute(.font, value: font, range: NSRange(location: 0, length: result.length))
+            return result
+        }
+        for range in ranges {
+            result.addAttribute(.font, value: font, range: NSRange(range, in: text))
+        }
+        return result
     }
 
     private func applyBackground(alignsWithMargins: Bool) {
@@ -66,18 +108,17 @@ final class SearchChannelCell: UICollectionViewListCell {
         contentView.directionalLayoutMargins.leading = alignsWithMargins ? 0 : 16
     }
 
-    private func loadAvatar(_ channel: ChannelInfo) {
-        guard let text = channel.thumbnailURL, let url = URL(string: text) else { return }
+    private func loadAvatar(id: String, url: URL?) {
+        guard let url else { return }
         let scale = traitCollection.displayScale
         if let cached = images.cachedAvatar(for: url, side: Self.avatarSide, scale: scale) {
             avatar.image = cached
             return
         }
-        let target = channel.id
         imageTask?.cancel()
         imageTask = Task { [weak self] in
             let image = await self?.images.avatarImage(for: url, side: Self.avatarSide, scale: scale)
-            guard let self, !Task.isCancelled, self.currentID == target else { return }
+            guard let self, !Task.isCancelled, self.currentID == id else { return }
             self.avatar.image = image
         }
     }
@@ -93,7 +134,7 @@ final class SearchChannelCell: UICollectionViewListCell {
         ring.translatesAutoresizingMaskIntoConstraints = false
         ring.addSubview(avatar)
 
-        nameLabel.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 16, weight: .semibold))
+        nameLabel.font = Self.nameFont(traitCollection)
         nameLabel.adjustsFontForContentSizeCategory = true
         nameLabel.textColor = Theme.primaryText
         nameLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
@@ -110,11 +151,19 @@ final class SearchChannelCell: UICollectionViewListCell {
         categoryLabel.adjustsFontForContentSizeCategory = true
         categoryLabel.textColor = Theme.accent
 
+        categoryLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        statsLabel.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .monospacedDigitSystemFont(ofSize: 13, weight: .regular))
+        statsLabel.adjustsFontForContentSizeCategory = true
+        statsLabel.textColor = Theme.secondaryText
+        statsLabel.setContentHuggingPriority(.required, for: .horizontal)
+        statsLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+
         titleLabel.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: 13))
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.numberOfLines = 1
 
-        let meta = UIStackView(arrangedSubviews: [liveTag, categoryLabel])
+        let meta = UIStackView(arrangedSubviews: [liveTag, categoryLabel, statsLabel])
         meta.axis = .horizontal
         meta.alignment = .center
         meta.spacing = 6

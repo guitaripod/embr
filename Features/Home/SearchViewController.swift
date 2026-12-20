@@ -5,26 +5,6 @@ import MidgarCore
 
 @MainActor
 final class SearchViewController: UIViewController {
-    private enum Section: Int, Hashable, CaseIterable {
-        case recent
-        case channels
-        case categories
-
-        var title: String {
-            switch self {
-            case .recent: return String(localized: "Recent Searches")
-            case .channels: return String(localized: "Channels")
-            case .categories: return String(localized: "Categories")
-            }
-        }
-    }
-
-    private enum Item: Hashable {
-        case recent(String)
-        case channel(ChannelInfo)
-        case category(GameCategory)
-    }
-
     private let api: TwitchAPIProviding
     private let searchController = UISearchController(searchResultsController: nil)
     private var collectionView: UICollectionView!
@@ -37,18 +17,34 @@ final class SearchViewController: UIViewController {
         return indicator
     }()
 
+    private lazy var homeLoader = SearchHomeLoader(api: api)
+    private lazy var resultsLoader = SearchResultsLoader(api: api)
+    private var home: SearchHomeLoader.Result?
+    private var homeTask: Task<Void, Never>?
+    private var results: SearchResults?
     private var searchTask: Task<Void, Never>?
+    private var moreTask: Task<Void, Never>?
     private var debounce: Task<Void, Never>?
-    private var discoverCategories: [GameCategory] = []
-    private var discoverTask: Task<Void, Never>?
+    private var issued: (query: String, scope: SearchScope)?
+    private var sort: SearchSort = .relevance
+    private var language: String?
+    private var circleAvatars: [String: URL] = [:]
+    private var circleAvatarTask: Task<Void, Never>?
+    private var avatarTask: Task<Void, Never>?
+    private var requestedAvatars = Set<String>()
     private let widthWatch = LayoutWidthWatch()
     private var keyboardFocus: ListKeyboardFocus?
     private let recents = RecentSearches()
 
-    /// Whether the screen is showing the categories it browses when nothing is typed, rather than
-    /// results. A search screen on a wide canvas otherwise leaves most of the window empty.
-    private var showsDiscover: Bool {
-        (searchController.searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    private var typedQuery: String {
+        (searchController.searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Whether the screen is showing what it suggests before anything is typed, rather than results.
+    private var showsHome: Bool { typedQuery.isEmpty }
+
+    private var scope: SearchScope {
+        SearchScope(rawValue: searchController.searchBar.selectedScopeButtonIndex) ?? .all
     }
 
     init(api: TwitchAPIProviding = TwitchAPIClient.shared) {
@@ -77,53 +73,41 @@ final class SearchViewController: UIViewController {
             snapshot.reloadSections(snapshot.sectionIdentifiers)
             controller.dataSource.apply(snapshot, animatingDifferences: false)
         }
+        applyHome()
         #if DEBUG
+        if let offset = ScreenshotRouter.option("SearchScroll").flatMap(Double.init) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+                guard let self else { return }
+                self.searchController.searchBar.resignFirstResponder()
+                self.collectionView.setContentOffset(CGPoint(x: 0, y: offset - self.collectionView.adjustedContentInset.top), animated: false)
+            }
+        }
         if let query = ScreenshotHarness.searchQuery {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
                 guard let self else { return }
                 self.searchController.isActive = true
+                if let scope = ScreenshotRouter.option("SearchScope").flatMap(Int.init) {
+                    self.searchController.searchBar.selectedScopeButtonIndex = scope
+                }
+                if let sort = ScreenshotRouter.option("SearchSort").flatMap(SearchSort.init(rawValue:)) { self.sort = sort }
                 self.searchController.searchBar.text = query
                 self.performSearch(query)
             }
-        } else {
-            loadDiscover()
+            if let next = ScreenshotRouter.option("SearchThen") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+                    self?.searchController.searchBar.text = next
+                    self?.performSearch(next)
+                }
+            }
+            return
         }
-        #else
-        loadDiscover()
         #endif
+        loadHome()
     }
 
-    /// Fills an empty search screen with the categories the app already browses, so a wide canvas
-    /// starts with a way in rather than a lone prompt.
-    private func loadDiscover() {
-        guard discoverCategories.isEmpty, discoverTask == nil else { return }
-        let api = self.api
-        discoverTask = Task { [weak self] in
-            let page = try? await api.topCategories(after: nil, first: 18)
-            guard let self else { return }
-            self.discoverTask = nil
-            guard !Task.isCancelled, let items = page?.items, !items.isEmpty else { return }
-            self.discoverCategories = items
-            if self.showsDiscover { self.applyDiscover() }
-        }
-    }
-
-    private func applyDiscover() {
-        let recent = recents.all
-        guard !discoverCategories.isEmpty || !recent.isEmpty else { return }
-        keyboardFocus?.clear()
-        emptyView.isHidden = true
-        loadingIndicator.stopAnimating()
-        var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
-        if !recent.isEmpty {
-            snapshot.appendSections([.recent])
-            snapshot.appendItems(recent.map(Item.recent), toSection: .recent)
-        }
-        if !discoverCategories.isEmpty {
-            snapshot.appendSections([.categories])
-            snapshot.appendItems(discoverCategories.map(Item.category), toSection: .categories)
-        }
-        dataSource.apply(snapshot, animatingDifferences: false)
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        if showsHome, !homeLoader.isFresh, homeTask == nil, home != nil { loadHome() }
     }
 
     override var canBecomeFirstResponder: Bool { true }
@@ -179,7 +163,8 @@ final class SearchViewController: UIViewController {
         searchController.obscuresBackgroundDuringPresentation = false
         searchController.searchBar.placeholder = String(localized: "Channels & categories")
         searchController.searchBar.autocapitalizationType = .none
-        searchController.searchBar.scopeButtonTitles = [String(localized: "All"), String(localized: "Live")]
+        searchController.searchBar.autocorrectionType = .no
+        searchController.searchBar.scopeButtonTitles = SearchScope.allCases.map(\.title)
         navigationItem.searchController = searchController
         navigationItem.hidesSearchBarWhenScrolling = false
         applySearchPlacement()
@@ -221,103 +206,61 @@ final class SearchViewController: UIViewController {
     private func makeLayout() -> UICollectionViewCompositionalLayout {
         UICollectionViewCompositionalLayout { [weak self] index, environment in
             MainActor.assumeIsolated {
-                let section = self?.dataSource?.sectionIdentifier(for: index) ?? .channels
-                let grid = StreamListLayout.usesCards(environment.traitCollection)
-                if section == .recent {
-                    return self?.recentSection(grid: grid)
-                }
-                if section == .categories {
-                    let layoutSection = StreamListLayout.categoriesSection(environment: environment, fold: StreamListLayout.foldGrid(in: self?.collectionView))
-                    if let header = self?.headerItem() {
-                        StreamListLayout.attachHeader(header, to: layoutSection)
-                    }
-                    return layoutSection
-                }
-                guard grid else {
-                    var config = UICollectionLayoutListConfiguration(appearance: .plain)
-                    config.backgroundColor = .clear
-                    config.headerMode = .supplementary
-                    return NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
-                }
-                let layoutSection = StreamListLayout.channelRowsSection(
-                    environment: environment, estimatedHeight: 60, fold: StreamListLayout.foldGrid(in: self?.collectionView))
-                layoutSection.contentInsets.bottom = 16
-                if let header = self?.headerItem() {
-                    StreamListLayout.attachHeader(header, to: layoutSection)
-                }
-                return layoutSection
+                guard let self else { return nil }
+                let section = self.dataSource?.sectionIdentifier(for: index) ?? .channels
+                return SearchLayout.section(section, scope: self.scope, environment: environment, fold: StreamListLayout.foldGrid(in: self.collectionView))
             }
         }
     }
 
-    /// Recent searches as capsules on a rail that scrolls sideways, lined up with the headers.
-    private func recentSection(grid: Bool) -> NSCollectionLayoutSection {
-        let size = NSCollectionLayoutSize(widthDimension: .estimated(120), heightDimension: .estimated(34))
-        let group = NSCollectionLayoutGroup.horizontal(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)])
-        let section = NSCollectionLayoutSection(group: group)
-        section.interGroupSpacing = 8
-        section.orthogonalScrollingBehavior = .continuous
-        section.contentInsetsReference = grid ? .layoutMargins : .none
-        section.contentInsets = NSDirectionalEdgeInsets(top: 2, leading: grid ? 0 : 16, bottom: 14, trailing: grid ? 0 : 16)
-        section.supplementaryContentInsetsReference = .none
-        section.boundarySupplementaryItems = [headerItem()]
-        return section
-    }
-
     private var usesGrid: Bool { StreamListLayout.usesCards(traitCollection) }
 
-    private func title(for section: Section) -> String {
-        if section == .categories, showsDiscover {
-            return String(localized: "Browse categories")
-        }
-        return section.title
-    }
-
-    private func headerItem() -> NSCollectionLayoutBoundarySupplementaryItem {
-        NSCollectionLayoutBoundarySupplementaryItem(
-            layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0), heightDimension: .estimated(36)),
-            elementKind: UICollectionView.elementKindSectionHeader,
-            alignment: .top
-        )
-    }
-
     private func setUpDataSource() {
-        let channelRegistration = UICollectionView.CellRegistration<SearchChannelCell, ChannelInfo> { [weak self] cell, _, channel in
-            cell.configure(with: channel, alignsWithMargins: self?.usesGrid == true)
+        let channelRegistration = UICollectionView.CellRegistration<SearchChannelCell, RankedChannel> { [weak self] cell, _, result in
+            guard let self else { return }
+            cell.configure(
+                with: result, query: self.results?.query ?? self.typedQuery, alignsWithMargins: self.usesGrid,
+                avatarURL: self.circleAvatars[result.id])
         }
         let recentRegistration = UICollectionView.CellRegistration<RecentSearchChipCell, String> { cell, _, query in
             cell.configure(with: query)
         }
-        let categoryRegistration = UICollectionView.CellRegistration<CategoryCell, GameCategory> { cell, _, category in
-            cell.configure(with: category)
+        let categoryRegistration = UICollectionView.CellRegistration<CategoryCell, CategoryTile> { cell, _, tile in
+            cell.configure(with: tile.category, detail: tile.detail, viewers: tile.viewers, badge: tile.badge, badgeAccessibility: tile.badgeAccessibility)
+        }
+        let rowRegistration = UICollectionView.CellRegistration<StreamCell, LiveStream> { [weak self] cell, _, stream in
+            cell.configure(with: stream, avatarURL: self?.avatarURL(for: stream.userID))
+        }
+        let cardRegistration = UICollectionView.CellRegistration<StreamCardCell, LiveStream> { [weak self] cell, _, stream in
+            cell.configure(with: stream, avatarURL: self?.avatarURL(for: stream.userID))
+        }
+        let refineRegistration = UICollectionView.CellRegistration<SearchRefineBarCell, SearchRefineState> { [weak self] cell, _, state in
+            self?.configureRefineBar(cell, state: state)
         }
         let headerRegistration = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
             elementKind: UICollectionView.elementKindSectionHeader
         ) { [weak self] header, _, indexPath in
             guard let self else { return }
             let section = self.dataSource.snapshot().sectionIdentifiers[indexPath.section]
-            var content = header.defaultContentConfiguration()
-            if self.usesGrid {
-                content.directionalLayoutMargins.leading = 0
-            }
-            content.text = self.title(for: section)
-            content.textProperties.color = Theme.secondaryText
-            content.textProperties.font = .systemFont(ofSize: 13, weight: .semibold)
-            if section == .recent, !self.usesGrid {
-                content.directionalLayoutMargins.leading = 16
-            }
-            header.contentConfiguration = content
-            header.accessories = section == .recent ? [.customView(configuration: self.clearRecentsAccessory())] : []
+            self.configureHeader(header, for: section)
         }
 
-        dataSource = UICollectionViewDiffableDataSource<Section, Item>(collectionView: collectionView) { collectionView, indexPath, item in
+        dataSource = UICollectionViewDiffableDataSource<Section, Item>(collectionView: collectionView) { [weak self] collectionView, indexPath, item in
             switch item {
             case .recent(let query):
                 return collectionView.dequeueConfiguredReusableCell(using: recentRegistration, for: indexPath, item: query)
-            case .channel(let channel):
+            case .channel(let channel, _):
                 return collectionView.dequeueConfiguredReusableCell(using: channelRegistration, for: indexPath, item: channel)
-            case .category(let category):
-                return collectionView.dequeueConfiguredReusableCell(using: categoryRegistration, for: indexPath, item: category)
+            case .category(let tile):
+                return collectionView.dequeueConfiguredReusableCell(using: categoryRegistration, for: indexPath, item: tile)
+            case .refine(let state):
+                return collectionView.dequeueConfiguredReusableCell(using: refineRegistration, for: indexPath, item: state)
+            case .stream(let stream, let section):
+                let rail = section != .liveIn
+                if rail || StreamListLayout.usesCards(self?.traitCollection ?? collectionView.traitCollection) {
+                    return collectionView.dequeueConfiguredReusableCell(using: cardRegistration, for: indexPath, item: stream)
+                }
+                return collectionView.dequeueConfiguredReusableCell(using: rowRegistration, for: indexPath, item: stream)
             }
         }
         dataSource.supplementaryViewProvider = { collectionView, _, indexPath in
@@ -325,23 +268,74 @@ final class SearchViewController: UIViewController {
         }
     }
 
-    private func clearRecentsAccessory() -> UICellAccessory.CustomViewConfiguration {
+    private func configureHeader(_ header: UICollectionViewListCell, for section: Section) {
+        var content = header.defaultContentConfiguration()
+        if usesGrid {
+            content.directionalLayoutMargins.leading = 0
+        } else if section == .recent || SearchLayout.isRail(section, scope: scope) {
+            content.directionalLayoutMargins.leading = 16
+        }
+        content.text = SearchLayout.title(for: section, popular: home?.popular.isEmpty == false, spotlight: results?.spotlight?.name)
+        content.textProperties.color = section.isHome && section != .recent ? Theme.primaryText : Theme.secondaryText
+        content.textProperties.font = section.isHome && section != .recent
+            ? UIFontMetrics(forTextStyle: .title3).scaledFont(for: .systemFont(ofSize: 20, weight: .bold))
+            : .systemFont(ofSize: 13, weight: .semibold)
+        content.textProperties.adjustsFontForContentSizeCategory = true
+        content.secondaryText = SearchLayout.subtitle(for: section, popular: home?.popular.isEmpty == false)
+        content.secondaryTextProperties.color = Theme.secondaryText
+        content.secondaryTextProperties.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: 13))
+        content.textToSecondaryTextVerticalPadding = 2
+        header.contentConfiguration = content
+        switch section {
+        case .recent:
+            header.accessories = [.customView(configuration: headerButton(String(localized: "Clear")) { [weak self] in self?.clearRecents() })]
+        case .liveIn:
+            header.accessories = [.customView(configuration: headerButton(String(localized: "See All")) { [weak self] in self?.openSpotlight() })]
+        case .channels where scope == .all && (results?.channels.count ?? 0) > Self.allScopeChannels:
+            header.accessories = [.customView(configuration: headerButton(String(localized: "See All")) { [weak self] in self?.switchScope(to: .channels) })]
+        case .categories where scope == .all && (results?.categories.count ?? 0) > 4:
+            header.accessories = [.customView(configuration: headerButton(String(localized: "See All")) { [weak self] in self?.switchScope(to: .categories) })]
+        default:
+            header.accessories = []
+        }
+    }
+
+    private func headerButton(_ title: String, action: @escaping () -> Void) -> UICellAccessory.CustomViewConfiguration {
         var config = UIButton.Configuration.plain()
-        config.title = String(localized: "Clear")
+        config.title = title
         config.buttonSize = .small
         config.baseForegroundColor = Theme.accent
         let button = UIButton(configuration: config)
-        button.addAction(UIAction { [weak self] _ in self?.clearRecents() }, for: .primaryActionTriggered)
+        button.addAction(UIAction { _ in action() }, for: .primaryActionTriggered)
         return .init(customView: button, placement: .trailing(), reservedLayoutWidth: .actual)
+    }
+
+    private func avatarURL(for userID: String) -> URL? {
+        home?.avatars[userID] ?? circleAvatars[userID] ?? FavoritesLiveMonitor.shared.avatars[userID]
     }
 
     private func clearRecents() {
         recents.clear()
-        applyDiscover()
+        applyHome()
+    }
+
+    /// How many channels All shows before See All leads to the rest.
+    static let allScopeChannels = 5
+
+    private func switchScope(to scope: SearchScope) {
+        searchController.searchBar.selectedScopeButtonIndex = scope.rawValue
+        searchBar(searchController.searchBar, selectedScopeButtonIndexDidChange: scope.rawValue)
+    }
+
+    private func openSpotlight() {
+        guard let category = results?.spotlight else { return }
+        recents.record(results?.query ?? "")
+        navigationController?.pushViewController(TopViewController(mode: .game(category), api: api), animated: true)
     }
 
     private func setUpEmptyState() {
         emptyView.translatesAutoresizingMaskIntoConstraints = false
+        emptyView.isHidden = true
         view.addSubview(emptyView)
         loadingIndicator.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(loadingIndicator)
@@ -355,74 +349,379 @@ final class SearchViewController: UIViewController {
         ])
     }
 
-    private func performSearch(_ query: String) {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            searchTask?.cancel()
-            searchTask = nil
-            loadingIndicator.stopAnimating()
-            if discoverCategories.isEmpty && recents.all.isEmpty {
-                applyResults(channels: [], categories: [])
-                emptyView.setMessage(String(localized: "Search for channels and categories."))
-                emptyView.isHidden = false
-                loadDiscover()
-            } else {
-                applyDiscover()
-                if discoverCategories.isEmpty { loadDiscover() }
-            }
-            return
-        }
-        searchTask?.cancel()
-        let api = self.api
-        let liveOnly = searchController.searchBar.selectedScopeButtonIndex == 1
-        emptyView.isHidden = true
-        loadingIndicator.startAnimating()
-        searchTask = Task { [weak self] in
-            async let channelsResult = try? api.searchChannels(query: trimmed, liveOnly: liveOnly, after: nil, first: 12)
-            async let categoriesResult = liveOnly ? nil : (try? api.searchCategories(query: trimmed, after: nil, first: 12))
-            let channelsPage = await channelsResult
-            let categoriesPage = await categoriesResult
-            if Task.isCancelled { return }
+    private func loadHome() {
+        homeTask?.cancel()
+        if home == nil, recents.all.isEmpty { loadingIndicator.startAnimating() }
+        homeTask = Task { [weak self] in
             guard let self else { return }
-            self.loadingIndicator.stopAnimating()
-            let channels = Self.liveFirst(channelsPage?.items ?? [])
-            let categories = categoriesPage?.items ?? []
-            self.applyResults(channels: channels, categories: categories)
-            if channelsPage == nil && categoriesPage == nil {
-                self.emptyView.setMessage(String(localized: "Couldn't search — check your connection."))
-            } else {
-                self.emptyView.setMessage(String(localized: "No results for \"\(trimmed)\"."))
-            }
-            self.emptyView.isHidden = !(channels.isEmpty && categories.isEmpty)
+            let loaded = await self.homeLoader.load()
+            self.homeTask = nil
+            guard !Task.isCancelled else { return }
+            if let loaded { self.home = loaded }
+            if self.showsHome { self.applyHome() }
         }
     }
 
-    /// Live channels ahead of offline ones, each group in Twitch's order of relevance.
-    private static func liveFirst(_ channels: [ChannelInfo]) -> [ChannelInfo] {
-        channels.filter(\.isLive) + channels.filter { !$0.isLive }
-    }
-
-    private func applyResults(channels: [ChannelInfo], categories: [GameCategory]) {
+    /// The screen before anything is typed: recent searches, the viewer's channels live now, streams picked for them,
+    /// their categories, the ones climbing Twitch, and every category to browse.
+    private func applyHome() {
         keyboardFocus?.clear()
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
-        if !channels.isEmpty {
-            snapshot.appendSections([.channels])
-            snapshot.appendItems(channels.map(Item.channel), toSection: .channels)
+        let recent = recents.all
+        if !recent.isEmpty {
+            snapshot.appendSections([.recent])
+            snapshot.appendItems(recent.map(Item.recent), toSection: .recent)
         }
-        if !categories.isEmpty {
-            snapshot.appendSections([.categories])
-            snapshot.appendItems(categories.map(Item.category), toSection: .categories)
+        if let home {
+            let plan = home.home
+            append(plan.jumpBackIn.map { .stream($0, .jumpBackIn) }, to: .jumpBackIn, in: &snapshot)
+            let picks = plan.forYou.isEmpty ? home.popular : plan.forYou
+            append(picks.map { .stream($0, .forYou) }, to: .forYou, in: &snapshot)
+            append(plan.yourCategories.filter { !$0.category.boxArtURLTemplate.isEmpty }.map { ranked in
+                .category(CategoryTile(category: ranked.category, section: .yourCategories, viewers: ranked.viewers, detail: nil, badge: nil, badgeAccessibility: nil))
+            }, to: .yourCategories, in: &snapshot)
+            append(plan.rising.map { .category(Self.risingTile($0)) }, to: .rising, in: &snapshot)
+            append(home.browse.map { .category(CategoryTile(category: $0, section: .browse, detail: nil, badge: nil, badgeAccessibility: nil)) }, to: .browse, in: &snapshot)
         }
-        dataSource.apply(snapshot, animatingDifferences: true)
+        let hasContent = !snapshot.sectionIdentifiers.isEmpty
+        if hasContent { loadingIndicator.stopAnimating() }
+        emptyView.setMessage(String(localized: "Search for channels and categories."))
+        emptyView.isHidden = hasContent || homeTask != nil
+        dataSource.apply(snapshot, animatingDifferences: false)
+        reconfigureVisibleHeaders()
+    }
+
+    private func append(_ items: [Item], to section: Section, in snapshot: inout NSDiffableDataSourceSnapshot<Section, Item>) {
+        guard !items.isEmpty else { return }
+        snapshot.appendSections([section])
+        snapshot.appendItems(items, toSection: section)
+    }
+
+    private static func risingTile(_ rising: RisingCategory) -> CategoryTile {
+        let badge = rising.climb.map { "▲ \($0)" } ?? String(localized: "NEW")
+        let spoken = rising.climb.map { String(localized: "up \($0) places") } ?? String(localized: "new in the top 100")
+        return CategoryTile(
+            category: rising.category, section: .rising,
+            detail: String(localized: "#\(rising.rank) on Twitch"), badge: badge, badgeAccessibility: spoken)
+    }
+
+    private func performSearch(_ query: String) {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isAlreadyIssued(trimmed) { return }
+        searchTask?.cancel()
+        moreTask?.cancel()
+        moreTask = nil
+        guard !trimmed.isEmpty else {
+            searchTask = nil
+            issued = nil
+            results = nil
+            language = nil
+            loadingIndicator.stopAnimating()
+            applyHome()
+            if !homeLoader.isFresh, homeTask == nil { loadHome() }
+            return
+        }
+        loadCircleAvatars()
+        let scope = self.scope
+        issued = (trimmed, scope)
+        if results == nil {
+            emptyView.isHidden = true
+            applyResults()
+            if dataSource.snapshot().numberOfItems == 0 { loadingIndicator.startAnimating() }
+        }
+        searchTask = Task { [weak self] in
+            guard let self else { return }
+            let found = await self.resultsLoader.search(trimmed, scope: scope)
+            guard !Task.isCancelled else { return }
+            self.searchTask = nil
+            self.loadingIndicator.stopAnimating()
+            if self.results?.query != found.query { self.language = nil }
+            self.results = found
+            self.applyResults(animated: true)
+        }
+    }
+
+    /// Whether this exact search is already running or answered, so a field that reports the same text twice does not
+    /// ask Twitch twice. A failed answer can always be asked again.
+    private func isAlreadyIssued(_ query: String) -> Bool {
+        guard !query.isEmpty, let issued, issued.query == query, issued.scope == scope else { return false }
+        if searchTask != nil { return true }
+        guard let results, results.query == query, results.scope == scope else { return false }
+        return !results.failed
+    }
+
+    /// The viewer's own channels that answer what is typed, shown the moment a letter is, before Twitch answers.
+    private func ownMatches(_ query: String) -> [RankedChannel] {
+        guard !query.isEmpty, scope != .categories else { return [] }
+        var live: [String: LiveStream] = [:]
+        for stream in FollowedLiveService.shared.liveStreams + FavoritesLiveMonitor.shared.liveStreams + (home?.home.jumpBackIn ?? []) {
+            live[stream.userID] = stream
+        }
+        var seen = Set<String>()
+        var pool: [ChannelInfo] = []
+        let favorites = FavoritesStore.shared.channels.map { ($0.id, $0.login, $0.name) }
+        let watched = WatchHistoryStore.shared.recent.map { ($0.id, $0.login, $0.name) }
+        let followed = FollowedLiveService.shared.liveStreams.map { ($0.userID, $0.userLogin, $0.userName) }
+        for (id, login, name) in favorites + watched + followed where seen.insert(id).inserted {
+            let stream = live[id]
+            pool.append(ChannelInfo(
+                id: id, broadcasterLogin: login, broadcasterName: name, gameID: stream?.gameID ?? "",
+                gameName: stream?.gameName ?? "", title: stream?.title ?? "", language: stream?.language ?? "",
+                isLive: stream != nil))
+        }
+        let matching = pool.filter {
+            max(SearchText.match(query, in: $0.broadcasterLogin), SearchText.match(query, in: $0.broadcasterName)) >= .allWords
+        }
+        let ranked = SearchRanking.channels(matching, query: query, streams: live, sort: .relevance)
+        return Array(ranked.filter { scope != .live || $0.isLive }.prefix(4))
+    }
+
+    /// Fetches the pictures of the viewer's own channels once a search starts, for the rows that show them.
+    private func loadCircleAvatars() {
+        guard circleAvatarTask == nil else { return }
+        let ids = Array(Set(FavoritesStore.shared.channels.map(\.id) + WatchHistoryStore.shared.recent.map(\.id))
+            .subtracting(FavoritesLiveMonitor.shared.avatars.keys)).sorted()
+        guard !ids.isEmpty else { return }
+        let api = self.api
+        circleAvatarTask = Task { [weak self] in
+            let users = (try? await api.users(ids: Array(ids.prefix(100)))) ?? []
+            guard let self else { return }
+            for user in users {
+                if let url = user.profileImageURL { self.circleAvatars[user.id] = url }
+            }
+            var snapshot = self.dataSource.snapshot()
+            guard snapshot.sectionIdentifiers.contains(.yours) else { return }
+            snapshot.reconfigureItems(snapshot.itemIdentifiers(inSection: .yours))
+            await self.dataSource.apply(snapshot, animatingDifferences: false)
+        }
+    }
+
+    /// Lays out the results as the viewer has sorted and filtered them, the viewer's own channels first.
+    private func applyResults(animated: Bool = false) {
+        guard !showsHome else { return }
+        #if DEBUG
+        let started = CFAbsoluteTimeGetCurrent()
+        defer {
+            collectionView.layoutIfNeeded()
+            MidgarLog.info("search results laid out in \(Int((CFAbsoluteTimeGetCurrent() - started) * 1000)) ms (\(dataSource.snapshot().numberOfItems) items)", category: .ui)
+        }
+        #endif
+        keyboardFocus?.clear()
+        let query = typedQuery
+        let scope = self.scope
+        let own = ownMatches(query)
+        let ownIDs = Set(own.map(\.id))
+        var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
+        append(own.map { .channel($0, .yours) }, to: .yours, in: &snapshot)
+        var shown = own.count
+        if let results, results.scope == scope {
+            let known = Set(FavoritesStore.shared.channels.map(\.id)).union(WatchHistoryStore.shared.recent.map(\.id))
+            var seen = ownIDs
+            var channels = results.channelPages.flatMap { page in
+                SearchRanking.channels(page, query: results.query, streams: results.streams, known: known, sort: sort, language: language)
+            }.filter { seen.insert($0.id).inserted }
+            if scope == .all { channels = Array(channels.prefix(Self.allScopeChannels)) }
+            let listed = ownIDs.union(channels.map(\.id))
+            let liveIn = Array(SearchRanking.streams(results.spotlightStreams, sort: sort, language: language)
+                .filter { !listed.contains($0.userID) }
+                .prefix(scope == .live ? 12 : 6))
+            var categories: [RankedCategory] = []
+            if scope != .live {
+                var seenCategories = Set<String>()
+                let categorySort: SearchSort = sort == .newest ? .relevance : sort
+                categories = results.categoryPages.flatMap { page in
+                    SearchRanking.categories(page, query: results.query, live: results.categoryTotals, taste: tasteWeights, sort: categorySort)
+                }.filter { seenCategories.insert($0.id).inserted }
+            }
+            let channelItems = channels.map { Item.channel($0, .channels) }
+            let categoryItems = categories.map { ranked in
+                Item.category(CategoryTile(category: ranked.category, section: .categories, viewers: ranked.viewers, detail: nil, badge: nil, badgeAccessibility: nil))
+            }
+            if scope == .all, Self.categoriesLead(categories, channels: own + channels, query: results.query) {
+                append(categoryItems, to: .categories, in: &snapshot)
+                append(liveIn.map { .stream($0, .liveIn) }, to: .liveIn, in: &snapshot)
+                append(channelItems, to: .channels, in: &snapshot)
+            } else {
+                append(channelItems, to: .channels, in: &snapshot)
+                append(categoryItems, to: .categories, in: &snapshot)
+                append(liveIn.map { .stream($0, .liveIn) }, to: .liveIn, in: &snapshot)
+            }
+            shown += channels.count + liveIn.count + categories.count
+            if shown > 1 || sort != .relevance || language != nil {
+                let languages = SearchRanking.languages(channels: results.channels, streams: results.spotlightStreams)
+                let state = SearchRefineState(sort: sort, language: language, languages: languages.map(\.code), counts: languages.map(\.count))
+                if let first = snapshot.sectionIdentifiers.first {
+                    snapshot.insertSections([.refine], beforeSection: first)
+                } else {
+                    snapshot.appendSections([.refine])
+                }
+                snapshot.appendItems([.refine(state)], toSection: .refine)
+            }
+            if shown == 0 {
+                if results.failed {
+                    emptyView.setMessage(String(localized: "Couldn't search — check your connection."))
+                } else if language != nil {
+                    emptyView.setMessage(String(localized: "No results in \(Self.languageName(language ?? "")) for \"\(results.query)\"."))
+                } else {
+                    emptyView.setMessage(String(localized: "No results for \"\(results.query)\"."))
+                }
+            }
+            emptyView.isHidden = shown > 0
+        } else {
+            emptyView.isHidden = true
+        }
+        dataSource.apply(snapshot, animatingDifferences: animated && !UIAccessibility.isReduceMotionEnabled)
+        reconfigureVisibleHeaders()
+        loadMissingAvatars()
+    }
+
+    /// Headers keep their section's identity from one search to the next, so the diff never asks for them again: the
+    /// ones on screen are filled in afresh, or "Live in" would still name the last search's game.
+    private func reconfigureVisibleHeaders() {
+        let kind = UICollectionView.elementKindSectionHeader
+        let sections = dataSource.snapshot().sectionIdentifiers
+        for indexPath in collectionView.indexPathsForVisibleSupplementaryElements(ofKind: kind) where indexPath.section < sections.count {
+            guard let header = collectionView.supplementaryView(forElementKind: kind, at: indexPath) as? UICollectionViewListCell else { continue }
+            configureHeader(header, for: sections[indexPath.section])
+        }
+    }
+
+    /// Fetches the pictures of live channels shown without one, in one request, and draws them in.
+    private func loadMissingAvatars() {
+        guard avatarTask == nil else { return }
+        let snapshot = dataSource.snapshot()
+        let missing = snapshot.itemIdentifiers.compactMap { item -> String? in
+            guard case .stream(let stream, _) = item, avatarURL(for: stream.userID) == nil, !requestedAvatars.contains(stream.userID) else { return nil }
+            return stream.userID
+        }
+        guard !missing.isEmpty else { return }
+        requestedAvatars.formUnion(missing)
+        let api = self.api
+        avatarTask = Task { [weak self] in
+            let users = (try? await api.users(ids: Array(missing.prefix(100)))) ?? []
+            guard let self else { return }
+            self.avatarTask = nil
+            for user in users {
+                if let url = user.profileImageURL { self.circleAvatars[user.id] = url }
+            }
+            var current = self.dataSource.snapshot()
+            let found = Set(users.map(\.id))
+            let stale = current.itemIdentifiers.filter { item in
+                if case .stream(let stream, _) = item { return found.contains(stream.userID) }
+                return false
+            }
+            guard !stale.isEmpty else { return }
+            current.reconfigureItems(stale)
+            await self.dataSource.apply(current, animatingDifferences: false)
+        }
+    }
+
+    /// Whether a search is for a game more than a person: the best category's name answers it better than any
+    /// channel's name does, or as well while people are watching the game and no channel of that name is live (a
+    /// search for "god of war" wants the game, not the offline account called god_of_war), so its box art and live
+    /// streams come before the channels.
+    private static func categoriesLead(_ categories: [RankedCategory], channels: [RankedChannel], query: String) -> Bool {
+        guard let best = categories.first, best.match >= .allWords else { return false }
+        let named = channels.map { channel in
+            (match: max(SearchText.match(query, in: channel.channel.broadcasterLogin), SearchText.match(query, in: channel.channel.broadcasterName)),
+             live: channel.isLive)
+        }
+        let bestChannel = named.map(\.match).max() ?? .none
+        if best.match != bestChannel { return best.match > bestChannel }
+        let liveNamesake = named.contains { $0.match == bestChannel && $0.live }
+        return best.viewers > 0 && !liveNamesake
+    }
+
+    private var tasteWeights: [String: Double] {
+        Dictionary(SearchTasteStore.shared.taste.ranked().map { ($0.category.id, $0.weight) }, uniquingKeysWith: max)
+    }
+
+    private func loadMoreIfNeeded(at indexPath: IndexPath) {
+        guard moreTask == nil, let results, results.scope.pages, results.scope == scope else { return }
+        let hasMore = results.scope == .channels ? results.channelCursor != nil : results.categoryCursor != nil
+        guard hasMore else { return }
+        let snapshot = dataSource.snapshot()
+        guard let section = dataSource.sectionIdentifier(for: indexPath.section),
+              section == .channels || section == .categories,
+              indexPath.item >= snapshot.numberOfItems(inSection: section) - 8 else { return }
+        moreTask = Task { [weak self] in
+            guard let self else { return }
+            let next = await self.resultsLoader.more(results)
+            self.moreTask = nil
+            guard !Task.isCancelled, self.results?.query == results.query, self.results?.scope == results.scope else { return }
+            self.results = next
+            self.applyResults(animated: false)
+        }
+    }
+
+    /// Fills the chips above the results: the order, and the language when the results come in more than one.
+    private func configureRefineBar(_ cell: SearchRefineBarCell, state: SearchRefineState) {
+        let scope = self.scope
+        var sorts: [SearchSort] = [.relevance, .viewers, .newest, .name]
+        if scope == .categories { sorts.removeAll { $0 == .newest } }
+        let sortMenu = UIMenu(title: String(localized: "Sort By"), options: .singleSelection, children: sorts.map { option in
+            UIAction(title: Self.title(of: option), image: UIImage(systemName: Self.symbol(of: option)), state: option == state.sort ? .on : .off) { [weak self] _ in
+                self?.sort = option
+                self?.applyResults(animated: true)
+            }
+        })
+        var languageMenu: UIMenu?
+        if state.languages.count > 1 || state.language != nil {
+            let any = UIAction(title: String(localized: "Any Language"), state: state.language == nil ? .on : .off) { [weak self] _ in
+                self?.language = nil
+                self?.applyResults(animated: true)
+            }
+            let each = zip(state.languages, state.counts).prefix(12).map { code, count in
+                UIAction(title: Self.languageName(code), subtitle: String(localized: "\(count) results"), state: code == state.language ? .on : .off) { [weak self] _ in
+                    self?.language = code
+                    self?.applyResults(animated: true)
+                }
+            }
+            languageMenu = UIMenu(title: String(localized: "Language"), options: .singleSelection, children: [any] + each)
+        }
+        cell.configure(
+            sortTitle: Self.title(of: state.sort), sortSymbol: Self.symbol(of: state.sort), sortIsSet: state.sort != .relevance,
+            sortMenu: sortMenu,
+            languageTitle: state.language.map(Self.languageName) ?? String(localized: "Any Language"),
+            languageIsSet: state.language != nil, languageMenu: languageMenu)
+    }
+
+    private static func title(of sort: SearchSort) -> String {
+        switch sort {
+        case .relevance: return String(localized: "Best Match")
+        case .viewers: return String(localized: "Most Viewers")
+        case .newest: return String(localized: "Recently Started")
+        case .name: return String(localized: "Name")
+        }
+    }
+
+    private static func symbol(of sort: SearchSort) -> String {
+        switch sort {
+        case .relevance: return "sparkle.magnifyingglass"
+        case .viewers: return "person.2"
+        case .newest: return "clock"
+        case .name: return "textformat"
+        }
+    }
+
+    private static func languageName(_ code: String) -> String {
+        Locale.current.localizedString(forLanguageCode: code)?.localizedCapitalized ?? code.uppercased()
     }
 }
 
 extension SearchViewController: UISearchResultsUpdating {
     func updateSearchResults(for searchController: UISearchController) {
         let text = searchController.searchBar.text ?? ""
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            debounce?.cancel()
+            performSearch("")
+            return
+        }
+        if let issued, issued.query == text.trimmingCharacters(in: .whitespacesAndNewlines), issued.scope == scope { return }
+        applyResults()
         debounce?.cancel()
         debounce = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 300_000_000)
+            try? await Task.sleep(nanoseconds: 250_000_000)
             if Task.isCancelled { return }
             self?.performSearch(text)
         }
@@ -434,12 +733,27 @@ extension SearchViewController: UISearchBarDelegate {
         recents.record(searchBar.text ?? "")
         searchBar.resignFirstResponder()
     }
+
+    func searchBar(_ searchBar: UISearchBar, selectedScopeButtonIndexDidChange selectedScope: Int) {
+        Haptics.selection()
+        if scope == .categories, sort == .newest { sort = .relevance }
+        guard !showsHome else { return }
+        results = nil
+        applyResults()
+        performSearch(typedQuery)
+    }
 }
 
 extension SearchViewController: UICollectionViewDragDelegate {
     func collectionView(_ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath) -> [UIDragItem] {
-        guard case let .channel(channel)? = dataSource.itemIdentifier(for: indexPath) else { return [] }
-        return ChannelActions.dragItems(id: channel.id, login: channel.broadcasterLogin, name: channel.broadcasterName)
+        switch dataSource.itemIdentifier(for: indexPath) {
+        case .channel(let result, _)?:
+            return ChannelActions.dragItems(id: result.channel.id, login: result.channel.broadcasterLogin, name: result.channel.broadcasterName)
+        case .stream(let stream, _)?:
+            return ChannelActions.dragItems(id: stream.userID, login: stream.userLogin, name: stream.userName)
+        default:
+            return []
+        }
     }
 }
 
@@ -473,22 +787,45 @@ extension SearchViewController {
 #endif
 
 extension SearchViewController: UICollectionViewDelegate {
+    func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        loadMoreIfNeeded(at: indexPath)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
+        if case .refine? = dataSource.itemIdentifier(for: indexPath) { return false }
+        return true
+    }
+
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
         guard let item = dataSource.itemIdentifier(for: indexPath) else { return }
+        if case .refine = item { return }
         if case .recent(let query) = item {
             searchAgain(query)
             return
         }
-        recents.record(searchController.searchBar.text ?? "")
+        Haptics.selection()
+        if !showsHome { recents.record(typedQuery) }
         switch item {
-        case .recent:
+        case .recent, .refine:
             break
-        case .channel(let channel):
-            navigationController?.pushViewController(ChannelViewController(channel: channel), animated: true)
-        case .category(let category):
-            navigationController?.pushViewController(TopViewController(mode: .game(category), api: api), animated: true)
+        case .channel(let result, _):
+            navigationController?.pushViewController(ChannelViewController(channel: Self.opening(result)), animated: true)
+        case .stream(let stream, _):
+            navigationController?.pushViewController(ChannelViewController(channel: StreamRouting.channel(from: stream)), animated: true)
+        case .category(let tile):
+            navigationController?.pushViewController(TopViewController(mode: .game(tile.category), api: api), animated: true)
         }
+    }
+
+    /// The channel as its page should open it: with the live stream's category and title when search knew them.
+    private static func opening(_ result: RankedChannel) -> ChannelInfo {
+        guard let stream = result.stream else { return result.channel }
+        let channel = result.channel
+        return ChannelInfo(
+            id: channel.id, broadcasterLogin: channel.broadcasterLogin, broadcasterName: channel.broadcasterName,
+            gameID: stream.gameID, gameName: stream.gameName, title: stream.title, language: stream.language,
+            tags: stream.tags, isLive: true, thumbnailURL: channel.thumbnailURL)
     }
 
     /// Runs a recent search again, as if it had been typed.
@@ -499,15 +836,35 @@ extension SearchViewController: UICollectionViewDelegate {
     }
 
     func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration? {
-        if case .recent(let query)? = dataSource.itemIdentifier(for: indexPath) {
+        switch dataSource.itemIdentifier(for: indexPath) {
+        case .recent(let query)?:
             return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
                 UIMenu(children: [UIAction(title: String(localized: "Remove"), image: UIImage(systemName: "xmark"), attributes: .destructive) { _ in
                     self?.recents.remove(query)
-                    self?.applyDiscover()
+                    self?.applyHome()
                 }])
             })
+        case .channel(let result, _)?:
+            return ChannelActions.configuration(login: result.channel.broadcasterLogin, broadcasterID: result.channel.id, name: result.channel.broadcasterName, from: self)
+        case .stream(let stream, _)?:
+            return ChannelActions.configuration(login: stream.userLogin, broadcasterID: stream.userID, name: stream.userName, from: self)
+        case .category(let tile)? where tile.section == .yourCategories:
+            return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
+                UIMenu(children: [UIAction(
+                    title: String(localized: "Suggest Less of This"), image: UIImage(systemName: "hand.thumbsdown"), attributes: .destructive
+                ) { _ in
+                    self?.forget(tile.category)
+                }])
+            })
+        default:
+            return nil
         }
-        guard case let .channel(channel)? = dataSource.itemIdentifier(for: indexPath) else { return nil }
-        return ChannelActions.configuration(login: channel.broadcasterLogin, broadcasterID: channel.id, name: channel.broadcasterName, from: self)
+    }
+
+    /// Drops a category from what Search has learned and works the home out again without it.
+    private func forget(_ category: GameCategory) {
+        SearchTasteStore.shared.forget(gameID: category.id)
+        homeLoader.invalidate()
+        loadHome()
     }
 }

@@ -21,6 +21,7 @@ struct AppDataEraser: LocalDataErasing {
     private func resetInMemoryStores() {
         SettingsStore.shared.reset()
         WatchHistoryStore.shared.clear()
+        SearchTasteStore.shared.reset()
         FavoritesStore.shared.reset()
         #if os(iOS)
         FollowedLiveService.shared.reset()

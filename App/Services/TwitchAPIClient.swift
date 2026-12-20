@@ -44,6 +44,20 @@ final class TwitchAPIClient: TwitchAPIProviding {
         return try list(response, decoding: StreamDTO.self, map: Self.liveStream)
     }
 
+    func streams(gameIDs: [String], first: Int) async throws -> [LiveStream] {
+        guard !gameIDs.isEmpty else { return [] }
+        let token = try await browseToken()
+        let response = try await perform(factory.streamsByGames(gameIDs, first: first, token: token))
+        return try list(response, decoding: StreamDTO.self, map: Self.liveStream)
+    }
+
+    func categories(ids: [String]) async throws -> [GameCategory] {
+        guard !ids.isEmpty else { return [] }
+        let token = try await browseToken()
+        let response = try await perform(factory.gamesByIDs(ids, token: token))
+        return try list(response, decoding: GameDTO.self, map: Self.gameCategory)
+    }
+
     func topCategories(after: String?, first: Int) async throws -> Page<GameCategory> {
         let token = try await browseToken()
         let response = try await perform(factory.topGames(first: first, after: after, token: token))

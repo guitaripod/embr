@@ -129,6 +129,28 @@ enum ScreenshotRouter {
         WatchHistoryStore.shared.seedForScreenshots(DemoWorld.recentLogins.compactMap { login in
             DemoWorld.channel(login: login).map { WatchedChannel(id: $0.id, login: $0.login, name: $0.name) }
         })
+        seedSearchTaste()
+    }
+
+    /// Poses what Search has learned: the categories of the demo's watch history, watched over the last days, and
+    /// Twitch's top categories as they stood half a day ago, with a few that have climbed since.
+    private static func seedSearchTaste() {
+        var taste = CategoryTaste()
+        let now = Date()
+        for (index, login) in DemoWorld.recentLogins.enumerated() {
+            guard let channel = DemoWorld.channel(login: login), let game = DemoWorld.game(id: channel.gameID) else { continue }
+            taste.note(id: game.id, name: game.name, weight: CategoryTaste.watchWeight, at: now.addingTimeInterval(-Double(index) * 86_400))
+        }
+        let viewers = { (game: DemoGame) in DemoWorld.channels.filter { $0.gameID == game.id }.reduce(0) { $0 + $1.viewers } }
+        let ranked = DemoWorld.games.sorted { viewers($0) > viewers($1) }
+        var earlier = ranked
+        for climber in [ranked[3], ranked[6], ranked[9]] {
+            earlier.removeAll { $0.id == climber.id }
+            earlier.append(climber)
+        }
+        var history = CategoryRankHistory()
+        history.record(earlier.map { GameCategory(id: $0.id, name: $0.name, boxArtURLTemplate: "") }, at: now.addingTimeInterval(-12 * 3600))
+        SearchTasteStore.shared.seedForScreenshots(taste, history: history)
     }
 
     static func perform(_ route: String, on tabBar: RootTabBarController, deepLinks: DeepLinkRouter) {

@@ -98,6 +98,7 @@ actor AuthService: AuthControlling {
     private func wipePersonalData() async {
         await DatabaseManager.shared.wipePersonalData()
         await WatchHistoryStore.shared.clear()
+        await SearchTasteStore.shared.clearTaste()
         #if os(iOS)
         await FollowedLiveService.shared.reset()
         #endif
