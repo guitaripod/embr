@@ -352,17 +352,32 @@ extension LiveAlertCenter: UNUserNotificationCenterDelegate {
         [.banner, .list, .sound]
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        let info = response.notification.request.content.userInfo
-        guard response.actionIdentifier != UNNotificationDismissActionIdentifier else { return }
-        let route: [AnyHashable: Any] = Dictionary(uniqueKeysWithValues: info.compactMap { key, value -> (AnyHashable, Any)? in
+    /// The completion handler form, called back on the main queue: the async form finished on a background thread,
+    /// where UIKit's snapshot update after a tapped notification aborts the app (`_performBlockAfterCATransactionCommitSynchronizes`).
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        nonisolated(unsafe) let done = completionHandler
+        guard response.actionIdentifier != UNNotificationDismissActionIdentifier else {
+            DispatchQueue.main.async { done() }
+            return
+        }
+        nonisolated(unsafe) let route = Self.route(from: response.notification.request.content.userInfo)
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { LiveAlertCenter.shared.open(route) }
+            done()
+        }
+    }
+
+    private nonisolated static func route(from info: [AnyHashable: Any]) -> [AnyHashable: Any] {
+        Dictionary(uniqueKeysWithValues: info.compactMap { key, value -> (AnyHashable, Any)? in
             switch value {
             case let text as String: (key, text)
             case let flag as Bool: (key, flag)
             default: nil
             }
         })
-        nonisolated(unsafe) let sendable = route
-        await MainActor.run { LiveAlertCenter.shared.open(sendable) }
     }
 }
