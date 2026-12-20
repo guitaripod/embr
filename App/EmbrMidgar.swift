@@ -4,6 +4,7 @@ import EmbrCore
 import MidgarCommerce
 import MidgarCore
 import MidgarPortal
+import MidgarUI
 
 /// The composition root of everything Embr shares with the other Midgar apps: the Midgar ID, the gateway
 /// clients built on it, the anonymous signals client and the purchase engine. One instance lives for the
@@ -55,6 +56,7 @@ final class EmbrMidgar: Sendable {
             MidgarLog.info("Midgar services not started: test host or demo world", category: .account)
             return
         }
+        MidgarCrashReplyBanner.install()
         MidgarSignals.configure(configuration: MidgarHTTPConfiguration(appID: Self.appID))
         let identity = identity
         Task {
