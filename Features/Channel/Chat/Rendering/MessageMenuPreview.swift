@@ -1,38 +1,81 @@
+#if os(iOS)
 import UIKit
-import EmbrCore
 
-/// The lifted copy of a message shown above its context menu. The chat's collection view is
-/// flipped upside down so new messages sit at the bottom, which leaves UIKit's own snapshot of
-/// the row steeply squashed; this renders the row upright on its own and hands back a card.
+/// The lifted copy of a message shown above its context menu. The chat's list runs upside down so new messages sit at
+/// the bottom, which leaves UIKit's own snapshot of the row squashed, so the row is drawn upright on a Liquid Glass
+/// card. The card sits in the chat exactly over the row for as long as the menu is open, so the lift starts on the row
+/// and the way back ends on it; the glass gathers as the finger presses and melts away as the menu closes.
 @MainActor
-enum MessageMenuPreview {
+final class MessageMenuLift {
     private static let padding: CGFloat = 12
     private static let maximumHeight: CGFloat = 320
-    private static let cornerRadius: CGFloat = 16
+    private static let cornerRadius: CGFloat = 22
 
-    static func make(for cell: MessageCell, in host: UIView) -> UITargetedPreview? {
+    let identifier: String
+    private let card = UIView()
+    private let glass = Glass.view(cornerRadius: MessageMenuLift.cornerRadius)
+    private let target: UIPreviewTarget
+    private weak var cell: MessageCell?
+
+    init?(cell: MessageCell, identifier: String, in host: UIView) {
         let bounds = cell.bounds
-        guard bounds.width > 1, bounds.height > 1, let image = uprightImage(of: cell) else { return nil }
-        let cardSize = CGSize(width: bounds.width, height: bounds.height + padding * 2)
-        let scale = min(1, maximumHeight / cardSize.height)
-        let card = UIView(frame: CGRect(origin: .zero, size: cardSize))
-        card.backgroundColor = Theme.surfaceElevated
-        card.layer.cornerRadius = cornerRadius
-        card.layer.cornerCurve = .continuous
-        card.clipsToBounds = true
+        guard bounds.width > 1, bounds.height > 1, let image = Self.uprightImage(of: cell) else { return nil }
+        self.identifier = identifier
+        self.cell = cell
+        let size = CGSize(width: bounds.width, height: bounds.height + Self.padding * 2)
+        card.isUserInteractionEnabled = false
+        card.bounds = CGRect(origin: .zero, size: size)
+        card.center = host.convert(CGPoint(x: bounds.midX, y: bounds.midY), from: cell)
+        glass.translatesAutoresizingMaskIntoConstraints = true
+        glass.frame = card.bounds
+        glass.alpha = 0
+        card.addSubview(glass)
+        let text = UIImageView(image: image)
+        text.frame = CGRect(x: 0, y: Self.padding, width: bounds.width, height: bounds.height)
+        card.addSubview(text)
+        host.addSubview(card)
+        let scale = min(1, Self.maximumHeight / size.height)
+        target = UIPreviewTarget(container: host, center: card.center, transform: CGAffineTransform(scaleX: scale, y: scale))
+        cell.contentView.alpha = 0
+        rise()
+    }
 
-        let snapshot = UIImageView(image: image)
-        snapshot.frame = CGRect(x: 0, y: padding, width: bounds.width, height: bounds.height)
-        snapshot.contentMode = .scaleAspectFit
-        card.addSubview(snapshot)
-
+    /// The card as UIKit lifts it and lays it back.
+    func preview() -> UITargetedPreview {
         let parameters = UIPreviewParameters()
         parameters.backgroundColor = .clear
-        parameters.visiblePath = UIBezierPath(roundedRect: card.bounds, cornerRadius: cornerRadius)
-        let center = host.convert(CGPoint(x: bounds.midX, y: bounds.midY), from: cell)
-        let transform = scale < 1 ? CGAffineTransform(scaleX: scale, y: scale) : .identity
-        let target = UIPreviewTarget(container: host, center: center, transform: transform)
+        parameters.visiblePath = UIBezierPath(roundedRect: card.bounds, cornerRadius: Self.cornerRadius)
         return UITargetedPreview(view: card, parameters: parameters, target: target)
+    }
+
+    /// The glass gathers under the message as the finger presses.
+    private func rise() {
+        guard !Motion.reduced else {
+            glass.alpha = 1
+            return
+        }
+        UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+            self.glass.alpha = 1
+        }
+    }
+
+    /// The glass melts away as the card settles back on the row, which then takes its place again.
+    func end(with animator: UIContextMenuInteractionAnimating?, removed: @escaping () -> Void) {
+        guard let animator, !Motion.reduced else {
+            remove()
+            return removed()
+        }
+        animator.addAnimations { self.glass.alpha = 0 }
+        animator.addCompletion { [weak self] in
+            self?.remove()
+            removed()
+        }
+    }
+
+    /// Takes the card away at once, as when the chat moves under an unfinished press.
+    func remove() {
+        card.removeFromSuperview()
+        cell?.contentView.alpha = 1
     }
 
     private static func uprightImage(of cell: MessageCell) -> UIImage? {
@@ -47,3 +90,4 @@ enum MessageMenuPreview {
         }
     }
 }
+#endif

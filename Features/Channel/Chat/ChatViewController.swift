@@ -63,10 +63,11 @@ final class ChatViewController: UIViewController {
     var pillRoom: CGFloat = 0
     var lastListBottom: CGFloat?
     private let animator = EmoteAnimator.shared
+    var messageLift: MessageMenuLift?
 
     private(set) var collectionView: UICollectionView!
-    private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
-    private var rowsByID: [String: ChatRow] = [:]
+    private(set) var dataSource: UICollectionViewDiffableDataSource<Int, String>!
+    private(set) var rowsByID: [String: ChatRow] = [:]
     private(set) var appliedRows: [ChatRow] = []
     lazy var composer = ChatInputView(images: images)
     lazy var guestBar = GuestChatBar()
@@ -303,6 +304,7 @@ final class ChatViewController: UIViewController {
         chatTap = tap
 
         view.addSubview(collectionView)
+        view.addInteraction(UIContextMenuInteraction(delegate: self))
 
         NSLayoutConstraint.activate([
             collectionView.topAnchor.constraint(equalTo: view.topAnchor),
@@ -839,6 +841,12 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
 
     /// Reading back pauses the chat a row up from the newest message and resumes it only back at the bottom, so a
     /// finger resting near the bottom does not flick it between the two.
+    /// A press that never became a menu leaves no lifted card over a list that is moving.
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        messageLift?.remove()
+        messageLift = nil
+    }
+
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         let delta = abs(scrollView.contentOffset.y - lastContentOffsetY)
         lastContentOffsetY = scrollView.contentOffset.y
@@ -915,37 +923,11 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
         collectionView.deselectItem(at: indexPath, animated: false)
     }
 
-    /// A secondary click and a long press open the same menu, exactly where the message sits.
-    func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath], point: CGPoint) -> UIContextMenuConfiguration? {
-        guard let indexPath = indexPaths.first,
-              collectionView === self.collectionView,
-              let id = dataSource.itemIdentifier(for: indexPath),
-              let row = rowsByID[id] else { return nil }
-        let cell = collectionView.cellForItem(at: indexPath)
-        return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self, weak cell] _ in
-            guard let self else { return nil }
-            return self.messageActions(for: row.message, cell: cell).menu(from: self)
-        }
-    }
-
-    func collectionView(_ collectionView: UICollectionView, contextMenuConfiguration: UIContextMenuConfiguration, highlightPreviewForItemAt indexPath: IndexPath) -> UITargetedPreview? {
-        messageMenuPreview(for: indexPath)
-    }
-
-    func collectionView(_ collectionView: UICollectionView, contextMenuConfiguration: UIContextMenuConfiguration, dismissalPreviewForItemAt indexPath: IndexPath) -> UITargetedPreview? {
-        messageMenuPreview(for: indexPath)
-    }
-
-    private func messageMenuPreview(for indexPath: IndexPath) -> UITargetedPreview? {
-        guard let cell = collectionView.cellForItem(at: indexPath) as? MessageCell else { return nil }
-        return MessageMenuPreview.make(for: cell, in: view)
-    }
-
     private func presentMessageActions(for message: ChatMessage, sourceRect: CGRect, cell: UIView?) {
         messageActions(for: message, cell: cell).present(from: self, sourceRect: sourceRect)
     }
 
-    private func messageActions(for message: ChatMessage, cell: UIView? = nil) -> ChatMessageActions {
+    func messageActions(for message: ChatMessage, cell: UIView? = nil) -> ChatMessageActions {
         var actions = ChatMessageActions(
             message: message,
             isOwn: message.author.login.lowercased() == currentUserLogin?.lowercased(),
