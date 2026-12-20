@@ -25,21 +25,35 @@ enum ChatBeamRenderer {
     static let pixelFormat: MTLPixelFormat = .bgra8Unorm
     static let sparkSlots = 8
 
+    /// Unchecked because Metal's pipeline state and command queue are thread-safe and never change after init, so the
+    /// stage's thread and the main thread can share them.
     final class Parts: @unchecked Sendable {
         let queue: MTLCommandQueue
         let pipeline: MTLRenderPipelineState
 
         private static let lock = NSLock()
+        /// Unsafe only to the compiler: every read and write of it holds `lock`.
         nonisolated(unsafe) private static var made: [String: Parts] = [:]
 
         static func shared(device: MTLDevice, pixelFormat: MTLPixelFormat) throws -> Parts {
-            let key = "\(device.registryID)-\(pixelFormat.rawValue)"
+            let key = key(device: device, pixelFormat: pixelFormat)
             return try lock.withLock {
                 if let parts = made[key] { return parts }
                 let parts = try Parts(device: device, pixelFormat: pixelFormat)
                 made[key] = parts
                 return parts
             }
+        }
+
+        /// The parts if they are already built, never building them: for work on the main thread, which a compile would
+        /// hold.
+        static func ready(device: MTLDevice, pixelFormat: MTLPixelFormat) -> Parts? {
+            let key = key(device: device, pixelFormat: pixelFormat)
+            return lock.withLock { made[key] }
+        }
+
+        private static func key(device: MTLDevice, pixelFormat: MTLPixelFormat) -> String {
+            "\(device.registryID)-\(pixelFormat.rawValue)"
         }
 
         private init(device: MTLDevice, pixelFormat: MTLPixelFormat) throws {

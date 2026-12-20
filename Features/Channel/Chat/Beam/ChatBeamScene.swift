@@ -28,7 +28,7 @@ final class ChatBeamScene: MidgarStageScene, @unchecked Sendable {
     /// How long the beam takes to rise into view.
     private static let fadeIn: Double = 0.45
     /// The phase a still beam is drawn at, chosen for a full, even beam in every form.
-    private static let stillPhase: Double = 7.3
+    static let stillPhase: Double = 7.3
 
     init(parts: ChatBeamRenderer.Parts, look: Look, still: Bool, lowPower: Bool) {
         self.parts = parts

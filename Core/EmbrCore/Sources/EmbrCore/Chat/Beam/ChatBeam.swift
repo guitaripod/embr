@@ -10,6 +10,16 @@ public nonisolated struct ChatBeam: Codable, Sendable, Hashable {
         case tide
         case prism
         case comet
+        case hearts
+        case glitter
+        case petals
+        case bubbles
+        case equalizer
+        case pixels
+        case horizon
+        case codeRain
+        case heartbeat
+        case lava
 
         /// The form's index in the shader, which reads it as a float.
         public var shaderIndex: Float {

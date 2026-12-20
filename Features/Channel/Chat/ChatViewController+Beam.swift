@@ -1,5 +1,6 @@
 import UIKit
 import EmbrCore
+import MidgarCore
 
 extension ChatViewController {
     /// Puts `beam` along the chat's foot, or takes it away for nil. It shows only while the composer rests at the
@@ -18,6 +19,9 @@ extension ChatViewController {
     func updateBeam() {
         let shows = beamChoice != nil && composerDock == .foot && placement == .foot
         guard shows, let beamChoice else {
+            if let beamView, !beamView.isHidden {
+                MidgarLog.info("chat beam off: \(beamChoice == nil ? "none chosen" : "composer \(composerDock) \(placement)")", category: .chat)
+            }
             beamView?.show(nil)
             beamView?.isHidden = true
             return

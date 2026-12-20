@@ -26,16 +26,44 @@ final class ChatBeamControls: UIStackView {
     private let reacts = UISwitch()
     private let resetButton = UIButton(configuration: .gray())
     private var designed: [UIView] = []
+    private var sketched: Set<String> = []
+    private var revealedPreset = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         axis = .vertical
         spacing = 10
-        unbuilt = [buildSwitch, buildPresetHeader] + ChatBeam.templates.map { template in { [unowned self] in self.addPreset(template) } }
-            + [buildForms, buildColors, buildMotion, buildReset]
-        let steps = CADisplayLink(target: self, selector: #selector(buildOnFrame))
-        steps.add(to: .main, forMode: .common)
-        buildSteps = steps
+        let presets = ChatBeam.shelves.flatMap { shelf, beams in
+            [{ [unowned self] in self.addShelf(shelf) }] + beams.map { template in { [unowned self] in self.addPreset(template, on: shelf) } }
+        }
+        enqueue([buildSwitch, buildPresetHeader] + presets + [buildForms, buildColors, buildMotion, buildReset])
+        Task { [weak self] in
+            _ = await ChatBeamRenderer.parts()
+            self?.redrawSketchedSwatches()
+        }
+    }
+
+    private func enqueue(_ steps: [() -> Void]) {
+        unbuilt += steps
+        guard buildSteps == nil, !unbuilt.isEmpty else { return }
+        let link = CADisplayLink(target: self, selector: #selector(buildOnFrame))
+        link.add(to: .main, forMode: .common)
+        buildSteps = link
+    }
+
+    /// Draws again, with the shader, the cards that were sketched because the pipeline was not built yet when they
+    /// were made, a card a step.
+    private func redrawSketchedSwatches() {
+        let ids = sketched
+        sketched = []
+        enqueue(ids.compactMap { id in
+            guard let template = ChatBeam.template(id: id) else { return nil }
+            return { [unowned self] in
+                let swatch = Self.swatch(for: template)
+                if !swatch.rendered { sketched.insert(id) }
+                presetButtons[id]?.configuration?.image = swatch.image
+            }
+        })
     }
 
     @available(*, unavailable)
@@ -60,6 +88,17 @@ final class ChatBeamControls: UIStackView {
         guard unbuilt.isEmpty, let steps = buildSteps else { return }
         steps.invalidate()
         buildSteps = nil
+        if !revealedPreset {
+            revealedPreset = true
+            revealChosenPreset()
+        }
+    }
+
+    /// Scrolls the chosen preset's shelf so its card is in view, for a beam whose preset sits past the screen's edge.
+    private func revealChosenPreset() {
+        guard let id = beam.template, let button = presetButtons[id], let scroll = button.superview?.superview as? UIScrollView else { return }
+        layoutIfNeeded()
+        scroll.scrollRectToVisible(button.frame.insetBy(dx: -16, dy: 0), animated: false)
     }
 
     func show(_ beam: ChatBeam, enabled: Bool) {
@@ -117,23 +156,29 @@ final class ChatBeamControls: UIStackView {
     }
 
     private func buildPresetHeader() {
-        addHeader(String(localized: "Presets"), top: 22)
-        let shelf = UIStackView()
-        shelf.axis = .horizontal
-        shelf.alignment = .top
-        shelf.spacing = 12
-        presetShelf = shelf
-        let scroller = scrollingRow(shelf)
+        addHeader(String(localized: "Presets"), top: 22, large: true)
+    }
+
+    private var presetShelves: [ChatBeam.Shelf: UIStackView] = [:]
+
+    private func addShelf(_ shelf: ChatBeam.Shelf) {
+        addHeader(shelf.title, top: shelf == ChatBeam.Shelf.allCases.first ? 6 : 14)
+        let row = UIStackView()
+        row.axis = .horizontal
+        row.alignment = .top
+        row.spacing = 12
+        presetShelves[shelf] = row
+        let scroller = scrollingRow(row)
         designed.append(scroller)
         addArrangedSubview(scroller)
     }
 
-    private var presetShelf: UIStackView?
-
-    private func addPreset(_ template: ChatBeam) {
+    private func addPreset(_ template: ChatBeam, on shelf: ChatBeam.Shelf) {
         guard let id = template.template else { return }
         var configuration = UIButton.Configuration.plain()
-        configuration.image = Self.swatch(for: template)
+        let swatch = Self.swatch(for: template)
+        if !swatch.rendered { sketched.insert(id) }
+        configuration.image = swatch.image
         configuration.title = ChatBeam.title(ofTemplate: id)
         configuration.imagePlacement = .top
         configuration.imagePadding = 6
@@ -147,7 +192,7 @@ final class ChatBeamControls: UIStackView {
         let button = UIButton(configuration: configuration)
         button.addAction(UIAction { [weak self] _ in self?.pick(template) }, for: .primaryActionTriggered)
         presetButtons[id] = button
-        presetShelf?.addArrangedSubview(button)
+        presetShelves[shelf]?.addArrangedSubview(button)
     }
 
     private func buildForms() {
@@ -162,8 +207,9 @@ final class ChatBeamControls: UIStackView {
             formButtons[form] = button
             return button
         }
-        let grid = UIStackView(arrangedSubviews: stride(from: 0, to: buttons.count, by: 3).map { start in
-            let line = UIStackView(arrangedSubviews: Array(buttons[start..<min(start + 3, buttons.count)]))
+        let perLine = 4
+        let grid = UIStackView(arrangedSubviews: stride(from: 0, to: buttons.count, by: perLine).map { start in
+            let line = UIStackView(arrangedSubviews: Array(buttons[start..<min(start + perLine, buttons.count)]))
             line.axis = .horizontal
             line.spacing = 8
             line.distribution = .fillEqually
@@ -331,42 +377,61 @@ final class ChatBeamControls: UIStackView {
         configuration.imagePlacement = .top
         configuration.imagePadding = 4
         configuration.cornerStyle = .large
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 6, bottom: 10, trailing: 6)
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 4, bottom: 10, trailing: 4)
+        configuration.titleLineBreakMode = .byTruncatingTail
         configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var updated = attributes
-            updated.font = .preferredFont(forTextStyle: .subheadline).withWeight(.semibold)
+            updated.font = .preferredFont(forTextStyle: .footnote).withWeight(.semibold)
             return updated
         }
         return UIButton(configuration: configuration)
     }
 
-    /// A preset as a small dark card with its beam glowing along the bottom: a light core over its body color, its
-    /// depth color pooling at the ends.
-    private static func swatch(for beam: ChatBeam) -> UIImage {
+    /// A preset as a small dark card with its beam along the bottom, drawn by the beam's own shader, or sketched until
+    /// the shader is ready.
+    private static func swatch(for beam: ChatBeam) -> (image: UIImage, rendered: Bool) {
         let size = CGSize(width: 92, height: 58)
-        let colors = beam.shaderColors(accent: ChatStyle.Ink(SupporterAccent.violet.color)).map(\.uiColor)
-        return UIGraphicsImageRenderer(size: size).image { context in
+        let inks = beam.shaderColors(accent: ChatStyle.Ink(SupporterAccent.violet.color))
+        let scale = max(UITraitCollection.current.displayScale, 2)
+        let picture = ChatBeamRenderer.picture(
+            of: beam,
+            colors: inks.map { SIMD3<Float>(Float($0.red), Float($0.green), Float($0.blue)) },
+            size: size,
+            scale: scale
+        )
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
             let card = UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 12)
             card.addClip()
             UIColor(red: 0.05, green: 0.05, blue: 0.08, alpha: 1).setFill()
             context.fill(CGRect(origin: .zero, size: size))
-            let cg = context.cgContext
-            let space = CGColorSpaceCreateDeviceRGB()
-            let glow = CGGradient(colorsSpace: space, colors: [colors[1].withAlphaComponent(0.85).cgColor, colors[2].withAlphaComponent(0).cgColor] as CFArray, locations: [0, 1])!
-            for (index, x) in [0.2, 0.5, 0.8].enumerated() {
-                let center = CGPoint(x: size.width * x, y: size.height + 4)
-                let radius = size.height * (index == 1 ? 0.95 : 0.7) * beam.height
-                cg.drawRadialGradient(glow, startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [])
+            if let picture {
+                UIImage(cgImage: picture, scale: scale, orientation: .up).draw(in: CGRect(origin: .zero, size: size))
+            } else {
+                sketch(beam, colors: inks.map(\.uiColor), size: size, in: context.cgContext)
             }
-            let line = CGGradient(colorsSpace: space, colors: [colors[2].cgColor, colors[0].cgColor, colors[1].cgColor, colors[2].cgColor] as CFArray, locations: [0, 0.35, 0.7, 1])!
-            cg.saveGState()
-            cg.clip(to: CGRect(x: 0, y: size.height - 4, width: size.width, height: 2.5))
-            cg.drawLinearGradient(line, start: .zero, end: CGPoint(x: size.width, y: 0), options: [])
-            cg.restoreGState()
             UIImage(systemName: beam.form.symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold))?
-                .withTintColor(colors[0], renderingMode: .alwaysOriginal)
+                .withTintColor(inks[0].uiColor, renderingMode: .alwaysOriginal)
                 .draw(at: CGPoint(x: 8, y: 7))
         }.withRenderingMode(.alwaysOriginal)
+        return (image, picture != nil)
+    }
+
+    /// The beam as glows and a line, for a card drawn before the shader is ready.
+    private static func sketch(_ beam: ChatBeam, colors: [UIColor], size: CGSize, in cg: CGContext) {
+        let space = CGColorSpaceCreateDeviceRGB()
+        let glow = CGGradient(colorsSpace: space, colors: [colors[1].withAlphaComponent(0.85).cgColor, colors[2].withAlphaComponent(0).cgColor] as CFArray, locations: [0, 1])!
+        for (index, x) in [0.2, 0.5, 0.8].enumerated() {
+            let center = CGPoint(x: size.width * x, y: size.height + 4)
+            let radius = size.height * (index == 1 ? 0.95 : 0.7) * beam.height
+            cg.drawRadialGradient(glow, startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [])
+        }
+        let line = CGGradient(colorsSpace: space, colors: [colors[2].cgColor, colors[0].cgColor, colors[1].cgColor, colors[2].cgColor] as CFArray, locations: [0, 0.35, 0.7, 1])!
+        cg.saveGState()
+        cg.clip(to: CGRect(x: 0, y: size.height - 4, width: size.width, height: 2.5))
+        cg.drawLinearGradient(line, start: .zero, end: CGPoint(x: size.width, y: 0), options: [])
+        cg.restoreGState()
     }
 
     private static func select(preset button: UIButton, _ selected: Bool, tint: UIColor) {

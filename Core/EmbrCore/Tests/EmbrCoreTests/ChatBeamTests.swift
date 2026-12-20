@@ -22,6 +22,26 @@ struct ChatBeamTests {
         }
     }
 
+    @Test("Every shelf holds several presets, and together they are every preset once")
+    func shelves() {
+        #expect(ChatBeam.shelves.map(\.shelf) == ChatBeam.Shelf.allCases)
+        for (shelf, beams) in ChatBeam.shelves {
+            #expect(beams.count >= 5, "\(shelf) is thin")
+            #expect(beams.allSatisfy { $0.colors.isEmpty || $0.colors.count == 3 })
+        }
+        #expect(ChatBeam.templates.count == ChatBeam.shelves.reduce(0) { $0 + $1.beams.count })
+        #expect(ChatBeam.templates.count >= 36)
+    }
+
+    @Test("Each form keeps the shader index it shipped with, so a saved beam draws the same after an update")
+    func shaderIndexes() {
+        let shipped: [ChatBeam.Form] = [.ember, .aurora, .plasma, .tide, .prism, .comet, .hearts, .glitter, .petals, .bubbles, .equalizer, .pixels, .horizon, .codeRain, .heartbeat, .lava]
+        #expect(ChatBeam.Form.allCases == shipped)
+        for (index, form) in shipped.enumerated() {
+            #expect(form.shaderIndex == Float(index))
+        }
+    }
+
     @Test("Settings outside the ranges are pulled in, and a fourth color is dropped")
     func clamping() {
         let beam = ChatBeam(form: .plasma, colors: [.white, .black, .white, .black], brightness: 9, speed: -1, height: 0)
