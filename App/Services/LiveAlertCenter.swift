@@ -1,0 +1,338 @@
+import UIKit
+import BackgroundTasks
+import Combine
+import UserNotifications
+import EmbrCore
+import MidgarCore
+
+/// The viewer's live alerts: every look at the followed channels (in the app and in background refreshes) is compared
+/// with the one before, what changed goes to the inbox, and what the viewer chose to hear about goes to the lock screen
+/// with the stream's picture, a crowd folded into one notification. A tap opens the channel, or the inbox for a crowd.
+@MainActor
+final class LiveAlertCenter: NSObject {
+    static let shared = LiveAlertCenter()
+    static let refreshTaskID = "com.guitaripod.embr.livealerts"
+    static let category = "embr.live"
+    private static let watchAction = "embr.live.watch"
+    private static let modeKey = "embr.liveAlerts.mode"
+    private static let mutedKey = "embr.liveAlerts.muted"
+    private static let ledgerKey = "embr.liveAlerts.ledger"
+    private static let refreshInterval: TimeInterval = 15 * 60
+
+    let changes = PassthroughSubject<Void, Never>()
+    private(set) var alerts: [LiveAlert] = []
+    private(set) var unread: Set<String> = []
+    private(set) var isLoaded = false
+
+    private let database: DatabaseManager
+    private let auth: AuthControlling
+    private let api: TwitchAPIProviding
+    private let defaults: UserDefaults
+    private weak var root: RootTabBarController?
+    private var pendingRoute: [AnyHashable: Any]?
+    private var looking = false
+    #if DEBUG
+    private var isPosed = false
+    private var replaying = false
+    #endif
+
+    init(
+        database: DatabaseManager = .shared,
+        auth: AuthControlling = AuthService.shared,
+        api: TwitchAPIProviding = TwitchAPIClient.shared,
+        defaults: UserDefaults = .standard
+    ) {
+        self.database = database
+        self.auth = auth
+        self.api = api
+        self.defaults = defaults
+        super.init()
+    }
+
+    var mode: LiveAlertMode {
+        get { defaults.string(forKey: Self.modeKey).flatMap(LiveAlertMode.init(rawValue:)) ?? .everyone }
+        set {
+            defaults.set(newValue.rawValue, forKey: Self.modeKey)
+            MidgarLog.info("live alerts mode \(newValue.rawValue)", category: .app)
+            scheduleRefresh()
+            changes.send()
+        }
+    }
+
+    var muted: Set<String> {
+        Set(defaults.stringArray(forKey: Self.mutedKey) ?? [])
+    }
+
+    func isMuted(_ channelID: String) -> Bool { muted.contains(channelID) }
+
+    func setMuted(_ channelID: String, _ isMuted: Bool) {
+        var next = muted
+        if isMuted { next.insert(channelID) } else { next.remove(channelID) }
+        defaults.set(Array(next).sorted(), forKey: Self.mutedKey)
+        changes.send()
+    }
+
+    /// Hooks the notification center up and registers the background refresh; called before launch ends.
+    func startAtLaunch() {
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        let watch = UNNotificationAction(identifier: Self.watchAction, title: String(localized: "Watch", comment: "Live alert notification action"), options: [.foreground])
+        center.setNotificationCategories([UNNotificationCategory(identifier: Self.category, actions: [watch], intentIdentifiers: [])])
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTaskID, using: .main) { task in
+            guard let task = task as? BGAppRefreshTask else { return }
+            MainActor.assumeIsolated { LiveAlertCenter.shared.runBackgroundRefresh(task) }
+        }
+        Task { await load() }
+        NotificationCenter.default.addObserver(self, selector: #selector(didEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
+    }
+
+    func load() async {
+        #if DEBUG
+        guard !isPosed else { return }
+        #endif
+        let stored = await database.liveAlerts()
+        alerts = stored.map(\.alert)
+        unread = Set(stored.filter { !$0.read }.map(\.alert.id))
+        isLoaded = true
+        changes.send()
+    }
+
+    /// Compares a look at the followed channels that are live with the last one and tells what changed.
+    func look(at live: [LiveStream], now: Date = Date()) async {
+        guard !looking else { return }
+        looking = true
+        defer { looking = false }
+        if !FavoritesStore.shared.isLoaded { await FavoritesStore.shared.load() }
+        let favorites = Set(FavoritesStore.shared.channels.map(\.id))
+        let step = LiveAlertDiff.step(ledger: ledger, live: live, favorites: favorites, now: now)
+        ledger = step.ledger
+        guard !step.alerts.isEmpty else { return }
+        MidgarLog.info("live alerts: \(step.alerts.count) new (\(step.alerts.map(\.login).joined(separator: ", ")))", category: .app)
+        await database.addLiveAlerts(step.alerts, now: now)
+        await load()
+        var planNow = now
+        #if DEBUG
+        if replaying {
+            replaying = false
+            planNow = step.alerts.map(\.startedAt).max() ?? now
+        }
+        #endif
+        let notes = LiveAlertPlan.notes(for: step.alerts, mode: mode, favorites: favorites, muted: muted, now: planNow)
+        await post(notes, favorites: favorites)
+    }
+
+    func markAllRead() {
+        guard !unread.isEmpty else { return }
+        unread = []
+        changes.send()
+        Task { await database.markLiveAlertsRead() }
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+    }
+
+    func delete(_ ids: [String]) {
+        alerts.removeAll { ids.contains($0.id) }
+        unread.subtract(ids)
+        changes.send()
+        Task { await database.deleteLiveAlerts(ids: ids) }
+    }
+
+    /// Signing out forgets the inbox, the ledger and the mutes, which belong to the account's follows.
+    func reset() {
+        alerts = []
+        unread = []
+        defaults.removeObject(forKey: Self.ledgerKey)
+        defaults.removeObject(forKey: Self.mutedKey)
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTaskID)
+        changes.send()
+    }
+
+    /// The main window's tabs are ready to take a tapped notification.
+    func rootReady(_ root: RootTabBarController) {
+        self.root = root
+        guard let route = pendingRoute else { return }
+        pendingRoute = nil
+        open(route)
+    }
+
+    private var ledger: LiveAlertLedger {
+        get {
+            guard let data = defaults.data(forKey: Self.ledgerKey) else { return LiveAlertLedger() }
+            return (try? JSONDecoder().decode(LiveAlertLedger.self, from: data)) ?? LiveAlertLedger()
+        }
+        set {
+            defaults.set(try? JSONEncoder().encode(newValue), forKey: Self.ledgerKey)
+        }
+    }
+
+    @objc private func didEnterBackground() {
+        scheduleRefresh()
+    }
+
+    private func scheduleRefresh() {
+        guard mode != .off else {
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTaskID)
+            return
+        }
+        let request = BGAppRefreshTaskRequest(identifier: Self.refreshTaskID)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: Self.refreshInterval)
+        do {
+            try BGTaskScheduler.shared.submit(request)
+        } catch {
+            MidgarLog.debug("live alerts refresh not scheduled: \(error)", category: .app)
+        }
+    }
+
+    private func runBackgroundRefresh(_ task: BGAppRefreshTask) {
+        scheduleRefresh()
+        let work = Task { @MainActor in
+            defer { task.setTaskCompleted(success: !Task.isCancelled) }
+            guard self.mode != .off, let user = await self.auth.currentUser() else { return }
+            guard let page = try? await self.api.followedStreams(userID: user.id, after: nil, first: 100) else { return }
+            await self.look(at: page.items)
+            MidgarLog.info("live alerts background look: \(page.items.count) live", category: .app)
+        }
+        task.expirationHandler = { work.cancel() }
+    }
+
+    private func post(_ notes: [LiveAlertPlan.Note], favorites: Set<String>) async {
+        guard !notes.isEmpty else { return }
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
+        for note in notes {
+            let request: UNNotificationRequest
+            switch note {
+            case .single(let alert):
+                request = UNNotificationRequest(identifier: alert.id, content: await content(for: alert, favorite: favorites.contains(alert.channelID)), trigger: nil)
+            case .digest(let crowd):
+                request = UNNotificationRequest(identifier: "digest-\(crowd.map(\.id).joined().hashValue)", content: digest(crowd), trigger: nil)
+            }
+            do {
+                try await center.add(request)
+            } catch {
+                MidgarLog.notice("live alert not posted: \(error)", category: .app)
+            }
+        }
+    }
+
+    private func content(for alert: LiveAlert, favorite: Bool) async -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        switch alert.kind {
+        case .live:
+            content.title = String(localized: "\(alert.displayName) is live", comment: "Live alert notification title")
+            content.subtitle = alert.gameName
+            content.body = alert.title.isEmpty ? String(localized: "Streaming now", comment: "Live alert notification body without a title") : alert.title
+        case .category:
+            content.title = String(localized: "\(alert.displayName) switched to \(alert.gameName)", comment: "Live alert notification title when a favorite changes category")
+            content.body = alert.title
+        }
+        content.sound = .default
+        content.threadIdentifier = "live.\(alert.channelID)"
+        content.categoryIdentifier = Self.category
+        content.relevanceScore = favorite ? 1 : 0.5
+        content.targetContentIdentifier = alert.login
+        content.userInfo = ["channelID": alert.channelID, "login": alert.login, "name": alert.displayName]
+        if let attachment = await thumbnail(for: alert) { content.attachments = [attachment] }
+        return content
+    }
+
+    private func digest(_ crowd: [LiveAlert]) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "\(crowd.count) channels you follow went live", comment: "Live alert notification title for several channels at once")
+        content.body = Self.names(crowd.map(\.displayName))
+        content.sound = .default
+        content.threadIdentifier = "live.digest"
+        content.relevanceScore = 0.4
+        content.userInfo = ["inbox": true]
+        return content
+    }
+
+    /// "lumenfox, nightjar, kitebright and 4 more".
+    static func names(_ names: [String], shown: Int = 3) -> String {
+        guard names.count > shown else { return ListFormatter.localizedString(byJoining: names) }
+        let more = names.count - shown
+        return ListFormatter.localizedString(byJoining: Array(names.prefix(shown)) + [String(localized: "\(more) more", comment: "The end of a list of channels, as in “and 4 more”")])
+    }
+
+    /// The stream's picture as it is now, which the notification shows when it is long-pressed or expanded.
+    private func thumbnail(for alert: LiveAlert) async -> UNNotificationAttachment? {
+        guard let url = alert.thumbnailURL(width: 640, height: 360) else { return nil }
+        do {
+            let (data, response) = try await URLSession.shared.data(from: url)
+            guard (response as? HTTPURLResponse)?.statusCode == 200, !data.isEmpty else { return nil }
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("live-\(alert.streamID)-\(UUID().uuidString).jpg")
+            try data.write(to: file)
+            return try UNNotificationAttachment(identifier: "thumbnail", url: file, options: [UNNotificationAttachmentOptionsTypeHintKey: "public.jpeg"])
+        } catch {
+            MidgarLog.debug("live alert picture skipped: \(error)", category: .app)
+            return nil
+        }
+    }
+
+    private func open(_ info: [AnyHashable: Any]) {
+        guard let root else {
+            pendingRoute = info
+            return
+        }
+        root.presentedViewController?.dismiss(animated: false)
+        if let id = info["channelID"] as? String, let login = info["login"] as? String {
+            MidgarLog.info("live alert opens \(login)", category: .app)
+            root.openChannel(id: id, login: login, name: info["name"] as? String ?? login)
+        } else {
+            MidgarLog.info("live alert opens the inbox", category: .app)
+            root.select(.following)
+            root.selectedNavigationController?.popToRootViewController(animated: false)
+            root.selectedNavigationController?.pushViewController(LiveAlertsViewController(), animated: true)
+        }
+    }
+
+    #if DEBUG
+    /// Forgets the two followed streams that started last, so the next look announces them again as if they had just
+    /// begun: a way to see real alerts and notifications arrive on a device without waiting for someone to go live.
+    func replayRecentForTesting(now: Date = Date()) {
+        var next = ledger
+        guard next.takenAt != nil else { return }
+        let recent = FollowedLiveService.shared.liveStreams.sorted { $0.startedAt > $1.startedAt }.prefix(2)
+        for stream in recent { next.live[stream.userID] = nil }
+        next.takenAt = recent.map(\.startedAt).min()
+        ledger = next
+        replaying = true
+        MidgarLog.info("live alerts replay: \(recent.count) recent stream(s) forgotten", category: .app)
+    }
+
+    /// Fills the inbox in memory for a screenshot, from the demo's live channels.
+    private(set) var posedLive: [LiveStream] = []
+
+    func poseForScreenshot(_ posed: [LiveAlert], unread: Int, live: [LiveStream]) {
+        isPosed = true
+        posedLive = live
+        alerts = posed
+        self.unread = Set(posed.prefix(unread).map(\.id))
+        isLoaded = true
+        changes.send()
+    }
+    #endif
+}
+
+extension LiveAlertCenter: UNUserNotificationCenterDelegate {
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let info = response.notification.request.content.userInfo
+        guard response.actionIdentifier != UNNotificationDismissActionIdentifier else { return }
+        let route: [AnyHashable: Any] = Dictionary(uniqueKeysWithValues: info.compactMap { key, value -> (AnyHashable, Any)? in
+            switch value {
+            case let text as String: (key, text)
+            case let flag as Bool: (key, flag)
+            default: nil
+            }
+        })
+        nonisolated(unsafe) let sendable = route
+        await MainActor.run { LiveAlertCenter.shared.open(sendable) }
+    }
+}

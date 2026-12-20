@@ -60,6 +60,7 @@ final class FollowingViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = Theme.background
         navigationItem.largeTitleDisplayMode = .automatic
+        setUpAlertsButton()
         setUpCollectionView()
         keyboardFocus = ListKeyboardFocus(collectionView: collectionView)
         setUpDataSource()
@@ -69,6 +70,36 @@ final class FollowingViewController: UIViewController {
             controller.reloadForWidthClass()
         }
         bootstrap()
+    }
+
+    private lazy var alertsItem = UIBarButtonItem(
+        image: UIImage(systemName: "bell"),
+        primaryAction: UIAction { [weak self] _ in self?.openAlerts() }
+    )
+
+    /// The bell carries the count of alerts the viewer has not seen.
+    private func setUpAlertsButton() {
+        navigationItem.rightBarButtonItem = alertsItem
+        LiveAlertCenter.shared.changes
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.showUnreadAlerts() }
+            .store(in: &cancellables)
+        showUnreadAlerts()
+    }
+
+    private func showUnreadAlerts() {
+        let count = LiveAlertCenter.shared.unread.count
+        alertsItem.accessibilityLabel = String(localized: "Live Alerts", comment: "Live alerts inbox title")
+        alertsItem.accessibilityValue = count > 0 ? String(localized: "\(count) new", comment: "Live alerts bell, VoiceOver") : nil
+        if #available(iOS 26.0, *) {
+            alertsItem.badge = count > 0 ? .count(count) : nil
+        } else {
+            alertsItem.image = UIImage(systemName: count > 0 ? "bell.badge" : "bell")
+        }
+    }
+
+    func openAlerts() {
+        navigationController?.pushViewController(LiveAlertsViewController(), animated: true)
     }
 
     override var canBecomeFirstResponder: Bool { true }

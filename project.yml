@@ -96,6 +96,9 @@ targets:
                 UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
         UIBackgroundModes:
           - audio
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.guitaripod.embr.livealerts
         UIViewControllerBasedStatusBarAppearance: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -175,6 +178,7 @@ targets:
         excludes:
           - "Auth/TwitchLoginCoordinator.swift"
           - "FollowedLiveService.swift"
+          - "LiveAlertCenter.swift"
           - "LiveSidebarModel.swift"
           - "SidebarModel.swift"
           - "NowPlaying.swift"

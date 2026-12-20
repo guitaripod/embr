@@ -1,0 +1,212 @@
+import Foundation
+
+/// Something a followed channel did that a viewer may want to hear about: it went live, or a favorite moved to
+/// another category in the middle of a stream.
+public nonisolated struct LiveAlert: Codable, Sendable, Equatable, Hashable, Identifiable {
+    public enum Kind: String, Codable, Sendable {
+        case live
+        case category
+    }
+
+    public let id: String
+    public let kind: Kind
+    public let channelID: String
+    public let login: String
+    public let name: String
+    public let streamID: String
+    public let title: String
+    public let gameName: String
+    public let previousGameName: String
+    public let startedAt: Date
+    public let at: Date
+    public let viewerCount: Int
+    public let thumbnailURLTemplate: String
+
+    public init(
+        id: String,
+        kind: Kind,
+        channelID: String,
+        login: String,
+        name: String,
+        streamID: String,
+        title: String,
+        gameName: String,
+        previousGameName: String = "",
+        startedAt: Date,
+        at: Date,
+        viewerCount: Int,
+        thumbnailURLTemplate: String
+    ) {
+        self.id = id
+        self.kind = kind
+        self.channelID = channelID
+        self.login = login
+        self.name = name
+        self.streamID = streamID
+        self.title = title
+        self.gameName = gameName
+        self.previousGameName = previousGameName
+        self.startedAt = startedAt
+        self.at = at
+        self.viewerCount = viewerCount
+        self.thumbnailURLTemplate = thumbnailURLTemplate
+    }
+
+    public var displayName: String { name.isEmpty ? login : name }
+
+    public func thumbnailURL(width: Int, height: Int) -> URL? {
+        URL(string: thumbnailURLTemplate
+            .replacingOccurrences(of: "{width}", with: String(width))
+            .replacingOccurrences(of: "{height}", with: String(height)))
+    }
+
+    static func live(_ stream: LiveStream) -> LiveAlert {
+        LiveAlert(
+            id: "live-\(stream.id)",
+            kind: .live,
+            channelID: stream.userID,
+            login: stream.userLogin,
+            name: stream.userName,
+            streamID: stream.id,
+            title: stream.title,
+            gameName: stream.gameName,
+            startedAt: stream.startedAt,
+            at: stream.startedAt,
+            viewerCount: stream.viewerCount,
+            thumbnailURLTemplate: stream.thumbnailURLTemplate
+        )
+    }
+
+    static func category(_ stream: LiveStream, from previous: String, at now: Date) -> LiveAlert {
+        LiveAlert(
+            id: "category-\(stream.id)-\(stream.gameID)-\(Int(now.timeIntervalSince1970))",
+            kind: .category,
+            channelID: stream.userID,
+            login: stream.userLogin,
+            name: stream.userName,
+            streamID: stream.id,
+            title: stream.title,
+            gameName: stream.gameName,
+            previousGameName: previous,
+            startedAt: stream.startedAt,
+            at: now,
+            viewerCount: stream.viewerCount,
+            thumbnailURLTemplate: stream.thumbnailURLTemplate
+        )
+    }
+}
+
+/// Who among the followed channels was live at the last look, kept between launches and background refreshes so
+/// each look tells only what changed since the one before.
+public nonisolated struct LiveAlertLedger: Codable, Sendable, Equatable {
+    public nonisolated struct Sighting: Codable, Sendable, Equatable {
+        public let streamID: String
+        public let gameID: String
+        public let gameName: String
+    }
+
+    public var takenAt: Date?
+    public var live: [String: Sighting]
+
+    public init(takenAt: Date? = nil, live: [String: Sighting] = [:]) {
+        self.takenAt = takenAt
+        self.live = live
+    }
+}
+
+/// Which followed channels a viewer hears about.
+public nonisolated enum LiveAlertMode: String, Codable, Sendable, CaseIterable {
+    case everyone
+    case favorites
+    case off
+}
+
+/// Turns one look at the followed channels that are live into what happened since the last look.
+public nonisolated enum LiveAlertDiff {
+    /// A stream already running this long before the last look was live then too, only missing from the page.
+    public static let slack: TimeInterval = 10 * 60
+
+    public static func step(
+        ledger: LiveAlertLedger,
+        live: [LiveStream],
+        favorites: Set<String>,
+        now: Date
+    ) -> (ledger: LiveAlertLedger, alerts: [LiveAlert]) {
+        let next = LiveAlertLedger(
+            takenAt: now,
+            live: Dictionary(live.map { ($0.userID, LiveAlertLedger.Sighting(streamID: $0.id, gameID: $0.gameID, gameName: $0.gameName)) }, uniquingKeysWith: { first, _ in first })
+        )
+        guard let takenAt = ledger.takenAt else { return (next, []) }
+        var alerts: [LiveAlert] = []
+        for stream in live {
+            guard let previous = ledger.live[stream.userID] else {
+                if stream.startedAt >= takenAt.addingTimeInterval(-slack) { alerts.append(.live(stream)) }
+                continue
+            }
+            if previous.streamID != stream.id {
+                alerts.append(.live(stream))
+            } else if favorites.contains(stream.userID), !previous.gameID.isEmpty, !stream.gameID.isEmpty, previous.gameID != stream.gameID {
+                alerts.append(.category(stream, from: previous.gameName, at: now))
+            }
+        }
+        return (next, alerts.sorted { $0.at > $1.at })
+    }
+}
+
+/// What reaches the lock screen from a look's alerts: the viewer's choice of channels, nothing muted, nothing that
+/// went live so long ago it is news no more, favorites one by one and a crowd folded into one notification.
+public nonisolated enum LiveAlertPlan {
+    public nonisolated enum Note: Sendable, Equatable {
+        case single(LiveAlert)
+        case digest([LiveAlert])
+    }
+
+    /// A stream that started longer ago than this goes to the inbox only.
+    public static let lateness: TimeInterval = 45 * 60
+    public static let singles = 3
+
+    public static func notes(
+        for alerts: [LiveAlert],
+        mode: LiveAlertMode,
+        favorites: Set<String>,
+        muted: Set<String>,
+        now: Date
+    ) -> [Note] {
+        let heard = alerts.filter { alert in
+            guard !muted.contains(alert.channelID) else { return false }
+            switch mode {
+            case .off: return false
+            case .favorites: guard favorites.contains(alert.channelID) else { return false }
+            case .everyone: break
+            }
+            switch alert.kind {
+            case .live: return now.timeIntervalSince(alert.startedAt) <= lateness
+            case .category: return favorites.contains(alert.channelID)
+            }
+        }
+        .sorted { lhs, rhs in
+            let left = favorites.contains(lhs.channelID), right = favorites.contains(rhs.channelID)
+            if left != right { return left }
+            return lhs.viewerCount > rhs.viewerCount
+        }
+        guard heard.count > singles else { return heard.map(Note.single) }
+        let favored = heard.filter { favorites.contains($0.channelID) }.prefix(singles - 1)
+        let rest = heard.filter { alert in !favored.contains(alert) }
+        return favored.map(Note.single) + (rest.isEmpty ? [] : [.digest(rest)])
+    }
+}
+
+/// The inbox keeps two weeks of alerts, at most a few hundred, newest first, each once.
+public nonisolated enum LiveAlertInbox {
+    public static let keep: TimeInterval = 14 * 86_400
+    public static let limit = 300
+
+    public static func merge(_ existing: [LiveAlert], _ arrived: [LiveAlert], now: Date) -> [LiveAlert] {
+        var seen = Set<String>()
+        return (arrived + existing)
+            .filter { now.timeIntervalSince($0.at) <= keep && seen.insert($0.id).inserted }
+            .sorted { $0.at > $1.at }
+            .prefix(limit)
+            .map { $0 }
+    }
+}

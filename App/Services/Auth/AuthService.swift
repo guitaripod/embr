@@ -101,6 +101,7 @@ actor AuthService: AuthControlling {
         await SearchTasteStore.shared.clearTaste()
         #if os(iOS)
         await FollowedLiveService.shared.reset()
+        await LiveAlertCenter.shared.reset()
         #endif
     }
 

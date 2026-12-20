@@ -26,6 +26,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = tabBar
         self.window = window
         window.makeKeyAndVisible()
+        LiveAlertCenter.shared.rootReady(tabBar)
 
         Self.followTheme(window).store(in: &cancellables)
 

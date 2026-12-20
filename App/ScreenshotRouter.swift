@@ -393,6 +393,19 @@ enum ScreenshotRouter {
                 ScreenshotHarness.seededFollow = true
                 Task { await AuthService.shared.seedScreenshotAuth() }
             }
+        case "alerts":
+            after(1.5) {
+                Task {
+                    let live = (try? await AppContainer.shared.api.topStreams(after: nil, first: 20).items) ?? []
+                    LiveAlertsViewController.poseForScreenshot(live: live)
+                    tabBar.selectedNavigationController?.pushViewController(LiveAlertsViewController(), animated: false)
+                }
+            }
+        case "inbox":
+            after(2) {
+                tabBar.select(.following)
+                tabBar.selectedNavigationController?.pushViewController(LiveAlertsViewController(), animated: false)
+            }
         case "alertsprompt":
             tabBar.select(.top)
             after(0.6) { LiveAlertsPrompt.offerAfterSignIn(from: tabBar) }

@@ -25,6 +25,7 @@ struct AppDataEraser: LocalDataErasing {
         FavoritesStore.shared.reset()
         #if os(iOS)
         FollowedLiveService.shared.reset()
+        LiveAlertCenter.shared.reset()
         #endif
     }
 

@@ -142,6 +142,25 @@ final class DatabaseManager: Sendable {
                 t.primaryKey(["channelID", "startedAt"])
             }
         }
+        migrator.registerMigration("v5") { db in
+            try db.create(table: LiveAlertRecord.databaseTableName) { t in
+                t.column("id", .text).primaryKey()
+                t.column("kind", .text).notNull()
+                t.column("channelID", .text).notNull()
+                t.column("login", .text).notNull()
+                t.column("name", .text).notNull()
+                t.column("streamID", .text).notNull()
+                t.column("title", .text).notNull()
+                t.column("gameName", .text).notNull()
+                t.column("previousGameName", .text).notNull()
+                t.column("startedAt", .datetime).notNull()
+                t.column("at", .datetime).notNull()
+                t.column("viewerCount", .integer).notNull()
+                t.column("thumbnailURLTemplate", .text).notNull()
+                t.column("read", .boolean).notNull()
+            }
+            try db.create(indexOn: LiveAlertRecord.databaseTableName, columns: ["at"])
+        }
         return migrator
     }
 
@@ -441,6 +460,35 @@ final class DatabaseManager: Sendable {
 
     /// Clears what belongs to the signed-in Twitch account. Favorites are deliberately kept:
     /// they are starred on this device, work without an account, and must survive a logout.
+    func liveAlerts() async -> [(alert: LiveAlert, read: Bool)] {
+        await read { db in
+            try LiveAlertRecord.order(LiveAlertRecord.Columns.at.desc).limit(LiveAlertInbox.limit).fetchAll(db).map { ($0.alert, $0.read) }
+        } ?? []
+    }
+
+    /// Adds what a look found and drops what is past the inbox's two weeks.
+    func addLiveAlerts(_ alerts: [LiveAlert], now: Date) async {
+        let records = alerts.map { LiveAlertRecord(alert: $0, read: false) }
+        await write { db in
+            for record in records {
+                try record.insert(db, onConflict: .ignore)
+            }
+            try LiveAlertRecord.filter(LiveAlertRecord.Columns.at < now.addingTimeInterval(-LiveAlertInbox.keep)).deleteAll(db)
+        }
+    }
+
+    func markLiveAlertsRead() async {
+        await write { db in
+            try LiveAlertRecord.filter(LiveAlertRecord.Columns.read == false).updateAll(db, LiveAlertRecord.Columns.read.set(to: true))
+        }
+    }
+
+    func deleteLiveAlerts(ids: [String]) async {
+        await write { db in
+            try LiveAlertRecord.filter(ids.contains(LiveAlertRecord.Columns.id)).deleteAll(db)
+        }
+    }
+
     func wipePersonalData() async {
         await write { db in
             try AccountRecord.deleteAll(db)
@@ -451,6 +499,7 @@ final class DatabaseManager: Sendable {
             try ClipRecord.deleteAll(db)
             try ActivityRecord.deleteAll(db)
             try ActivityStreamRecord.deleteAll(db)
+            try LiveAlertRecord.deleteAll(db)
         }
     }
 

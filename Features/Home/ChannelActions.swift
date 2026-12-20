@@ -6,6 +6,7 @@ enum ChannelActions {
         let window = vc is ChannelViewController ? nil : StreamWindow.openAction(id: broadcasterID, login: login, name: name, from: vc)
         return UIMenu(children: [window].compactMap { $0 } + [
             favoriteAction(login: login, broadcasterID: broadcasterID, name: name),
+            muteAlertsAction(broadcasterID: broadcasterID),
             openInChatsAction(login: login, broadcasterID: broadcasterID, name: name, from: vc),
             UIAction(title: String(localized: "View Profile"), image: UIImage(systemName: "person.crop.circle")) { [weak vc] _ in
                 guard let vc else { return }
@@ -20,6 +21,18 @@ enum ChannelActions {
                 )
             }
         ] + extraActions)
+    }
+
+    /// Keeps a followed channel off the lock screen and out of crowds without unfollowing it; it still shows in the
+    /// inbox.
+    private static func muteAlertsAction(broadcasterID: String) -> UIAction {
+        let muted = LiveAlertCenter.shared.isMuted(broadcasterID)
+        return UIAction(
+            title: muted ? String(localized: "Unmute Live Alerts", comment: "Channel menu") : String(localized: "Mute Live Alerts", comment: "Channel menu"),
+            image: UIImage(systemName: muted ? "bell" : "bell.slash")
+        ) { _ in
+            LiveAlertCenter.shared.setMuted(broadcasterID, !muted)
+        }
     }
 
     static func configuration(

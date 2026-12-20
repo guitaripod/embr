@@ -245,3 +245,63 @@ nonisolated struct ActivityStreamRecord: Codable, Equatable, FetchableRecord, Pe
 
     var stream: ActivityStream { ActivityStream(startedAt: startedAt, endedAt: endedAt) }
 }
+
+nonisolated struct LiveAlertRecord: Codable, Equatable, FetchableRecord, PersistableRecord {
+    var id: String
+    var kind: String
+    var channelID: String
+    var login: String
+    var name: String
+    var streamID: String
+    var title: String
+    var gameName: String
+    var previousGameName: String
+    var startedAt: Date
+    var at: Date
+    var viewerCount: Int
+    var thumbnailURLTemplate: String
+    var read: Bool
+
+    static let databaseTableName = "liveAlert"
+
+    enum Columns {
+        static let id = Column("id")
+        static let at = Column("at")
+        static let read = Column("read")
+    }
+
+    init(alert: LiveAlert, read: Bool) {
+        id = alert.id
+        kind = alert.kind.rawValue
+        channelID = alert.channelID
+        login = alert.login
+        name = alert.name
+        streamID = alert.streamID
+        title = alert.title
+        gameName = alert.gameName
+        previousGameName = alert.previousGameName
+        startedAt = alert.startedAt
+        at = alert.at
+        viewerCount = alert.viewerCount
+        thumbnailURLTemplate = alert.thumbnailURLTemplate
+        self.read = read
+    }
+
+    var alert: LiveAlert {
+        LiveAlert(
+            id: id,
+            kind: LiveAlert.Kind(rawValue: kind) ?? .live,
+            channelID: channelID,
+            login: login,
+            name: name,
+            streamID: streamID,
+            title: title,
+            gameName: gameName,
+            previousGameName: previousGameName,
+            startedAt: startedAt,
+            at: at,
+            viewerCount: viewerCount,
+            thumbnailURLTemplate: thumbnailURLTemplate
+        )
+    }
+}
