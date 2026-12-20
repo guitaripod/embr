@@ -45,6 +45,8 @@ final class ChatUserCardViewController: UIViewController {
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Int, ChatRow>!
     private var loadedWidth: CGFloat = 0
+    private var stackedLayout: [NSLayoutConstraint] = []
+    private var sideBySideLayout: [NSLayoutConstraint] = []
 
     init(
         context: Context,
@@ -61,12 +63,8 @@ final class ChatUserCardViewController: UIViewController {
         self.settings = settings
         self.lookups = lookups
         super.init(nibName: nil, bundle: nil)
-        modalPresentationStyle = .pageSheet
-        if let sheet = sheetPresentationController {
-            sheet.detents = [.medium(), .large()]
-            sheet.prefersGrabberVisible = true
-            sheet.prefersScrollingExpandsWhenScrolledToEdge = false
-        }
+        ChatCardSheet.configure(self, detents: [.medium(), .large()])
+        sheetPresentationController?.prefersScrollingExpandsWhenScrolledToEdge = false
     }
 
     @available(*, unavailable)
@@ -80,30 +78,79 @@ final class ChatUserCardViewController: UIViewController {
         let moderation = context.canModerate && !context.isSelf ? makeModeration() : nil
         setUpHistory()
 
-        let stack = UIStackView(arrangedSubviews: [header, actions] + [moderation].compactMap { $0 } + [insightView, historyTitle])
-        stack.axis = .vertical
-        stack.spacing = 16
-        stack.setCustomSpacing(20, after: header)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
+        let about = UIStackView(arrangedSubviews: [header, actions] + [moderation].compactMap { $0 })
+        about.axis = .vertical
+        about.spacing = 16
+        about.setCustomSpacing(20, after: header)
+        about.translatesAutoresizingMaskIntoConstraints = false
+        let chatting = UIStackView(arrangedSubviews: [insightView, historyTitle])
+        chatting.axis = .vertical
+        chatting.spacing = 16
+        chatting.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(about)
+        view.addSubview(chatting)
         view.addSubview(collectionView)
         view.addSubview(emptyLabel)
+        let close = ChatCardSheet.installCloseButton(in: self)
+        keepHeaderClear(of: close)
 
         let guide = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: guide.topAnchor, constant: 24),
-            stack.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 20),
-            stack.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -20),
-            collectionView.topAnchor.constraint(equalTo: stack.bottomAnchor, constant: 6),
-            collectionView.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 12),
+            about.topAnchor.constraint(equalTo: guide.topAnchor, constant: 24),
+            about.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 20),
+            chatting.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -20),
+            collectionView.topAnchor.constraint(equalTo: chatting.bottomAnchor, constant: 6),
+            collectionView.leadingAnchor.constraint(equalTo: chatting.leadingAnchor, constant: -8),
             collectionView.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -12),
             collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            emptyLabel.topAnchor.constraint(equalTo: stack.bottomAnchor, constant: 12),
-            emptyLabel.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 20),
+            emptyLabel.topAnchor.constraint(equalTo: chatting.bottomAnchor, constant: 12),
+            emptyLabel.leadingAnchor.constraint(equalTo: chatting.leadingAnchor),
             emptyLabel.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -20),
         ])
+        stackedLayout = [
+            about.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -20),
+            chatting.topAnchor.constraint(equalTo: about.bottomAnchor, constant: 16),
+            chatting.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 20),
+        ]
+        sideBySideLayout = [
+            about.widthAnchor.constraint(equalTo: guide.widthAnchor, multiplier: 0.42),
+            chatting.topAnchor.constraint(equalTo: close.bottomAnchor, constant: 8),
+            chatting.leadingAnchor.constraint(equalTo: about.trailingAnchor, constant: 24),
+        ]
+        applyLayoutForHeight()
         loadUser()
         loadLookups()
+        registerForTraitChanges([UITraitVerticalSizeClass.self]) { (self: Self, _: UITraitCollection) in
+            self.applyLayoutForHeight()
+            self.openTallWhereShort()
+        }
+    }
+
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        openTallWhereShort()
+    }
+
+    /// Puts who they are beside how they chat where the window is short (a phone on its side), so their messages
+    /// keep room to show, and one above the other everywhere else.
+    private func applyLayoutForHeight() {
+        let short = traitCollection.verticalSizeClass == .compact
+        NSLayoutConstraint.deactivate(short ? stackedLayout : sideBySideLayout)
+        NSLayoutConstraint.activate(short ? sideBySideLayout : stackedLayout)
+    }
+
+    /// Opens the card at full height where the window is short (a phone on its side), since half of it would show
+    /// little more than the name.
+    private func openTallWhereShort() {
+        guard traitCollection.verticalSizeClass == .compact, let sheet = sheetPresentationController else { return }
+        sheet.animateChanges { sheet.selectedDetentIdentifier = .large }
+    }
+
+    /// Keeps the chatter's name and details from running under the close button.
+    private func keepHeaderClear(of close: UIButton) {
+        NSLayoutConstraint.activate([nameLabel, detailLabel, sinceLabel, tenureLabel].map {
+            $0.trailingAnchor.constraint(lessThanOrEqualTo: close.leadingAnchor, constant: -8)
+        })
     }
 
     override func viewDidLayoutSubviews() {

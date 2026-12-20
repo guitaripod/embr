@@ -465,6 +465,16 @@ enum ScreenshotRouter {
             if let cycles = option("KeyboardCycles").flatMap(Int.init) {
                 cycleKeyboard(in: tabBar, times: cycles, startingAfter: option("KeyboardAt").flatMap(Double.init) ?? 6)
             }
+            if let card = option("Card") {
+                after(option("CardAt").flatMap(Double.init) ?? 8) {
+                    guard let chat = tabBar.selectedNavigationController?.topViewController.flatMap(chatController(in:)) else { return }
+                    if card == "emote" {
+                        chat.presentEmoteCardForScreenshot()
+                    } else {
+                        chat.presentUserCardForScreenshot(login: option("Profile"))
+                    }
+                }
+            }
             if let seconds = option("TurnBack").flatMap(Double.init) {
                 let turn = option("TurnAt").flatMap(Double.init) ?? 4
                 requestLandscape(from: tabBar, after: turn)

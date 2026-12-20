@@ -183,6 +183,13 @@ final class ChatViewController: UIViewController {
         presentModerationQueue()
     }
 
+    /// Opens the card of the newest emote in chat, for a screenshot.
+    func presentEmoteCardForScreenshot() {
+        let emote = appliedRows.reversed().lazy.compactMap { $0.laidOut?.emotePlacements.first?.emote }.first
+        guard let emote else { return }
+        presentEmoteCard(emote)
+    }
+
     /// Opens the card of whoever wrote the newest message, or of the named chatter, for a screenshot.
     func presentUserCardForScreenshot(login: String?) {
         let me = currentUserLogin?.lowercased()

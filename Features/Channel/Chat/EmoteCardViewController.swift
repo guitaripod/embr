@@ -17,13 +17,11 @@ final class EmoteCardViewController: UIViewController {
         self.images = images
         self.onInsert = onInsert
         super.init(nibName: nil, bundle: nil)
-        modalPresentationStyle = .pageSheet
-        if let sheet = sheetPresentationController {
-            let fitted = UIFontMetrics(forTextStyle: .body).scaledValue(for: 300)
-            sheet.detents = [.custom(identifier: .init("emote")) { context in min(fitted, context.maximumDetentValue) }, .large()]
-            sheet.prefersGrabberVisible = true
-            sheet.preferredCornerRadius = 28
-        }
+        let fitted = UIFontMetrics(forTextStyle: .body).scaledValue(for: 300)
+        ChatCardSheet.configure(self, detents: [
+            .custom(identifier: .init("emote")) { context in min(fitted, context.maximumDetentValue) },
+            .large(),
+        ])
     }
 
     @available(*, unavailable)
@@ -88,6 +86,8 @@ final class EmoteCardViewController: UIViewController {
             preview.heightAnchor.constraint(equalToConstant: 96),
             actions.heightAnchor.constraint(greaterThanOrEqualToConstant: 50)
         ])
+
+        ChatCardSheet.installCloseButton(in: self)
 
         loadTask = Task { [weak self] in
             guard let self else { return }
