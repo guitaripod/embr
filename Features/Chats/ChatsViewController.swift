@@ -5,7 +5,8 @@ import MidgarCore
 
 /// The Chats tab: chats kept open without their video, in a strip across the top with unread and highlight counts.
 /// The phone shows the chat in front; a wide iPad shows up to three side by side, the ones picked most recently. The
-/// strip starts with Mentions, everything that stood out for the viewer in any open chat.
+/// strip starts with Mentions, everything that stood out for the viewer in any open chat. Each chat can wear a style
+/// of its own (`ChatStyleStore`), opened from the brush in the bar, its column header or its chip.
 @MainActor
 final class ChatsViewController: UIViewController {
     private enum StripItem: Hashable {
@@ -15,6 +16,12 @@ final class ChatsViewController: UIViewController {
 
     private let model: ChatsModel
     private let auth: AuthService
+    private let styles: ChatStyleStore
+    private lazy var styleItem = UIBarButtonItem(
+        image: UIImage(systemName: "paintbrush.pointed"),
+        primaryAction: UIAction(title: String(localized: "Style Chat")) { [weak self] _ in self?.styleSelectedChat() }
+    )
+    private var drewEyeToStyle = false
     private var strip: UICollectionView!
     private var stripHeight: NSLayoutConstraint!
     private var stripSource: UICollectionViewDiffableDataSource<Int, StripItem>!
@@ -42,9 +49,10 @@ final class ChatsViewController: UIViewController {
     private var avatars: [String: URL] = [:]
     private var presenceTask: Task<Void, Never>?
 
-    init(model: ChatsModel = .shared, auth: AuthService = .shared) {
+    init(model: ChatsModel = .shared, auth: AuthService = .shared, styles: ChatStyleStore = .shared) {
         self.model = model
         self.auth = auth
+        self.styles = styles
         super.init(nibName: nil, bundle: nil)
         title = String(localized: "Chats")
         tabBarItem = UITabBarItem(
@@ -61,16 +69,23 @@ final class ChatsViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = Theme.background
         navigationItem.largeTitleDisplayMode = .never
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
-            image: UIImage(systemName: "plus"),
-            primaryAction: UIAction(title: String(localized: "Add a Chat")) { [weak self] _ in self?.presentPicker() }
-        )
+        navigationItem.rightBarButtonItems = [
+            UIBarButtonItem(
+                image: UIImage(systemName: "plus"),
+                primaryAction: UIAction(title: String(localized: "Add a Chat")) { [weak self] _ in self?.presentPicker() }
+            ),
+            styleItem,
+        ]
         setUpStrip()
         setUpColumns()
         setUpEmptyState()
         model.changes
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.scheduleRender() }
+            .store(in: &cancellables)
+        styles.changes
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] channelID in self?.applyStyles(only: channelID) }
             .store(in: &cancellables)
         registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (controller: ChatsViewController, _) in
             controller.render()
@@ -93,6 +108,7 @@ final class ChatsViewController: UIViewController {
         MidgarSignals.noteScreen("chats", feature: true)
         model.setVisible(Set(shown))
         startPresence()
+        drawEyeToStyleOnce()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -106,6 +122,7 @@ final class ChatsViewController: UIViewController {
         model.setVisible([])
         presenceTask?.cancel()
         presenceTask = nil
+        styles.endVisit()
     }
 
     /// Reads which open chats are live, and each channel's picture once, while the page is on screen: every minute,
@@ -272,7 +289,7 @@ final class ChatsViewController: UIViewController {
         let chip = UICollectionView.CellRegistration<ChatChipCell, StripItem> { [weak self] cell, _, item in
             guard let self else { return }
             let state = self.chipState(for: item)
-            cell.show(state.title, symbol: state.symbol, avatar: state.avatar, live: state.live, count: state.count, alert: state.alert, selected: state.selected)
+            cell.show(state.title, symbol: state.symbol, avatar: state.avatar, live: state.live, count: state.count, alert: state.alert, selected: state.selected, tint: state.tint)
         }
         stripSource = UICollectionViewDiffableDataSource(collectionView: strip) { collectionView, indexPath, item in
             collectionView.dequeueConfiguredReusableCell(using: chip, for: indexPath, item: item)
@@ -318,7 +335,7 @@ final class ChatsViewController: UIViewController {
         title.adjustsFontForContentSizeCategory = true
         title.textColor = Theme.primaryText
         let body = UILabel()
-        body.text = String(localized: "Chats stay connected here without the video, with what you missed counted on each. On iPad, three fit side by side.")
+        body.text = String(localized: "Chats stay connected here without the video, with what you missed counted on each, each in a style of your own. On iPad, three fit side by side.")
         body.font = .preferredFont(forTextStyle: .subheadline)
         body.adjustsFontForContentSizeCategory = true
         body.textColor = Theme.secondaryText
@@ -378,7 +395,10 @@ final class ChatsViewController: UIViewController {
         for (id, column) in columnViews {
             column.setShowsHeader(shown.count > 1)
             column.setTitle(model.entries.first { $0.id == id }?.name ?? id)
+            column.setWorn(styles.wornTemplate(in: id))
         }
+        if case .wearing(let worn, _) = styles.taste, !ids.contains(worn) { styles.endVisit(closing: worn) }
+        styleItem.isHidden = ids.isEmpty
         updateComposerAccessory(animated: true)
         setHidden(emptyState, !ids.isEmpty)
         setHidden(columns, ids.isEmpty)
@@ -396,6 +416,7 @@ final class ChatsViewController: UIViewController {
         let selected: Bool
         var avatar: URL?
         var live = false
+        var tint: UIColor?
 
         /// What decides the chip's width: a count that only changes value or color is redrawn in place, without asking
         /// the strip to measure its chips again.
@@ -418,7 +439,8 @@ final class ChatsViewController: UIViewController {
                 alert: (session?.highlights ?? 0) > 0,
                 selected: shown.contains(id),
                 avatar: avatars[id],
-                live: liveIDs.contains(id)
+                live: liveIDs.contains(id),
+                tint: styles.style(for: id)?.accent?.uiColor
             )
         }
     }
@@ -435,7 +457,7 @@ final class ChatsViewController: UIViewController {
             for item in changed where !resized.contains(item) {
                 guard let state = states[item], let indexPath = stripSource.indexPath(for: item),
                       let cell = strip.cellForItem(at: indexPath) as? ChatChipCell else { continue }
-                cell.show(state.title, symbol: state.symbol, avatar: state.avatar, live: state.live, count: state.count, alert: state.alert, selected: state.selected)
+                cell.show(state.title, symbol: state.symbol, avatar: state.avatar, live: state.live, count: state.count, alert: state.alert, selected: state.selected, tint: state.tint)
             }
             guard !resized.isEmpty else { return }
             var snapshot = current
@@ -516,6 +538,8 @@ final class ChatsViewController: UIViewController {
         let column = ChatColumnView()
         column.onClose = { [weak self] in self?.model.close(id) }
         column.onWatch = { [weak self] in self?.watch(session.entry) }
+        column.onStyle = { [weak self] in self?.presentStyle(for: session.entry) }
+        controller.applyStyle(styles.style(for: id))
         addChild(controller)
         column.embed(controller.view)
         controller.didMove(toParent: self)
@@ -528,6 +552,7 @@ final class ChatsViewController: UIViewController {
     func presentForScreenshot(_ sheet: String) {
         switch sheet {
         case "mentions": presentMentions()
+        case "style": styleSelectedChat()
         case "compose": frontChat?.focusComposer()
         case "emotes": frontChat?.focusComposer(emotes: true)
         case "typing", "multiline", "reply", "auto", "emotetap", "sendtap":
@@ -568,6 +593,47 @@ final class ChatsViewController: UIViewController {
         present(navigation, animated: true)
     }
 
+    /// Opens the style sheet of the chat in front, or the one picked last when several share the screen.
+    private func styleSelectedChat() {
+        guard let entry = model.selected else { return }
+        presentStyle(for: entry)
+    }
+
+    /// Opens a chat's style sheet over it, with its newest messages to draw the style on.
+    func presentStyle(for entry: ChatsModel.Entry) {
+        guard presentedViewController == nil else { return }
+        Haptics.selection()
+        if !shown.contains(entry.id) { model.select(entry.id) }
+        let rows: [ChatRow] = controllers[entry.id]?.appliedRows ?? []
+        let messages: [ChatMessage] = rows.suffix(12).map(\.message).filter(Self.drawsInPreview)
+        let catalog = model.session(for: entry.id)?.viewModel.catalog ?? EmoteCatalog()
+        present(ChatStyleViewController.sheet(for: entry, messages: messages, catalog: catalog, from: self), animated: true)
+    }
+
+    /// Whether a message stands for the chat in its style's preview: a visible chatter's line, not a channel notice.
+    private static func drawsInPreview(_ message: ChatMessage) -> Bool {
+        message.moderation == .visible && message.notice == nil && !message.fragments.isEmpty
+    }
+
+    /// Dresses every chat on screen in its style again, or only the one that changed.
+    private func applyStyles(only channelID: String?) {
+        for (id, controller) in controllers where channelID == nil || channelID == id {
+            controller.applyStyle(styles.style(for: id))
+        }
+        scheduleRender()
+    }
+
+    /// The first time chats are open and no style sheet has been, the brush bounces once, so it is found without a
+    /// word or a prompt.
+    private func drawEyeToStyleOnce() {
+        guard !drewEyeToStyle, !model.entries.isEmpty, !UserDefaults.standard.bool(forKey: ChatStyleViewController.openedKey),
+              !UIAccessibility.isReduceMotionEnabled else { return }
+        drewEyeToStyle = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            self?.styleItem.addSymbolEffect(.bounce, options: .repeat(2))
+        }
+    }
+
     private func presentMentions() {
         model.markMentionsSeen()
         let mentions = MentionsViewController(model: model) { [weak self] mention in
@@ -582,6 +648,9 @@ final class ChatsViewController: UIViewController {
     /// screen: watching the stream or closing the chat.
     private func presentChatActions(for entry: ChatsModel.Entry, from source: UIView?) {
         let sheet = UIAlertController(title: entry.name, message: nil, preferredStyle: .actionSheet)
+        sheet.addAction(UIAlertAction(title: String(localized: "Style Chat"), style: .default) { [weak self] _ in
+            self?.presentStyle(for: entry)
+        })
         sheet.addAction(UIAlertAction(title: String(localized: "Watch Stream"), style: .default) { [weak self] _ in
             self?.watch(entry)
         })
@@ -626,6 +695,7 @@ extension ChatsViewController: UICollectionViewDelegate {
         let entry = model.entries[index]
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
             var actions: [UIMenuElement] = [
+                UIAction(title: String(localized: "Style Chat"), image: UIImage(systemName: "paintbrush.pointed")) { _ in self?.presentStyle(for: entry) },
                 UIAction(title: String(localized: "Watch Stream"), image: UIImage(systemName: "play.rectangle")) { _ in self?.watch(entry) },
             ]
             var order: [UIAction] = []
@@ -678,202 +748,5 @@ extension ChatsViewController: ChatViewControllerDelegate {
                 MidgarLog.notice("chats login failed: \(error)", category: .auth)
             }
         }
-    }
-}
-
-/// One chat in the Chats tab, with a slim header naming it when several are side by side.
-@MainActor
-private final class ChatColumnView: UIView {
-    var onClose: (() -> Void)?
-    var onWatch: (() -> Void)?
-
-    private let header = UIView()
-    private let titleLabel = UILabel()
-    private let body = UIView()
-    private var headerHeight: NSLayoutConstraint!
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        backgroundColor = Theme.background
-        titleLabel.font = .preferredFont(forTextStyle: .subheadline).withWeight(.semibold)
-        titleLabel.adjustsFontForContentSizeCategory = true
-        titleLabel.textColor = Theme.primaryText
-        let watch = Self.iconButton("play.rectangle", label: String(localized: "Watch Stream")) { [weak self] in self?.onWatch?() }
-        let close = Self.iconButton("xmark", label: String(localized: "Close Chat")) { [weak self] in self?.onClose?() }
-        let row = UIStackView(arrangedSubviews: [titleLabel, UIView(), watch, close])
-        row.axis = .horizontal
-        row.alignment = .center
-        row.spacing = 4
-        row.translatesAutoresizingMaskIntoConstraints = false
-        header.addSubview(row)
-        header.backgroundColor = Theme.surface
-        header.clipsToBounds = true
-        let stack = UIStackView(arrangedSubviews: [header, body])
-        stack.axis = .vertical
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
-        headerHeight = header.heightAnchor.constraint(equalToConstant: 0)
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
-            headerHeight,
-            row.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 12),
-            row.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -6),
-            row.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    func embed(_ content: UIView) {
-        content.translatesAutoresizingMaskIntoConstraints = false
-        body.addSubview(content)
-        NSLayoutConstraint.activate([
-            content.topAnchor.constraint(equalTo: body.topAnchor),
-            content.leadingAnchor.constraint(equalTo: body.leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: body.trailingAnchor),
-            content.bottomAnchor.constraint(equalTo: body.bottomAnchor),
-        ])
-    }
-
-    func setShowsHeader(_ shows: Bool) {
-        headerHeight.constant = shows ? 40 : 0
-    }
-
-    func setTitle(_ title: String) {
-        titleLabel.text = title
-    }
-
-    private static func iconButton(_ symbol: String, label: String, action: @escaping () -> Void) -> UIButton {
-        var configuration = UIButton.Configuration.plain()
-        configuration.image = UIImage(systemName: symbol)
-        configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .subheadline)
-        configuration.baseForegroundColor = Theme.secondaryText
-        let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
-        button.accessibilityLabel = label
-        return button
-    }
-}
-
-/// A chip in the Chats strip: a chat's name, or Mentions, with a count of what arrived out of sight.
-@MainActor
-private final class ChatChipCell: UICollectionViewCell {
-    private var shownSymbol: String? = ""
-    private let icon = UIImageView()
-    private let avatar = UIImageView()
-    private let titleLabel = UILabel()
-    private let badge = BadgeLabel()
-    private let row = UIStackView()
-    private var shownAvatar: URL?
-    private var avatarTask: Task<Void, Never>?
-    private static let avatarSide: CGFloat = 22
-    private var rowLeading: NSLayoutConstraint!
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        contentView.layer.cornerRadius = 18
-        contentView.layer.cornerCurve = .continuous
-        hoverStyle = UIHoverStyle(effect: .highlight, shape: .rect(cornerRadius: 18))
-        icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium)
-        titleLabel.font = .preferredFont(forTextStyle: .subheadline).withWeight(.semibold)
-        titleLabel.adjustsFontForContentSizeCategory = true
-        badge.font = UIFont.monospacedDigitSystemFont(ofSize: 11, weight: .bold)
-        badge.textAlignment = .center
-        badge.layer.cornerRadius = 9
-        badge.layer.masksToBounds = true
-        badge.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            badge.heightAnchor.constraint(equalToConstant: 18),
-            badge.widthAnchor.constraint(greaterThanOrEqualToConstant: 18),
-        ])
-        avatar.contentMode = .scaleAspectFill
-        avatar.clipsToBounds = true
-        avatar.backgroundColor = Theme.surface
-        avatar.layer.cornerRadius = Self.avatarSide / 2
-        avatar.layer.borderWidth = 1.5
-        avatar.isHidden = true
-        avatar.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            avatar.widthAnchor.constraint(equalToConstant: Self.avatarSide),
-            avatar.heightAnchor.constraint(equalToConstant: Self.avatarSide),
-        ])
-        [icon, avatar, titleLabel, badge].forEach(row.addArrangedSubview)
-        row.axis = .horizontal
-        row.alignment = .center
-        row.spacing = 6
-        row.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(row)
-        rowLeading = row.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 14)
-        NSLayoutConstraint.activate([
-            rowLeading,
-            row.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -14),
-            row.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-        ])
-        isAccessibilityElement = true
-        accessibilityTraits = .button
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    nonisolated static func badgeText(_ count: Int) -> String? {
-        count == 0 ? nil : count > 99 ? "99+" : "\(count)"
-    }
-
-    /// Shows the channel's picture before its name, ringed in red while the channel is live.
-    private func showAvatar(_ url: URL?, live: Bool, selected: Bool) {
-        avatar.layer.borderColor = live ? (selected ? UIColor.white : Theme.liveDot).cgColor : UIColor.clear.cgColor
-        guard url != shownAvatar else { return }
-        shownAvatar = url
-        avatarTask?.cancel()
-        avatar.image = nil
-        avatar.isHidden = url == nil
-        rowLeading.constant = url == nil ? 14 : 7
-        guard let url else { return }
-        let images = AppContainer.shared.images
-        let scale = traitCollection.displayScale
-        if let cached = images.cachedAvatar(for: url, side: Self.avatarSide, scale: scale) {
-            avatar.image = cached
-            return
-        }
-        avatarTask = Task { [weak self] in
-            let image = await images.avatarImage(for: url, side: Self.avatarSide, scale: scale)
-            guard let self, !Task.isCancelled, self.shownAvatar == url else { return }
-            self.avatar.image = image
-        }
-    }
-
-    func show(_ title: String, symbol: String?, avatar url: URL?, live: Bool, count: Int, alert: Bool, selected: Bool) {
-        showAvatar(url, live: live, selected: selected)
-        if titleLabel.text != title { titleLabel.text = title }
-        if symbol != shownSymbol {
-            shownSymbol = symbol
-            icon.image = symbol.flatMap { UIImage(systemName: $0) }
-            icon.isHidden = symbol == nil
-        }
-        let foreground = selected ? UIColor.white : Theme.primaryText
-        titleLabel.textColor = foreground
-        icon.tintColor = selected ? .white : Theme.accent
-        contentView.backgroundColor = selected ? Theme.accent : Theme.surfaceElevated
-        if badge.isHidden != (count == 0) { badge.isHidden = count == 0 }
-        let badgeText = Self.badgeText(count)
-        if badge.text != badgeText { badge.text = badgeText }
-        badge.backgroundColor = alert ? Theme.accent : Theme.secondaryText.withAlphaComponent(0.25)
-        badge.textColor = alert ? .white : Theme.primaryText
-        if selected, alert { badge.backgroundColor = .white; badge.textColor = Theme.accent }
-        accessibilityLabel = live ? String(localized: "\(title), live") : title
-        accessibilityValue = count > 0 ? String(localized: "\(count) unread") : nil
-        accessibilityTraits = selected ? [.button, .selected] : .button
-    }
-}
-
-/// A count in a capsule, padded so a one-digit count reads as a circle and longer ones grow.
-private final class BadgeLabel: UILabel {
-    override var intrinsicContentSize: CGSize {
-        let size = super.intrinsicContentSize
-        return CGSize(width: size.width + 10, height: size.height)
     }
 }

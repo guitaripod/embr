@@ -67,6 +67,7 @@ final class ChatViewController: UIViewController {
     private var moderationBarHeight: NSLayoutConstraint?
     private let searchField = UISearchTextField()
     private let emptyLabel = UILabel()
+    private var backdrop: ChatBackdropView?
 
     private var cancellables = Set<AnyCancellable>()
     private var isPaused = false
@@ -161,6 +162,21 @@ final class ChatViewController: UIViewController {
         guard let window = view.window, case .vertical(_, let maxX)? = Fold.region(in: window),
               view.convert(view.bounds, to: window).minX >= maxX - 1 else { return 0 }
         return maxX
+    }
+
+    /// Draws this chat in a style of its own: its page behind the messages, its appearance on everything in the chat,
+    /// and its colors, typeface and spacing on every message. Nil draws it as every other chat.
+    func applyStyle(_ style: ChatStyle?) {
+        loadViewIfNeeded()
+        if style != nil, backdrop == nil {
+            let page = ChatBackdropView(frame: view.bounds)
+            page.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.insertSubview(page, at: 0)
+            backdrop = page
+        }
+        backdrop?.show(style)
+        view.overrideUserInterfaceStyle = style?.interfaceStyle ?? .unspecified
+        viewModel.setStyle(style)
     }
 
     func endSession() {

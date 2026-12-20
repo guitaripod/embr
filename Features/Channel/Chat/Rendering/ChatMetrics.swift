@@ -15,6 +15,8 @@ enum ChatMetrics {
     static let cardInset: CGFloat = 4
     static let cardRadius: CGFloat = 8
     static let cardBar: CGFloat = 3
+    /// The corner of the bubble a chat style draws behind each message.
+    static let bubbleRadius: CGFloat = 14
 
     /// The composer field's single-line height, which the send button matches so their centers line up.
     static let field: CGFloat = 40

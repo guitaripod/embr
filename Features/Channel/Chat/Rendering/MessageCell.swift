@@ -243,12 +243,16 @@ final class MessageCell: UICollectionViewCell {
         } else if laidOut.isHighlighted || laidOut.isAnnouncement {
             fill = Theme.highlightedMessage
             bar = nil
+        } else if let bubble = laidOut.bubble {
+            fill = bubble
+            bar = nil
         } else {
             fill = nil
             bar = nil
         }
         highlightView.isHidden = fill == nil
         highlightView.backgroundColor = fill
+        highlightView.layer.cornerRadius = fill != nil && fill === laidOut.bubble ? ChatMetrics.bubbleRadius : ChatMetrics.cardRadius
         highlightBar.isHidden = bar == nil
         highlightBar.backgroundColor = bar
     }
@@ -425,7 +429,7 @@ final class MessageCell: UICollectionViewCell {
         super.layoutSubviews()
         guard let laidOut else { return }
 
-        highlightView.frame = bounds.insetBy(dx: ChatMetrics.cardInset, dy: 1)
+        highlightView.frame = bounds.insetBy(dx: ChatMetrics.cardInset, dy: laidOut.bubble == nil ? 1 : 2)
         highlightBar.frame = CGRect(x: 0, y: 0, width: ChatMetrics.cardBar, height: highlightView.bounds.height)
         #if os(iOS)
         let iconSide: CGFloat = 26
@@ -436,7 +440,7 @@ final class MessageCell: UICollectionViewCell {
         if !replyPreview.isHidden {
             replyPreview.frame = CGRect(
                 x: ChatMetrics.edge,
-                y: ChatMetrics.rowVertical - 2,
+                y: laidOut.rowInset - 2,
                 width: bounds.width - ChatMetrics.edge * 2,
                 height: laidOut.replyHeight
             )
@@ -447,7 +451,7 @@ final class MessageCell: UICollectionViewCell {
             x: laidOut.textOrigin.x,
             y: laidOut.textOrigin.y,
             width: bounds.width - laidOut.textOrigin.x - ChatMetrics.edge,
-            height: laidOut.height - laidOut.textOrigin.y - ChatMetrics.rowVertical
+            height: laidOut.height - laidOut.textOrigin.y - laidOut.rowInset
         ).insetBy(dx: -room, dy: -room)
         #if os(tvOS)
         textCanvas.textInset = room

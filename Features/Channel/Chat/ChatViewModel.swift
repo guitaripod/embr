@@ -19,6 +19,7 @@ final class ChatViewModel {
     private let room: ChatRoom
     private let reporter: ReportClient
     private let settings: SettingsStore
+    private var style: ChatStyle?
 
     private let store: MessageStore
     private var consumeTask: Task<Void, Never>?
@@ -89,12 +90,19 @@ final class ChatViewModel {
     /// Draws the open chat again when its text size, font or a supporter's look changed.
     private func applyLayoutSettings() {
         let current = settings.current
+        let style = style
         Task { [weak self] in
             guard let self else { return }
-            if let snapshot = await self.store.updateSettings(current) {
+            if let snapshot = await self.store.updateSettings(current, style: style) {
                 self.snapshotSubject.send(snapshot)
             }
         }
+    }
+
+    /// Draws this chat in a style of its own, or as every other chat when nil.
+    func setStyle(_ style: ChatStyle?) {
+        self.style = style
+        applyLayoutSettings()
     }
 
     private func applyContentFilter(_ filter: ContentFilter) {
@@ -600,6 +608,7 @@ private actor MessageStore {
     private var badges = BadgeCatalog()
     private var settings: Settings
     private var layoutKey: ChatLayoutKey
+    private var style: ChatStyle?
     private var width: CGFloat = 0
     private var layout: MessageLayout?
     private let currentUserLogin: String?
@@ -627,16 +636,15 @@ private actor MessageStore {
     }
 
     /// Lays every message out again when something chat layout depends on changed.
-    func updateSettings(_ settings: Settings) -> ChatSnapshot? {
+    func updateSettings(_ settings: Settings, style: ChatStyle?) -> ChatSnapshot? {
         let key = settings.chatLayoutKey
-        guard key != layoutKey else { return nil }
+        guard key != layoutKey || style != self.style else { return nil }
+        self.style = style
         self.settings = settings
         highlighter = settings.makeHighlighter(login: currentUserLogin)
         layoutKey = key
         rebuildLayout()
-        guard !rows.isEmpty else { return nil }
-        let current = currentSnapshot()
-        return ChatSnapshot(rows: current.rows, isPaused: current.isPaused, newCount: current.newCount, relayout: true)
+        return replaySnapshot()
     }
 
     /// Applies an updated content filter, dropping any buffered messages that now match so
@@ -658,9 +666,7 @@ private actor MessageStore {
         guard width > 0, width != self.width else { return nil }
         self.width = width
         rebuildLayout()
-        guard !rows.isEmpty else { return nil }
-        let current = currentSnapshot()
-        return ChatSnapshot(rows: current.rows, isPaused: current.isPaused, newCount: current.newCount, relayout: true)
+        return replaySnapshot()
     }
 
     func setCatalogs(catalog: EmoteCatalog, badges: BadgeCatalog) {
@@ -856,14 +862,14 @@ private actor MessageStore {
 
     func thread(_ rootID: String, rootWidth: CGFloat, replyWidth: CGFloat) -> ChatThreadRows? {
         guard rootWidth > 0, let thread = ChatThread(rootID: rootID, in: rows.map(\.message).filter { !isSuppressed($0) }) else { return nil }
-        let rootLayout = MessageLayout(width: rootWidth, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin)
-        let replyLayout = MessageLayout(width: replyWidth, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin)
+        let rootLayout = MessageLayout(width: rootWidth, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin, style: style)
+        let replyLayout = MessageLayout(width: replyWidth, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin, style: style)
         return ChatThreadRows(thread: thread, rootLayout: rootLayout, replyLayout: replyLayout)
     }
 
     func history(of user: ChatUser, earlier: [ChatMessage], width: CGFloat) -> [ChatRow] {
         guard width > 0 else { return [] }
-        let layout = MessageLayout(width: width, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin)
+        let layout = MessageLayout(width: width, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin, style: style)
         let login = user.login.lowercased()
         let session = rows
             .filter { user.id.isEmpty ? $0.message.author.login.lowercased() == login : $0.message.author.id == user.id }
@@ -945,7 +951,7 @@ private actor MessageStore {
 
     private func rebuildLayout() {
         guard width > 0 else { return }
-        layout = MessageLayout(width: width, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin)
+        layout = MessageLayout(width: width, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin, style: style)
         searchLayouts = [:]
         let start = max(0, rows.count - layoutWindow)
         for position in rows.indices {

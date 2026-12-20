@@ -33,6 +33,10 @@ struct LaidOutMessage: Sendable {
     let isCheer: Bool
     /// The kind of a subscription, raid, announcement or other channel notice the row carries, drawn as a tinted card.
     let notice: NoticeKind?
+    /// The fill of the bubble a chat style draws behind every message, under any card a row has of its own.
+    let bubble: UIColor?
+    /// The space above and below the message, which the chat style's spacing sets.
+    let rowInset: CGFloat
 
     init(
         height: CGFloat,
@@ -49,7 +53,9 @@ struct LaidOutMessage: Sendable {
         highlight: ChatHighlighter.Reason? = nil,
         isAnnouncement: Bool = false,
         isCheer: Bool = false,
-        notice: NoticeKind? = nil
+        notice: NoticeKind? = nil,
+        bubble: UIColor? = nil,
+        rowInset: CGFloat = ChatMetrics.rowVertical
     ) {
         self.height = height
         self.width = width
@@ -66,6 +72,8 @@ struct LaidOutMessage: Sendable {
         self.isAnnouncement = isAnnouncement
         self.isCheer = isCheer
         self.notice = notice
+        self.bubble = bubble
+        self.rowInset = rowInset
     }
 }
 

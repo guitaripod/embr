@@ -427,6 +427,7 @@ enum ScreenshotRouter {
                 Task { await seedLiveChats(count: Int(option("ChatCount") ?? "") ?? 3) }
             }
             tabBar.select(.chats)
+            poseChatStyles(after: DemoWorld.isActive ? 0.5 : 6.0)
             if let sheet = option("Sheet") {
                 after(8.0) {
                     (tabBar.selectedNavigationController?.viewControllers.first as? ChatsViewController)?.presentForScreenshot(sheet)
@@ -615,6 +616,24 @@ enum ScreenshotRouter {
         UIView.animate(withDuration: 0.3) {
             window.frame = CGRect(origin: .zero, size: landscape ? CGSize(width: long, height: short) : CGSize(width: short, height: long))
             window.layoutIfNeeded()
+        }
+    }
+
+    /// `-screenshotChatStyles <template>,<template>…` dresses the open chats in order, in memory only (`-` leaves one
+    /// plain), and `-screenshotStyleWorn <template>` wears one in the first chat as today's try; with `-screenshotMember 1`
+    /// the viewer is posed as a Founding Member, who keeps the looks.
+    private static func poseChatStyles(after seconds: Double) {
+        let templates = option("ChatStyles")?.split(separator: ",").map(String.init) ?? []
+        let worn = option("StyleWorn").flatMap(ChatStyle.template(id:))
+        guard !templates.isEmpty || worn != nil else { return }
+        if option("Member") != nil { SupporterStore.shared.seedForScreenshots(supporter: true) }
+        after(seconds) {
+            let entries = ChatsModel.shared.entries
+            var styles: [String: ChatStyle] = [:]
+            for (entry, id) in zip(entries, templates) {
+                if let template = ChatStyle.template(id: id) { styles[entry.id] = ChatStyle.plain.wearing(template) }
+            }
+            ChatStyleStore.shared.poseForScreenshots(styles, worn: worn.flatMap { template in entries.first.map { ($0.id, template.style) } })
         }
     }
 

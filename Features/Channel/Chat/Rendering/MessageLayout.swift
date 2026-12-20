@@ -31,26 +31,31 @@ struct MessageLayout {
     private let highlighter: ChatHighlighter
     private let showsSupporterNameEffects: Bool
     private let preview: Preview?
+    private let style: ChatStyle?
+    private let ink: StyleInk
 
     private let horizontalInset = ChatMetrics.edge
-    private let verticalInset = ChatMetrics.rowVertical
+    private let verticalInset: CGFloat
     private let badgeSpacing: CGFloat = 3
     private let emoteSidePadding: CGFloat = 1
     private let replyLineHeight: CGFloat = 16
 
-    init(width: CGFloat, settings: Settings, catalog: EmoteCatalog, badges: BadgeCatalog, currentUserLogin: String? = nil, preview: Preview? = nil) {
+    init(width: CGFloat, settings: Settings, catalog: EmoteCatalog, badges: BadgeCatalog, currentUserLogin: String? = nil, preview: Preview? = nil, style: ChatStyle? = nil) {
         let resolved: MessageLayoutSettings = settings
-        let fontSize = resolved.chatMessageFontSize
+        let fontSize = max(10, (resolved.chatMessageFontSize * CGFloat(style?.textScale ?? 1)).rounded())
         self.width = width
         self.catalog = catalog
         self.badges = badges
         self.showsTimestamps = resolved.chatShowsTimestamps
         self.emoteScale = resolved.chatPreferredEmoteScale
-        self.lineSpacing = resolved.chatLineSpacing
+        self.lineSpacing = Self.lineSpacing(resolved.chatLineSpacing, density: style?.density)
+        self.verticalInset = Self.rowInset(for: style)
+        self.style = style
+        self.ink = StyleInk(style)
         self.highlighter = settings.makeHighlighter(login: currentUserLogin)
         self.showsSupporterNameEffects = preview != nil || resolved.chatShowsSupporterNameEffects
         self.preview = preview
-        let typeface = preview?.font ?? resolved.chatMessageFont
+        let typeface = preview?.font ?? style?.chatFont ?? resolved.chatMessageFont
         self.font = typeface.font(ofSize: fontSize)
         self.usernameFont = typeface.font(ofSize: fontSize, weight: .bold)
         self.timestampFont = .monospacedDigitSystemFont(ofSize: fontSize - 2, weight: .regular)
@@ -93,16 +98,19 @@ struct MessageLayout {
 
         let showsAuthorLine = message.notice == nil || !message.fragments.isEmpty
         let nameStyle = showsSupporterNameEffects ? supporter?.nameStyle : nil
-        let usernameColor = Self.usernameColor(message.author.color, supporter: supporter, style: nameStyle)
+        let usernameColor = ink.name(for: message.author, supporter: supporter, style: nameStyle)
+            ?? Self.usernameColor(message.author.color, supporter: supporter, style: nameStyle)
         if showsAuthorLine {
             let usernameStart = attributed.length
-            let separator = message.isAction ? " " : ": "
+            let separator = message.isAction ? " " : (style?.separator.text ?? ": ")
             var nameAttributes: [NSAttributedString.Key: Any] = [
                 .font: usernameFont,
                 .foregroundColor: usernameColor,
             ]
             if nameStyle == .glow, let supporter {
                 nameAttributes[.shadow] = Self.glow(supporter.color.color, fontSize: font.pointSize)
+            } else if style?.nameGlow == true {
+                nameAttributes[.shadow] = Self.glow(usernameColor, fontSize: font.pointSize)
             }
             attributed.append(NSAttributedString(string: message.author.displayName, attributes: nameAttributes))
             usernameRange = NSRange(location: usernameStart, length: attributed.length - usernameStart)
@@ -112,7 +120,7 @@ struct MessageLayout {
             ]))
         }
 
-        let bodyColor = message.isAction ? usernameColor : Theme.primaryText
+        let bodyColor = message.isAction ? usernameColor : (ink.text ?? Theme.primaryText)
         let cheerBits = message.bits ?? 0
         if cheerBits > 0 {
             attributed.append(NSAttributedString(string: "✦ \(Self.formatBits(cheerBits)) ", attributes: [
@@ -134,13 +142,13 @@ struct MessageLayout {
             case .mention(let ref):
                 attributed.append(NSAttributedString(string: "@\(ref.displayName)", attributes: [
                     .font: usernameFont,
-                    .foregroundColor: Theme.accent,
+                    .foregroundColor: ink.accent ?? Theme.accent,
                 ]))
             case .link(let url, let raw):
                 let start = attributed.length
                 attributed.append(NSAttributedString(string: raw, attributes: [
                     .font: font,
-                    .foregroundColor: Theme.link,
+                    .foregroundColor: ink.link ?? Theme.link,
                     .underlineStyle: NSUnderlineStyle.single.rawValue,
                 ]))
                 links.append(.init(range: NSRange(location: start, length: attributed.length - start), url: url))
@@ -201,7 +209,9 @@ struct MessageLayout {
             highlight: highlighter.reason(for: message),
             isAnnouncement: message.notice?.kind == .announcement,
             isCheer: cheerBits > 0,
-            notice: message.notice.map(\.kind).flatMap { $0 == .moderation ? nil : $0 }
+            notice: message.notice.map(\.kind).flatMap { $0 == .moderation ? nil : $0 },
+            bubble: ink.bubble,
+            rowInset: verticalInset
         )
     }
 
@@ -226,6 +236,25 @@ struct MessageLayout {
     private static func usernameColor(_ twitch: ChatColor?, supporter: SupporterDirectory.Look?, style: SupporterAPI.NameStyle?) -> UIColor {
         guard let supporter, let style, style != .twitch else { return Theme.readableUsernameColor(twitch) }
         return Theme.readableNameColor(supporter.color.color)
+    }
+
+    /// The space between lines of one message: none when compact, a little more when roomy.
+    private static func lineSpacing(_ base: CGFloat, density: ChatStyle.Density?) -> CGFloat {
+        switch density {
+        case .compact: 0
+        case .roomy: base + 3
+        case .standard, nil: base
+        }
+    }
+
+    /// The space above and below each message, with room between bubbles when the style draws them.
+    private static func rowInset(for style: ChatStyle?) -> CGFloat {
+        let base: CGFloat = switch style?.density {
+        case .compact: 2
+        case .roomy: 7
+        case .standard, nil: ChatMetrics.rowVertical
+        }
+        return base + (style?.bubbles == true ? 3 : 0)
     }
 
     /// The soft light around a glowing supporter name, scaled with the chat text.
