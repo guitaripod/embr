@@ -408,6 +408,11 @@ enum ScreenshotRouter {
                 tabBar.select(.following)
                 tabBar.selectedNavigationController?.pushViewController(LiveAlertsViewController(), animated: false)
             }
+        case "alertchannels":
+            after(2) {
+                tabBar.select(.following)
+                tabBar.selectedNavigationController?.pushViewController(LiveAlertChannelsViewController(), animated: false)
+            }
         case "alertsprompt":
             tabBar.select(.top)
             after(0.6) { LiveAlertsPrompt.offerAfterSignIn(from: tabBar) }

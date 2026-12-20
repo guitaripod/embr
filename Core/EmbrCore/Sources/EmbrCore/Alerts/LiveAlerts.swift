@@ -159,10 +159,12 @@ public nonisolated struct LiveAlertLedger: Codable, Sendable, Equatable {
     }
 }
 
-/// Which followed channels a viewer hears about.
+/// Which followed channels a viewer hears about when they have not said for the channel itself: none but the ones
+/// they picked (the default), their favorites too, everyone they follow, or nobody at all.
 public nonisolated enum LiveAlertMode: String, Codable, Sendable, CaseIterable {
-    case everyone
+    case picked
     case favorites
+    case everyone
     case off
 }
 
@@ -198,8 +200,8 @@ public nonisolated enum LiveAlertDiff {
     }
 }
 
-/// What reaches the lock screen from a look's alerts: the viewer's choice of channels, nothing muted, nothing that
-/// went live so long ago it is news no more, favorites one by one and a crowd folded into one notification.
+/// What reaches the lock screen from a look's alerts: the channels the viewer hears, nothing that went live so long
+/// ago it is news no more, favorites one by one and a crowd folded into one notification.
 public nonisolated enum LiveAlertPlan {
     public nonisolated enum Note: Sendable, Equatable {
         case single(LiveAlert)
@@ -210,20 +212,27 @@ public nonisolated enum LiveAlertPlan {
     public static let lateness: TimeInterval = 45 * 60
     public static let singles = 3
 
+    /// Whether a channel going live reaches the lock screen: what the viewer said for that channel, otherwise what the
+    /// mode says, and nothing at all while alerts are off.
+    public static func hears(_ channelID: String, mode: LiveAlertMode, favorites: Set<String>, choices: [String: Bool]) -> Bool {
+        guard mode != .off else { return false }
+        if let choice = choices[channelID] { return choice }
+        switch mode {
+        case .picked, .off: return false
+        case .favorites: return favorites.contains(channelID)
+        case .everyone: return true
+        }
+    }
+
     public static func notes(
         for alerts: [LiveAlert],
         mode: LiveAlertMode,
         favorites: Set<String>,
-        muted: Set<String>,
+        choices: [String: Bool],
         now: Date
     ) -> [Note] {
         let heard = alerts.filter { alert in
-            guard !muted.contains(alert.channelID) else { return false }
-            switch mode {
-            case .off: return false
-            case .favorites: guard favorites.contains(alert.channelID) else { return false }
-            case .everyone: break
-            }
+            guard hears(alert.channelID, mode: mode, favorites: favorites, choices: choices) else { return false }
             switch alert.kind {
             case .live: return now.timeIntervalSince(alert.startedAt) <= lateness
             case .category: return favorites.contains(alert.channelID)

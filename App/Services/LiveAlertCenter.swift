@@ -14,8 +14,10 @@ final class LiveAlertCenter: NSObject {
     static let refreshTaskID = "com.guitaripod.embr.livealerts"
     static let category = "embr.live"
     private static let watchAction = "embr.live.watch"
-    private static let modeKey = "embr.liveAlerts.mode"
-    private static let mutedKey = "embr.liveAlerts.muted"
+    private static let modeKey = "embr.liveAlerts.mode.v2"
+    private static let choicesKey = "embr.liveAlerts.channels"
+    private static let legacyModeKey = "embr.liveAlerts.mode"
+    private static let legacyMutedKey = "embr.liveAlerts.muted"
     private static let ledgerKey = "embr.liveAlerts.ledger"
     private static let refreshInterval: TimeInterval = 15 * 60
 
@@ -47,10 +49,11 @@ final class LiveAlertCenter: NSObject {
         self.api = api
         self.defaults = defaults
         super.init()
+        migrateLegacySettings()
     }
 
     var mode: LiveAlertMode {
-        get { defaults.string(forKey: Self.modeKey).flatMap(LiveAlertMode.init(rawValue:)) ?? .everyone }
+        get { defaults.string(forKey: Self.modeKey).flatMap(LiveAlertMode.init(rawValue:)) ?? .picked }
         set {
             defaults.set(newValue.rawValue, forKey: Self.modeKey)
             MidgarLog.info("live alerts mode \(newValue.rawValue)", category: .app)
@@ -59,17 +62,55 @@ final class LiveAlertCenter: NSObject {
         }
     }
 
-    var muted: Set<String> {
-        Set(defaults.stringArray(forKey: Self.mutedKey) ?? [])
+    /// What the viewer said for single channels: true to hear one go live, false to keep it quiet whatever the mode.
+    var choices: [String: Bool] {
+        (defaults.dictionary(forKey: Self.choicesKey) as? [String: Bool]) ?? [:]
     }
 
-    func isMuted(_ channelID: String) -> Bool { muted.contains(channelID) }
+    var pickedCount: Int { choices.values.filter { $0 }.count }
 
-    func setMuted(_ channelID: String, _ isMuted: Bool) {
-        var next = muted
-        if isMuted { next.insert(channelID) } else { next.remove(channelID) }
-        defaults.set(Array(next).sorted(), forKey: Self.mutedKey)
+    func isAlerting(_ channelID: String) -> Bool {
+        LiveAlertPlan.hears(channelID, mode: mode, favorites: Set(FavoritesStore.shared.channels.map(\.id)), choices: choices)
+    }
+
+    /// Turns one channel's alerts on or off. Turning one on while alerts are off switches them back on for the picked
+    /// channels, and asks iOS for permission the first time, so a single tap on a bell is all it takes.
+    func setAlerting(_ channelID: String, _ isOn: Bool) {
+        var next = choices
+        next[channelID] = isOn
+        defaults.set(next, forKey: Self.choicesKey)
+        MidgarLog.info("live alerts \(isOn ? "on" : "off") for \(channelID)", category: .app)
+        if isOn, mode == .off { mode = .picked }
+        if isOn { requestAuthorizationIfUndecided() }
         changes.send()
+    }
+
+    private func requestAuthorizationIfUndecided() {
+        Task {
+            let center = UNUserNotificationCenter.current()
+            guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }
+            let granted = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+            MidgarLog.info("live alerts authorization from a channel's bell granted=\(granted)", category: .app)
+        }
+    }
+
+    /// Every channel used to alert unless muted; now every channel is quiet until picked. A viewer who had turned alerts
+    /// off keeps them off, and the channels they had muted stay muted under any mode.
+    private func migrateLegacySettings() {
+        let legacyMode = defaults.string(forKey: Self.legacyModeKey)
+        let legacyMuted = defaults.stringArray(forKey: Self.legacyMutedKey)
+        guard legacyMode != nil || legacyMuted != nil else { return }
+        if legacyMode == LiveAlertMode.off.rawValue, defaults.string(forKey: Self.modeKey) == nil {
+            defaults.set(LiveAlertMode.off.rawValue, forKey: Self.modeKey)
+        }
+        if let legacyMuted, !legacyMuted.isEmpty {
+            var next = choices
+            for id in legacyMuted where next[id] == nil { next[id] = false }
+            defaults.set(next, forKey: Self.choicesKey)
+        }
+        defaults.removeObject(forKey: Self.legacyModeKey)
+        defaults.removeObject(forKey: Self.legacyMutedKey)
+        MidgarLog.info("live alerts moved to picked channels (was \(legacyMode ?? "everyone"), \(legacyMuted?.count ?? 0) muted)", category: .app)
     }
 
     /// Hooks the notification center up and registers the background refresh; called before launch ends.
@@ -122,7 +163,7 @@ final class LiveAlertCenter: NSObject {
             planNow = step.alerts.map(\.startedAt).max() ?? now
         }
         #endif
-        let notes = LiveAlertPlan.notes(for: step.alerts, mode: mode, favorites: favorites, muted: muted, now: planNow)
+        let notes = LiveAlertPlan.notes(for: step.alerts, mode: mode, favorites: favorites, choices: choices, now: planNow)
         await post(notes, favorites: favorites)
     }
 
@@ -150,12 +191,12 @@ final class LiveAlertCenter: NSObject {
         Task { await database.deleteLiveAlerts(ids: ids) }
     }
 
-    /// Signing out forgets the inbox, the ledger and the mutes, which belong to the account's follows.
+    /// Signing out forgets the inbox, the ledger and the picked channels, which belong to the account's follows.
     func reset() {
         alerts = []
         unread = []
         defaults.removeObject(forKey: Self.ledgerKey)
-        defaults.removeObject(forKey: Self.mutedKey)
+        defaults.removeObject(forKey: Self.choicesKey)
         ActivityRadarCenter.shared.reset()
         WhisperCenter.shared.reset()
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTaskID)

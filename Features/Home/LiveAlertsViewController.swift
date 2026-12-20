@@ -331,7 +331,16 @@ final class LiveAlertsViewController: UIViewController {
     }
 
     private var showsStatus: Bool {
-        center.mode == .off || notificationStatus == .denied || notificationStatus == .notDetermined
+        center.mode == .off || notificationStatus == .denied || notificationStatus == .notDetermined || nothingPicked
+    }
+
+    /// Every channel is quiet until picked, so a viewer who has picked none is told how to hear one.
+    private var nothingPicked: Bool {
+        center.mode == .picked && center.pickedCount == 0
+    }
+
+    private func showChannelPicker() {
+        navigationController?.pushViewController(LiveAlertChannelsViewController(), animated: true)
     }
 
     private var whispersAreCards: Bool { whispers.isGranted && !whispers.whispers.isEmpty }
@@ -433,7 +442,11 @@ final class LiveAlertsViewController: UIViewController {
         content.secondaryTextProperties.color = Theme.secondaryText
         content.secondaryTextProperties.numberOfLines = 0
         content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20)
-        if center.mode == .off {
+        if center.mode != .off, nothingPicked, notificationStatus != .denied {
+            content.image = UIImage(systemName: "bell.badge.fill")
+            content.text = String(localized: "Pick the channels you want to hear from", comment: "Live alerts inbox banner when no channel is picked")
+            content.secondaryText = String(localized: "Every channel is quiet until you pick it. Tap to choose, or press and hold any channel and choose Notify Me When Live.", comment: "Live alerts inbox banner when no channel is picked")
+        } else if center.mode == .off {
             content.text = String(localized: "Live alerts are off", comment: "Live alerts inbox banner")
             content.secondaryText = String(localized: "Tap to hear when channels you follow go live.", comment: "Live alerts inbox banner")
         } else {
@@ -456,7 +469,12 @@ final class LiveAlertsViewController: UIViewController {
 
     private func statusTapped() {
         if center.mode == .off {
-            center.mode = .everyone
+            center.mode = .picked
+            if center.pickedCount == 0 { showChannelPicker() }
+            return
+        }
+        if nothingPicked, notificationStatus != .denied {
+            showChannelPicker()
             return
         }
         switch notificationStatus {
@@ -502,8 +520,9 @@ final class LiveAlertsViewController: UIViewController {
 
     private func menuItems() -> [UIMenuElement] {
         let modes: [(LiveAlertMode, String, String)] = [
+            (.picked, String(localized: "Channels I Pick", comment: "Live alerts mode, the default: only channels the viewer turned on"), "bell.badge"),
+            (.favorites, String(localized: "Favorites and Channels I Pick", comment: "Live alerts mode"), "star"),
             (.everyone, String(localized: "Everyone I Follow", comment: "Live alerts mode"), "bell"),
-            (.favorites, String(localized: "Favorites Only", comment: "Live alerts mode"), "star"),
             (.off, String(localized: "Off", comment: "Live alerts mode"), "bell.slash"),
         ]
         let pick = UIMenu(title: String(localized: "Notify Me About", comment: "Live alerts menu"), options: .displayInline, children: modes.map { mode, title, symbol in
@@ -511,7 +530,10 @@ final class LiveAlertsViewController: UIViewController {
                 self?.center.mode = mode
             }
         })
-        var items: [UIMenuElement] = [pick]
+        let choose = UIAction(title: String(localized: "Choose Channels…", comment: "Live alerts menu, opens the list of followed channels with a bell on each"), image: UIImage(systemName: "checklist")) { [weak self] _ in
+            self?.showChannelPicker()
+        }
+        var items: [UIMenuElement] = [choose, pick]
         if !center.alerts.isEmpty {
             items.append(UIAction(title: String(localized: "Clear All", comment: "Live alerts menu"), image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
                 guard let self else { return }
@@ -536,16 +558,16 @@ final class LiveAlertsViewController: UIViewController {
             done(true)
         }
         delete.image = UIImage(systemName: "trash")
-        let muted = center.isMuted(alert.channelID)
-        let mute = UIContextualAction(style: .normal, title: muted
-            ? String(localized: "Unmute", comment: "Live alerts swipe")
-            : String(localized: "Mute", comment: "Live alerts swipe")
+        let alerting = center.isAlerting(alert.channelID)
+        let mute = UIContextualAction(style: .normal, title: alerting
+            ? String(localized: "Mute", comment: "Live alerts swipe")
+            : String(localized: "Notify", comment: "Live alerts swipe, turn on alerts for this channel")
         ) { [weak self] _, _, done in
-            self?.center.setMuted(alert.channelID, !muted)
+            self?.center.setAlerting(alert.channelID, !alerting)
             Haptics.selection()
             done(true)
         }
-        mute.image = UIImage(systemName: muted ? "bell" : "bell.slash")
+        mute.image = UIImage(systemName: alerting ? "bell.slash" : "bell.badge")
         mute.backgroundColor = .systemIndigo
         return UISwipeActionsConfiguration(actions: [delete, mute])
     }

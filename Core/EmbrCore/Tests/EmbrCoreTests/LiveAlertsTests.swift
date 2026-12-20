@@ -61,23 +61,33 @@ import Testing
         #expect(step.alerts.first?.gameName == "Game 2")
     }
 
-    @Test func thePlanFollowsTheModeAndTheMutes() {
+    @Test func thePlanFollowsTheModeAndEachChannelsChoice() {
         let now = start.addingTimeInterval(60)
         let alerts = [LiveAlert.live(stream("a", startedAt: start)), LiveAlert.live(stream("b", startedAt: start))]
-        #expect(LiveAlertPlan.notes(for: alerts, mode: .off, favorites: ["a"], muted: [], now: now).isEmpty)
-        #expect(LiveAlertPlan.notes(for: alerts, mode: .favorites, favorites: ["a"], muted: [], now: now) == [.single(alerts[0])])
-        #expect(LiveAlertPlan.notes(for: alerts, mode: .everyone, favorites: [], muted: ["a"], now: now) == [.single(alerts[1])])
+        #expect(LiveAlertPlan.notes(for: alerts, mode: .off, favorites: ["a"], choices: ["a": true, "b": true], now: now).isEmpty)
+        #expect(LiveAlertPlan.notes(for: alerts, mode: .picked, favorites: ["a"], choices: [:], now: now).isEmpty)
+        #expect(LiveAlertPlan.notes(for: alerts, mode: .picked, favorites: [], choices: ["b": true], now: now) == [.single(alerts[1])])
+        #expect(LiveAlertPlan.notes(for: alerts, mode: .favorites, favorites: ["a"], choices: [:], now: now) == [.single(alerts[0])])
+        #expect(LiveAlertPlan.notes(for: alerts, mode: .favorites, favorites: ["a"], choices: ["a": false, "b": true], now: now) == [.single(alerts[1])])
+        #expect(LiveAlertPlan.notes(for: alerts, mode: .everyone, favorites: [], choices: ["a": false], now: now) == [.single(alerts[1])])
+    }
+
+    @Test func everyChannelIsQuietUntilPicked() {
+        #expect(LiveAlertMode.allCases.first == .picked)
+        #expect(!LiveAlertPlan.hears("a", mode: .picked, favorites: ["a"], choices: [:]))
+        #expect(LiveAlertPlan.hears("a", mode: .picked, favorites: [], choices: ["a": true]))
+        #expect(!LiveAlertPlan.hears("a", mode: .everyone, favorites: [], choices: ["a": false]))
     }
 
     @Test func aStreamLongStartedGoesToTheInboxOnly() {
         let alert = LiveAlert.live(stream("a", startedAt: start))
         let now = start.addingTimeInterval(LiveAlertPlan.lateness + 60)
-        #expect(LiveAlertPlan.notes(for: [alert], mode: .everyone, favorites: [], muted: [], now: now).isEmpty)
+        #expect(LiveAlertPlan.notes(for: [alert], mode: .everyone, favorites: [], choices: [:], now: now).isEmpty)
     }
 
     @Test func aCrowdFoldsIntoOneNotificationWithFavoritesStillOnTheirOwn() {
         let alerts = (0..<6).map { LiveAlert.live(stream("c\($0)", startedAt: start, viewers: $0)) }
-        let notes = LiveAlertPlan.notes(for: alerts, mode: .everyone, favorites: ["c1"], muted: [], now: start)
+        let notes = LiveAlertPlan.notes(for: alerts, mode: .everyone, favorites: ["c1"], choices: [:], now: start)
         #expect(notes.count == 2)
         #expect(notes.first == .single(alerts[1]))
         guard case .digest(let rest)? = notes.last else { Issue.record("no digest"); return }
@@ -86,7 +96,7 @@ import Testing
 
     @Test func threeOrFewerArriveOneByOne() {
         let alerts = (0..<3).map { LiveAlert.live(stream("c\($0)", startedAt: start)) }
-        let notes = LiveAlertPlan.notes(for: alerts, mode: .everyone, favorites: [], muted: [], now: start)
+        let notes = LiveAlertPlan.notes(for: alerts, mode: .everyone, favorites: [], choices: [:], now: start)
         #expect(notes.count == 3)
     }
 

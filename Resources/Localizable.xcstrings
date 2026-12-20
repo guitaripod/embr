@@ -10436,6 +10436,196 @@
         }
       }
     },
+    "Channels I Pick": {
+      "comment": "Live alerts mode, the default: only channels the viewer turned on",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausgewählte Kanäle"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaînes choisies"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canales elegidos"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canali scelti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選んだチャンネル"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내가 고른 채널"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我选择的频道"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我選擇的頻道"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canais que escolhi"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybrane kanały"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanaler jeg har valgt"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valitsemani kanavat"
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rásir sem ég vel"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanaler jeg har valgt"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanaler jag har valt"
+          }
+        }
+      }
+    },
+    "Channels you follow on Twitch show up here.": {
+      "comment": "Choose Channels, follows nothing",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanäle, denen du auf Twitch folgst, erscheinen hier."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les chaînes que tu suis sur Twitch apparaissent ici."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí aparecen los canales que sigues en Twitch."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qui compaiono i canali che segui su Twitch."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twitchでフォローしているチャンネルがここに表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twitch에서 팔로우한 채널이 여기에 표시됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在 Twitch 上关注的频道会显示在这里。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在 Twitch 上追蹤的頻道會顯示在這裡。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os canais que você segue na Twitch aparecem aqui."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obserwowane przez Ciebie kanały na Twitchu pojawią się tutaj."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanaler, du følger på Twitch, vises her."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twitchissä seuraamasi kanavat näkyvät tässä."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rásirnar sem þú fylgist með á Twitch birtast hér."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanalene du følger på Twitch vises her."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanalerna du följer på Twitch visas här."
+          }
+        }
+      }
+    },
     "Chat": {
       "comment": "Studio iPhone switch\nStudio settings header",
       "localizations": {
@@ -11699,6 +11889,196 @@
           "stringUnit": {
             "state": "translated",
             "value": "檢查剩餘的 %lld 個頻道"
+          }
+        }
+      }
+    },
+    "Choose Channels": {
+      "comment": "Title of the page that picks which channels send live alerts",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanäle auswählen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir les chaînes"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir canales"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli canali"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チャンネルを選択"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채널 선택"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择频道"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇頻道"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher canais"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierz kanały"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vælg kanaler"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valitse kanavat"
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veldu rásir"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velg kanaler"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Välj kanaler"
+          }
+        }
+      }
+    },
+    "Choose Channels…": {
+      "comment": "Live alerts menu, opens the list of followed channels with a bell on each",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanäle auswählen…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir les chaînes…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir canales…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli canali…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チャンネルを選択…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채널 선택…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择频道…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇頻道…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher canais…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierz kanały…"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vælg kanaler…"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valitse kanavat…"
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veldu rásir…"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velg kanaler…"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Välj kanaler…"
           }
         }
       }
@@ -14158,6 +14538,101 @@
         }
       }
     },
+    "Couldn’t load the channels you follow. Try again in a moment.": {
+      "comment": "Choose Channels, loading failed",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die gefolgten Kanäle konnten nicht geladen werden. Versuche es gleich noch einmal."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de charger les chaînes que tu suis. Réessaie dans un instant."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron cargar los canales que sigues. Inténtalo de nuevo en un momento."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile caricare i canali che segui. Riprova tra poco."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォロー中のチャンネルを読み込めませんでした。しばらくしてからもう一度お試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "팔로우 중인 채널을 불러올 수 없습니다. 잠시 후 다시 시도해 주세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载你关注的频道，请稍后再试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法載入你追蹤的頻道，請稍後再試。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível carregar os canais que você segue. Tente novamente em instantes."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się wczytać obserwowanych kanałów. Spróbuj ponownie za chwilę."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kunne ikke indlæse de kanaler, du følger. Prøv igen om lidt."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seuraamiesi kanavien lataaminen epäonnistui. Yritä hetken kuluttua uudelleen."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekki tókst að hlaða rásunum sem þú fylgist með. Reyndu aftur eftir smástund."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kunne ikke laste kanalene du følger. Prøv igjen om litt."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det gick inte att läsa in kanalerna du följer. Försök igen om en stund."
+          }
+        }
+      }
+    },
     "Dark": {
       "localizations": {
         "de": {
@@ -16420,6 +16895,196 @@
         }
       }
     },
+    "Every channel is quiet until you pick it. Tap to choose, or press and hold any channel and choose Notify Me When Live.": {
+      "comment": "Live alerts inbox banner when no channel is picked",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeder Kanal bleibt still, bis du ihn auswählst. Tippe zum Auswählen oder halte einen beliebigen Kanal gedrückt und wähle „Benachrichtigen, wenn live“."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque chaîne reste silencieuse tant que tu ne la choisis pas. Touche pour choisir, ou appuie longuement sur une chaîne et sélectionne « Me prévenir en direct »."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún canal avisa hasta que lo elijas. Toca para elegir o mantén pulsado cualquier canal y elige «Avisarme cuando esté en directo»."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ogni canale resta silenzioso finché non lo scegli. Tocca per scegliere oppure tieni premuto un canale e scegli «Avvisami quando è in diretta»."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チャンネルを選ぶまで通知はありません。タップして選ぶか、任意のチャンネルを長押しして「配信開始時に通知」を選んでください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채널을 선택하기 전까지는 조용합니다. 탭해서 고르거나, 아무 채널이나 길게 누르고 '방송 시작 시 알림'을 선택하세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你选择之前，每个频道都保持安静。点按即可选择，或长按任一频道并选择“开播时通知我”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你選擇之前，每個頻道都保持安靜。輕觸即可選擇，或長按任一頻道並選擇“開播時通知我”。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada canal fica em silêncio até você escolhê-lo. Toque para escolher ou mantenha um canal pressionado e escolha “Notificar quando estiver ao vivo”."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Każdy kanał pozostaje cichy, dopóki go nie wybierzesz. Stuknij, aby wybrać, albo przytrzymaj dowolny kanał i wybierz „Powiadom mnie, gdy będzie na żywo”."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hver kanal er stille, indtil du vælger den. Tryk for at vælge, eller hold fingeren nede på en kanal og vælg „Underret mig, når den er live“."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jokainen kanava on hiljaa, kunnes valitset sen. Napauta valitaksesi tai paina mitä tahansa kanavaa pitkään ja valitse „Ilmoita, kun on live“."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hver rás þegir þar til þú velur hana. Pikkaðu til að velja eða haltu inni á einhverri rás og veldu „Láta mig vita þegar er í beinni“."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hver kanal er stille til du velger den. Trykk for å velge, eller trykk og hold på en kanal og velg «Varsle meg når den er live»."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Varje kanal är tyst tills du väljer den. Tryck för att välja, eller håll ned en kanal och välj ”Meddela mig när den är live”."
+          }
+        }
+      }
+    },
+    "Every channel you follow tells you when it goes live unless you turn it off here.": {
+      "comment": "Choose Channels footer",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeder Kanal, dem du folgst, benachrichtigt dich, wenn er live geht, außer du schaltest das hier aus."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque chaîne que tu suis te prévient quand elle passe en direct, sauf si tu la désactives ici."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada canal que sigues te avisa cuando empieza a emitir, a menos que lo desactives aquí."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ogni canale che segui ti avvisa quando va in diretta, a meno che tu non lo disattivi qui."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォロー中のチャンネルはすべて、ここでオフにしない限り配信開始時に通知します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "팔로우 중인 모든 채널은 여기서 끄지 않는 한 방송이 시작되면 알려 줍니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你关注的每个频道都会在开播时提醒你，除非你在此关闭。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你追蹤的每個頻道都會在開播時提醒你，除非你在此關閉。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada canal que você segue avisa quando entra ao vivo, a menos que você desative aqui."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Każdy obserwowany kanał powiadamia Cię, gdy wystartuje na żywo, chyba że wyłączysz to tutaj."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hver kanal, du følger, fortæller dig, når den går live, medmindre du slår det fra her."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jokainen seuraamasi kanava kertoo, kun se menee live-lähetykseen, ellei sitä ole kytketty pois täältä."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sérhver rás sem þú fylgist með lætur þig vita þegar hún fer í beina útsendingu, nema þú slökkvir á því hér."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hver kanal du følger, forteller deg når den går live, med mindre du slår det av her."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Varje kanal du följer berättar när den börjar sändas, om du inte stänger av det här."
+          }
+        }
+      }
+    },
     "Everyone watching in Embr sees your flame badge and name this way.": {
       "localizations": {
         "da": {
@@ -17273,6 +17938,101 @@
         }
       }
     },
+    "Favorites and Channels I Pick": {
+      "comment": "Live alerts mode",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favoriten und ausgewählte Kanäle"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favoris et chaînes choisies"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favoritos y canales elegidos"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preferiti e canali scelti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "お気に入りと選んだチャンネル"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "즐겨찾기와 내가 고른 채널"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏和我选择的频道"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏與我選擇的頻道"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favoritos e canais que escolhi"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ulubione i wybrane kanały"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favoritter og kanaler jeg har valgt"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suosikit ja valitsemani kanavat"
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eftirlæti og rásir sem ég vel"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favoritter og kanaler jeg har valgt"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favoriter och kanaler jag har valt"
+          }
+        }
+      }
+    },
     "Filter Objectionable Content": {
       "localizations": {
         "de": {
@@ -17842,6 +18602,100 @@
         }
       }
     },
+    "Get a notification when a channel you pick goes live. Every channel stays quiet until you turn on its bell.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erhalte eine Benachrichtigung, wenn ein ausgewählter Kanal live geht. Jeder Kanal bleibt still, bis du seine Glocke einschaltest."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reçois une notification quand une chaîne que tu choisis passe en direct. Chaque chaîne reste silencieuse tant que tu n'actives pas sa cloche."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibe una notificación cuando un canal que elijas empiece a emitir. Ningún canal avisa hasta que actives su campana."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ricevi una notifica quando un canale che scegli va in diretta. Ogni canale resta silenzioso finché non attivi la sua campanella."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選んだチャンネルが配信を開始すると通知を受け取れます。各チャンネルはベルをオンにするまで通知しません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 채널이 방송을 시작하면 알림을 받으세요. 모든 채널은 알림 벨을 켜기 전까지 조용합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你选择的频道开播时会收到通知。在你打开其铃铛之前，每个频道都保持安静。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你選擇的頻道開始直播時會收到通知。每個頻道在你開啟其鈴鐺前都保持安靜。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receba uma notificação quando um canal escolhido entrar ao vivo. Cada canal fica em silêncio até você ativar o sininho dele."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otrzymasz powiadomienie, gdy wybrany kanał wystartuje na żywo. Każdy kanał pozostaje cichy, dopóki nie włączysz jego dzwonka."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Få en besked, når en kanal, du vælger, går live. Hver kanal er stille, indtil du slår dens klokke til."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saat ilmoituksen, kun valitsemasi kanava menee suoraan lähetykseen. Jokainen kanava on hiljaa, kunnes kytket sen kellon päälle."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fáðu tilkynningu þegar rás sem þú velur fer í beina útsendingu. Hver rás þegir þar til þú kveikir á bjöllunni hennar."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Få et varsel når en kanal du velger går live. Hver kanal er stille til du slår på klokken for den."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Få ett meddelande när en kanal du väljer börjar sändas. Varje kanal är tyst tills du slår på dess klocka."
+          }
+        }
+      }
+    },
     "great, I saved you a seat in the raid": {
       "comment": "Demo whisper in the Activity screenshot",
       "localizations": {
@@ -18123,6 +18977,291 @@
           "stringUnit": {
             "state": "translated",
             "value": "Språk"
+          }
+        }
+      }
+    },
+    "Live alerts are off. Turning on a channel turns them back on for the channels you pick.": {
+      "comment": "Choose Channels footer",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-Benachrichtigungen sind aus. Wenn du einen Kanal einschaltest, werden sie für die ausgewählten Kanäle wieder aktiviert."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les alertes en direct sont désactivées. Activer une chaîne les réactive pour les chaînes que tu choisis."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los avisos en directo están desactivados. Si activas un canal, se vuelven a activar para los canales que elijas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gli avvisi di diretta sono disattivati. Attivare un canale li riattiva per i canali che scegli."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブ通知はオフです。チャンネルをオンにすると、選んだチャンネルの通知が再びオンになります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "라이브 알림이 꺼져 있습니다. 채널을 켜면 내가 고른 채널에 대해 다시 켜집니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直播提醒已关闭。开启一个频道会为你选择的频道重新开启提醒。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直播提醒已關閉。開啟一個頻道會為你選擇的頻道重新開啟提醒。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os alertas ao vivo estão desativados. Ativar um canal os liga de novo para os canais que você escolher."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alerty na żywo są wyłączone. Włączenie kanału ponownie je włączy dla wybranych kanałów."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liveadvarsler er fra. Når du slår en kanal til, tændes de igen for de kanaler, du vælger."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-ilmoitukset ovat pois päältä. Kanavan kytkeminen päälle kytkee ne takaisin päälle valitsemillesi kanaville."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beinar tilkynningar eru slökktar. Ef þú kveikir á rás kveikir það aftur á þeim rásum sem þú velur."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Livevarsler er av. Når du slår på en kanal, slås de på igjen for kanalene du velger."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liveaviseringar är av. Om du slår på en kanal slås de på igen för de kanaler du väljer."
+          }
+        }
+      }
+    },
+    "Live alerts off": {
+      "comment": "VoiceOver, a channel's live alerts",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-Benachrichtigungen aus"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alertes en direct désactivées"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisos en directo desactivados"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avvisi di diretta disattivi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブ通知オフ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "라이브 알림 꺼짐"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直播提醒已关闭"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直播提醒已關閉"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alertas ao vivo desativados"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alerty na żywo wyłączone"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liveadvarsler fra"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-ilmoitukset pois päältä"
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beinar tilkynningar slökktar"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Livevarsler av"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liveaviseringar av"
+          }
+        }
+      }
+    },
+    "Live alerts on": {
+      "comment": "VoiceOver, a channel's live alerts",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-Benachrichtigungen an"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alertes en direct activées"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisos en directo activados"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avvisi di diretta attivi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブ通知オン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "라이브 알림 켜짐"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直播提醒已开启"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直播提醒已開啟"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alertas ao vivo ativados"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alerty na żywo włączone"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liveadvarsler til"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-ilmoitukset päällä"
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beinar tilkynningar kveiktar"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Livevarsler på"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liveaviseringar på"
           }
         }
       }
@@ -19077,6 +20216,101 @@
         }
       }
     },
+    "No channel you follow matches.": {
+      "comment": "Choose Channels, search found nothing",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keiner deiner gefolgten Kanäle passt."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune des chaînes que tu suis ne correspond."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún canal que sigues coincide."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun canale che segui corrisponde."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォロー中のチャンネルに一致するものはありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "팔로우 중인 채널 중 일치하는 채널이 없습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有与你关注的频道匹配的结果。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有與你追蹤的頻道相符的結果。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum canal que você segue corresponde."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Żaden z obserwowanych kanałów nie pasuje."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen af de kanaler, du følger, matcher."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikään seuraamistasi kanavista ei täsmää."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Engin rás sem þú fylgist með passar."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen kanaler du følger samsvarer."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inga kanaler du följer matchar."
+          }
+        }
+      }
+    },
     "No channels live right now": {
       "localizations": {
         "da": {
@@ -19550,6 +20784,196 @@
         }
       }
     },
+    "Notify": {
+      "comment": "Live alerts swipe, turn on alerts for this channel",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benachrichtigen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifier"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisar"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avvisa"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "알림"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提醒"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提醒"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notificar"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Powiadom"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Underret"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ilmoita"
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilkynna"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Varsle"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meddela"
+          }
+        }
+      }
+    },
+    "Notify Me When Live": {
+      "comment": "Channel menu",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benachrichtigen, wenn live"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Me prévenir en direct"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisarme cuando esté en directo"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avvisami quando è in diretta"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配信開始時に通知"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "방송 시작 시 알림"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开播时通知我"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開播時通知我"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notificar quando estiver ao vivo"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Powiadom mnie, gdy będzie na żywo"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Underret mig, når den er live"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ilmoita, kun on live"
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Láta mig vita þegar er í beinni"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Varsle meg når den er live"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meddela mig när den är live"
+          }
+        }
+      }
+    },
     "Now Playing": {
       "localizations": {
         "de": {
@@ -19735,6 +21159,101 @@
           "stringUnit": {
             "state": "translated",
             "value": "你尚未看過的最早內容"
+          }
+        }
+      }
+    },
+    "Only the channels you turn on here tell you when they go live. Every channel still shows up in Activity.": {
+      "comment": "Choose Channels footer",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur die Kanäle, die du hier einschaltest, benachrichtigen dich, wenn sie live gehen. Jeder Kanal erscheint trotzdem in Aktivität."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seules les chaînes que tu actives ici te préviennent quand elles passent en direct. Chaque chaîne apparaît tout de même dans Activité."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo los canales que actives aquí te avisan cuando empiezan a emitir. Todos los canales aparecen igualmente en Actividad."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo i canali che attivi qui ti avvisano quando vanno in diretta. Ogni canale compare comunque in Attività."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ここでオンにしたチャンネルだけが配信開始時に通知します。すべてのチャンネルは「アクティビティ」にも表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "여기서 켠 채널만 방송 시작을 알려 줍니다. 모든 채널은 여전히 활동에 표시됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有你在此开启的频道会在开播时提醒你。所有频道仍会显示在“动态”中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有你在此開啟的頻道會在開播時提醒你。所有頻道仍會顯示在「動態」中。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só os canais que você ativa aqui avisam quando entram ao vivo. Todos os canais continuam aparecendo em Atividade."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tylko kanały, które tutaj włączysz, powiadomią Cię, gdy wystartują na żywo. Wszystkie kanały nadal pojawiają się w Aktywności."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kun de kanaler, du slår til her, fortæller dig, når de går live. Alle kanaler vises stadig under Aktivitet."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vain tässä kytkemäsi kanavat kertovat, kun ne menevät live-lähetykseen. Kaikki kanavat näkyvät silti Toiminnassa."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aðeins rásirnar sem þú kveikir á hér láta þig vita þegar þær fara í beina útsendingu. Allar rásir birtast samt í Virkni."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bare kanalene du slår på her, forteller deg når de går live. Alle kanaler vises fortsatt i Aktivitet."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bara kanalerna du slår på här berättar när de börjar sändas. Alla kanaler visas fortfarande i Aktivitet."
           }
         }
       }
@@ -20303,6 +21822,101 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tidigare sändning"
+          }
+        }
+      }
+    },
+    "Pick the channels you want to hear from": {
+      "comment": "Live alerts inbox banner when no channel is picked",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle die Kanäle, von denen du hören willst"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisis les chaînes dont tu veux recevoir des nouvelles"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige los canales de los que quieres recibir avisos"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli i canali da cui vuoi ricevere avvisi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知を受け取るチャンネルを選ぶ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "알림을 받을 채널을 고르세요"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择你想收到提醒的频道"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇你想收到提醒的頻道"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha os canais dos quais quer receber avisos"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierz kanały, od których chcesz dostawać powiadomienia"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vælg de kanaler, du vil høre fra"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valitse kanavat, joista haluat kuulla"
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veldu rásirnar sem þú vilt fá tilkynningar frá"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velg kanalene du vil høre fra"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Välj de kanaler du vill höra från"
           }
         }
       }
@@ -21916,6 +23530,101 @@
         }
       }
     },
+    "Sign in with Twitch to pick the channels you follow that send live alerts.": {
+      "comment": "Choose Channels, signed out",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melde dich mit Twitch an, um die Kanäle auszuwählen, die dir Live-Benachrichtigungen senden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecte-toi à Twitch pour choisir les chaînes que tu suis et qui envoient des alertes en direct."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión con Twitch para elegir los canales que sigues y que envían avisos en directo."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accedi con Twitch per scegliere i canali che segui e che inviano avvisi di diretta."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twitchにサインインして、ライブ通知を送るフォロー中のチャンネルを選んでください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twitch에 로그인해 라이브 알림을 보낼 팔로우 중인 채널을 고르세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录 Twitch，选择你关注的、要发送直播提醒的频道。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登入 Twitch，選擇你追蹤、要傳送直播提醒的頻道。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entre com a Twitch para escolher os canais que você segue e que enviam alertas ao vivo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaloguj się na Twitchu, aby wybrać obserwowane kanały, które wysyłają alerty na żywo."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log ind med Twitch for at vælge de kanaler, du følger, og som sender liveadvarsler."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kirjaudu Twitchiin valitaksesi seuraamasi kanavat, jotka lähettävät live-ilmoituksia."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skráðu þig inn með Twitch til að velja rásirnar sem þú fylgist með og senda beinar tilkynningar."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logg inn med Twitch for å velge kanalene du følger som sender livevarsler."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logga in med Twitch för att välja de kanaler du följer som skickar liveaviseringar."
+          }
+        }
+      }
+    },
     "Sort and Filter": {
       "comment": "Accessibility label for a toolbar button",
       "localizations": {
@@ -22102,6 +23811,101 @@
           "stringUnit": {
             "state": "translated",
             "value": "即將開始"
+          }
+        }
+      }
+    },
+    "Stop Live Alerts": {
+      "comment": "Channel menu",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-Benachrichtigungen beenden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêter les alertes en direct"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejar de recibir alertas en directo"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrompi gli avvisi di diretta"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブ通知を停止"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "라이브 알림 끄기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止直播提醒"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止直播提醒"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar Alertas ao Vivo"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zatrzymaj alerty na żywo"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop liveadvarsler"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lopeta live-ilmoitukset"
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hætta beinum tilkynningum"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopp livevarsler"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sluta med liveaviseringar"
           }
         }
       }
@@ -25510,100 +27314,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Få livenotiser?"
-          }
-        }
-      }
-    },
-    "Get a notification when a channel you follow goes live.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erhalte eine Mitteilung, sobald ein Kanal, dem du folgst, live geht."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recevez une notification quand une chaîne que vous suivez passe en direct."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recibe una notificación cuando un canal que sigues empiece a emitir."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ricevi una notifica quando un canale che segui va in diretta."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "フォロー中のチャンネルが配信を始めたら通知します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "팔로우한 채널이 방송을 시작하면 알림을 받습니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你关注的频道开播时，你会收到通知。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你追蹤的頻道開播時，你會收到通知。"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Receba uma notificação quando um canal que você segue entrar ao vivo."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otrzymasz powiadomienie, gdy obserwowany kanał rozpocznie transmisję."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Få en notifikation, når en kanal, du følger, går live."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saat ilmoituksen, kun seuraamasi kanava menee liveen."
-          }
-        },
-        "is": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fáðu tilkynningu þegar rás sem þú fylgist með fer í beina útsendingu."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Få et varsel når en kanal du følger går direkte."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Få en notis när en kanal du följer går live."
           }
         }
       }
@@ -43213,6 +44923,101 @@
           "stringUnit": {
             "state": "translated",
             "value": "你追蹤頻道的熱門剪輯你都看過了。"
+          }
+        }
+      }
+    },
+    "Your favorites and the channels you turn on here tell you when they go live. Every channel still shows up in Activity.": {
+      "comment": "Choose Channels footer",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Favoriten und die Kanäle, die du hier einschaltest, benachrichtigen dich, wenn sie live gehen. Jeder Kanal erscheint trotzdem in Aktivität."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tes favoris et les chaînes que tu actives ici te préviennent quand elles passent en direct. Chaque chaîne apparaît tout de même dans Activité."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus favoritos y los canales que actives aquí te avisan cuando empiezan a emitir. Todos los canales aparecen igualmente en Actividad."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I tuoi preferiti e i canali che attivi qui ti avvisano quando vanno in diretta. Ogni canale compare comunque in Attività."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "お気に入りとここでオンにしたチャンネルが配信開始時に通知します。すべてのチャンネルは「アクティビティ」にも表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "즐겨찾기와 여기서 켠 채널이 방송 시작을 알려 줍니다. 모든 채널은 여전히 활동에 표시됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的收藏和你在此开启的频道会在开播时提醒你。所有频道仍会显示在“动态”中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的收藏和你在此開啟的頻道會在開播時提醒你。所有頻道仍會顯示在「動態」中。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus favoritos e os canais que você ativa aqui avisam quando entram ao vivo. Todos os canais continuam aparecendo em Atividade."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje ulubione i kanały, które tutaj włączysz, powiadomią Cię, gdy wystartują na żywo. Wszystkie kanały nadal pojawiają się w Aktywności."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dine favoritter og de kanaler, du slår til her, fortæller dig, når de går live. Alle kanaler vises stadig under Aktivitet."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suosikkisi ja tässä kytkemäsi kanavat kertovat, kun ne menevät live-lähetykseen. Kaikki kanavat näkyvät silti Toiminnassa."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eftirlæti þín og rásirnar sem þú kveikir á hér láta þig vita þegar þær fara í beina útsendingu. Allar rásir birtast samt í Virkni."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorittene dine og kanalene du slår på her, forteller deg når de går live. Alle kanaler vises fortsatt i Aktivitet."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dina favoriter och kanalerna du slår på här berättar när de börjar sändas. Alla kanaler visas fortfarande i Aktivitet."
           }
         }
       }
@@ -136952,101 +138757,6 @@
         }
       }
     },
-    "Favorites Only": {
-      "comment": "Live alerts mode",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kun favoritter"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nur Favoriten"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solo favoritos"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vain suosikit"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Favoris uniquement"
-          }
-        },
-        "is": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aðeins eftirlæti"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solo preferiti"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "お気に入りのみ"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "즐겨찾기만"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bare favoritter"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tylko ulubione"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Somente favoritos"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Endast favoriter"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仅收藏"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "僅收藏"
-          }
-        }
-      }
-    },
     "Notify Me About": {
       "comment": "Live alerts menu",
       "localizations": {
@@ -137518,196 +139228,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "另外 %lld 個"
-          }
-        }
-      }
-    },
-    "Unmute Live Alerts": {
-      "comment": "Channel menu",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slå live-advarsler til"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live-Benachrichtigungen aktivieren"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activar avisos en directo"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Käytä live-ilmoituksia"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réactiver les alertes en direct"
-          }
-        },
-        "is": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kveikja á lífviðvörunum"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Riattiva avvisi in diretta"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ライブ通知をオンにする"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "라이브 알림 켜기"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slå på live-varsler"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Włącz powiadomienia o transmisjach"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reativar alertas ao vivo"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slå på liveaviseringar"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开启直播提醒"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開啟直播提醒"
-          }
-        }
-      }
-    },
-    "Mute Live Alerts": {
-      "comment": "Channel menu",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slå live-advarsler fra"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live-Benachrichtigungen stummschalten"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Silenciar avisos en directo"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mykistä live-ilmoitukset"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Désactiver les alertes en direct"
-          }
-        },
-        "is": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slökkva á lífviðvörunum"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Disattiva avvisi in diretta"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ライブ通知をオフにする"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "라이브 알림 끄기"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slå av live-varsler"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wycisz powiadomienia o transmisjach"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Silenciar alertas ao vivo"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stäng av liveaviseringar"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭直播提醒"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "關閉直播提醒"
           }
         }
       }

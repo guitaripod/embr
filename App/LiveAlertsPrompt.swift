@@ -32,7 +32,7 @@ enum LiveAlertsPrompt {
         defaults.set(true, forKey: offeredKey)
         let alert = UIAlertController(
             title: String(localized: "Get Live Alerts?"),
-            message: String(localized: "Get a notification when a channel you follow goes live."),
+            message: String(localized: "Get a notification when a channel you pick goes live. Every channel stays quiet until you turn on its bell."),
             preferredStyle: .alert
         )
         alert.addAction(UIAlertAction(title: String(localized: "Not Now"), style: .cancel) { _ in

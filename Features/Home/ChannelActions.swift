@@ -6,7 +6,7 @@ enum ChannelActions {
         let window = vc is ChannelViewController ? nil : StreamWindow.openAction(id: broadcasterID, login: login, name: name, from: vc)
         return UIMenu(children: [window].compactMap { $0 } + [
             favoriteAction(login: login, broadcasterID: broadcasterID, name: name),
-            muteAlertsAction(broadcasterID: broadcasterID),
+            alertsAction(broadcasterID: broadcasterID),
             openInChatsAction(login: login, broadcasterID: broadcasterID, name: name, from: vc),
             UIAction(title: String(localized: "View Profile"), image: UIImage(systemName: "person.crop.circle")) { [weak vc] _ in
                 guard let vc else { return }
@@ -23,15 +23,16 @@ enum ChannelActions {
         ] + extraActions)
     }
 
-    /// Keeps a followed channel off the lock screen and out of crowds without unfollowing it; it still shows in the
-    /// inbox.
-    private static func muteAlertsAction(broadcasterID: String) -> UIAction {
-        let muted = LiveAlertCenter.shared.isMuted(broadcasterID)
+    /// Every channel is quiet until the viewer picks it; this turns one channel's live alerts on or off from any menu
+    /// it appears in. A quiet channel still shows in Activity.
+    private static func alertsAction(broadcasterID: String) -> UIAction {
+        let alerting = LiveAlertCenter.shared.isAlerting(broadcasterID)
         return UIAction(
-            title: muted ? String(localized: "Unmute Live Alerts", comment: "Channel menu") : String(localized: "Mute Live Alerts", comment: "Channel menu"),
-            image: UIImage(systemName: muted ? "bell" : "bell.slash")
+            title: alerting ? String(localized: "Stop Live Alerts", comment: "Channel menu") : String(localized: "Notify Me When Live", comment: "Channel menu"),
+            image: UIImage(systemName: alerting ? "bell.slash" : "bell.badge")
         ) { _ in
-            LiveAlertCenter.shared.setMuted(broadcasterID, !muted)
+            LiveAlertCenter.shared.setAlerting(broadcasterID, !alerting)
+            Haptics.selection()
         }
     }
 

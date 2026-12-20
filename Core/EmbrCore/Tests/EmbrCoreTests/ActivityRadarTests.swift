@@ -146,6 +146,6 @@ import Testing
 
     @Test func newKindsNeverReachTheLockScreen() {
         let quiet = ActivityRadar.newVideos([video("b", type: "highlight", hoursAgo: 0)], channel: fox, since: .distantPast)
-        #expect(LiveAlertPlan.notes(for: quiet, mode: .everyone, favorites: ["1"], muted: [], now: now).isEmpty)
+        #expect(LiveAlertPlan.notes(for: quiet, mode: .everyone, favorites: ["1"], choices: [:], now: now).isEmpty)
     }
 }
