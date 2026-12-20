@@ -30,6 +30,8 @@ enum ChatMetrics {
     static let footComposerHeight: CGFloat = 48
     /// The room under the newest line while the composer rests at the chat's foot, which runs to the screen's edge.
     static let footRoom: CGFloat = 18
+    /// How far the chat is pulled up past its newest line, at rest at the foot, before letting go opens the composer.
+    static let pullToWrite: CGFloat = 44
     /// How tall the chat beam's flames, curtains or arcs stand at rest, before a busy chat lifts them.
     static let beamHeight: CGFloat = 22
     /// The strip the beam draws in, tall enough for a lifted beam and the sparks it sends up.

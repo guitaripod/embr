@@ -542,7 +542,14 @@ enum ScreenshotRouter {
                     _ = firstTextInput(in: top.view)?.becomeFirstResponder()
                 }
             }
-            after(start + 2) { tabBar.view.window?.endEditing(true) }
+            after(start + 2) {
+                KeyboardProbe.shared.watch(cycle: cycle + 100, scene: tabBar.view.window?.windowScene)
+                if let top = tabBar.presentedViewController ?? tabBar.selectedViewController, let chat = chatController(in: top) {
+                    _ = chat.tapChatForTesting()
+                } else {
+                    tabBar.view.window?.endEditing(true)
+                }
+            }
         }
     }
 
@@ -754,14 +761,14 @@ final class KeyboardProbe: NSObject {
 
     private func record(_ view: UIView, in window: UIWindow, depth: Int, elapsed: Double) {
         let name = String(describing: type(of: view))
-        let interesting = ["Keyboard", "InputSet", "InputView", "Remote", "Prediction", "Assistant"].contains { name.contains($0) }
+        let interesting = ["InputSetHost", "ChatInputView", "ChatBeamView", "ModerationBar"].contains { name.contains($0) }
         if interesting, !view.isHidden {
             let shown = view.layer.presentation() ?? view.layer
             let target = window.layer.presentation() ?? window.layer
             let frame = shown.convert(shown.bounds, to: target)
             MidgarLog.notice(String(format: "kbprobe c%d t%.3f %@ in %@ y=%.0f h=%.0f w=%.0f a=%.2f", cycle, elapsed, name, String(describing: type(of: window)), frame.minY, frame.height, frame.width, shown.opacity), category: .app)
         }
-        guard depth < 7 else { return }
+        guard depth < 40, !(view is UICollectionView) else { return }
         for child in view.subviews { record(child, in: window, depth: depth + 1, elapsed: elapsed) }
     }
 }

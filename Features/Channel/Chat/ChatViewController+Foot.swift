@@ -1,4 +1,5 @@
 import UIKit
+import MidgarCore
 import MidgarUI
 
 extension ChatViewController {
@@ -11,23 +12,22 @@ extension ChatViewController {
     }
 
     /// Opens the composer above the keyboard, on the emote keyboard when asked; signed out it asks to log in instead.
-    /// The composer's move is committed before the keyboard is asked for, so its spring is already running while
-    /// UIKit takes an older iPhone some 40 ms of main thread to bring the keyboard.
     func focusComposer(emotes: Bool = false) {
         guard canCompose else {
             if isAnonymous { delegate?.chatViewControllerDidRequestLogin(self) }
             return
         }
+        let began = CACurrentMediaTime()
         if foldsIdleComposer, !composerOpen {
             composerOpen = true
             applyComposerPlacement(animated: true)
-            CATransaction.flush()
         }
         if emotes {
             composer.beginWithEmotes()
         } else {
             _ = composer.becomeFirstResponder()
         }
+        MidgarLog.info("composer opened in \(Int(((CACurrentMediaTime() - began) * 1000).rounded())) ms", category: .chat)
         if composerOpen, !composer.isEditing {
             composerOpen = false
             applyComposerPlacement(animated: true)
@@ -61,18 +61,12 @@ extension ChatViewController {
             foldedBottom?.isActive = hidesBar
             return
         }
-        let target = placement
-        let constraints: [(NSLayoutConstraint?, Bool)] = [
-            (dockedBottom, target == .docked),
-            (foldedBottom, target == .folded),
-            (barOnFoot, target == .foot),
-            (listAboveBar, target != .foot),
-            (listToScreenBottom, target == .foot)
-        ]
-        for (constraint, active) in constraints where !active { constraint?.isActive = false }
-        for (constraint, active) in constraints where active { constraint?.isActive = true }
-        updateBeam()
-        let opens = target == .docked
+        if animated, composerDock == .foot, view.window != nil {
+            awaitKeyboard()
+            return
+        }
+        placeComposer()
+        let opens = placement == .docked
         if opens { composer.isHidden = false }
         guard animated, view.window != nil, !Motion.reduced else {
             composer.alpha = opens ? 1 : 0
@@ -89,6 +83,70 @@ extension ChatViewController {
             guard let self, self.placement != .docked else { return }
             self.composer.isHidden = true
         })
+    }
+
+    /// Sets what holds the chat's bottom for the placement, without laying anything out. Resting at the foot, the
+    /// composer waits just under the keyboard's top edge, off the screen while there is no keyboard.
+    private func placeComposer() {
+        let target = placement
+        let waitsUnderKeyboard = composerDock == .foot && target == .foot
+        let constraints: [(NSLayoutConstraint?, Bool)] = [
+            (dockedBottom, target == .docked),
+            (foldedBottom, target == .folded),
+            (barOnFoot, target == .foot),
+            (listAboveBar, target != .foot),
+            (listToScreenBottom, target == .foot),
+            (composerKeyboardBottom, !waitsUnderKeyboard),
+            (composerUnderKeyboard, waitsUnderKeyboard)
+        ]
+        for (constraint, active) in constraints where !active { constraint?.isActive = false }
+        for (constraint, active) in constraints where active { constraint?.isActive = true }
+        updateBeam()
+    }
+
+    /// At the foot the composer is carried by the keyboard: the chat's new bottom is set only once the keyboard says
+    /// it is moving and laid out inside the keyboard's own animation, so the composer comes out from under the keyboard
+    /// as it rises and goes back under it as it falls, never fading and never moving on its own. Nothing is laid out
+    /// before then, so the composer cannot show at the screen's edge first. Without a keyboard to follow, as with a
+    /// hardware one, it moves on a short spring of its own a main-queue turn later.
+    private func awaitKeyboard() {
+        guard !awaitsKeyboard else { return }
+        awaitsKeyboard = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.awaitsKeyboard else { return }
+            self.moveFoot(duration: 0, curve: nil)
+        }
+    }
+
+    @objc func keyboardWillMove(_ notification: Notification) {
+        guard awaitsKeyboard, let info = notification.userInfo else { return }
+        let duration = (info[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0
+        let curve = (info[UIResponder.keyboardAnimationCurveUserInfoKey] as? Int).map { UInt($0) }
+        moveFoot(duration: duration, curve: curve)
+    }
+
+    private func moveFoot(duration: TimeInterval, curve: UInt?) {
+        awaitsKeyboard = false
+        placeComposer()
+        let opens = placement == .docked
+        if opens {
+            composer.isHidden = false
+            composer.alpha = 1
+            composer.transform = .identity
+        }
+        let layout = {
+            self.view.layoutIfNeeded()
+            self.applyListInsets()
+        }
+        let done = { [weak self] (_: Bool) in
+            guard let self, self.placement != .docked else { return }
+            self.composer.isHidden = true
+        }
+        if duration > 0, let curve {
+            UIView.animate(withDuration: duration, delay: 0, options: [UIView.AnimationOptions(rawValue: curve << 16), .beginFromCurrentState, .allowUserInteraction], animations: layout, completion: done)
+        } else {
+            UIView.animate(springDuration: 0.3, bounce: 0, initialSpringVelocity: 0, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: layout, completion: done)
+        }
     }
 
     /// The room under the newest line while the composer rests at the foot.
@@ -155,13 +213,43 @@ extension ChatViewController {
         return true
     }
 
-    /// Folds the composer before the keyboard is put away, as `focusComposer` opens it before asking for one.
+    /// Folds the composer as the keyboard is put away, so it goes down with the keyboard.
     func foldComposerAhead() {
         guard foldsIdleComposer, composerOpen, composer.isEditing else { return }
         composerOpen = false
         applyComposerPlacement(animated: true)
         onComposerSummaryChanged?()
-        CATransaction.flush()
+    }
+
+    /// How far the list is pulled up past its newest line, which is the list's top since it runs upside down.
+    private var pullPastNewest: CGFloat {
+        -(collectionView.contentOffset.y + collectionView.adjustedContentInset.top)
+    }
+
+    /// Pulling the chat up past its newest line and letting go opens the composer, a way in anywhere on the chat that
+    /// no name or emote is under. It counts only for a pull that began at the newest line with the composer at rest,
+    /// so scrolling back down from reading never opens it.
+    func beginPullToWrite() {
+        pullArmed = false
+        pullBeganAtNewest = canCompose && placement == .foot && !isPaused && !searchShown && pullPastNewest > -1
+    }
+
+    /// A tick under the finger when the pull is far enough to open the composer, and again if it goes back.
+    func trackPullToWrite() {
+        guard pullBeganAtNewest, collectionView.isTracking else { return }
+        let armed = pullPastNewest >= ChatMetrics.pullToWrite
+        guard armed != pullArmed else { return }
+        pullArmed = armed
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+
+    func endPullToWrite() {
+        let opens = pullBeganAtNewest && pullArmed && placement == .foot
+        pullBeganAtNewest = false
+        pullArmed = false
+        guard opens else { return }
+        MidgarLog.info("composer opened by pulling up", category: .chat)
+        focusComposer()
     }
 
     /// A tap on the chat at its newest line opens the composer resting at the foot, unless it landed on something a

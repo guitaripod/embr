@@ -16,8 +16,10 @@ extension ChatViewController {
         Array(appliedRows.lazy.filter { $0.message.moderation == .visible }.suffix(4).map(\.message))
     }
 
+    /// The beam stays built while the composer is open at the foot, resting behind the keyboard, so opening and
+    /// closing the composer never takes it down and builds it again.
     func updateBeam() {
-        let shows = beamChoice != nil && composerDock == .foot && placement == .foot
+        let shows = beamChoice != nil && composerDock == .foot && (placement == .foot || composerOpen)
         guard shows, let beamChoice else {
             if let beamView, !beamView.isHidden {
                 MidgarLog.info("chat beam off: \(beamChoice == nil ? "none chosen" : "composer \(composerDock) \(placement)")", category: .chat)
@@ -29,6 +31,7 @@ extension ChatViewController {
         let beam = beamView ?? makeBeamView()
         beam.isHidden = false
         beam.show(beamChoice)
+        beam.rest(placement != .foot)
     }
 
     private func makeBeamView() -> ChatBeamView {

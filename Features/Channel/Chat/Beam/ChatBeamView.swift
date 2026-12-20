@@ -14,6 +14,7 @@ final class ChatBeamView: UIView {
     private var stillHold: DispatchWorkItem?
     private var observers: [NSObjectProtocol] = []
     private var isBuilding = false
+    private var isResting = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -54,6 +55,14 @@ final class ChatBeamView: UIView {
         if stage == nil { build() }
         applyLook()
         if first { MidgarLog.info("chat beam on: \(beam.template ?? beam.form.rawValue)", category: .chat) }
+    }
+
+    /// Rests the beam while the composer stands over the foot: it keeps drawing as the keyboard rises over it, then
+    /// holds its last frame behind the keyboard, so it is already there and moving the moment the keyboard goes.
+    func rest(_ resting: Bool) {
+        guard resting != isResting else { return }
+        isResting = resting
+        refreshStillFrame()
     }
 
     /// Lifts the beam for messages that just reached the chat.
@@ -135,17 +144,15 @@ final class ChatBeamView: UIView {
         refreshStillFrame()
     }
 
-    /// Under Reduce Motion the beam is one picture: frames run just long enough to draw the new look, then hold.
+    /// Under Reduce Motion the beam is one picture, and a resting beam waits behind the keyboard: frames run just long
+    /// enough to draw the new look or for the keyboard to cover the beam, then hold.
     private func refreshStillFrame() {
         stillHold?.cancel()
         guard let stage else { return }
-        guard Self.isStill else {
-            stage.setHolding(false)
-            return
-        }
         stage.setHolding(false)
+        guard Self.isStill || isResting else { return }
         let hold = DispatchWorkItem { [weak stage] in stage?.setHolding(true) }
         stillHold = hold
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: hold)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (isResting ? 0.6 : 0.25), execute: hold)
     }
 }

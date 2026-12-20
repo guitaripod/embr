@@ -59,6 +59,8 @@ final class ChatViewController: UIViewController {
     var listToScreenBottom: NSLayoutConstraint?
     private var chatTap: UITapGestureRecognizer?
     var tapFoundListMoving = false
+    var pullBeganAtNewest = false
+    var pullArmed = false
     var pillRoom: CGFloat = 0
     var lastListBottom: CGFloat?
     private let animator = EmoteAnimator.shared
@@ -77,6 +79,8 @@ final class ChatViewController: UIViewController {
     let lookTastePill = LookTastePill()
     let moderationBar = ModerationBar()
     var composerKeyboardBottom: NSLayoutConstraint?
+    var composerUnderKeyboard: NSLayoutConstraint?
+    var awaitsKeyboard = false
     private var moderationBarHeight: NSLayoutConstraint?
     let searchField = UISearchTextField()
     private let emptyLabel = UILabel()
@@ -453,6 +457,7 @@ final class ChatViewController: UIViewController {
         listToScreenBottom = collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         let keyboardBottom = composer.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
         composerKeyboardBottom = keyboardBottom
+        composerUnderKeyboard = composer.topAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
         NSLayoutConstraint.activate([
             composer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             composer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -468,6 +473,7 @@ final class ChatViewController: UIViewController {
             self, selector: #selector(voiceOverChanged),
             name: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil
         )
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillMove(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil) // duo-audit:ignore only times the foot composer's move to the keyboard's; the composer follows keyboardLayoutGuide
         applyComposerPlacement(animated: false)
     }
 
@@ -849,6 +855,11 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         messageLift?.remove()
         messageLift = nil
+        beginPullToWrite()
+    }
+
+    func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) {
+        endPullToWrite()
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -856,6 +867,7 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
         lastContentOffsetY = scrollView.contentOffset.y
         let moving = scrollView.isTracking || scrollView.isDecelerating
         let wasFast = fastScroll
+        trackPullToWrite()
         fastScroll = moving && delta > 40
         if fastScroll != wasFast {
             animator.isPaused = fastScroll
