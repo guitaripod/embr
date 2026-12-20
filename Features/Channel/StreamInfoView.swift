@@ -21,9 +21,6 @@ final class StreamInfoView: UIView {
         var startedAt: Date?
     }
 
-    /// Whether the details line (category, tags, uptime) shows under a phone's one-line strip, kept across channels.
-    private static let expandedKey = "embr.channel.detailsExpanded"
-
     private let titleControl = TitleControl()
     private let titleLabel = UILabel()
     private let disclosure = UIImageView()
@@ -54,7 +51,7 @@ final class StreamInfoView: UIView {
     private var pulseActive = false
     private var lastSnapshot: LiveSnapshot?
     private var fittedWidth: CGFloat = 0
-    private var isExpanded = UserDefaults.standard.bool(forKey: StreamInfoView.expandedKey)
+    private var isExpanded = false
 
     /// A compact strip is one line, title and viewers, until it is tapped open; a roomy one shows everything.
     var isCompact = false {
@@ -199,7 +196,7 @@ final class StreamInfoView: UIView {
         liveDot.isHidden = true
     }
 
-    /// Opens or closes the details line on a compact strip and remembers the choice for the next channel.
+    /// Opens or closes the details line on a compact strip; every channel starts with it closed.
     private func toggleExpanded() {
         guard isCompact else { return }
         setExpanded(!isExpanded, animated: true)
@@ -207,7 +204,6 @@ final class StreamInfoView: UIView {
 
     func setExpanded(_ expanded: Bool, animated: Bool) {
         isExpanded = expanded
-        UserDefaults.standard.set(expanded, forKey: Self.expandedKey)
         UISelectionFeedbackGenerator().selectionChanged()
         guard animated, !Motion.reduced, window != nil else {
             applyDisclosure()
@@ -285,6 +281,8 @@ final class StreamInfoView: UIView {
     }
 
     func configure(channel: ChannelInfo) {
+        isExpanded = false
+        applyDisclosure()
         channelName = channel.broadcasterName
         lastSnapshot = nil
         stopUptimeTicking()
