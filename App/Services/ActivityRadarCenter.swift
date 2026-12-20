@@ -69,10 +69,19 @@ final class ActivityRadarCenter {
 
     func hasReminder(_ id: String) -> Bool { state.reminders[id] != nil }
 
+    /// True in a DEBUG demo capture, which must not sweep or record real channels; release builds have no demo.
+    private static var isDemo: Bool {
+        #if DEBUG
+        DemoWorld.isActive
+        #else
+        false
+        #endif
+    }
+
     /// Notes what a look at the followed channels saw: the games they play, and audiences bigger than Embr has seen
     /// them draw, which come back as timeline items.
     func observe(_ live: [LiveStream], now: Date = Date()) -> [LiveAlert] {
-        guard !DemoWorld.isActive else { return [] }
+        guard !Self.isDemo else { return [] }
         state.tally.note(live, now: now)
         let result = ActivityRadar.records(book: state.book, streams: live, now: now)
         state.book = result.book
@@ -85,7 +94,7 @@ final class ActivityRadarCenter {
         #if DEBUG
         guard !isPosed else { return }
         #endif
-        guard !isSweeping, !DemoWorld.isActive else { return }
+        guard !isSweeping, !Self.isDemo else { return }
         if !force, let last = state.lastSweep, now.timeIntervalSince(last) < Self.sweepInterval { return }
         isSweeping = true
         changes.send()
