@@ -30,6 +30,9 @@ enum ChatMetrics {
     static let footComposerHeight: CGFloat = 48
     /// The least fade under the newest line at the chat's foot, on a screen whose safe area ends at its edge.
     static let footFadeMinimum: CGFloat = 14
+    /// While the viewer writes in the full-screen band: the chat it keeps above the composer, and the least picture.
+    static let bandLineWhileWriting: CGFloat = 30
+    static let bandPictureWhileWriting: CGFloat = 100
 
     /// Twitch drops chat messages longer than this.
     static let messageLimit = 500

@@ -361,6 +361,8 @@ final class ChannelViewController: UIViewController {
     var eventBackdrop: EventBackdropView { events.backdrop }
     private var eventCardConstraints: [NSLayoutConstraint] = []
     var isChatComposing = false
+    /// How much of the window the keyboard last covered, for the band to make room for it while the viewer writes.
+    var keyboardCover: CGFloat = 0
     private lazy var eventsPoller = ChannelEventsPoller(login: channel.broadcasterLogin)
     private lazy var liveStatsPoller = LiveStatsPoller(userID: channel.id)
 
@@ -576,6 +578,7 @@ final class ChannelViewController: UIViewController {
         prefersFullscreen = store.current.opensStreamsFullscreenEnabled
         setUpLayout()
         observeOverlayChatSettings()
+        observeKeyboardForChatBand()
         applyScreenBar()
         VerticalBar.observe(self) { $0.applyScreenBar() }
         loadChildren()

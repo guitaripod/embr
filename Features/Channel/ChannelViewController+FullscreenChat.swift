@@ -261,7 +261,7 @@ extension ChannelViewController {
             ? clampedChatBandHeight(chatBandHeight)
             : FullscreenChatLayout.bandHeight(for: stage.size.height)
         if stage.composing, stage.layout == .band {
-            fullscreenStageView.band = max(fullscreenStageView.band, stage.size.height * 0.55)
+            fullscreenStageView.band = max(fullscreenStageView.band, stage.size.height * 0.55, writingBand(in: stage.size.height))
         }
         view.addSubview(fullscreenStageView)
         fullscreenChatConstraints = [
@@ -442,6 +442,36 @@ extension ChannelViewController {
     private func removeFullscreenChatDivider() {
         fullscreenPageDivider.removeFromSuperview()
         bandDivider.removeFromSuperview()
+    }
+
+    /// The band's height while the viewer writes: the keyboard, the composer and a line of chat above it, with the
+    /// picture keeping at least a strip. On a phone turned sideways the band's usual share left the composer under
+    /// the keyboard.
+    private func writingBand(in height: CGFloat) -> CGFloat {
+        guard keyboardCover > 0 else { return 0 }
+        let wanted = keyboardCover + ChatMetrics.footComposerHeight + ChatMetrics.footComposerInset * 2 + ChatMetrics.bandLineWhileWriting
+        return min(height - ChatMetrics.bandPictureWhileWriting, wanted)
+    }
+
+    /// The keyboard says how tall it is only as it moves, so the band follows its frame while the viewer writes.
+    func observeKeyboardForChatBand() {
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillChangeFrame(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil) // duo-audit:ignore sizes the full-screen chat band while writing; the composer follows keyboardLayoutGuide
+    }
+
+    @objc private func keyboardWillChangeFrame(_ notification: Notification) {
+        guard let info = notification.userInfo,
+              let frame = info[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect, // duo-audit:ignore reads the keyboard's height for the band, not to avoid it
+              let screen = view.window?.windowScene?.screen else { return }
+        keyboardCover = max(0, view.bounds.maxY - view.convert(frame, from: screen.coordinateSpace).minY)
+        guard let stage = fullscreenChatStage, stage.layout == .band, stage.composing else { return }
+        let band = writingBand(in: view.bounds.height)
+        guard band > fullscreenStageView.band + 0.5 else { return }
+        fullscreenStageView.band = band
+        let duration = info[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
+        let curve = info[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt ?? 7
+        UIView.animate(withDuration: duration, delay: 0, options: UIView.AnimationOptions(rawValue: curve << 16)) {
+            self.fullscreenStageView.layoutIfNeeded()
+        }
     }
 
     func clampedChatBandHeight(_ proposed: CGFloat) -> CGFloat {
