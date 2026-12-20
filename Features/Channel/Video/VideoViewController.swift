@@ -158,6 +158,7 @@ final class VideoViewController: UIViewController {
     }
 
     var isPiPActive = false
+    var returnsFromBackground = false
     var pendingAudioOnlyOnPiPStop = false
     var externalRoute: ExternalRoute?
     var externalRouteEndWork: DispatchWorkItem?
@@ -215,6 +216,7 @@ final class VideoViewController: UIViewController {
 
     @objc private func handleWillEnterForeground() {
         reattachLayerIfNeeded()
+        returnsFromBackground = true
     }
 
     private func reattachLayerIfNeeded() {
@@ -228,6 +230,10 @@ final class VideoViewController: UIViewController {
 
     @objc private func handleForeground() {
         reattachLayerIfNeeded()
+        if returnsFromBackground {
+            returnsFromBackground = false
+            reclaimPictureInPicture(on: "return to the app")
+        }
         guard streamActive, !isResolving, !showingError else { return }
         switch currentState {
         case .idle, .ended:
@@ -258,6 +264,7 @@ final class VideoViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         view.window?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        reclaimPictureInPicture(on: "return to the stream")
     }
 
     override func viewWillDisappear(_ animated: Bool) {

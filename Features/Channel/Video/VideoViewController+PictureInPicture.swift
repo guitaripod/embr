@@ -3,6 +3,16 @@ import UIKit
 import MidgarCore
 
 extension VideoViewController: @MainActor AVPictureInPictureControllerDelegate {
+    /// Brings a stream playing in picture in picture back into its own player once the viewer is looking at its page
+    /// again, back from another app or back on the page, so the picture never floats over the empty player it left.
+    /// Control Center or a notification pulled down over the page leaves it floating.
+    func reclaimPictureInPicture(on moment: String) {
+        guard isPiPActive, let hls = player as? HLSVideoPlayer, hls.isPictureInPictureActive,
+              view.window?.windowScene?.activationState == .foregroundActive else { return }
+        MidgarLog.info("PiP back in its player on \(moment)", category: .playback)
+        hls.stopPictureInPicture()
+    }
+
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController, failedToStartPictureInPictureWithError error: Error) {
         MidgarLog.error("PiP failed: \(error.localizedDescription)", category: .playback)
     }
