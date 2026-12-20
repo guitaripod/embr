@@ -18,6 +18,9 @@ extension ChannelViewController {
         }
         stepFullscreenLayoutsForScreenshot()
         poseEventCardForScreenshot()
+        if let expanded = ScreenshotRouter.option("InfoExpanded") {
+            infoView.setExpanded(expanded == "1", animated: false)
+        }
         if let seconds = ScreenshotRouter.option("LeaveFullscreenAt").flatMap(Double.init) {
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
                 guard let self else { return }

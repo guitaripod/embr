@@ -271,6 +271,7 @@ extension ChannelViewController {
         miniPlayer.setExternalRoute(mode.externalRoute)
         miniPlayer.place(atTopOf: state.arrangement == .sideBySide ? mainColumn : containerStack, shown: mode.showsMiniPlayer)
         Self.setArranged(videoContainer, hidden: !mode.showsVideo)
+        infoView.isCompact = state.arrangement != .sideBySide
         Self.setArranged(infoView, hidden: !state.showsInfo || composingCollapsesInfo(state))
         infoView.alpha = infoView.isHidden ? 0 : 1
         if state.arrangement != .sideBySide { Self.setArranged(aboutView, hidden: true) }

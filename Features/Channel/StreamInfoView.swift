@@ -21,12 +21,16 @@ final class StreamInfoView: UIView {
         var startedAt: Date?
     }
 
-    private let titleLabel = UILabel()
-    private let gameButton = UIButton(type: .system)
+    /// Whether the details line (category, tags, uptime) shows under a phone's one-line strip, kept across channels.
+    private static let expandedKey = "embr.channel.detailsExpanded"
 
-    private let livePill = UIView()
+    private let titleControl = TitleControl()
+    private let titleLabel = UILabel()
+    private let disclosure = UIImageView()
+    private let gameButton = UIButton(type: .system)
+    private let metaRow = UIStackView()
+
     private let liveDot = UIImageView()
-    private let liveLabel = UILabel()
 
     private let viewersIcon = UIImageView()
     private let viewersLabel = UILabel()
@@ -40,7 +44,6 @@ final class StreamInfoView: UIView {
 
     private let statusLabel = UILabel()
     private let matureBadge = UILabel()
-    private let tagsRow = UIStackView()
     private let tagChips = UIStackView()
 
     private var state: State = .loading
@@ -50,6 +53,16 @@ final class StreamInfoView: UIView {
     private var uptimeTimer: Timer?
     private var pulseActive = false
     private var lastSnapshot: LiveSnapshot?
+    private var fittedWidth: CGFloat = 0
+    private var isExpanded = UserDefaults.standard.bool(forKey: StreamInfoView.expandedKey)
+
+    /// A compact strip is one line, title and viewers, until it is tapped open; a roomy one shows everything.
+    var isCompact = false {
+        didSet {
+            guard isCompact != oldValue else { return }
+            applyDisclosure()
+        }
+    }
 
     init() {
         super.init(frame: .zero)
@@ -58,15 +71,21 @@ final class StreamInfoView: UIView {
         titleLabel.font = .preferredFont(forTextStyle: .subheadline)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = Theme.primaryText
-        titleLabel.numberOfLines = 2
         titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        disclosure.image = UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 9, weight: .bold))
+        disclosure.tintColor = Theme.secondaryText
+        disclosure.contentMode = .scaleAspectFit
+        disclosure.setContentHuggingPriority(.required, for: .horizontal)
+        disclosure.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         var gameConfig = UIButton.Configuration.tinted()
         gameConfig.image = UIImage(systemName: "gamecontroller.fill")
         gameConfig.imagePadding = 5
         gameConfig.cornerStyle = .capsule
         gameConfig.baseForegroundColor = Theme.accent
-        gameConfig.buttonSize = .small
+        gameConfig.buttonSize = .mini
         gameConfig.titleLineBreakMode = .byTruncatingTail
         gameButton.configuration = gameConfig
         gameButton.contentHorizontalAlignment = .leading
@@ -75,7 +94,7 @@ final class StreamInfoView: UIView {
         gameButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         gameButton.titleLabel?.adjustsFontForContentSizeCategory = true
 
-        configureLivePill()
+        configureLiveDot()
         configureStat(viewersStack, icon: viewersIcon, label: viewersLabel, symbol: "eye.fill")
         configureStat(uptimeStack, icon: uptimeIcon, label: uptimeLabel, symbol: "clock.fill")
 
@@ -84,51 +103,47 @@ final class StreamInfoView: UIView {
         statusLabel.textColor = Theme.secondaryText
         statusLabel.textAlignment = .right
         statusLabel.setContentHuggingPriority(.required, for: .horizontal)
+        statusLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         statusLabel.isHidden = true
 
         configureMatureBadge()
 
-        chattersButton.addAction(UIAction { [weak self] _ in self?.onTapViewers?() }, for: .touchUpInside)
-        let liveCluster = UIStackView(arrangedSubviews: [livePill, chattersButton, statusLabel])
-        liveCluster.axis = .horizontal
-        liveCluster.spacing = 10
-        liveCluster.alignment = .center
-        liveCluster.setContentHuggingPriority(.required, for: .horizontal)
-        liveCluster.setContentCompressionResistancePriority(.required, for: .horizontal)
-        liveCluster.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(viewersTapped)))
+        let titleStack = UIStackView(arrangedSubviews: [liveDot, titleLabel, matureBadge, disclosure])
+        titleStack.axis = .horizontal
+        titleStack.spacing = 6
+        titleStack.alignment = .center
+        titleStack.isUserInteractionEnabled = false
+        titleControl.embed(titleStack)
+        titleControl.addAction(UIAction { [weak self] _ in self?.toggleExpanded() }, for: .touchUpInside)
 
-        let metaSpacer = UIView()
-        metaSpacer.setContentHuggingPriority(UILayoutPriority(1), for: .horizontal)
-        metaSpacer.setContentCompressionResistancePriority(UILayoutPriority(1), for: .horizontal)
-        let metaRow = UIStackView(arrangedSubviews: [gameButton, metaSpacer, liveCluster])
-        metaRow.axis = .horizontal
-        metaRow.spacing = 8
-        metaRow.alignment = .center
+        chattersButton.addAction(UIAction { [weak self] _ in self?.onTapViewers?() }, for: .touchUpInside)
+        let topRow = UIStackView(arrangedSubviews: [titleControl, chattersButton, statusLabel])
+        topRow.axis = .horizontal
+        topRow.spacing = 10
+        topRow.alignment = .center
 
         tagChips.axis = .horizontal
         tagChips.spacing = 6
         tagChips.alignment = .center
-        let tagSpacer = UIView()
-        tagSpacer.setContentHuggingPriority(UILayoutPriority(1), for: .horizontal)
-        tagSpacer.setContentCompressionResistancePriority(UILayoutPriority(1), for: .horizontal)
+        tagChips.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        tagChips.clipsToBounds = true
+
+        let metaSpacer = UIView()
+        metaSpacer.setContentHuggingPriority(UILayoutPriority(1), for: .horizontal)
+        metaSpacer.setContentCompressionResistancePriority(UILayoutPriority(1), for: .horizontal)
         uptimeStack.setContentCompressionResistancePriority(.required, for: .horizontal)
-        [tagChips, tagSpacer, uptimeStack].forEach(tagsRow.addArrangedSubview)
-        tagsRow.axis = .horizontal
-        tagsRow.spacing = 8
-        tagsRow.alignment = .center
-        tagsRow.isHidden = true
+        [gameButton, tagChips, metaSpacer, uptimeStack].forEach(metaRow.addArrangedSubview)
+        metaRow.axis = .horizontal
+        metaRow.spacing = 6
+        metaRow.alignment = .center
+        metaRow.setCustomSpacing(8, after: gameButton)
 
-        let titleRow = UIStackView(arrangedSubviews: [titleLabel, matureBadge])
-        titleRow.axis = .horizontal
-        titleRow.spacing = 8
-        titleRow.alignment = .top
-
-        let stack = UIStackView(arrangedSubviews: [titleRow, metaRow, tagsRow])
+        let stack = UIStackView(arrangedSubviews: [topRow, metaRow])
         stack.axis = .vertical
         stack.spacing = 6
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.isLayoutMarginsRelativeArrangement = true
-        stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
+        stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 7, leading: 14, bottom: 7, trailing: 14)
         addSubview(stack)
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor),
@@ -137,45 +152,85 @@ final class StreamInfoView: UIView {
             stack.trailingAnchor.constraint(equalTo: trailingAnchor)
         ])
 
-        titleLabel.isAccessibilityElement = true
+        titleControl.isAccessibilityElement = true
+        titleLabel.isAccessibilityElement = false
         viewersStack.isAccessibilityElement = false
         chattersButton.isAccessibilityElement = false
         uptimeStack.isAccessibilityElement = false
-        livePill.isAccessibilityElement = false
+        liveDot.isAccessibilityElement = false
+        applyDisclosure()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if bounds.width != fittedWidth {
+            fittedWidth = bounds.width
+            tagChips.arrangedSubviews.forEach { $0.isHidden = false }
+            super.layoutSubviews()
+        }
+        dropClippedTags()
+    }
+
+    /// A tag that would be cut short says nothing, so tags leave the line from the end until every one left fits whole.
+    private func dropClippedTags() {
+        guard !metaRow.isHidden else { return }
+        while tagChips.arrangedSubviews.contains(where: { !$0.isHidden && Self.isClipped($0) }),
+              let last = tagChips.arrangedSubviews.last(where: { !$0.isHidden }) {
+            last.isHidden = true
+            metaRow.layoutIfNeeded()
+        }
+    }
+
+    private static func isClipped(_ chip: UIView) -> Bool {
+        chip.bounds.width + 0.5 < chip.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width
+    }
+
     isolated deinit { uptimeTimer?.invalidate() }
 
-    private func configureLivePill() {
-        liveDot.image = UIImage(systemName: "circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 7, weight: .black))
-        liveDot.tintColor = .white
+    private func configureLiveDot() {
+        liveDot.image = UIImage(systemName: "circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 8, weight: .black))
+        liveDot.tintColor = Theme.liveDot
         liveDot.contentMode = .scaleAspectFit
+        liveDot.setContentHuggingPriority(.required, for: .horizontal)
+        liveDot.setContentCompressionResistancePriority(.required, for: .horizontal)
+        liveDot.isHidden = true
+    }
 
-        liveLabel.text = String(localized: "LIVE")
-        liveLabel.font = .systemFont(ofSize: 10, weight: .heavy)
-        liveLabel.textColor = .white
+    /// Opens or closes the details line on a compact strip and remembers the choice for the next channel.
+    private func toggleExpanded() {
+        guard isCompact else { return }
+        setExpanded(!isExpanded, animated: true)
+    }
 
-        let pillStack = UIStackView(arrangedSubviews: [liveDot, liveLabel])
-        pillStack.axis = .horizontal
-        pillStack.spacing = 4
-        pillStack.alignment = .center
-        pillStack.isUserInteractionEnabled = false
-        pillStack.translatesAutoresizingMaskIntoConstraints = false
+    func setExpanded(_ expanded: Bool, animated: Bool) {
+        isExpanded = expanded
+        UserDefaults.standard.set(expanded, forKey: Self.expandedKey)
+        UISelectionFeedbackGenerator().selectionChanged()
+        guard animated, !Motion.reduced, window != nil else {
+            applyDisclosure()
+            return
+        }
+        UIView.animate(withDuration: 0.32, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
+            self.applyDisclosure()
+            self.window?.layoutIfNeeded()
+        }
+    }
 
-        livePill.backgroundColor = Theme.liveDot
-        livePill.layer.cornerRadius = 8
-        livePill.layer.cornerCurve = .continuous
-        livePill.setContentHuggingPriority(.required, for: .horizontal)
-        livePill.addSubview(pillStack)
-        NSLayoutConstraint.activate([
-            pillStack.topAnchor.constraint(equalTo: livePill.topAnchor, constant: 3),
-            pillStack.bottomAnchor.constraint(equalTo: livePill.bottomAnchor, constant: -3),
-            pillStack.leadingAnchor.constraint(equalTo: livePill.leadingAnchor, constant: 7),
-            pillStack.trailingAnchor.constraint(equalTo: livePill.trailingAnchor, constant: -7)
-        ])
+    /// A compact, closed strip is the title on one line beside the viewers; open or roomy, the title
+    /// takes up to three lines and the category, tags and uptime show beneath it.
+    private func applyDisclosure() {
+        let open = !isCompact || isExpanded
+        titleLabel.numberOfLines = open ? 3 : 1
+        disclosure.isHidden = !isCompact
+        disclosure.transform = isExpanded ? CGAffineTransform(rotationAngle: .pi) : .identity
+        titleControl.isEnabled = isCompact
+        titleControl.accessibilityTraits = isCompact ? .button : .staticText
+        titleControl.accessibilityValue = isCompact ? (isExpanded ? String(localized: "Details shown") : String(localized: "Details hidden")) : nil
+        titleControl.accessibilityHint = isCompact ? String(localized: "Shows or hides the category, tags and uptime") : nil
+        updateMetaRow()
     }
 
     private func configureStat(_ stack: UIStackView, icon: UIImageView, label: UILabel, symbol: String) {
@@ -201,10 +256,6 @@ final class StreamInfoView: UIView {
                 guard let self, let presence else { return }
                 self.chattersButton.show(ChatterFace.top(in: presence.roster) { SupporterDirectory.shared.look(for: $0)?.color })
             }
-    }
-
-    @objc private func viewersTapped() {
-        onTapViewers?()
     }
 
     private func updateViewersAccessibility() {
@@ -288,7 +339,7 @@ final class StreamInfoView: UIView {
             self.statusLabel.text = String(localized: "Offline")
             self.applyState(.offline)
         }
-        titleLabel.accessibilityLabel = String(localized: "\(channelName), offline")
+        titleControl.accessibilityLabel = String(localized: "\(channelName), offline")
         if announce {
             UIAccessibility.post(notification: .announcement, argument: String(localized: "\(channelName) went offline"))
         }
@@ -298,10 +349,10 @@ final class StreamInfoView: UIView {
         let wasLive = state == .live
         state = new
         let live = new == .live
-        livePill.isHidden = !live
+        liveDot.isHidden = !live
         chattersButton.isHidden = !live
         uptimeStack.isHidden = !live
-        updateTagsRow()
+        updateMetaRow()
         statusLabel.isHidden = new != .offline
         if live {
             if !wasLive { setPulse(true) }
@@ -332,24 +383,32 @@ final class StreamInfoView: UIView {
     private func setGame(_ name: String) {
         gameButton.isHidden = name.isEmpty
         gameButton.configuration?.title = name
+        updateMetaRow()
     }
 
     /// Chips keep their own width; a trailing spacer takes the rest of the row so a single tag
     /// is not stretched across it.
     private func setTags(_ tags: [String]) {
         tagChips.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for tag in tags.prefix(3) {
+        for tag in tags.prefix(2) {
             let chip = makeChip(tag)
             chip.setContentHuggingPriority(.required, for: .horizontal)
             tagChips.addArrangedSubview(chip)
         }
         tagChips.isHidden = tagChips.arrangedSubviews.isEmpty
-        updateTagsRow()
+        fittedWidth = 0
+        setNeedsLayout()
+        updateMetaRow()
     }
 
-    /// The second line carries the tags and the uptime, so it shows while either has something to say.
-    private func updateTagsRow() {
-        tagsRow.isHidden = tagChips.isHidden && uptimeStack.isHidden
+    /// The details line carries the category, tags and uptime, so it shows while the strip is open
+    /// and one of them has something to say.
+    private func updateMetaRow() {
+        let open = !isCompact || isExpanded
+        let empty = gameButton.isHidden && tagChips.isHidden && uptimeStack.isHidden
+        let hidden = !open || empty
+        if metaRow.isHidden != hidden { metaRow.isHidden = hidden }
+        metaRow.alpha = hidden ? 0 : 1
     }
 
     private func makeChip(_ text: String) -> UIView {
@@ -357,6 +416,8 @@ final class StreamInfoView: UIView {
         label.text = text
         label.font = .systemFont(ofSize: 11, weight: .medium)
         label.textColor = Theme.secondaryText
+        label.lineBreakMode = .byTruncatingTail
+        label.setContentCompressionResistancePriority(UILayoutPriority(249), for: .horizontal)
         let chip = UIView()
         chip.backgroundColor = Theme.surface
         chip.layer.cornerRadius = 9
@@ -394,7 +455,7 @@ final class StreamInfoView: UIView {
         } else {
             uptimeStack.isHidden = true
         }
-        updateTagsRow()
+        updateMetaRow()
         updateAccessibility(category: gameButton.configuration?.title ?? "")
     }
 
@@ -409,7 +470,8 @@ final class StreamInfoView: UIView {
             parts.append(String(localized: "\(viewerCount) viewers"))
             if let startedAt, let up = Self.uptime(startedAt) { parts.append(String(localized: "up \(up)")) }
         }
-        titleLabel.accessibilityLabel = parts.joined(separator: ", ")
+        parts.insert(titleLabel.text ?? "", at: 1)
+        titleControl.accessibilityLabel = parts.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     private static func viewers(_ count: Int) -> String {
@@ -424,5 +486,27 @@ final class StreamInfoView: UIView {
         let hours = Int(elapsed) / 3600
         let minutes = (Int(elapsed) % 3600) / 60
         return hours > 0 ? String(localized: "\(hours)h \(minutes)m") : String(localized: "\(minutes)m")
+    }
+}
+
+/// The strip's title line as one control: tapping it opens or closes the details on a phone.
+@MainActor
+private final class TitleControl: UIControl {
+    override var isHighlighted: Bool {
+        didSet { alpha = isHighlighted ? 0.55 : 1 }
+    }
+
+    func embed(_ content: UIView) {
+        content.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(content)
+        setContentHuggingPriority(UILayoutPriority(1), for: .horizontal)
+        setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        NSLayoutConstraint.activate([
+            content.topAnchor.constraint(equalTo: topAnchor),
+            content.bottomAnchor.constraint(equalTo: bottomAnchor),
+            content.leadingAnchor.constraint(equalTo: leadingAnchor),
+            content.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
+            heightAnchor.constraint(greaterThanOrEqualToConstant: 28)
+        ])
     }
 }
