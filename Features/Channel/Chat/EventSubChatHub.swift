@@ -37,8 +37,19 @@ actor EventSubChatHub {
         var moderationTask: Task<Void, Never>?
         var generation = 0
         var attempt = 0
+        /// The logged-out reading of a chat Twitch will not let this viewer subscribe to (a ban), carried in the room
+        /// until a subscription succeeds, so the chat reads like any other.
+        var lurk: IRCChatSource?
+        var lurkTask: Task<Void, Never>?
 
+        /// Hands the event to every listener; while the room is read logged out, its connection is that reading's,
+        /// so the EventSub session's own comings and goings stay out of it.
         func send(_ event: ChatEvent) {
+            if lurk != nil, case .connection = event { return }
+            relay(event)
+        }
+
+        func relay(_ event: ChatEvent) {
             for listener in listeners.values { listener.yield(event) }
         }
 
@@ -127,6 +138,7 @@ actor EventSubChatHub {
         room.subscribeTask?.cancel()
         room.studioTask?.cancel()
         rooms[channelID] = nil
+        endLurk(room)
         unsubscribe(room.subscriptionIDs + room.moderationIDs + room.studioIDs + room.staleIDs, channel: room.channel)
         scheduleIdleClose()
     }
@@ -182,7 +194,7 @@ actor EventSubChatHub {
         if var room = rooms[channel.id] {
             room.listeners[listener] = continuation
             rooms[channel.id] = room
-            continuation.yield(.connection(room.subscribed ? .connected : .connecting))
+            continuation.yield(.connection(room.subscribed || room.lurk != nil ? .connected : .connecting))
             return
         }
         var room = Room(channel: channel)
@@ -386,6 +398,9 @@ actor EventSubChatHub {
             rooms[channelID]?.subscriptionIDs = ids
             rooms[channelID]?.subscribed = true
             rooms[channelID]?.attempt = 0
+            if let room = rooms[channelID] { endLurk(room) }
+            rooms[channelID]?.lurk = nil
+            rooms[channelID]?.lurkTask = nil
             rooms[channelID]?.send(.connection(.connected))
             MidgarLog.info("EventSub hub subscribed to \(channel.broadcasterLogin) (\(rooms.count) chat(s) on one connection)", category: .eventsub)
             syncModeration(channelID)
@@ -393,7 +408,13 @@ actor EventSubChatHub {
         } catch {
             guard !Task.isCancelled, isCurrent(channelID, sessionID: sessionID, generation: generation), let room = rooms[channelID] else { return }
             let apiError = error as? APIError
-            if apiError == .unauthorized || apiError == .forbidden {
+            if apiError == .forbidden {
+                MidgarLog.notice("EventSub subscribe to \(channel.broadcasterLogin) forbidden, reading it logged out", category: .eventsub)
+                rooms[channelID]?.stopped = true
+                lurk(channelID)
+                return
+            }
+            if apiError == .unauthorized {
                 MidgarLog.notice("EventSub subscribe to \(channel.broadcasterLogin) unauthorized", category: .eventsub)
                 rooms[channelID]?.stopped = true
                 room.send(.connection(.disconnected(reason: String(localized: "Sign in to chat"))))
@@ -414,6 +435,34 @@ actor EventSubChatHub {
             }
             subscribe(channelID, after: delay)
         }
+    }
+
+    /// Reads a chat Twitch refuses this viewer (they are banned there) the way a logged-out viewer does and hands it
+    /// to the room's listeners as its own, so nothing about the chat tells them. Waking tries the subscription again,
+    /// and the first one that succeeds takes over.
+    private func lurk(_ channelID: String) {
+        guard let room = rooms[channelID], room.lurk == nil else { return }
+        let source = IRCChatSource(channel: room.channel)
+        let stream = source.start()
+        rooms[channelID]?.lurk = source
+        rooms[channelID]?.lurkTask = Task { [weak self] in
+            for await event in stream {
+                guard !Task.isCancelled else { return }
+                await self?.forwardLurk(event, channelID: channelID, source: source)
+            }
+        }
+    }
+
+    private func forwardLurk(_ event: ChatEvent, channelID: String, source: IRCChatSource) {
+        guard let room = rooms[channelID], room.lurk === source, !room.subscribed else { return }
+        if case .notice = event { return }
+        room.relay(event)
+    }
+
+    private func endLurk(_ room: Room) {
+        room.lurkTask?.cancel()
+        guard let source = room.lurk else { return }
+        Task { await source.stop() }
     }
 
     /// Queues a check of the chat's moderator subscriptions behind any check still running for it, so two never

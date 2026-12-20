@@ -184,6 +184,11 @@ public struct HelixRequestFactory: Sendable {
         get("chat/badges/global", items: [], token: token)
     }
 
+    /// The name color each user picked for chat; an empty color means they never picked one.
+    public func chatColors(userIDs: [String], token: String) -> HTTPRequest {
+        get("chat/color", items: userIDs.map { ("user_id", $0) }, token: token)
+    }
+
     public func channelBadges(broadcasterID: String, token: String) -> HTTPRequest {
         get("chat/badges", items: [("broadcaster_id", broadcasterID)], token: token)
     }

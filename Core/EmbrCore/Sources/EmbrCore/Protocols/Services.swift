@@ -41,9 +41,13 @@ public protocol TwitchAPIProviding: Sendable {
     func resolveUnbanRequest(broadcasterID: String, moderatorID: String, requestID: String, approve: Bool, note: String?) async throws
     /// The ids of the channels the user moderates.
     func moderatedChannelIDs(userID: String) async throws -> Set<String>
+    /// The name color the user picked for chat, nil when they never picked one.
+    func chatColor(userID: String) async throws -> ChatColor?
 }
 
 public extension TwitchAPIProviding {
+    func chatColor(userID: String) async throws -> ChatColor? { nil }
+
     func streams(gameIDs: [String], first: Int) async throws -> [LiveStream] { [] }
 
     func categories(ids: [String]) async throws -> [GameCategory] { [] }

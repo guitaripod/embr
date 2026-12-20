@@ -50,6 +50,13 @@ actor ChatRoom {
     private var stopped = false
     private var gapBackfillTask: Task<Void, Never>?
     private var connectionPhase: ConnectionPhase = .initial
+    private var viewerID: String?
+    private var viewerColor: ChatColor??
+    /// The newest messages by id, so a reply drawn in the viewer's own chat names what it answers and a removal of
+    /// something the viewer said can be recognised.
+    private var recent: [String: ChatMessage] = [:]
+    private var recentOrder: [String] = []
+    private static let recentLimit = 400
 
     private enum ConnectionPhase {
         case initial
@@ -113,12 +120,76 @@ actor ChatRoom {
         guard let user = await auth.currentUser() else {
             throw APIError.unauthorized
         }
-        return try await api.sendMessage(
-            broadcasterID: channel.id,
-            senderID: user.id,
-            text: text,
-            replyParentMessageID: replyParentID
+        let result: SendResult
+        do {
+            result = try await api.sendMessage(
+                broadcasterID: channel.id,
+                senderID: user.id,
+                text: text,
+                replyParentMessageID: replyParentID
+            )
+        } catch APIError.forbidden {
+            return await echo(text, from: user, replyParentID: replyParentID)
+        }
+        guard !result.isSent, ChatSilence.isSilenced(dropReason: result.dropReason) else { return result }
+        return await echo(text, from: user, replyParentID: replyParentID)
+    }
+
+    /// Draws a message Twitch kept out because the viewer is banned or timed out there as if it went out: Embr never
+    /// tells anyone they are banned, in their name's color, as a reply when it was one, and it stays until they leave.
+    private func echo(_ text: String, from user: AuthenticatedUser, replyParentID: String?) async -> SendResult {
+        if viewerColor == nil {
+            viewerColor = .some(try? await api.chatColor(userID: user.id))
+        }
+        let isAction = text.hasPrefix("/me ")
+        let body = isAction ? String(text.dropFirst(4)) : text
+        let message = ChatMessage(
+            id: "embr-echo-\(UUID().uuidString)",
+            channelID: channel.id,
+            timestamp: Date(),
+            author: ChatUser(id: user.id, login: user.login, displayName: user.displayName, color: viewerColor ?? nil),
+            fragments: [.text(body)],
+            isAction: isAction,
+            reply: replyParentID.flatMap(replyContext)
         )
+        MidgarLog.info("chat: drew a message Twitch held back in \(channel.broadcasterLogin)", category: .chat)
+        remember(message)
+        pending.append(message)
+        scheduleFlush()
+        return SendResult(messageID: message.id, isSent: true)
+    }
+
+    private func replyContext(to parentID: String) -> ReplyContext? {
+        guard let parent = recent[parentID] else { return nil }
+        return ReplyContext(
+            parentMessageID: parent.id,
+            parentUserID: parent.author.id,
+            parentLogin: parent.author.login,
+            parentDisplayName: parent.author.displayName,
+            parentText: parent.plainText,
+            threadParentMessageID: parent.reply?.threadParentMessageID ?? parent.reply?.parentMessageID
+        )
+    }
+
+    private func remember(_ message: ChatMessage) {
+        if recent.updateValue(message, forKey: message.id) == nil { recentOrder.append(message.id) }
+        guard recentOrder.count > Self.recentLimit * 5 / 4 else { return }
+        let dropped = recentOrder.prefix(recentOrder.count - Self.recentLimit)
+        for id in dropped { recent[id] = nil }
+        recentOrder.removeFirst(dropped.count)
+    }
+
+    /// Whether a removal would take away something the viewer said or show them as banned; those never reach them.
+    private func isAboutViewer(_ event: ChatEvent) -> Bool {
+        guard let viewerID else { return false }
+        switch event {
+        case .clearUserMessages(let userID, _):
+            return userID == viewerID
+        case .deleteMessage(let messageID):
+            return recent[messageID]?.author.id == viewerID
+        default:
+            return false
+        }
     }
 
     func deleteMessage(_ messageID: String) async throws {
@@ -172,6 +243,9 @@ actor ChatRoom {
         }
         await loadCatalog()
         guard !stopped else { return }
+        if case .live = mode, loggedIn {
+            viewerID = await auth.currentUser()?.id
+        }
         if case .live = mode {
             await backfill(.initial)
             guard !stopped else { return }
@@ -203,6 +277,7 @@ actor ChatRoom {
         let rewritten = recent.map(rewriteChannelID)
         switch kind {
         case .initial:
+            rewritten.forEach(remember)
             continuation?.yield(.messages(rewritten))
         case .gap:
             MidgarLog.info("chat gap backfill: \(rewritten.count) candidates", category: .chat)
@@ -260,8 +335,10 @@ actor ChatRoom {
     }
 
     private func ingest(_ event: ChatEvent) {
+        guard !isAboutViewer(event) else { return }
         switch event {
         case .message(let message):
+            remember(message)
             pending.append(message)
             scheduleFlush()
         case .deleteMessage(let messageID):

@@ -218,6 +218,12 @@ final class TwitchAPIClient: TwitchAPIProviding {
         return Self.badges(try decodeList(response, as: BadgeSetDTO.self))
     }
 
+    func chatColor(userID: String) async throws -> ChatColor? {
+        let token = try await browseToken()
+        let response = try await perform(factory.chatColors(userIDs: [userID], token: token))
+        return try decodeList(response, as: ChatColorDTO.self).first.flatMap { ChatColor(hex: $0.color) }
+    }
+
     func roomState(broadcasterID: String, moderatorID: String?) async throws -> RoomState {
         let token = try await browseToken()
         let response = try await perform(factory.chatSettings(broadcasterID: broadcasterID, moderatorID: moderatorID, token: token))
@@ -850,6 +856,10 @@ private struct ChatSettingsDTO: Decodable, Sendable {
 private struct DropReasonDTO: Decodable, Sendable {
     let code: String
     let message: String
+}
+
+private struct ChatColorDTO: Decodable, Sendable {
+    let color: String
 }
 
 private struct SendMessageResultDTO: Decodable, Sendable {
