@@ -24,6 +24,7 @@ final class ActivityStore {
     private var ids = Set<String>()
     private var liveThisRun = Set<Date>()
     private let database: DatabaseManager?
+    private var lastWrite: Task<Void, Never>?
     private let now: () -> Date
 
     init(channelID: String, database: DatabaseManager? = .shared, now: @escaping () -> Date = Date.init) {
@@ -74,7 +75,7 @@ final class ActivityStore {
     func record(_ entry: ActivityEntry) {
         guard entry.channelID == channelID, ids.insert(entry.id).inserted else { return }
         insertSorted(entry)
-        if let database { Task { await database.addActivity([entry]) } }
+        persist { await $0.addActivity([entry]) }
         changes.send()
     }
 
@@ -116,10 +117,8 @@ final class ActivityStore {
             changed.append(entries[index].id)
         }
         guard !changed.isEmpty else { return }
-        if let database {
-            let channelID = channelID
-            Task { await database.setActivityThanked(channelID: channelID, ids: changed, thanked: thanked) }
-        }
+        let channelID = channelID, ids = changed
+        persist { await $0.setActivityThanked(channelID: channelID, ids: ids, thanked: thanked) }
         changes.send()
     }
 
@@ -171,9 +170,18 @@ final class ActivityStore {
     }
 
     private func save(_ stream: ActivityStream) {
-        guard let database else { return }
         let channelID = channelID
-        Task { await database.saveActivityStream(channelID: channelID, stream: stream) }
+        persist { await $0.saveActivityStream(channelID: channelID, stream: stream) }
+    }
+
+    /// Runs each write after the one before it, so a thank-you never reaches the database ahead of its entry.
+    private func persist(_ work: @escaping @Sendable (DatabaseManager) async -> Void) {
+        guard let database else { return }
+        let previous = lastWrite
+        lastWrite = Task {
+            await previous?.value
+            await work(database)
+        }
     }
 
     private func insertSorted(_ entry: ActivityEntry) {
