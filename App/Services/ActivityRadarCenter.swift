@@ -161,12 +161,12 @@ final class ActivityRadarCenter {
         }
         let settings = await center.notificationSettings()
         if settings.authorizationStatus == .notDetermined {
-            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+            _ = try? await center.requestAuthorization(options: LiveAlertCenter.authorizationOptions)
         }
         let content = UNMutableNotificationContent()
         content.title = String(localized: "\(upcoming.channel.name) is going live", comment: "Reminder notification title when a scheduled stream starts")
         content.body = upcoming.title.isEmpty ? upcoming.category : upcoming.title
-        content.sound = .default
+        LiveAlertCenter.shared.applyPreferences(to: content, at: upcoming.start)
         content.threadIdentifier = "live.\(upcoming.channel.id)"
         content.categoryIdentifier = LiveAlertCenter.category
         content.relevanceScore = 1

@@ -229,13 +229,14 @@ public nonisolated enum LiveAlertPlan {
         mode: LiveAlertMode,
         favorites: Set<String>,
         choices: [String: Bool],
+        preferences: NotificationPreferences = .standard,
         now: Date
     ) -> [Note] {
         let heard = alerts.filter { alert in
             guard hears(alert.channelID, mode: mode, favorites: favorites, choices: choices) else { return false }
             switch alert.kind {
             case .live: return now.timeIntervalSince(alert.startedAt) <= lateness
-            case .category: return favorites.contains(alert.channelID)
+            case .category: return preferences.categoryChanges && favorites.contains(alert.channelID)
             case .record, .video, .clip, .emotes, .release: return false
             }
         }
@@ -244,7 +245,7 @@ public nonisolated enum LiveAlertPlan {
             if left != right { return left }
             return lhs.viewerCount > rhs.viewerCount
         }
-        guard heard.count > singles else { return heard.map(Note.single) }
+        guard preferences.groupsCrowds, heard.count > singles else { return heard.map(Note.single) }
         let favored = heard.filter { favorites.contains($0.channelID) }.prefix(singles - 1)
         let rest = heard.filter { alert in !favored.contains(alert) }
         return favored.map(Note.single) + (rest.isEmpty ? [] : [.digest(rest)])

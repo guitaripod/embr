@@ -20,6 +20,8 @@ final class LiveAlertCenter: NSObject {
     private static let legacyMutedKey = "embr.liveAlerts.muted"
     private static let ledgerKey = "embr.liveAlerts.ledger"
     private static let refreshInterval: TimeInterval = 15 * 60
+    /// What Embr asks iOS for: banners and sound, and a link from iOS Settings to Embr's own Notifications page.
+    static let authorizationOptions: UNAuthorizationOptions = [.alert, .sound, .providesAppNotificationSettings]
 
     let changes = PassthroughSubject<Void, Never>()
     private(set) var alerts: [LiveAlert] = []
@@ -89,7 +91,7 @@ final class LiveAlertCenter: NSObject {
         Task {
             let center = UNUserNotificationCenter.current()
             guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }
-            let granted = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+            let granted = (try? await center.requestAuthorization(options: Self.authorizationOptions)) ?? false
             MidgarLog.info("live alerts authorization from a channel's bell granted=\(granted)", category: .app)
         }
     }
@@ -124,7 +126,30 @@ final class LiveAlertCenter: NSObject {
             MainActor.assumeIsolated { LiveAlertCenter.shared.runBackgroundRefresh(task) }
         }
         Task { await load() }
+        Task { await Self.offerSettingsLinkIfAuthorized() }
         NotificationCenter.default.addObserver(self, selector: #selector(didEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
+    }
+
+    /// Asks again with the same answer for a viewer who already allowed notifications, which adds the link to Embr's
+    /// Notifications page under Embr in iOS Settings without showing anything.
+    private static func offerSettingsLinkIfAuthorized() async {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional,
+              settings.providesAppNotificationSettings == false else { return }
+        _ = try? await center.requestAuthorization(options: authorizationOptions)
+    }
+
+    /// Embr's notification preferences, read as each notification is made.
+    var preferences: NotificationPreferences {
+        SettingsStore.shared.current.notificationPreferences
+    }
+
+    /// Makes a notification quiet in quiet hours (no sound, not lighting the screen) and silent when sound is off.
+    func applyPreferences(to content: UNMutableNotificationContent, at date: Date = Date()) {
+        let preferences = preferences
+        content.sound = preferences.plays(at: date) ? .default : nil
+        if preferences.isQuiet(at: date) { content.interruptionLevel = .passive }
     }
 
     func load() async {
@@ -163,7 +188,7 @@ final class LiveAlertCenter: NSObject {
             planNow = step.alerts.map(\.startedAt).max() ?? now
         }
         #endif
-        let notes = LiveAlertPlan.notes(for: step.alerts, mode: mode, favorites: favorites, choices: choices, now: planNow)
+        let notes = LiveAlertPlan.notes(for: step.alerts, mode: mode, favorites: favorites, choices: choices, preferences: preferences, now: planNow)
         await post(notes, favorites: favorites)
     }
 
@@ -287,13 +312,13 @@ final class LiveAlertCenter: NSObject {
             content.title = alert.displayName
             content.body = alert.title
         }
-        content.sound = .default
+        applyPreferences(to: content)
         content.threadIdentifier = "live.\(alert.channelID)"
         content.categoryIdentifier = Self.category
         content.relevanceScore = favorite ? 1 : 0.5
         content.targetContentIdentifier = alert.login
         content.userInfo = ["channelID": alert.channelID, "login": alert.login, "name": alert.displayName]
-        if let attachment = await thumbnail(for: alert) { content.attachments = [attachment] }
+        if preferences.streamPicture, let attachment = await thumbnail(for: alert) { content.attachments = [attachment] }
         return content
     }
 
@@ -301,7 +326,7 @@ final class LiveAlertCenter: NSObject {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "\(crowd.count) channels you follow went live", comment: "Live alert notification title for several channels at once")
         content.body = Self.names(crowd.map(\.displayName))
-        content.sound = .default
+        applyPreferences(to: content)
         content.threadIdentifier = "live.digest"
         content.relevanceScore = 0.4
         content.userInfo = ["inbox": true]
@@ -335,6 +360,10 @@ final class LiveAlertCenter: NSObject {
             pendingRoute = info
             return
         }
+        if info["settings"] as? String == "notifications" {
+            openNotificationSettings()
+            return
+        }
         root.presentedViewController?.dismiss(animated: false)
         if let partnerID = info["whisper"] as? String {
             MidgarLog.info("whisper notification opens the conversation", category: .app)
@@ -346,6 +375,19 @@ final class LiveAlertCenter: NSObject {
             MidgarLog.info("live alert opens the inbox", category: .app)
             openActivity(root)
         }
+    }
+
+    /// Settings › Notifications, as a tab or opened over the tabs; waits for the window when iOS Settings launched Embr.
+    func openNotificationSettings() {
+        guard let root else {
+            pendingRoute = ["settings": "notifications"]
+            return
+        }
+        MidgarLog.info("notification settings opened from iOS Settings", category: .app)
+        root.presentedViewController?.dismiss(animated: false)
+        if root.settingsIsTab { root.select(.settings) } else { root.presentSettings() }
+        root.settingsNavigationController.popToRootViewController(animated: false)
+        (root.settingsNavigationController.viewControllers.first as? SettingsViewController)?.showNotifications(animated: false)
     }
 
     @discardableResult
@@ -386,6 +428,13 @@ final class LiveAlertCenter: NSObject {
 }
 
 extension LiveAlertCenter: UNUserNotificationCenterDelegate {
+    /// iOS Settings' link under Embr's notifications opens Embr's own Notifications page.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?) {
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { LiveAlertCenter.shared.openNotificationSettings() }
+        }
+    }
+
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification

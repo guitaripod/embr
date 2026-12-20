@@ -231,11 +231,12 @@ final class WhisperCenter {
     }
 
     private func banner(for whisper: Whisper) async {
+        guard LiveAlertCenter.shared.preferences.whispers else { return }
         let content = UNMutableNotificationContent()
         content.title = whisper.partner.name
         content.subtitle = String(localized: "Whisper", comment: "Notification subtitle for a whisper received on Twitch")
         content.body = whisper.text
-        content.sound = .default
+        LiveAlertCenter.shared.applyPreferences(to: content)
         content.threadIdentifier = "whisper.\(whisper.partner.id)"
         content.userInfo = ["whisper": whisper.partner.id]
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "whisper-\(whisper.id)", content: content, trigger: nil))

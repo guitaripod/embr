@@ -1,5 +1,6 @@
 import UIKit
 import Combine
+import UserNotifications
 import EmbrCore
 import MidgarKit
 import MidgarCore
@@ -12,7 +13,8 @@ final class SettingsViewController: SettingsPageViewController {
     private let auth: AuthService
     private let refresh: PassthroughSubject<Void, Never>
     private let pageChanges: AnyPublisher<Void, Never>
-    private var authState: AuthState = .anonymous
+    private(set) var authState: AuthState = .anonymous
+    var notificationStatus: UNAuthorizationStatus?
     private var avatar: UIImage?
     private var avatarUserID: String?
     private var enablingModeratorTools = false
@@ -24,7 +26,7 @@ final class SettingsViewController: SettingsPageViewController {
         let refresh = PassthroughSubject<Void, Never>()
         self.refresh = refresh
         let changes = store.changes.map { _ in () }
-            .merge(with: refresh, SupporterStore.shared.changes)
+            .merge(with: refresh, SupporterStore.shared.changes, LiveAlertCenter.shared.changes)
             .eraseToAnyPublisher()
         self.pageChanges = changes
         super.init(title: String(localized: "Settings"), changes: changes) { page in
@@ -50,6 +52,9 @@ final class SettingsViewController: SettingsPageViewController {
                 self.refresh.send()
             }
             .store(in: &observers)
+        NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            .sink { [weak self] _ in self?.readNotificationStatus() }
+            .store(in: &observers)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -60,6 +65,7 @@ final class SettingsViewController: SettingsPageViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         loadAvatar()
+        readNotificationStatus()
     }
 
     #if DEBUG
@@ -78,9 +84,24 @@ final class SettingsViewController: SettingsPageViewController {
     }
     #endif
 
+    /// Opens Settings › Notifications, as iOS Settings' link under Embr's notifications does.
+    func showNotifications(animated: Bool) {
+        navigationController?.pushViewController(makePage(.notifications), animated: animated)
+    }
+
+    /// Reads whether iOS lets Embr notify, which the Notifications page shows and acts on.
+    func readNotificationStatus() {
+        Task {
+            let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+            guard status != self.notificationStatus else { return }
+            self.notificationStatus = status
+            self.refresh.send()
+        }
+    }
+
     /// The areas with a page of their own, in the order they appear.
     private enum Page: CaseIterable {
-        case general, home, chat, video, fullscreen, safety, help, about, account
+        case general, home, chat, video, fullscreen, notifications, safety, help, about, account
 
         var title: String {
             switch self {
@@ -89,6 +110,7 @@ final class SettingsViewController: SettingsPageViewController {
             case .chat: String(localized: "Chat")
             case .video: String(localized: "Video")
             case .fullscreen: String(localized: "Full Screen")
+            case .notifications: String(localized: "Notifications")
             case .safety: String(localized: "Safety & Moderation")
             case .help: String(localized: "Help & Feedback")
             case .about: String(localized: "About")
@@ -103,6 +125,7 @@ final class SettingsViewController: SettingsPageViewController {
             case .chat: SettingsIcon(symbol: "bubble.left.and.bubble.right.fill", color: .systemPurple)
             case .video: SettingsIcon(symbol: "play.rectangle.fill", color: .systemRed)
             case .fullscreen: SettingsIcon(symbol: "arrow.up.left.and.arrow.down.right", color: .systemOrange)
+            case .notifications: SettingsIcon(symbol: "bell.badge.fill", color: .systemRed)
             case .safety: SettingsIcon(symbol: "hand.raised.fill", color: .systemIndigo)
             case .help: SettingsIcon(symbol: "questionmark.circle.fill", color: .systemTeal)
             case .about: SettingsIcon(symbol: "info.circle.fill", color: .systemGray)
@@ -118,6 +141,7 @@ final class SettingsViewController: SettingsPageViewController {
         case .chat: chatSections()
         case .video: videoSections()
         case .fullscreen: fullscreenSections()
+        case .notifications: notificationSections()
         case .safety: safetySections()
         case .help: helpSections()
         case .about: aboutSections()
@@ -149,7 +173,7 @@ final class SettingsViewController: SettingsPageViewController {
             SettingsSection(id: "root.account", items: [accountCard()]),
             SettingsSection(id: "root.more", items: [moreAppsCard()]),
             SettingsSection(id: "root.supporter", items: [supporterItem(), studioItem()]),
-            SettingsSection(id: "root.app", items: [pageLink(.general), pageLink(.home), pageLink(.chat), pageLink(.video), pageLink(.fullscreen)]),
+            SettingsSection(id: "root.app", items: [pageLink(.general), pageLink(.home), pageLink(.chat), pageLink(.video), pageLink(.fullscreen), pageLink(.notifications)]),
             SettingsSection(id: "root.safety", items: [pageLink(.safety)]),
             SettingsSection(id: "root.embr", items: [pageLink(.help), pageLink(.about)]),
         ]

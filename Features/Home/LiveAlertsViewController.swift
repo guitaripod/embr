@@ -480,7 +480,7 @@ final class LiveAlertsViewController: UIViewController {
         switch notificationStatus {
         case .notDetermined:
             Task {
-                let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+                let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: LiveAlertCenter.authorizationOptions)) ?? false
                 MidgarLog.info("live alerts authorization from the inbox granted=\(granted)", category: .app)
                 self.readNotificationStatus()
             }

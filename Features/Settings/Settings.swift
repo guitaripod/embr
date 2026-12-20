@@ -73,6 +73,7 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     var translateChat: Bool?
     var chatterLookups: Bool?
     var eventCards: String?
+    var notifications: NotificationPreferences?
 
     enum ChatPlacement: String, Codable, Sendable, Equatable, CaseIterable {
         case right
@@ -128,6 +129,11 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     /// Whether chat written in another language is translated on the device as it arrives.
     var translateChatEnabled: Bool {
         translateChat ?? false
+    }
+
+    /// How notifications look and sound, and when they arrive quietly.
+    var notificationPreferences: NotificationPreferences {
+        notifications ?? .standard
     }
 
     /// Whether a chatter's card asks IVR's free services for their follow and subscription age and their earlier

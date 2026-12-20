@@ -47,7 +47,7 @@ enum LiveAlertsPrompt {
     }
 
     private static func requestSystemAuthorization() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, error in
+        UNUserNotificationCenter.current().requestAuthorization(options: LiveAlertCenter.authorizationOptions) { granted, error in
             if let error {
                 MidgarLog.notice("live alerts authorization failed: \(error)", category: .app)
             } else {
