@@ -71,8 +71,6 @@ extension ChatViewController {
         ]
         for (constraint, active) in constraints where !active { constraint?.isActive = false }
         for (constraint, active) in constraints where active { constraint?.isActive = true }
-        footFade.isHidden = composerDock != .foot
-        updateFootBlur()
         let opens = target == .docked
         if opens { composer.isHidden = false }
         guard animated, view.window != nil, !Motion.reduced else {
@@ -92,23 +90,6 @@ extension ChatViewController {
         })
     }
 
-    /// The band past the safe area's bottom edge where lines read back blur and fade away while the composer rests at
-    /// the foot; never less than a finger's width of fade on a screen with no home indicator.
-    func setUpFootFade() {
-        footFade.translatesAutoresizingMaskIntoConstraints = false
-        footFade.isHidden = true
-        view.insertSubview(footFade, aboveSubview: collectionView)
-        let onSafeArea = footFade.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
-        onSafeArea.priority = .defaultHigh
-        NSLayoutConstraint.activate([
-            footFade.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            footFade.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            footFade.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            footFade.heightAnchor.constraint(greaterThanOrEqualToConstant: ChatMetrics.footFadeMinimum),
-            onSafeArea
-        ])
-    }
-
     @objc func voiceOverChanged() {
         guard composerDock == .foot, !composerOpen else { return }
         applyComposerPlacement(animated: false)
@@ -121,15 +102,14 @@ extension ChatViewController {
     }
 
     /// The list runs upside down, so its top inset is the chat's foot: room under the newest line for the look pill
-    /// and, while the composer rests at the foot, everything from the safe area's edge (or the moderation bar on it)
-    /// down to the screen's, where lines read back fade away. Its bottom inset keeps the oldest lines clear of the
+    /// and, while the composer rests at the foot, the moderation bar when it shows; otherwise the newest line runs to
+    /// the screen's bottom edge, under the home indicator. Its bottom inset keeps the oldest lines clear of the
     /// safe area over the chat's top. A list at its newest line stays there as the foot moves; one being read back
     /// keeps the line in view where it was while the list's bottom edge moves under it. A finger on the list, or a
     /// list still moving from one, is left alone.
     func applyListInsets() {
         guard let collectionView else { return }
-        defer { updateFootBlur() }
-        let resting = placement == .foot ? max(0, view.bounds.maxY - moderationBar.frame.minY) : 0
+        let resting = placement == .foot ? moderationBar.frame.height : 0
         let foot = ChatMetrics.rowVertical + pillRoom + resting
         let far = view.safeAreaInsets.top
         let listBottom = collectionView.frame.maxY
@@ -149,19 +129,6 @@ extension ChatViewController {
         } else if abs(moved) > 0.5 {
             collectionView.contentOffset.y = max(-foot, offset - moved)
         }
-    }
-
-    /// The foot's blur shows only as far as lines have slid under it: at rest the band is the page's own colour and
-    /// cannot be seen, and reading back frosts each line as it goes.
-    func updateFootBlur() {
-        guard let collectionView, placement == .foot, !footFade.isHidden, footFade.bounds.height > 0 else {
-            footFade.blurAmount = 0
-            return
-        }
-        let inset = collectionView.contentInset.top
-        let fromNewest = collectionView.contentOffset.y + inset
-        let newestEdge = collectionView.frame.maxY - inset + fromNewest
-        footFade.blurAmount = (newestEdge - footFade.frame.minY) / footFade.bounds.height
     }
 
     @objc func chatTapped(_ tap: UITapGestureRecognizer) {

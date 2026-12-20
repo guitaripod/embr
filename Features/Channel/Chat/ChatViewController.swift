@@ -57,7 +57,6 @@ final class ChatViewController: UIViewController {
     var barOnFoot: NSLayoutConstraint?
     var listAboveBar: NSLayoutConstraint?
     var listToScreenBottom: NSLayoutConstraint?
-    let footFade = MidgarEdgeFade(edge: .bottom, color: Theme.background)
     private var chatTap: UITapGestureRecognizer?
     var tapFoundListMoving = false
     var pillRoom: CGFloat = 0
@@ -295,7 +294,7 @@ final class ChatViewController: UIViewController {
         collectionView.delegate = self
         collectionView.alwaysBounceVertical = true
         collectionView.keyboardDismissMode = .interactive
-        collectionView.contentInsetAdjustmentBehavior = .never // duo-audit:ignore the chat insets itself so its newest line rests on the safe area's edge and older lines run under the home indicator
+        collectionView.contentInsetAdjustmentBehavior = .never // duo-audit:ignore the chat insets itself so it runs under the home indicator to the screen's bottom edge
         collectionView.contentInset = UIEdgeInsets(top: ChatMetrics.rowVertical, left: 0, bottom: 0, right: 0)
         let tap = UITapGestureRecognizer(target: self, action: #selector(chatTapped))
         tap.cancelsTouchesInView = false
@@ -441,13 +440,12 @@ final class ChatViewController: UIViewController {
         let barHeight = moderationBar.heightAnchor.constraint(equalToConstant: 0)
         moderationBarHeight = barHeight
 
-        setUpFootFade()
         view.keyboardLayoutGuide.usesBottomSafeArea = false
         applyComposerStyle()
         let docked = moderationBar.bottomAnchor.constraint(equalTo: composer.topAnchor)
         dockedBottom = docked
         foldedBottom = moderationBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
-        barOnFoot = moderationBar.bottomAnchor.constraint(equalTo: footFade.topAnchor)
+        barOnFoot = moderationBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
         let aboveBar = collectionView.bottomAnchor.constraint(equalTo: moderationBar.topAnchor)
         listAboveBar = aboveBar
         listToScreenBottom = collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
@@ -871,7 +869,6 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
             viewModel.setPaused(true)
             setSearchShown(true)
         }
-        updateFootBlur()
     }
 
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
