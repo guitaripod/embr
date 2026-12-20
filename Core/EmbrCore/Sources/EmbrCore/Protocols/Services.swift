@@ -23,6 +23,10 @@ public protocol TwitchAPIProviding: Sendable {
     /// extension method, so a caller holding `any TwitchAPIProviding` reaches the client's own windowed request.
     func clips(broadcasterID: String, after: String?, first: Int, since: Date?, until: Date?) async throws -> Page<Clip>
     func followedChannels(userID: String, after: String?, first: Int) async throws -> Page<FollowedChannel>
+    /// Clips by id, up to a hundred at a time; a clip Twitch no longer has is left out.
+    func clips(ids: [String]) async throws -> [Clip]
+    /// Past broadcasts by id, up to a hundred at a time; a video Twitch no longer has is left out.
+    func videos(ids: [String]) async throws -> [VideoOnDemand]
     func globalEmotes() async throws -> [Emote]
     func channelEmotes(broadcasterID: String) async throws -> [Emote]
     func globalBadges() async throws -> [Badge]
@@ -43,6 +47,10 @@ public extension TwitchAPIProviding {
     func streams(gameIDs: [String], first: Int) async throws -> [LiveStream] { [] }
 
     func categories(ids: [String]) async throws -> [GameCategory] { [] }
+
+    func clips(ids: [String]) async throws -> [Clip] { [] }
+
+    func videos(ids: [String]) async throws -> [VideoOnDemand] { [] }
 
     /// Sources that cannot filter by creation date answer with the unfiltered list rather than with
     /// nothing.
