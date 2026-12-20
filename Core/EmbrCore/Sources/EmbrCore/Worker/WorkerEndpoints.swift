@@ -66,8 +66,14 @@ public struct WorkerEndpoints: Sendable {
         HTTPRequest(method: .get, url: url(for: "/playback/clip/\(escape(slug))"))
     }
 
+    /// The running poll and prediction, with a just-finished poll's result kept (`results=1`; older apps leave it out
+    /// and see only running polls).
     public func channelEvents(login: String) -> HTTPRequest {
-        HTTPRequest(method: .get, url: url(for: "/events/\(escape(login))"))
+        let url = QueryEncoder.url(
+            path("/events/\(escape(login))"),
+            items: [("results", "1")]
+        ) ?? self.url(for: "/events/\(escape(login))")
+        return HTTPRequest(method: .get, url: url)
     }
 
     public func appConfig() -> HTTPRequest {

@@ -305,7 +305,6 @@ final class ChannelViewController: UIViewController {
 
     static let sideBySideMinimumWidth: CGFloat = 600
     static let minimumFoldColumn: CGFloat = 240
-    private static let minimumChatForEventCard: CGFloat = 320
     static let chatColumnWidthKey = "channel.chatColumnWidth"
     static let chatColumnMaximumWidth: CGFloat = 720
     static let sidewaysChatMaximumWidth: CGFloat = 560
@@ -357,15 +356,13 @@ final class ChannelViewController: UIViewController {
         return stored > 0 ? CGFloat(stored) : 0
     }()
 
-    let eventCard = ChannelEventCardView()
-    let eventBackdrop = UIView()
+    lazy var events = ChannelEventController(channelLogin: channel.broadcasterLogin, store: store)
+    var eventCard: ChannelEventCardView { events.card }
+    var eventBackdrop: EventBackdropView { events.backdrop }
     private var eventCardConstraints: [NSLayoutConstraint] = []
-    private var eventCardHasContent = false
     var isChatComposing = false
     private lazy var eventsPoller = ChannelEventsPoller(login: channel.broadcasterLogin)
     private lazy var liveStatsPoller = LiveStatsPoller(userID: channel.id)
-    private var dismissedEventID: String?
-    private var currentEventID: String?
 
     init(channel: ChannelInfo, auth: AuthService = AuthService.shared, store: SettingsStore = .shared) {
         self.channel = channel
@@ -421,7 +418,7 @@ final class ChannelViewController: UIViewController {
         (tabBarController as? RootTabBarController)?.beginPlayback(keepsRails: currentLayout.arrangement == .sideBySide)
         eventsPoller.start()
         liveStatsPoller.start()
-        eventCard.resume()
+        events.resume()
         LookTasteStore.shared.visitBegan(self)
     }
 
@@ -456,7 +453,7 @@ final class ChannelViewController: UIViewController {
     func windowClosed() {
         eventsPoller.stop()
         liveStatsPoller.stop()
-        eventCard.pause()
+        events.pause()
         NowPlaying.shared.clear(channel.id)
         videoController?.teardownPlayerIfNeeded()
         MidgarLog.info("stream window closed for \(channel.broadcasterLogin)", category: .ui)
@@ -507,7 +504,7 @@ final class ChannelViewController: UIViewController {
         }
         eventsPoller.stop()
         liveStatsPoller.stop()
-        eventCard.pause()
+        events.pause()
     }
 
     /// Counts the stream as watched for ``WatchOffer`` once this visit has stayed on a confirmed live stream
@@ -593,38 +590,13 @@ final class ChannelViewController: UIViewController {
     }
 
     private func setUpEventCard() {
-        eventBackdrop.backgroundColor = Theme.background
-        eventBackdrop.translatesAutoresizingMaskIntoConstraints = false
-        eventBackdrop.isHidden = true
-        eventCard.translatesAutoresizingMaskIntoConstraints = false
-        eventCard.isHidden = true
-        eventCard.onDismiss = { [weak self] in
-            guard let self else { return }
-            self.dismissedEventID = self.currentEventID
-            self.eventCard.update(.empty)
-            self.view.setNeedsLayout()
+        events.onLayoutChange = { [weak self] in self?.view.setNeedsLayout() }
+        events.presentDetails = { [weak self] details in
+            guard let self, self.presentedViewController == nil else { return }
+            self.present(details, animated: true)
         }
         placeEventCard(in: chatContainer)
-        eventsPoller.events
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] events in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    let id = events.prediction?.id ?? events.poll?.id
-                    self.currentEventID = id
-                    if let id, id == self.dismissedEventID {
-                        self.eventCardHasContent = false
-                        self.eventCard.update(.empty)
-                        self.eventBackdrop.isHidden = true
-                        return
-                    }
-                    self.eventCardHasContent = id != nil
-                    self.eventCard.update(events)
-                    self.chatContainer.bringSubviewToFront(self.eventCard)
-                    self.view.setNeedsLayout()
-                }
-            }
-            .store(in: &cancellables)
+        events.bind(eventsPoller.events)
     }
 
     /// Follows the Overlay card's hidden switch, opacity, side, width and message box from Settings into the stage.
@@ -829,37 +801,37 @@ final class ChannelViewController: UIViewController {
     /// The poll or prediction card travels with the chat, so a full-screen stage keeps it too.
     func placeEventCard(in host: UIView) {
         guard eventCard.superview !== host else { return }
+        let width = eventCard.widthAnchor.constraint(lessThanOrEqualToConstant: 520)
         NSLayoutConstraint.deactivate(eventCardConstraints)
         eventBackdrop.removeFromSuperview()
         eventCard.removeFromSuperview()
         host.addSubview(eventBackdrop)
         host.addSubview(eventCard)
         let trailing: CGFloat = host === fullscreenStageView.chatPane ? -56 : -8
+        let fill = eventCard.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: trailing)
+        fill.priority = .required - 1
         eventCardConstraints = [
             eventCard.topAnchor.constraint(equalTo: host.safeAreaLayoutGuide.topAnchor, constant: 8),
             eventCard.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 8),
-            eventCard.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: trailing),
+            eventCard.trailingAnchor.constraint(lessThanOrEqualTo: host.trailingAnchor, constant: trailing),
+            fill,
+            width,
             eventBackdrop.topAnchor.constraint(equalTo: host.topAnchor),
             eventBackdrop.leadingAnchor.constraint(equalTo: host.leadingAnchor),
             eventBackdrop.trailingAnchor.constraint(equalTo: host.trailingAnchor),
-            eventBackdrop.bottomAnchor.constraint(equalTo: eventCard.bottomAnchor, constant: 8)
+            eventBackdrop.bottomAnchor.constraint(equalTo: eventCard.bottomAnchor, constant: 4 + EventBackdropView.fade)
         ]
         NSLayoutConstraint.activate(eventCardConstraints)
     }
 
-    /// The poll or prediction card floats over the chat's top edge on an opaque strip, so a line
-    /// of chat is never half hidden above it. A chat column too short to keep reading under the
-    /// card goes without it: the conversation outranks the poll. The chat itself is attached after
-    /// this page is built, so the card is put back on top on every pass.
+    /// The poll or prediction card floats over the chat's top edge on a strip of the page's background that fades
+    /// out under it, so a line of chat is never half hidden above it. A short chat column keeps it folded, and a very
+    /// short one goes without it: the conversation outranks the poll. The chat itself is attached after this page is
+    /// built, so the card is put back on top on every pass.
     private func updateEventOverlayOrder() {
         let host = eventCard.superview ?? chatContainer
-        let hasRoom = host.bounds.height >= Self.minimumChatForEventCard
-        let shown = eventCardHasContent && hasRoom
-        eventCard.isHidden = !shown
-        eventBackdrop.isHidden = !shown
-        guard shown else { return }
-        host.bringSubviewToFront(eventBackdrop)
-        host.bringSubviewToFront(eventCard)
+        events.hostHeightChanged(host.bounds.height)
+        events.bringForward()
     }
 
 

@@ -326,6 +326,11 @@ final class SettingsViewController: SettingsPageViewController {
                     self?.push(HighlightsViewController(), from: presenter)
                 }),
             ]),
+            SettingsSection(id: "chat.events", header: String(localized: "Polls and Predictions"), footer: String(localized: "A new poll or prediction opens over the chat for a few seconds and then folds into one line with the leader and the clock. Tap it to open it, swipe it up or sideways to hide it, and touch and hold it for its details."), items: [
+                choiceItem("eventCards", String(localized: "New Polls and Predictions"), EventCardPolicy.Arrival.allCases, chosen: settings.eventCardArrival, title: \.title, keywords: [String(localized: "Poll"), String(localized: "Prediction")]) { settings, arrival in
+                    settings.eventCards = arrival == .open ? nil : arrival.rawValue
+                },
+            ]),
             SettingsSection(id: "chat.emotes", header: String(localized: "Emotes"), items: [
                 toggle("animateEmotes", String(localized: "Animate Emotes"), settings.animateEmotes) { $0.animateEmotes = $1 },
             ] + providers.map { provider in
@@ -418,10 +423,11 @@ final class SettingsViewController: SettingsPageViewController {
         _ values: [Value],
         chosen: Value,
         title name: KeyPath<Value, String>,
+        keywords: [String] = [String(localized: "Full Screen")],
         set: @escaping (inout Settings, Value) -> Void
     ) -> SettingsItem {
         let store = store
-        return SettingsItem(id: id, title: title, keywords: [String(localized: "Full Screen")], kind: .menu(
+        return SettingsItem(id: id, title: title, keywords: keywords, kind: .menu(
             value: chosen[keyPath: name],
             choices: values.map { value in
                 SettingsChoice(title: value[keyPath: name], isSelected: value == chosen) {

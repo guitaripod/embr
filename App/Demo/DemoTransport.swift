@@ -428,28 +428,7 @@ enum DemoTransport {
     }
 
     private static func events(login: String) -> [String: Any] {
-        let now = Date().timeIntervalSince1970
-        switch login {
-        case "lumenfox":
-            return [
-                "poll": [
-                    "id": "poll-1", "title": "Which loadout next run?", "status": "ACTIVE", "endsAt": now + 140, "totalVotes": 1893,
-                    "choices": [["title": "Glass cannon", "votes": 902], ["title": "Tank build", "votes": 611], ["title": "Chaos mode", "votes": 380]]
-                ] as [String: Any]
-            ]
-        case "northerncrane":
-            return [
-                "prediction": [
-                    "id": "prediction-1", "title": "Does the next game end in a win?", "status": "ACTIVE", "locksAt": now + 210,
-                    "outcomes": [
-                        ["title": "Yes", "color": "BLUE", "points": 482_000, "users": 1210],
-                        ["title": "No", "color": "PINK", "points": 311_000, "users": 874]
-                    ]
-                ] as [String: Any]
-            ]
-        default:
-            return ["poll": NSNull(), "prediction": NSNull()]
-        }
+        DemoEvents.events(login: login, now: Date().timeIntervalSince1970)
     }
 }
 #endif

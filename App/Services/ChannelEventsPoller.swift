@@ -79,8 +79,14 @@ final class ChannelEventsPoller {
         task = nil
     }
 
+    /// Slow while nothing runs or only a result is left, quick while a poll or prediction runs, and right after a clock
+    /// runs out so the result arrives within a second or two of the end.
     private var nextDelay: UInt64 {
-        events.value == .empty ? idleInterval : activeInterval
+        let now = Date().timeIntervalSince1970
+        guard let tally = EventTally.make(events.value, now: now), !tally.phase.isFinal else { return idleInterval }
+        guard tally.phase == .open, tally.deadline > now else { return activeInterval }
+        let untilEnd = UInt64(((tally.deadline - now) + 1.2) * 1_000_000_000)
+        return min(activeInterval, max(1_000_000_000, untilEnd))
     }
 
     private func poll() async {

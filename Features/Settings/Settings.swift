@@ -72,6 +72,7 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     var hyperLowLatency: Bool?
     var translateChat: Bool?
     var chatterLookups: Bool?
+    var eventCards: String?
 
     enum ChatPlacement: String, Codable, Sendable, Equatable, CaseIterable {
         case right
@@ -116,6 +117,12 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
 
     func thirdPartyEmotesEnabled(_ provider: EmoteProvider) -> Bool {
         showThirdPartyEmotes[provider] ?? true
+    }
+
+    /// How a channel's new polls and predictions arrive over the chat: open for a moment and then folded, folded, or not
+    /// at all.
+    var eventCardArrival: EventCardPolicy.Arrival {
+        eventCards.flatMap(EventCardPolicy.Arrival.init(rawValue:)) ?? .open
     }
 
     /// Whether chat written in another language is translated on the device as it arrives.

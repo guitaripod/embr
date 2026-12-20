@@ -43,26 +43,37 @@ public nonisolated enum ChannelEventsGQL {
         ]
     }
 
+    /// The statuses a poll is shown in: running, or just finished with its result (Twitch keeps a finished poll viewable
+    /// for a short while; an archived one is gone from the channel).
+    static let shownPollStatuses: Set<String> = ["ACTIVE", "COMPLETED", "TERMINATED"]
+
     private static func poll(from raw: Any) -> LivePoll? {
         guard let poll = object(raw, "data", "channel", "viewablePoll"),
               let id = poll["id"] as? String else { return nil }
         let status = string(poll["status"])
-        guard status == "ACTIVE" else { return nil }
+        guard shownPollStatuses.contains(status) else { return nil }
         let choices = (poll["choices"] as? [Any] ?? []).map { raw -> LivePoll.Choice in
             let choice = raw as? [String: Any] ?? [:]
             let total = present((choice["votes"] as? [String: Any])?["total"])
-            return LivePoll.Choice(title: string(choice["title"]), votes: int(total ?? choice["totalVoters"]))
+            return LivePoll.Choice(title: string(choice["title"]), votes: int(total ?? choice["totalVoters"]), voters: int(choice["totalVoters"]))
         }
         let started = epochSeconds(poll["startedAt"])
         let duration = Double(int(poll["durationSeconds"]))
         let ended = epochSeconds(poll["endedAt"])
+        let settings = poll["settings"] as? [String: Any] ?? [:]
+        let points = settings["communityPointsVotes"] as? [String: Any] ?? [:]
         return LivePoll(
             id: id,
             title: string(poll["title"], default: "Poll"),
             status: status,
             endsAt: ended != 0 ? ended : (started != 0 ? started + duration : 0),
             totalVotes: choices.reduce(0) { $0 + $1.votes },
-            choices: choices
+            choices: choices,
+            startedAt: started,
+            voters: int(poll["totalVoters"]),
+            channelPointsCost: bool(points["isEnabled"]) ? int(points["cost"]) : 0,
+            multichoice: bool((settings["multichoice"] as? [String: Any])?["isEnabled"]),
+            topContributor: contributor(poll["topCommunityPointsContributor"], amountKeys: ["communityPointsAmount"])
         )
     }
 
@@ -78,7 +89,11 @@ public nonisolated enum ChannelEventsGQL {
                 title: string(outcome["title"]),
                 color: string(outcome["color"], default: "BLUE"),
                 points: int(outcome["totalPoints"]),
-                users: int(outcome["totalUsers"])
+                users: int(outcome["totalUsers"]),
+                id: string(outcome["id"]),
+                topPredictors: (outcome["topPredictors"] as? [Any] ?? []).prefix(topPredictorLimit).compactMap {
+                    contributor($0, amountKeys: ["points"])
+                }
             )
         }
         let created = epochSeconds(event["createdAt"])
@@ -89,8 +104,30 @@ public nonisolated enum ChannelEventsGQL {
             title: string(event["title"], default: "Prediction"),
             status: string(event["status"]),
             locksAt: lockedAt != 0 ? lockedAt : (created != 0 ? created + window : 0),
-            outcomes: outcomes
+            outcomes: outcomes,
+            createdAt: created,
+            createdBy: (event["createdBy"] as? [String: Any]).map { string($0["displayName"]) }.flatMap { $0.isEmpty ? nil : $0 },
+            winningOutcomeID: (event["winningOutcome"] as? [String: Any]).map { string($0["id"]) }.flatMap { $0.isEmpty ? nil : $0 }
         )
+    }
+
+    /// How many of an outcome's biggest predictors are kept.
+    static let topPredictorLimit = 5
+
+    /// A contributor as Twitch writes one: the person under `user` and what they spent under the first of `amountKeys`
+    /// it carries; nil without a name.
+    private static func contributor(_ raw: Any?, amountKeys: [String]) -> EventContributor? {
+        guard let entry = raw as? [String: Any] else { return nil }
+        let user = entry["user"] as? [String: Any] ?? [:]
+        let name = string(user["displayName"], default: string(user["login"]))
+        guard !name.isEmpty else { return nil }
+        let amount = amountKeys.lazy.compactMap { present(entry[$0]) }.first
+        return EventContributor(name: name, amount: int(amount))
+    }
+
+    /// A JSON boolean; anything else is false.
+    private static func bool(_ value: Any?) -> Bool {
+        (value as? NSNumber)?.boolValue ?? false
     }
 
     private static func object(_ raw: Any, _ path: String...) -> [String: Any]? {

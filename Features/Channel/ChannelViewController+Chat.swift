@@ -35,12 +35,9 @@ extension ChannelViewController: ChatViewControllerDelegate {
         let changes = {
             Self.setArranged(self.infoView, hidden: hidesInfo)
             self.infoView.alpha = hidesInfo ? 0 : 1
-            self.eventCard.alpha = isComposing ? 0 : 1
-            self.eventBackdrop.alpha = isComposing ? 0 : 1
+            self.events.setSuppressed(isComposing)
             self.view.layoutIfNeeded()
         }
-        eventCard.isUserInteractionEnabled = !isComposing
-        eventBackdrop.isUserInteractionEnabled = !isComposing
         guard !Motion.reduced else {
             changes()
             return

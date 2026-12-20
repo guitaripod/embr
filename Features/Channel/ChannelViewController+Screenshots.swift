@@ -17,6 +17,7 @@ extension ChannelViewController {
             }
         }
         stepFullscreenLayoutsForScreenshot()
+        poseEventCardForScreenshot()
         if let seconds = ScreenshotRouter.option("LeaveFullscreenAt").flatMap(Double.init) {
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
                 guard let self else { return }
@@ -47,6 +48,17 @@ extension ChannelViewController {
                 }
             case .normal: break
             }
+        }
+    }
+
+    /// Acts on the poll or prediction card for a capture: `SHOT_EVENTCARD=open|pill|hide|detail` (comma-separated for
+    /// several, one every `SHOT_EVENTSTEP` seconds, 2 by default) from `SHOT_EVENTAT` seconds after the page opens (5).
+    private func poseEventCardForScreenshot() {
+        guard let actions = ScreenshotRouter.option("EventCard") else { return }
+        let start = ScreenshotRouter.option("EventAt").flatMap(Double.init) ?? 5
+        let step = ScreenshotRouter.option("EventStep").flatMap(Double.init) ?? 2
+        for (index, action) in actions.split(separator: ",").enumerated() {
+            events.pose(String(action), after: start + Double(index) * step)
         }
     }
 
