@@ -546,6 +546,13 @@ actor EventSubChatHub {
     }
 
     /// Forgets every chat's subscriptions once their session is gone; Twitch drops them with it.
+    /// Whether every open chat is one Twitch refused this viewer and is read logged out, with no Studio listening:
+    /// Twitch closes a session that holds no subscription within seconds, so the hub waits for a wake to try again
+    /// rather than reconnecting into the same refusal every few seconds.
+    private var onlyHeldLoggedOut: Bool {
+        rooms.values.allSatisfy { $0.lurk != nil && $0.studioListeners.isEmpty }
+    }
+
     private func resetRooms() {
         for id in rooms.keys {
             rooms[id]?.subscribeTask?.cancel()
@@ -622,6 +629,11 @@ actor EventSubChatHub {
         sessionID = nil
         resetRooms()
         guard !rooms.isEmpty else { return }
+        guard !onlyHeldLoggedOut else {
+            MidgarLog.info("EventSub hub resting: every open chat is read logged out", category: .eventsub)
+            attempt = 0
+            return
+        }
         attempt += 1
         guard attempt <= Self.maxAttempts else {
             MidgarLog.notice("EventSub hub gave up after \(attempt - 1) attempts", category: .eventsub)
