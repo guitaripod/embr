@@ -7,7 +7,8 @@ import MidgarCore
 /// list (broadcaster, staff, moderators, VIPs), with Embr's Founding Members next, then subscribers, viewers and bots,
 /// sorted by when they last spoke, how much they said or name. A moderator also gets Everyone: every account
 /// connected, which Twitch names only to moderators, a thousand at a time as the list scrolls. Each row carries the
-/// person's picture. Tapping someone opens their card.
+/// person's picture. Tapping someone opens their card. Rows are keyed by person, so a new message redraws its row in
+/// place; the order catches up at most every two seconds and never under a finger.
 @MainActor
 final class ChattersViewController: UIViewController {
     struct Context {
@@ -24,8 +25,8 @@ final class ChattersViewController: UIViewController {
     }
 
     enum Item: Hashable {
-        case chatter(Chatter)
-        case connected(ChannelUser)
+        case chatter(String)
+        case connected(String)
         case loadMore
     }
 
@@ -68,7 +69,6 @@ final class ChattersViewController: UIViewController {
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
     private let summaryLabel = UILabel()
-    private let noteLabel = UILabel()
     private let sortButton = UIButton(type: .system)
     private let modeControl = UISegmentedControl(items: [String(localized: "Chatting"), String(localized: "Everyone")])
     private let emptyLabel = UILabel()
@@ -83,7 +83,12 @@ final class ChattersViewController: UIViewController {
     private var everyoneExhausted = false
     private var loadingPage = false
     private var sectionCounts: [Section: Int] = [:]
-    private var itemsByUserID: [String: Item] = [:]
+    private var chatters: [String: Chatter] = [:]
+    private var connectedUsers: [String: ChannelUser] = [:]
+    private var lastReorder = Date.distantPast
+    private var reorderTask: Task<Void, Never>?
+    private static let reorderInterval: TimeInterval = 2
+    private static let rowSide: CGFloat = 30
     private static let pageSize = 1000
     private static let relative: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
@@ -132,16 +137,17 @@ final class ChattersViewController: UIViewController {
         })
         setUpSearch()
         setUpList()
+        setContentScrollView(collectionView)
         let header = makeHeader()
         view.addSubview(header)
         view.addSubview(collectionView)
         view.addSubview(emptyLabel)
         let guide = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            header.topAnchor.constraint(equalTo: guide.topAnchor, constant: 8),
+            header.topAnchor.constraint(equalTo: guide.topAnchor, constant: 2),
             header.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
             header.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
-            collectionView.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 4),
+            collectionView.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 2),
             collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -150,7 +156,7 @@ final class ChattersViewController: UIViewController {
             emptyLabel.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
         ])
         presence.changes
-            .sink { [weak self] in self?.reload() }
+            .sink { [weak self] in self?.refresh() }
             .store(in: &cancellables)
         avatars.loaded
             .sink { [weak self] ids in self?.redrawPictures(of: ids) }
@@ -178,7 +184,9 @@ final class ChattersViewController: UIViewController {
         summaryLabel.font = .preferredFont(forTextStyle: .subheadline)
         summaryLabel.adjustsFontForContentSizeCategory = true
         summaryLabel.textColor = Theme.secondaryText
-        summaryLabel.numberOfLines = 0
+        summaryLabel.numberOfLines = 1
+        summaryLabel.adjustsFontSizeToFitWidth = true
+        summaryLabel.minimumScaleFactor = 0.8
         summaryLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         var sortConfig = UIButton.Configuration.plain()
@@ -192,13 +200,6 @@ final class ChattersViewController: UIViewController {
         sortButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         updateSortButton()
 
-        noteLabel.font = .preferredFont(forTextStyle: .caption1)
-        noteLabel.adjustsFontForContentSizeCategory = true
-        noteLabel.textColor = .tertiaryLabel
-        noteLabel.numberOfLines = 0
-        noteLabel.text = String(localized: "Twitch shows everyone connected only to the channel's moderators, so this lists the people who have chatted.")
-        noteLabel.isHidden = context.canListLurkers
-
         emptyLabel.font = .preferredFont(forTextStyle: .body)
         emptyLabel.adjustsFontForContentSizeCategory = true
         emptyLabel.textColor = Theme.secondaryText
@@ -210,10 +211,9 @@ final class ChattersViewController: UIViewController {
         let summaryRow = UIStackView(arrangedSubviews: [summaryLabel, sortButton])
         summaryRow.spacing = 8
         summaryRow.alignment = .center
-        let stack = UIStackView(arrangedSubviews: [modeControl, summaryRow, noteLabel])
+        let stack = UIStackView(arrangedSubviews: [modeControl, summaryRow])
         stack.axis = .vertical
         stack.spacing = 6
-        stack.setCustomSpacing(10, after: modeControl)
         stack.translatesAutoresizingMaskIntoConstraints = false
         return stack
     }
@@ -246,13 +246,18 @@ final class ChattersViewController: UIViewController {
     }
 
     private func setUpList() {
-        var configuration = UICollectionLayoutListConfiguration(appearance: .insetGrouped)
+        var configuration = UICollectionLayoutListConfiguration(appearance: .plain)
         configuration.headerMode = .supplementary
+        configuration.headerTopPadding = 0
         configuration.backgroundColor = .clear
         configuration.trailingSwipeActionsConfigurationProvider = { [weak self] indexPath in
             self?.swipeActions(at: indexPath)
         }
-        let layout = UICollectionViewCompositionalLayout.list(using: configuration)
+        let layout = UICollectionViewCompositionalLayout { _, environment in
+            let section = NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: environment)
+            section.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = true }
+            return section
+        }
         collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
         collectionView.backgroundColor = .clear
         collectionView.keyboardDismissMode = .onDrag
@@ -264,24 +269,47 @@ final class ChattersViewController: UIViewController {
             cell.contentConfiguration = self.content(for: item, traits: cell.traitCollection)
             cell.backgroundConfiguration = UIBackgroundConfiguration.listCell()
             cell.accessories = self.accessories(for: item)
+            cell.accessibilityLabel = self.spokenLabel(for: item)
         }
         let header = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: UICollectionView.elementKindSectionHeader) { [weak self] view, _, indexPath in
             guard let self, let section = self.dataSource.sectionIdentifier(for: indexPath.section) else { return }
-            var content = UIListContentConfiguration.header()
-            content.text = self.title(for: section)
-            content.secondaryText = self.headerCount(for: section)
-            content.prefersSideBySideTextAndSecondaryText = true
-            if section == .foundingMembers {
-                content.image = UIImage(systemName: "flame.fill")
-                content.imageProperties.tintColor = SupporterAccent.ember.color
-            }
-            view.contentConfiguration = content
+            self.configure(header: view, for: section)
         }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, item in
             collectionView.dequeueConfiguredReusableCell(using: cell, for: indexPath, item: item)
         }
         dataSource.supplementaryViewProvider = { collectionView, _, indexPath in
             collectionView.dequeueConfiguredReusableSupplementary(using: header, for: indexPath)
+        }
+    }
+
+    private func configure(header view: UICollectionViewListCell, for section: Section) {
+        var content = UIListContentConfiguration.header()
+        content.text = title(for: section)
+        content.secondaryText = headerCount(for: section)
+        content.prefersSideBySideTextAndSecondaryText = true
+        content.directionalLayoutMargins.top = 6
+        content.directionalLayoutMargins.bottom = 6
+        let symbol: String?
+        let tint: UIColor
+        switch section {
+        case .foundingMembers: (symbol, tint) = ("flame.fill", SupporterAccent.ember.color)
+        case .role(let role): (symbol, tint) = (Self.symbol(role), Self.tint(role))
+        case .everyone: (symbol, tint) = ("person.2.fill", Theme.secondaryText)
+        }
+        content.image = symbol.flatMap { UIImage(systemName: $0) }
+        content.imageProperties.tintColor = tint
+        content.imageProperties.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .footnote)
+        view.contentConfiguration = content
+        view.backgroundConfiguration = UIBackgroundConfiguration.listHeader()
+    }
+
+    /// Puts the new counts on the headers on screen, since reloading a section to change its count redraws every row.
+    private func refreshVisibleHeaders() {
+        for indexPath in collectionView.indexPathsForVisibleSupplementaryElements(ofKind: UICollectionView.elementKindSectionHeader) {
+            guard let view = collectionView.supplementaryView(forElementKind: UICollectionView.elementKindSectionHeader, at: indexPath) as? UICollectionViewListCell,
+                  let section = dataSource.sectionIdentifier(for: indexPath.section) else { continue }
+            configure(header: view, for: section)
         }
     }
 
@@ -302,23 +330,29 @@ final class ChattersViewController: UIViewController {
         }
         var content = UIListContentConfiguration.subtitleCell()
         content.secondaryTextProperties.color = Theme.secondaryText
-        content.secondaryTextProperties.font = .preferredFont(forTextStyle: .footnote)
-        content.textProperties.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 17, weight: .semibold))
-        content.textToSecondaryTextVerticalPadding = 2
-        let side = ChatterAvatars.side
+        content.secondaryTextProperties.font = .preferredFont(forTextStyle: .caption1)
+        content.secondaryTextProperties.numberOfLines = 1
+        content.textProperties.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .systemFont(ofSize: 15, weight: .semibold))
+        content.textProperties.numberOfLines = 1
+        content.textToSecondaryTextVerticalPadding = 1
+        content.directionalLayoutMargins.top = 7
+        content.directionalLayoutMargins.bottom = 7
+        let side = Self.rowSide
         content.imageProperties.reservedLayoutSize = CGSize(width: side, height: side)
         content.imageProperties.maximumSize = CGSize(width: side, height: side)
         content.imageProperties.cornerRadius = side / 2
-        content.imageToTextPadding = 12
+        content.imageToTextPadding = 10
         switch item {
-        case .chatter(let chatter):
+        case .chatter(let id):
+            guard let chatter = chatters[id] else { return content }
             let look = SupporterDirectory.shared.look(for: chatter.user.id)
             let nameColor = look.map { Theme.readableNameColor($0.color.color) } ?? Theme.readableUsernameColor(chatter.user.color)
             content.text = chatter.user.displayName
             content.textProperties.color = nameColor
-            content.secondaryText = detail(for: chatter, number: look?.number)
+            content.secondaryAttributedText = compactDetail(for: chatter, number: look?.number)
             content.image = avatars.picture(for: chatter.user.id) ?? avatars.letter(chatter.user.displayName, color: nameColor, traits: traits)
-        case .connected(let user):
+        case .connected(let id):
+            guard let user = connectedUsers[id] else { return content }
             content.text = user.userName
             content.textProperties.color = Theme.primaryText
             content.secondaryText = String(localized: "Watching, hasn't chatted")
@@ -331,17 +365,45 @@ final class ChattersViewController: UIViewController {
 
     /// The channel's own people wear their role at the row's end, since Everyone and Founding Members mix them.
     private func accessories(for item: Item) -> [UICellAccessory] {
-        guard case .chatter(let chatter) = item else {
-            return item == .loadMore ? [] : [.disclosureIndicator()]
-        }
-        guard [.broadcaster, .staff, .moderator, .vip].contains(chatter.role) else { return [.disclosureIndicator()] }
+        guard case .chatter(let id) = item, let chatter = chatters[id],
+              [.broadcaster, .staff, .moderator, .vip].contains(chatter.role) else { return [] }
         let icon = UIImageView(image: UIImage(systemName: Self.symbol(chatter.role), withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote)))
         icon.tintColor = Self.tint(chatter.role)
         icon.accessibilityLabel = title(for: .role(chatter.role))
-        return [.customView(configuration: .init(customView: icon, placement: .trailing(), reservedLayoutWidth: .actual)), .disclosureIndicator()]
+        return [.customView(configuration: .init(customView: icon, placement: .trailing(), reservedLayoutWidth: .actual))]
     }
 
-    private func detail(for chatter: Chatter, number: Int?) -> String {
+    /// The detail line on one line: the counts as words, and a subscriber's months as a star and a number in the
+    /// accent color, the way Twitch's sub badge carries them.
+    private func compactDetail(for chatter: Chatter, number: Int?) -> NSAttributedString {
+        let font = UIFont.preferredFont(forTextStyle: .caption1)
+        let line = NSMutableAttributedString(string: detail(for: chatter, number: number, months: false), attributes: [
+            .font: font, .foregroundColor: Theme.secondaryText,
+        ])
+        guard let months = chatter.subscriberMonths, months > 0 else { return line }
+        let star = NSTextAttachment(image: UIImage(systemName: "star.fill", withConfiguration: UIImage.SymbolConfiguration(font: font.withSize(font.pointSize * 0.8)))!.withTintColor(Theme.accent, renderingMode: .alwaysOriginal))
+        line.append(NSAttributedString(string: "  ", attributes: [.font: font]))
+        line.append(NSAttributedString(attachment: star))
+        line.append(NSAttributedString(string: "\u{2009}\(months)", attributes: [
+            .font: font.withWeight(.semibold), .foregroundColor: Theme.accent,
+        ]))
+        return line
+    }
+
+    private func spokenLabel(for item: Item) -> String? {
+        switch item {
+        case .chatter(let id):
+            guard let chatter = chatters[id] else { return nil }
+            let number = SupporterDirectory.shared.look(for: chatter.user.id)?.number
+            return [chatter.user.displayName, detail(for: chatter, number: number, months: true)].joined(separator: ", ")
+        case .connected(let id):
+            return connectedUsers[id].map { "\($0.userName), \(String(localized: "Watching, hasn't chatted"))" }
+        case .loadMore:
+            return String(localized: "Loading more…")
+        }
+    }
+
+    private func detail(for chatter: Chatter, number: Int?, months includesMonths: Bool) -> String {
         var parts: [String] = []
         if let number { parts.append(String(localized: "Founding Member #\(number)")) }
         if chatter.messageCount > 0 {
@@ -349,7 +411,7 @@ final class ChattersViewController: UIViewController {
         }
         let now = Date()
         parts.append(Self.relative.localizedString(for: min(chatter.lastSeen, now), relativeTo: now))
-        if let months = chatter.subscriberMonths, months > 0 {
+        if includesMonths, let months = chatter.subscriberMonths, months > 0 {
             parts.append(String(localized: "Subscribed \(months) months"))
         }
         if chatter.isFirstTimeChatter {
@@ -361,7 +423,44 @@ final class ChattersViewController: UIViewController {
     /// The roles a Founding Member is listed among the members for; the channel's own people stay under their role.
     private static let membersSectionRoles: Set<ChatterRole> = [.subscriber, .viewer]
 
+    /// A change in the chat: what people said redraws their rows where they stand at once, and new people and a new
+    /// order wait until two seconds after the last reordering and until no finger is on the list.
+    private func refresh() {
+        guard reorderTask == nil else {
+            redrawInPlace()
+            return
+        }
+        let wait = Self.reorderInterval - Date().timeIntervalSince(lastReorder)
+        guard wait > 0 || collectionView.isTracking || collectionView.isDecelerating else {
+            reload()
+            return
+        }
+        redrawInPlace()
+        reorderTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(wait, 0.3)))
+            guard let self, !Task.isCancelled else { return }
+            self.reorderTask = nil
+            self.refresh()
+        }
+    }
+
+    /// Redraws the rows on screen with what the roster knows now, keeping the list's order and members.
+    private func redrawInPlace() {
+        let visible = collectionView.indexPathsForVisibleItems.compactMap { dataSource.itemIdentifier(for: $0) }.filter { $0 != .loadMore }
+        for case .chatter(let id) in visible {
+            if let known = chatters[id], let fresh = presence.roster.chatter(for: known.user) { chatters[id] = fresh }
+        }
+        updateSummary(spoken: presence.roster.count)
+        guard !visible.isEmpty else { return }
+        var snapshot = dataSource.snapshot()
+        snapshot.reconfigureItems(visible)
+        dataSource.apply(snapshot, animatingDifferences: false)
+    }
+
     private func reload() {
+        reorderTask?.cancel()
+        reorderTask = nil
+        lastReorder = Date()
         let query = searchController.searchBar.text ?? ""
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
         var counts: [Section: Int] = [:]
@@ -373,17 +472,13 @@ final class ChattersViewController: UIViewController {
             spoken = presence.roster.count
             appendEveryone(to: &snapshot, counts: &counts, query: query)
         }
-        itemsByUserID = Dictionary(snapshot.itemIdentifiers.compactMap { item in
-            switch item {
-            case .chatter(let chatter): (chatter.user.id, item)
-            case .connected(let user): (user.userID, item)
-            case .loadMore: nil
-            }
-        }, uniquingKeysWith: { first, _ in first })
-        let changedCounts = counts != sectionCounts
+        let current = dataSource.snapshot()
+        let kept = Set(current.itemIdentifiers).intersection(snapshot.itemIdentifiers).filter { $0 != .loadMore }
+        snapshot.reconfigureItems(Array(kept))
+        let sameShape = current.sectionIdentifiers == snapshot.sectionIdentifiers && current.itemIdentifiers == snapshot.itemIdentifiers
         sectionCounts = counts
-        if changedCounts { snapshot.reloadSections(snapshot.sectionIdentifiers) }
-        dataSource.apply(snapshot, animatingDifferences: view.window != nil && !Motion.reduced)
+        dataSource.apply(snapshot, animatingDifferences: !sameShape && view.window != nil && !Motion.reduced)
+        refreshVisibleHeaders()
         updateSummary(spoken: spoken)
         emptyLabel.isHidden = snapshot.numberOfItems > 0 || (mode == .everyone && loadingPage)
         emptyLabel.text = query.isEmpty
@@ -410,7 +505,9 @@ final class ChattersViewController: UIViewController {
         grouped.insert((.foundingMembers, members), at: membersIndex)
         for (section, chatters) in grouped where !chatters.isEmpty {
             snapshot.appendSections([section])
-            snapshot.appendItems(sorted(chatters).map(Item.chatter), toSection: section)
+            let ordered = sorted(chatters)
+            for chatter in ordered { self.chatters[chatter.user.id] = chatter }
+            snapshot.appendItems(ordered.map { Item.chatter($0.user.id) }, toSection: section)
             counts[section] = chatters.count
         }
         return sections.reduce(0) { $0 + $1.chatters.count }
@@ -433,7 +530,14 @@ final class ChattersViewController: UIViewController {
         let needle = trimmed.hasPrefix("@") ? String(trimmed.dropFirst()) : trimmed
         let items = everyone
             .filter { needle.isEmpty || $0.userLogin.contains(needle) || $0.userName.lowercased().contains(needle) }
-            .map { user in presence.roster.chatter(for: ChatUser(id: user.userID, login: user.userLogin, displayName: user.userName)).map(Item.chatter) ?? .connected(user) }
+            .map { user -> Item in
+                if let chatter = presence.roster.chatter(for: ChatUser(id: user.userID, login: user.userLogin, displayName: user.userName)) {
+                    chatters[user.userID] = chatter
+                    return .chatter(user.userID)
+                }
+                connectedUsers[user.userID] = user
+                return .connected(user.userID)
+            }
         guard !items.isEmpty || loadingPage else { return }
         snapshot.appendSections([.everyone])
         snapshot.appendItems(items, toSection: .everyone)
@@ -502,9 +606,8 @@ final class ChattersViewController: UIViewController {
     }
 
     private func redrawPictures(of ids: Set<String>) {
-        let items = ids.compactMap { itemsByUserID[$0] }
         var snapshot = dataSource.snapshot()
-        let present = items.filter { snapshot.indexOfItem($0) != nil }
+        let present = ids.flatMap { [Item.chatter($0), Item.connected($0)] }.filter { snapshot.indexOfItem($0) != nil }
         guard !present.isEmpty else { return }
         snapshot.reconfigureItems(present)
         dataSource.apply(snapshot, animatingDifferences: false)
@@ -523,8 +626,8 @@ final class ChattersViewController: UIViewController {
 
     private func user(at indexPath: IndexPath) -> ChatUser? {
         switch dataSource.itemIdentifier(for: indexPath) {
-        case .chatter(let chatter): chatter.user
-        case .connected(let user): ChatUser(id: user.userID, login: user.userLogin, displayName: user.userName)
+        case .chatter(let id): chatters[id]?.user
+        case .connected(let id): connectedUsers[id].map { ChatUser(id: $0.userID, login: $0.userLogin, displayName: $0.userName) }
         case .loadMore, nil: nil
         }
     }
@@ -573,8 +676,7 @@ final class ChattersViewController: UIViewController {
 extension ChattersViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
         switch dataSource.itemIdentifier(for: indexPath) {
-        case .chatter(let chatter): avatars.want(chatter.user.id, scale: traitCollection.displayScale)
-        case .connected(let user): avatars.want(user.userID, scale: traitCollection.displayScale)
+        case .chatter(let id), .connected(let id): avatars.want(id, scale: traitCollection.displayScale)
         case .loadMore: loadNextPage()
         case nil: break
         }
