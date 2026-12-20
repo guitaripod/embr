@@ -261,6 +261,7 @@ nonisolated struct LiveAlertRecord: Codable, Equatable, FetchableRecord, Persist
     var viewerCount: Int
     var thumbnailURLTemplate: String
     var read: Bool
+    var extra: String
 
     static let databaseTableName = "liveAlert"
 
@@ -285,6 +286,7 @@ nonisolated struct LiveAlertRecord: Codable, Equatable, FetchableRecord, Persist
         viewerCount = alert.viewerCount
         thumbnailURLTemplate = alert.thumbnailURLTemplate
         self.read = read
+        extra = alert.extra == .none ? "" : (try? JSONEncoder().encode(alert.extra)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 
     var alert: LiveAlert {
@@ -301,7 +303,40 @@ nonisolated struct LiveAlertRecord: Codable, Equatable, FetchableRecord, Persist
             startedAt: startedAt,
             at: at,
             viewerCount: viewerCount,
-            thumbnailURLTemplate: thumbnailURLTemplate
+            thumbnailURLTemplate: thumbnailURLTemplate,
+            extra: (try? JSONDecoder().decode(LiveAlert.Extra.self, from: Data(extra.utf8))) ?? .none
         )
+    }
+}
+
+nonisolated struct WhisperRecord: Codable, Equatable, FetchableRecord, PersistableRecord {
+    var id: String
+    var partnerID: String
+    var partnerLogin: String
+    var partnerName: String
+    var text: String
+    var at: Date
+    var isOutgoing: Bool
+
+    static let databaseTableName = "whisper"
+    static let limit = 500
+    static let keep: TimeInterval = 30 * 86_400
+
+    enum Columns {
+        static let at = Column("at")
+    }
+
+    init(_ whisper: Whisper) {
+        id = whisper.id
+        partnerID = whisper.partner.id
+        partnerLogin = whisper.partner.login
+        partnerName = whisper.partner.name
+        text = whisper.text
+        at = whisper.at
+        isOutgoing = whisper.isOutgoing
+    }
+
+    var whisper: Whisper {
+        Whisper(id: id, partner: ActivityChannel(id: partnerID, login: partnerLogin, name: partnerName), text: text, at: at, isOutgoing: isOutgoing)
     }
 }

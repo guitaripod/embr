@@ -106,6 +106,11 @@ final class LiveAlertCenter: NSObject {
         let favorites = Set(FavoritesStore.shared.channels.map(\.id))
         let step = LiveAlertDiff.step(ledger: ledger, live: live, favorites: favorites, now: now)
         ledger = step.ledger
+        let records = ActivityRadarCenter.shared.observe(live, now: now)
+        if !records.isEmpty {
+            MidgarLog.info("activity records: \(records.map(\.login).joined(separator: ", "))", category: .app)
+            await add(records, now: now)
+        }
         guard !step.alerts.isEmpty else { return }
         MidgarLog.info("live alerts: \(step.alerts.count) new (\(step.alerts.map(\.login).joined(separator: ", ")))", category: .app)
         await database.addLiveAlerts(step.alerts, now: now)
@@ -119,6 +124,15 @@ final class LiveAlertCenter: NSObject {
         #endif
         let notes = LiveAlertPlan.notes(for: step.alerts, mode: mode, favorites: favorites, muted: muted, now: planNow)
         await post(notes, favorites: favorites)
+    }
+
+    /// Puts what the radar found on the timeline, without a notification.
+    func add(_ found: [LiveAlert], now: Date = Date()) async {
+        #if DEBUG
+        guard !isPosed else { return }
+        #endif
+        await database.addLiveAlerts(found, now: now)
+        await load()
     }
 
     func markAllRead() {
@@ -142,6 +156,8 @@ final class LiveAlertCenter: NSObject {
         unread = []
         defaults.removeObject(forKey: Self.ledgerKey)
         defaults.removeObject(forKey: Self.mutedKey)
+        ActivityRadarCenter.shared.reset()
+        WhisperCenter.shared.reset()
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTaskID)
         changes.send()
     }
@@ -190,6 +206,7 @@ final class LiveAlertCenter: NSObject {
             guard let page = try? await self.api.followedStreams(userID: user.id, after: nil, first: 100) else { return }
             await self.look(at: page.items)
             MidgarLog.info("live alerts background look: \(page.items.count) live", category: .app)
+            await ActivityRadarCenter.shared.sweepIfDue()
         }
         task.expirationHandler = { work.cancel() }
     }
@@ -224,6 +241,9 @@ final class LiveAlertCenter: NSObject {
             content.body = alert.title.isEmpty ? String(localized: "Streaming now", comment: "Live alert notification body without a title") : alert.title
         case .category:
             content.title = String(localized: "\(alert.displayName) switched to \(alert.gameName)", comment: "Live alert notification title when a favorite changes category")
+            content.body = alert.title
+        case .record, .video, .clip, .emotes, .release:
+            content.title = alert.displayName
             content.body = alert.title
         }
         content.sound = .default
@@ -275,15 +295,25 @@ final class LiveAlertCenter: NSObject {
             return
         }
         root.presentedViewController?.dismiss(animated: false)
-        if let id = info["channelID"] as? String, let login = info["login"] as? String {
+        if let partnerID = info["whisper"] as? String {
+            MidgarLog.info("whisper notification opens the conversation", category: .app)
+            openActivity(root).openWhisper(partnerID: partnerID)
+        } else if let id = info["channelID"] as? String, let login = info["login"] as? String {
             MidgarLog.info("live alert opens \(login)", category: .app)
             root.openChannel(id: id, login: login, name: info["name"] as? String ?? login)
         } else {
             MidgarLog.info("live alert opens the inbox", category: .app)
-            root.select(.following)
-            root.selectedNavigationController?.popToRootViewController(animated: false)
-            root.selectedNavigationController?.pushViewController(LiveAlertsViewController(), animated: true)
+            openActivity(root)
         }
+    }
+
+    @discardableResult
+    private func openActivity(_ root: RootTabBarController) -> LiveAlertsViewController {
+        root.select(.following)
+        root.selectedNavigationController?.popToRootViewController(animated: false)
+        let page = LiveAlertsViewController()
+        root.selectedNavigationController?.pushViewController(page, animated: true)
+        return page
     }
 
     #if DEBUG

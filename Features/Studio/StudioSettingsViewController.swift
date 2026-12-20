@@ -70,6 +70,9 @@ enum StudioLauncher {
         if TwitchScopes.moderatorTools.allSatisfy(current.contains) {
             scopes += TwitchScopes.moderatorTools.filter { !scopes.contains($0) }
         }
+        if current.contains(TwitchScopes.manageWhispers), !scopes.contains(TwitchScopes.manageWhispers) {
+            scopes.append(TwitchScopes.manageWhispers)
+        }
         return scopes
     }
 }

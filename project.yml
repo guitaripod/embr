@@ -179,6 +179,8 @@ targets:
           - "Auth/TwitchLoginCoordinator.swift"
           - "FollowedLiveService.swift"
           - "LiveAlertCenter.swift"
+          - "ActivityRadarCenter.swift"
+          - "WhisperCenter.swift"
           - "LiveSidebarModel.swift"
           - "SidebarModel.swift"
           - "NowPlaying.swift"

@@ -1,11 +1,35 @@
 import Foundation
 
-/// Something a followed channel did that a viewer may want to hear about: it went live, or a favorite moved to
-/// another category in the middle of a stream.
+/// Something a followed channel did that a viewer may want to hear about: it went live, a favorite moved to another
+/// category mid-stream, drew its biggest audience yet, posted a highlight, had a clip take off, added emotes, or a
+/// game the viewer's channels play came out.
 public nonisolated struct LiveAlert: Codable, Sendable, Equatable, Hashable, Identifiable {
     public enum Kind: String, Codable, Sendable {
         case live
         case category
+        case record
+        case video
+        case clip
+        case emotes
+        case release
+    }
+
+    /// What a kind carries beyond a stream: the video, clip or game it is about, its pictures (a clip's or video's
+    /// thumbnail, the new emotes, a game's cover), a count (views, emotes, channels) and where it leads.
+    public nonisolated struct Extra: Codable, Sendable, Equatable, Hashable {
+        public var itemID: String
+        public var imageURLs: [String]
+        public var count: Int
+        public var url: String
+
+        public init(itemID: String = "", imageURLs: [String] = [], count: Int = 0, url: String = "") {
+            self.itemID = itemID
+            self.imageURLs = imageURLs
+            self.count = count
+            self.url = url
+        }
+
+        public static let none = Extra()
     }
 
     public let id: String
@@ -21,6 +45,7 @@ public nonisolated struct LiveAlert: Codable, Sendable, Equatable, Hashable, Ide
     public let at: Date
     public let viewerCount: Int
     public let thumbnailURLTemplate: String
+    public let extra: Extra
 
     public init(
         id: String,
@@ -35,7 +60,8 @@ public nonisolated struct LiveAlert: Codable, Sendable, Equatable, Hashable, Ide
         startedAt: Date,
         at: Date,
         viewerCount: Int,
-        thumbnailURLTemplate: String
+        thumbnailURLTemplate: String,
+        extra: Extra = .none
     ) {
         self.id = id
         self.kind = kind
@@ -50,6 +76,25 @@ public nonisolated struct LiveAlert: Codable, Sendable, Equatable, Hashable, Ide
         self.at = at
         self.viewerCount = viewerCount
         self.thumbnailURLTemplate = thumbnailURLTemplate
+        self.extra = extra
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        kind = try container.decode(Kind.self, forKey: .kind)
+        channelID = try container.decode(String.self, forKey: .channelID)
+        login = try container.decode(String.self, forKey: .login)
+        name = try container.decode(String.self, forKey: .name)
+        streamID = try container.decode(String.self, forKey: .streamID)
+        title = try container.decode(String.self, forKey: .title)
+        gameName = try container.decode(String.self, forKey: .gameName)
+        previousGameName = try container.decode(String.self, forKey: .previousGameName)
+        startedAt = try container.decode(Date.self, forKey: .startedAt)
+        at = try container.decode(Date.self, forKey: .at)
+        viewerCount = try container.decode(Int.self, forKey: .viewerCount)
+        thumbnailURLTemplate = try container.decode(String.self, forKey: .thumbnailURLTemplate)
+        extra = try container.decodeIfPresent(Extra.self, forKey: .extra) ?? .none
     }
 
     public var displayName: String { name.isEmpty ? login : name }
@@ -182,6 +227,7 @@ public nonisolated enum LiveAlertPlan {
             switch alert.kind {
             case .live: return now.timeIntervalSince(alert.startedAt) <= lateness
             case .category: return favorites.contains(alert.channelID)
+            case .record, .video, .clip, .emotes, .release: return false
             }
         }
         .sorted { lhs, rhs in

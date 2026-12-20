@@ -161,6 +161,21 @@ final class DatabaseManager: Sendable {
             }
             try db.create(indexOn: LiveAlertRecord.databaseTableName, columns: ["at"])
         }
+        migrator.registerMigration("v6") { db in
+            try db.alter(table: LiveAlertRecord.databaseTableName) { t in
+                t.add(column: "extra", .text).notNull().defaults(to: "")
+            }
+            try db.create(table: WhisperRecord.databaseTableName) { t in
+                t.column("id", .text).primaryKey()
+                t.column("partnerID", .text).notNull()
+                t.column("partnerLogin", .text).notNull()
+                t.column("partnerName", .text).notNull()
+                t.column("text", .text).notNull()
+                t.column("at", .datetime).notNull()
+                t.column("isOutgoing", .boolean).notNull()
+            }
+            try db.create(indexOn: WhisperRecord.databaseTableName, columns: ["at"])
+        }
         return migrator
     }
 
@@ -477,6 +492,20 @@ final class DatabaseManager: Sendable {
         }
     }
 
+    func whispers() async -> [Whisper] {
+        await read { db in
+            try WhisperRecord.order(WhisperRecord.Columns.at.desc).limit(WhisperRecord.limit).fetchAll(db).reversed().map(\.whisper)
+        } ?? []
+    }
+
+    func addWhisper(_ whisper: Whisper) async {
+        let record = WhisperRecord(whisper)
+        await write { db in
+            try record.insert(db, onConflict: .ignore)
+            try WhisperRecord.filter(WhisperRecord.Columns.at < whisper.at.addingTimeInterval(-WhisperRecord.keep)).deleteAll(db)
+        }
+    }
+
     func markLiveAlertsRead() async {
         await write { db in
             try LiveAlertRecord.filter(LiveAlertRecord.Columns.read == false).updateAll(db, LiveAlertRecord.Columns.read.set(to: true))
@@ -500,6 +529,7 @@ final class DatabaseManager: Sendable {
             try ActivityRecord.deleteAll(db)
             try ActivityStreamRecord.deleteAll(db)
             try LiveAlertRecord.deleteAll(db)
+            try WhisperRecord.deleteAll(db)
         }
     }
 

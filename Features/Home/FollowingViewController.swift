@@ -77,10 +77,11 @@ final class FollowingViewController: UIViewController {
         primaryAction: UIAction { [weak self] _ in self?.openAlerts() }
     )
 
-    /// The bell carries the count of alerts the viewer has not seen.
+    /// The bell carries the count of alerts and whispers the viewer has not seen.
     private func setUpAlertsButton() {
         navigationItem.rightBarButtonItem = alertsItem
         LiveAlertCenter.shared.changes
+            .merge(with: WhisperCenter.shared.changes)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.showUnreadAlerts() }
             .store(in: &cancellables)
@@ -88,8 +89,8 @@ final class FollowingViewController: UIViewController {
     }
 
     private func showUnreadAlerts() {
-        let count = LiveAlertCenter.shared.unread.count
-        alertsItem.accessibilityLabel = String(localized: "Live Alerts", comment: "Live alerts inbox title")
+        let count = LiveAlertCenter.shared.unread.count + WhisperCenter.shared.unread
+        alertsItem.accessibilityLabel = String(localized: "Activity", comment: "The viewer's activity page title: live alerts, whispers, schedules and channel news")
         alertsItem.accessibilityValue = count > 0 ? String(localized: "\(count) new", comment: "Live alerts bell, VoiceOver") : nil
         if #available(iOS 26.0, *) {
             alertsItem.badge = count > 0 ? .count(count) : nil

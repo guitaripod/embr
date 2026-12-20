@@ -8,6 +8,7 @@ final class TwitchAPIClient: TwitchAPIProviding {
     private let transport: HTTPTransport
     private let auth: AuthControlling
     private let factory: HelixRequestFactory
+    private let clientID: String
 
     init(
         transport: HTTPTransport = URLSessionTransport.shared,
@@ -17,6 +18,7 @@ final class TwitchAPIClient: TwitchAPIProviding {
         self.transport = transport
         self.auth = auth
         self.factory = HelixRequestFactory(clientID: clientID)
+        self.clientID = clientID
     }
 
     func topStreams(after: String?, first: Int) async throws -> Page<LiveStream> {
@@ -56,6 +58,59 @@ final class TwitchAPIClient: TwitchAPIProviding {
         let token = try await browseToken()
         let response = try await perform(factory.gamesByIDs(ids, token: token))
         return try list(response, decoding: GameDTO.self, map: Self.gameCategory)
+    }
+
+    /// The IGDB ids Twitch keeps for its categories, which name the same games on IGDB.
+    func igdbIDs(gameIDs: [String]) async throws -> [String: Int] {
+        guard !gameIDs.isEmpty else { return [:] }
+        let token = try await browseToken()
+        let response = try await perform(factory.gamesByIDs(gameIDs, token: token))
+        return try decodeList(response, as: GameDTO.self).reduce(into: [:]) { result, game in
+            if let id = game.igdbID.flatMap(Int.init) { result[game.id] = id }
+        }
+    }
+
+    /// Asks IGDB, which Twitch runs and opens to any Twitch app with its app token, for games coming out.
+    func igdbReleases(query: String, channelsByIGDB: [Int: Int]) async throws -> [ActivityRadar.Release] {
+        let token = try await auth.appAccessToken()
+        guard let url = URL(string: "https://api.igdb.com/v4/games") else { return [] }
+        let request = HTTPRequest(
+            method: .post,
+            url: url,
+            headers: ["Client-ID": clientID, "Authorization": "Bearer \(token)", "Accept": "application/json", "Content-Type": "text/plain"],
+            body: Data(query.utf8)
+        )
+        let response = try await transport.send(request)
+        guard response.isSuccess else {
+            MidgarLog.notice("IGDB \(response.status)", category: .api)
+            throw APIError.from(status: response.status, rateLimitReset: nil)
+        }
+        return try ActivityRadar.releases(from: response.body, channelsByIGDB: channelsByIGDB)
+    }
+
+    /// Twitch's own status page: which of its services are down or slow, and the incidents it is working on.
+    func twitchStatus() async throws -> ActivityRadar.TwitchStatus {
+        guard let url = URL(string: "https://status.twitch.com/api/v2/summary.json") else { throw APIError.notFound }
+        let response = try await transport.send(HTTPRequest(method: .get, url: url, headers: ["Accept": "application/json"]))
+        guard response.isSuccess else { throw APIError.from(status: response.status, rateLimitReset: nil) }
+        return try ActivityRadar.TwitchStatus.decode(response.body)
+    }
+
+    func video(id: String) async throws -> VideoOnDemand? {
+        let token = try await browseToken()
+        let response = try await perform(factory.videoByID(id, token: token))
+        return try list(response, decoding: VideoDTO.self, map: Self.video).first
+    }
+
+    func clip(id: String) async throws -> Clip? {
+        let token = try await browseToken()
+        let response = try await perform(factory.clipByID(id, token: token))
+        return try list(response, decoding: ClipDTO.self, map: Self.clip).first
+    }
+
+    func sendWhisper(fromUserID: String, toUserID: String, text: String) async throws {
+        let token = try await userToken()
+        try expectNoContent(try await transport.send(factory.sendWhisper(fromUserID: fromUserID, toUserID: toUserID, message: text, token: token)))
     }
 
     func topCategories(after: String?, first: Int) async throws -> Page<GameCategory> {
@@ -500,11 +555,13 @@ private struct GameDTO: Decodable, Sendable {
     let id: String
     let name: String
     let boxArtURL: String
+    let igdbID: String?
 
     enum CodingKeys: String, CodingKey {
         case id
         case name
         case boxArtURL = "box_art_url"
+        case igdbID = "igdb_id"
     }
 }
 

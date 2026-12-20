@@ -209,6 +209,18 @@ public struct HelixRequestFactory: Sendable {
         return post("chat/messages", items: [], body: payload, token: token)
     }
 
+    public func videoByID(_ id: String, token: String) -> HTTPRequest {
+        get("videos", items: [("id", id)], token: token)
+    }
+
+    public func clipByID(_ id: String, token: String) -> HTTPRequest {
+        get("clips", items: [("id", id)], token: token)
+    }
+
+    public func sendWhisper(fromUserID: String, toUserID: String, message: String, token: String) -> HTTPRequest {
+        post("whispers", items: [("from_user_id", fromUserID), ("to_user_id", toUserID)], body: ["message": message], token: token)
+    }
+
     public func banUser(broadcasterID: String, moderatorID: String, userID: String, duration: Int? = nil, reason: String? = nil, token: String) -> HTTPRequest {
         var inner: [AnyJSON] = [.init("user_id", userID)]
         if let duration { inner.append(.init("duration", duration)) }
