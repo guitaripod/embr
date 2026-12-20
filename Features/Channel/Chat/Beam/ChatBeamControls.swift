@@ -9,6 +9,8 @@ final class ChatBeamControls: UIStackView {
     var onEnabledChange: ((Bool) -> Void)?
 
     private static let frameBudget: Duration = .milliseconds(5)
+    private static let swatchSize = CGSize(width: 92, height: 58)
+    private static let cardInset: CGFloat = 4
 
     private var unbuilt: [() -> Void] = []
     private var buildSteps: CADisplayLink?
@@ -182,8 +184,9 @@ final class ChatBeamControls: UIStackView {
         configuration.title = ChatBeam.title(ofTemplate: id)
         configuration.imagePlacement = .top
         configuration.imagePadding = 6
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4)
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: Self.cardInset, leading: Self.cardInset, bottom: Self.cardInset, trailing: Self.cardInset)
         configuration.background.cornerRadius = 16
+        configuration.titleAlignment = .center
         configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var updated = attributes
             updated.font = .preferredFont(forTextStyle: .caption1).withWeight(.semibold)
@@ -191,8 +194,15 @@ final class ChatBeamControls: UIStackView {
         }
         let button = UIButton(configuration: configuration)
         button.addAction(UIAction { [weak self] _ in self?.pick(template) }, for: .primaryActionTriggered)
+        Self.holdCardWidth(button)
         presetButtons[id] = button
         presetShelves[shelf]?.addArrangedSubview(button)
+    }
+
+    /// Keeps a preset card as wide as its picture, its title wrapping beneath: a shelf scrolls sideways, so nothing
+    /// sets its width, and a long title let Auto Layout squeeze every card on the shelf until the pictures overlapped.
+    private static func holdCardWidth(_ button: UIButton) {
+        button.widthAnchor.constraint(equalToConstant: swatchSize.width + cardInset * 2).isActive = true
     }
 
     private func buildForms() {
@@ -390,7 +400,7 @@ final class ChatBeamControls: UIStackView {
     /// A preset as a small dark card with its beam along the bottom, drawn by the beam's own shader, or sketched until
     /// the shader is ready.
     private static func swatch(for beam: ChatBeam) -> (image: UIImage, rendered: Bool) {
-        let size = CGSize(width: 92, height: 58)
+        let size = swatchSize
         let inks = beam.shaderColors(accent: ChatStyle.Ink(SupporterAccent.violet.color))
         let scale = max(UITraitCollection.current.displayScale, 2)
         let picture = ChatBeamRenderer.picture(
