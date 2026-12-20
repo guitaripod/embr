@@ -3,6 +3,7 @@ import AudioToolbox
 import Combine
 import EmbrCore
 import MidgarCore
+import MidgarUI
 
 @MainActor
 protocol ChatViewControllerDelegate: AnyObject {
@@ -35,11 +36,21 @@ final class ChatViewController: UIViewController {
     }
     private var composerIfLoaded: ChatInputView?
 
-    /// Where the composer sits: in the chat, or folded into the tab bar's accessory while the viewer is not writing,
-    /// opening above the keyboard when they start.
+    /// Where the composer sits: in the chat, folded into the tab bar's accessory while the viewer is not writing, or
+    /// out of sight at the chat's foot, which runs to the bottom of the screen. Folded either way, it opens above the
+    /// keyboard once they start.
     enum ComposerDock {
         case inline
         case tabAccessory
+        case foot
+    }
+
+    /// What holds the bottom of the chat right now: the open composer, the safe area while the composer is folded
+    /// elsewhere, or nothing at all while it rests at the foot and the list runs to the screen's edge.
+    private enum Placement {
+        case docked
+        case folded
+        case foot
     }
 
     private(set) var composerDock: ComposerDock = .inline
@@ -51,6 +62,14 @@ final class ChatViewController: UIViewController {
     private var floatingGeometry: (inset: CGFloat, height: CGFloat) = (20, 48)
     private var dockedBottom: NSLayoutConstraint?
     private var foldedBottom: NSLayoutConstraint?
+    private var barOnFoot: NSLayoutConstraint?
+    private var listAboveBar: NSLayoutConstraint?
+    private var listToScreenBottom: NSLayoutConstraint?
+    private let footFade = MidgarEdgeFade(edge: .bottom, color: Theme.background)
+    private var chatTap: UITapGestureRecognizer?
+    private var tapFoundListMoving = false
+    private var pillRoom: CGFloat = 0
+    private var lastListBottom: CGFloat?
     private let animator = EmoteAnimator.shared
 
     private(set) var collectionView: UICollectionView!
@@ -149,6 +168,7 @@ final class ChatViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         if !isAnonymous && !isReadOnly { composer.setEmoteKeyboardPageLeading(foldPageLeading) }
+        applyListInsets()
         let width = collectionView.bounds.width
         guard width > 0, width != lastLayoutWidth else { return }
         lastLayoutWidth = width
@@ -223,6 +243,23 @@ final class ChatViewController: UIViewController {
         composer.tapForTesting(control)
     }
 
+    /// Taps the chat where a thumb would, just above its newest line near the trailing edge, through the same path
+    /// a finger takes, and says what the composer did.
+    func tapChatForTesting() -> String {
+        let line = view.convert(CGPoint(x: view.bounds.maxX - 24, y: moderationBar.frame.minY - 10), to: collectionView)
+        let wasOpen = composerOpen
+        let opened = handleChatTap(at: line, listWasMoving: collectionView.isDecelerating || collectionView.isDragging)
+        if opened { return "opened" }
+        return wasOpen ? "closed" : "stayed"
+    }
+
+    /// Reads the chat back by some points, as a finger would, so the lines past the foot show their fade.
+    func readBackForScreenshot(points: CGFloat) {
+        isPaused = true
+        viewModel.setPaused(true)
+        collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.contentInset.top + points), animated: false)
+    }
+
     /// Types a draft and starts a reply to the newest message, for a screenshot of the composer at work.
     func composeForScreenshot(draft: String?, reply: Bool) {
         if reply, let row = appliedRows.last(where: { $0.message.notice == nil }) {
@@ -282,12 +319,13 @@ final class ChatViewController: UIViewController {
         collectionView.delegate = self
         collectionView.alwaysBounceVertical = true
         collectionView.keyboardDismissMode = .interactive
-        collectionView.contentInsetAdjustmentBehavior = .scrollableAxes
+        collectionView.contentInsetAdjustmentBehavior = .never // duo-audit:ignore the chat insets itself so its newest line rests on the safe area's edge and older lines run under the home indicator
         collectionView.contentInset = UIEdgeInsets(top: ChatMetrics.rowVertical, left: 0, bottom: 0, right: 0)
-        let dismissTap = UITapGestureRecognizer(target: self, action: #selector(dismissKeyboardOnTap))
-        dismissTap.cancelsTouchesInView = false
-        dismissTap.delegate = self
-        collectionView.addGestureRecognizer(dismissTap)
+        let tap = UITapGestureRecognizer(target: self, action: #selector(chatTapped))
+        tap.cancelsTouchesInView = false
+        tap.delegate = self
+        collectionView.addGestureRecognizer(tap)
+        chatTap = tap
 
         view.addSubview(collectionView)
 
@@ -365,9 +403,9 @@ final class ChatViewController: UIViewController {
 
         lookTastePill.translatesAutoresizingMaskIntoConstraints = false
         lookTastePill.onKeep = { [weak self] in self?.presentFittingRoom() }
-        lookTastePill.onShownChange = { [weak self] _ in self?.applyFootRoom() }
+        lookTastePill.onShownChange = { [weak self] _ in self?.applyPillRoom() }
         view.addSubview(lookTastePill)
-        applyFootRoom()
+        applyPillRoom()
 
         NSLayoutConstraint.activate([
             statusBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
@@ -379,10 +417,7 @@ final class ChatViewController: UIViewController {
             searchField.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -ChatMetrics.edge),
 
             lookTastePill.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            lookTastePill.bottomAnchor.constraint(equalTo: collectionView.bottomAnchor, constant: -ChatMetrics.edge),
-
-            newMessagesPill.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            newMessagesPill.bottomAnchor.constraint(equalTo: collectionView.bottomAnchor, constant: -ChatMetrics.edge)
+            newMessagesPill.centerXAnchor.constraint(equalTo: view.centerXAnchor)
         ])
 
         view.bringSubviewToFront(statusBar)
@@ -391,6 +426,7 @@ final class ChatViewController: UIViewController {
     private func setUpInput() {
         if isReadOnly {
             collectionView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor).isActive = true
+            pinPills(above: collectionView.bottomAnchor)
             return
         }
         guard !isAnonymous else {
@@ -428,11 +464,16 @@ final class ChatViewController: UIViewController {
         let barHeight = moderationBar.heightAnchor.constraint(equalToConstant: 0)
         moderationBarHeight = barHeight
 
+        setUpFootFade()
         view.keyboardLayoutGuide.usesBottomSafeArea = false
         applyComposerStyle()
         let docked = moderationBar.bottomAnchor.constraint(equalTo: composer.topAnchor)
         dockedBottom = docked
         foldedBottom = moderationBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
+        barOnFoot = moderationBar.bottomAnchor.constraint(equalTo: footFade.topAnchor)
+        let aboveBar = collectionView.bottomAnchor.constraint(equalTo: moderationBar.topAnchor)
+        listAboveBar = aboveBar
+        listToScreenBottom = collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         let keyboardBottom = composer.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
         composerKeyboardBottom = keyboardBottom
         NSLayoutConstraint.activate([
@@ -443,8 +484,43 @@ final class ChatViewController: UIViewController {
             moderationBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             docked,
             barHeight,
-            collectionView.bottomAnchor.constraint(equalTo: moderationBar.topAnchor)
+            aboveBar
         ])
+        pinPills(above: moderationBar.topAnchor)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(voiceOverChanged),
+            name: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil
+        )
+        applyComposerPlacement(animated: false)
+    }
+
+    /// The band past the safe area's bottom edge where lines read back blur and fade away while the composer rests at
+    /// the foot; never less than a finger's width of fade on a screen with no home indicator.
+    private func setUpFootFade() {
+        footFade.translatesAutoresizingMaskIntoConstraints = false
+        footFade.isHidden = true
+        view.insertSubview(footFade, aboveSubview: collectionView)
+        let onSafeArea = footFade.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
+        onSafeArea.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            footFade.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            footFade.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            footFade.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            footFade.heightAnchor.constraint(greaterThanOrEqualToConstant: ChatMetrics.footFadeMinimum),
+            onSafeArea
+        ])
+    }
+
+    /// The pills ride just above wherever the newest line rests.
+    private func pinPills(above anchor: NSLayoutYAxisAnchor) {
+        NSLayoutConstraint.activate([
+            lookTastePill.bottomAnchor.constraint(equalTo: anchor, constant: -ChatMetrics.edge),
+            newMessagesPill.bottomAnchor.constraint(equalTo: anchor, constant: -ChatMetrics.edge)
+        ])
+    }
+
+    @objc private func voiceOverChanged() {
+        guard composerDock == .foot, !composerOpen else { return }
         applyComposerPlacement(animated: false)
     }
 
@@ -465,6 +541,7 @@ final class ChatViewController: UIViewController {
         guard dock != composerDock else { return }
         composerDock = dock
         guard isViewLoaded else { return }
+        composerOpen = composerIfLoaded?.isEditing ?? false
         applyComposerStyle()
         applyComposerPlacement(animated: false)
     }
@@ -479,8 +556,19 @@ final class ChatViewController: UIViewController {
         applyComposerPlacement(animated: false)
     }
 
+    /// VoiceOver keeps the composer in sight at the foot: a tap on the chat is how it opens there, and VoiceOver
+    /// does not tap the chat.
     private var foldsIdleComposer: Bool {
-        composerDock == .tabAccessory || hidesIdleComposer
+        switch composerDock {
+        case .inline: hidesIdleComposer
+        case .tabAccessory: true
+        case .foot: !UIAccessibility.isVoiceOverRunning
+        }
+    }
+
+    private var placement: Placement {
+        guard canCompose, foldsIdleComposer, !composerOpen else { return .docked }
+        return composerDock == .foot ? .foot : .folded
     }
 
     /// The folded composer's side inset and height in this chat's coordinates, so the open composer floats as the same
@@ -498,10 +586,13 @@ final class ChatViewController: UIViewController {
         switch composerDock {
         case .inline: composer.setStyle(.bar)
         case .tabAccessory: composer.setStyle(.floating(horizontalInset: floatingGeometry.inset, height: floatingGeometry.height))
+        case .foot: composer.setStyle(.capsule(horizontalInset: ChatMetrics.footComposerInset, height: ChatMetrics.footComposerHeight))
         }
     }
 
     /// Opens the composer above the keyboard, on the emote keyboard when asked; signed out it asks to log in instead.
+    /// The composer's move is committed before the keyboard is asked for, so its spring is already running while
+    /// UIKit takes an older iPhone some 40 ms of main thread to bring the keyboard.
     func focusComposer(emotes: Bool = false) {
         guard canCompose else {
             if isAnonymous { delegate?.chatViewControllerDidRequestLogin(self) }
@@ -510,42 +601,60 @@ final class ChatViewController: UIViewController {
         if foldsIdleComposer, !composerOpen {
             composerOpen = true
             applyComposerPlacement(animated: true)
+            CATransaction.flush()
         }
         if emotes {
             composer.beginWithEmotes()
         } else {
             _ = composer.becomeFirstResponder()
         }
+        if composerOpen, !composer.isEditing {
+            composerOpen = false
+            applyComposerPlacement(animated: true)
+        }
     }
 
-    /// Folded, the composer and the sign-in bar give the chat's bottom edge to the tab bar's accessory; open, the
-    /// composer rides the keyboard and the chat ends at its top.
+    /// Folded, the composer gives the chat's bottom edge to the tab bar's accessory, or to the foot, where the list
+    /// runs to the screen's edge with its newest line on the safe area's; open, the composer rides the keyboard and
+    /// the chat ends at its top. The sign-in bar stays at the foot, the only way in to chat while signed out.
     private func applyComposerPlacement(animated: Bool) {
         guard !isReadOnly else { return }
-        let folded = foldsIdleComposer && !composerOpen
         if isAnonymous {
-            let hidesBar = foldsIdleComposer
+            let hidesBar = composerDock == .tabAccessory || hidesIdleComposer
             guestBar.isHidden = hidesBar
             dockedBottom?.isActive = !hidesBar
             foldedBottom?.isActive = hidesBar
             return
         }
-        dockedBottom?.isActive = !folded
-        foldedBottom?.isActive = folded
-        if !folded { composer.isHidden = false }
-        let changes = {
-            self.composer.alpha = folded ? 0 : 1
-            self.view.layoutIfNeeded()
-        }
-        let finish = { (_: Bool) in
-            if self.foldsIdleComposer, !self.composerOpen { self.composer.isHidden = true }
-        }
+        let target = placement
+        let constraints: [(NSLayoutConstraint?, Bool)] = [
+            (dockedBottom, target == .docked),
+            (foldedBottom, target == .folded),
+            (barOnFoot, target == .foot),
+            (listAboveBar, target != .foot),
+            (listToScreenBottom, target == .foot)
+        ]
+        for (constraint, active) in constraints where !active { constraint?.isActive = false }
+        for (constraint, active) in constraints where active { constraint?.isActive = true }
+        footFade.isHidden = composerDock != .foot
+        updateFootBlur()
+        let opens = target == .docked
+        if opens { composer.isHidden = false }
         guard animated, view.window != nil, !Motion.reduced else {
-            changes()
-            finish(true)
+            composer.alpha = opens ? 1 : 0
+            composer.transform = .identity
+            view.layoutIfNeeded()
+            applyListInsets()
+            if !opens { composer.isHidden = true }
             return
         }
-        UIView.animate(withDuration: 0.3, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut], animations: changes, completion: finish)
+        ComposerReveal.run(composer, opens: opens, layout: {
+            self.view.layoutIfNeeded()
+            self.applyListInsets()
+        }, completion: { [weak self] in
+            guard let self, self.placement != .docked else { return }
+            self.composer.isHidden = true
+        })
     }
 
     private func setUpGuestBar() {
@@ -643,14 +752,54 @@ final class ChatViewController: UIViewController {
         UIView.animate(withDuration: 0.2) { self.view.layoutIfNeeded() }
     }
 
-    /// Keeps the newest line (the list runs upside down, so its top inset is the chat's foot) clear of the look pill.
-    private func applyFootRoom() {
-        let room = lookTastePill.reservesRoom ? lookTastePill.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height + ChatMetrics.edge : 0
-        let top = ChatMetrics.rowVertical + room
-        guard collectionView.contentInset.top != top else { return }
-        let atNewest = collectionView.contentOffset.y <= -collectionView.adjustedContentInset.top + 1
-        collectionView.contentInset.top = top
-        if atNewest { collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: false) }
+    /// Keeps the newest line clear of the look pill.
+    private func applyPillRoom() {
+        pillRoom = lookTastePill.reservesRoom ? lookTastePill.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height + ChatMetrics.edge : 0
+        applyListInsets()
+    }
+
+    /// The list runs upside down, so its top inset is the chat's foot: room under the newest line for the look pill
+    /// and, while the composer rests at the foot, everything from the safe area's edge (or the moderation bar on it)
+    /// down to the screen's, where lines read back fade away. Its bottom inset keeps the oldest lines clear of the
+    /// safe area over the chat's top. A list at its newest line stays there as the foot moves; one being read back
+    /// keeps the line in view where it was while the list's bottom edge moves under it. A finger on the list, or a
+    /// list still moving from one, is left alone.
+    private func applyListInsets() {
+        guard let collectionView else { return }
+        defer { updateFootBlur() }
+        let resting = placement == .foot ? max(0, view.bounds.maxY - moderationBar.frame.minY) : 0
+        let foot = ChatMetrics.rowVertical + pillRoom + resting
+        let far = view.safeAreaInsets.top
+        let listBottom = collectionView.frame.maxY
+        let moved = lastListBottom.map { listBottom - $0 } ?? 0
+        lastListBottom = listBottom
+        let current = collectionView.contentInset
+        let atNewest = collectionView.contentOffset.y <= -current.top + 1
+        if current.top != foot || current.bottom != far {
+            let insets = UIEdgeInsets(top: foot, left: 0, bottom: far, right: 0)
+            collectionView.contentInset = insets
+            collectionView.verticalScrollIndicatorInsets = insets
+        }
+        let offset = collectionView.contentOffset.y
+        guard !collectionView.isTracking, !collectionView.isDecelerating else { return }
+        if atNewest || !isPaused {
+            if offset != -foot { collectionView.contentOffset.y = -foot }
+        } else if abs(moved) > 0.5 {
+            collectionView.contentOffset.y = max(-foot, offset - moved)
+        }
+    }
+
+    /// The foot's blur shows only as far as lines have slid under it: at rest the band is the page's own colour and
+    /// cannot be seen, and reading back frosts each line as it goes.
+    private func updateFootBlur() {
+        guard let collectionView, placement == .foot, !footFade.isHidden, footFade.bounds.height > 0 else {
+            footFade.blurAmount = 0
+            return
+        }
+        let inset = collectionView.contentInset.top
+        let fromNewest = collectionView.contentOffset.y + inset
+        let newestEdge = collectionView.frame.maxY - inset + fromNewest
+        footFade.blurAmount = (newestEdge - footFade.frame.minY) / footFade.bounds.height
     }
 
     /// The fitting room, from the look being tried on in this chat.
@@ -824,8 +973,44 @@ final class ChatViewController: UIViewController {
         viewModel.search(searchField.text ?? "")
     }
 
-    @objc private func dismissKeyboardOnTap() {
-        view.endEditing(true)
+    @objc private func chatTapped(_ tap: UITapGestureRecognizer) {
+        let listWasMoving = tapFoundListMoving
+        tapFoundListMoving = false
+        handleChatTap(at: tap.location(in: collectionView), listWasMoving: listWasMoving)
+    }
+
+    /// A tap on the chat opens the composer resting at the foot, or else puts the keyboard away.
+    @discardableResult
+    private func handleChatTap(at point: CGPoint, listWasMoving: Bool) -> Bool {
+        guard opensComposer(at: point, listWasMoving: listWasMoving) else {
+            foldComposerAhead()
+            view.endEditing(true)
+            return false
+        }
+        focusComposer()
+        return true
+    }
+
+    /// Folds the composer before the keyboard is put away, as `focusComposer` opens it before asking for one.
+    private func foldComposerAhead() {
+        guard foldsIdleComposer, composerOpen, composer.isEditing else { return }
+        composerOpen = false
+        applyComposerPlacement(animated: true)
+        onComposerSummaryChanged?()
+        CATransaction.flush()
+    }
+
+    /// A tap on the chat at its newest line opens the composer resting at the foot, unless it landed on something a
+    /// message answers itself (a name, an emote, a link, a reply's thread), stopped a scroll, or came while the
+    /// viewer reads back or searches.
+    private func opensComposer(at point: CGPoint, listWasMoving: Bool) -> Bool {
+        guard placement == .foot, !listWasMoving, !isPaused, !searchShown, !searchField.isFirstResponder else { return false }
+        if let path = collectionView.indexPathForItem(at: point),
+           let cell = collectionView.cellForItem(at: path) as? MessageCell,
+           cell.acts(at: cell.contentView.convert(point, from: collectionView)) {
+            return false
+        }
+        return true
     }
 
     /// The chat's search field is not a search bar, so Escape puts it away here before anything else on the page
@@ -850,6 +1035,15 @@ final class ChatViewController: UIViewController {
 extension ChatViewController: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
         true
+    }
+
+    /// Notes whether the list was still moving when the finger came down, since that touch stops it rather than
+    /// taps the chat.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if gestureRecognizer === chatTap {
+            tapFoundListMoving = collectionView.isDecelerating || collectionView.isDragging
+        }
+        return true
     }
 }
 
@@ -888,6 +1082,7 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
             viewModel.setPaused(true)
             setSearchShown(true)
         }
+        updateFootBlur()
     }
 
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {

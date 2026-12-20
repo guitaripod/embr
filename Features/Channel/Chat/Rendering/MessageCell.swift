@@ -154,19 +154,26 @@ final class MessageCell: UICollectionViewCell {
     #endif
 
     @objc private func handleTap(_ recognizer: UITapGestureRecognizer) {
-        guard let laidOut, let message else { return }
-        let point = recognizer.location(in: contentView)
+        action(at: recognizer.location(in: contentView))?()
+    }
+
+    /// Whether a tap at this point of the cell's content does something of its own: opens the reply's thread, an
+    /// emote, the author's card or a link. A tap anywhere else is the chat's.
+    func acts(at point: CGPoint) -> Bool {
+        action(at: point) != nil
+    }
+
+    private func action(at point: CGPoint) -> (() -> Void)? {
+        guard let laidOut, let message else { return nil }
         if let onTapReplyLine, !replyPreview.isHidden, replyPreview.frame.insetBy(dx: 0, dy: -4).contains(point) {
-            onTapReplyLine()
-            return
+            return onTapReplyLine
         }
-        for placement in laidOut.emotePlacements where placement.frame.contains(point) {
-            onTapEmote?(placement.emote)
-            return
+        if let placement = laidOut.emotePlacements.first(where: { $0.frame.contains(point) }), let onTapEmote {
+            return { onTapEmote(placement.emote) }
         }
-        guard laidOut.textWidth > 0 else { return }
+        guard laidOut.textWidth > 0 else { return nil }
         let local = CGPoint(x: point.x - laidOut.textOrigin.x, y: point.y - laidOut.textOrigin.y)
-        guard local.x >= 0, local.y >= 0 else { return }
+        guard local.x >= 0, local.y >= 0 else { return nil }
         let storage = NSTextStorage(attributedString: laidOut.attributedText)
         let manager = NSLayoutManager()
         let container = NSTextContainer(size: CGSize(width: laidOut.textWidth, height: .greatestFiniteMagnitude))
@@ -177,15 +184,16 @@ final class MessageCell: UICollectionViewCell {
         manager.ensureLayout(for: container)
         var fraction: CGFloat = 0
         let glyphIndex = manager.glyphIndex(for: local, in: container, fractionOfDistanceThroughGlyph: &fraction)
+        let glyphBox = manager.boundingRect(forGlyphRange: NSRange(location: glyphIndex, length: 1), in: container)
+        guard glyphBox.insetBy(dx: -8, dy: -6).contains(local) else { return nil }
         let charIndex = manager.characterIndexForGlyph(at: glyphIndex)
-        if NSLocationInRange(charIndex, laidOut.usernameRange) {
-            onTapUser?(message.author)
-            return
+        if NSLocationInRange(charIndex, laidOut.usernameRange), let onTapUser {
+            return { onTapUser(message.author) }
         }
-        for link in laidOut.links where NSLocationInRange(charIndex, link.range) {
-            onTapLink?(link.url)
-            return
+        if let link = laidOut.links.first(where: { NSLocationInRange(charIndex, $0.range) }), let onTapLink {
+            return { onTapLink(link.url) }
         }
+        return nil
     }
 
     @available(*, unavailable)

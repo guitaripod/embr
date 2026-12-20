@@ -25,6 +25,11 @@ enum ChatMetrics {
     static let sendDiameter: CGFloat = 34
     static let rowSpacing: CGFloat = 8
     static let composerVertical: CGFloat = 8
+    /// The open composer's capsule while it rests at the chat's foot: its side inset and its one-line height.
+    static let footComposerInset: CGFloat = 8
+    static let footComposerHeight: CGFloat = 48
+    /// The least fade under the newest line at the chat's foot, on a screen whose safe area ends at its edge.
+    static let footFadeMinimum: CGFloat = 14
 
     /// Twitch drops chat messages longer than this.
     static let messageLimit = 500

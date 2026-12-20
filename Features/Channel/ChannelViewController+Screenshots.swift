@@ -1,8 +1,40 @@
 #if DEBUG
 import UIKit
 import EmbrCore
+import MidgarCore
+import MidgarUI
 
 extension ChannelViewController {
+    /// `SHOT_CHATBACK=<points>` reads the chat back that far at `SHOT_CHATBACKAT` seconds, to see the lines fade past
+    /// the foot; `SHOT_FOOTCYCLES=<n>` taps the chat open and shut n times from `SHOT_FOOTAT` seconds, a tap every
+    /// `SHOT_FOOTSTEP` seconds, logging `Chat foot tap:` each time, for a frame watch over the composer's comings and
+    /// goings.
+    private func poseChatFootForScreenshot() {
+        if let points = ScreenshotRouter.option("ChatBack").flatMap(Double.init) {
+            let at = ScreenshotRouter.option("ChatBackAt").flatMap(Double.init) ?? 4
+            DispatchQueue.main.asyncAfter(deadline: .now() + at) { [weak self] in
+                self?.chatController?.readBackForScreenshot(points: points)
+            }
+        }
+        guard let cycles = ScreenshotRouter.option("FootCycles").flatMap(Int.init) else { return }
+        let start = ScreenshotRouter.option("FootAt").flatMap(Double.init) ?? 5
+        let step = ScreenshotRouter.option("FootStep").flatMap(Double.init) ?? 1.2
+        for tap in 0..<(cycles * 2) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + start + Double(tap) * step) { [weak self] in
+                guard let chat = self?.chatController else { return }
+                let started = CACurrentMediaTime()
+                let outcome = chat.tapChatForTesting()
+                let spent = (CACurrentMediaTime() - started) * 1000
+                MidgarLog.notice(String(format: "Chat foot tap %d: %@ in %.1f ms on the main thread", tap + 1, outcome, spent), category: .app)
+                if tap == cycles * 2 - 1 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                        MidgarFrameWatch.shared.report("over \(cycles) chat foot cycles")
+                    }
+                }
+            }
+        }
+    }
+
     func applyScreenshotPose() {
         if let keyboard = ScreenshotRouter.option("Keyboard") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { [weak self] in
@@ -18,6 +50,7 @@ extension ChannelViewController {
         }
         stepFullscreenLayoutsForScreenshot()
         poseEventCardForScreenshot()
+        poseChatFootForScreenshot()
         if let expanded = ScreenshotRouter.option("InfoExpanded") {
             infoView.setExpanded(expanded == "1", animated: false)
         }

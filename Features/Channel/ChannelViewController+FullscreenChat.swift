@@ -275,6 +275,8 @@ extension ChannelViewController {
         installVideo(in: fullscreenStageView.videoPane)
         let chatInset: CGFloat = stage.layout == .band ? 0 : 8
         installChat(chat, in: fullscreenStageView.chatPane, topInset: chatInset)
+        chat.view.backgroundColor = Theme.background
+        chat.setComposerDock(stage.layout == .glass ? .inline : .foot)
         chat.setHidesIdleComposer(stage.layout == .glass && !stage.showsComposer)
         placeEventCard(in: fullscreenStageView.chatPane)
         placeFullscreenChatControl(
@@ -336,6 +338,7 @@ extension ChannelViewController {
         restoreVideo()
         if let chat = chatController {
             chat.setHidesIdleComposer(false)
+            chat.setComposerDock(.foot)
             installChat(chat, in: chatContainer)
             chat.view.backgroundColor = Theme.background
         }

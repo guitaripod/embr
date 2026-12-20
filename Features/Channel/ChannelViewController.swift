@@ -921,6 +921,7 @@ final class ChannelViewController: UIViewController {
         let viewModel = ChatViewModel(room: room, currentUserLogin: user?.login)
         let chat = ChatViewController(viewModel: viewModel, isAnonymous: !loggedIn, currentUserLogin: user?.login, broadcasterLogin: channel.broadcasterLogin)
         chat.delegate = self
+        chat.setComposerDock(.foot)
         chat.onNewestMessage = { [weak self] message in
             self?.chatTicker.show(ChatTickerContent(message: message), animated: true)
         }

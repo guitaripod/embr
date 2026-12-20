@@ -57,11 +57,13 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
     private var emoteSize: (width: NSLayoutConstraint, height: NSLayoutConstraint, trailing: NSLayoutConstraint, bottom: NSLayoutConstraint)!
     private var statusLeading: NSLayoutConstraint!
 
-    /// The composer's look: a bar across the bottom of the chat, or the same floating glass capsule as the folded
-    /// composer in the tab bar, so opening it keeps its shape.
+    /// The composer's look: a bar across the bottom of the chat; the same floating glass capsule as the folded
+    /// composer in the tab bar, so opening it keeps its shape; or that capsule rising from the chat's foot, whose send
+    /// button keeps its place at the end so nothing under the thumb moves as a message is typed and sent.
     enum Style: Equatable {
         case bar
         case floating(horizontalInset: CGFloat, height: CGFloat)
+        case capsule(horizontalInset: CGFloat, height: CGFloat)
     }
 
     private(set) var style: Style = .bar
@@ -475,9 +477,10 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
             statusLeading.constant = ChatMetrics.edge + ChatMetrics.fieldTextInsets.left
             replyPreview.setLeadingInset(ChatMetrics.edge)
             autocomplete.setLeadingInset(ChatMetrics.edge)
-        case .floating(let inset, let height):
+        case .floating(let inset, let height), .capsule(let inset, let height):
             barGlass.isHidden = true
             floatingGlass.isHidden = false
+            floatingGlass.contentView.backgroundColor = Glass.isAvailable ? nil : Theme.surfaceElevated
             backgroundColor = .clear
             floatingGlass.layer.cornerRadius = height / 2
             containerEdges.top.constant = ChatMetrics.rowSpacing
@@ -643,7 +646,7 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
     }
 
     /// Floating, the send button stays out of the capsule until there is something to send, matching the folded
-    /// composer; in the bar it always holds its place.
+    /// composer; in the bar and the foot's capsule it always holds its place.
     private func updateSendVisibility() {
         let hides: Bool
         if case .floating = style { hides = draft.isEmpty && sendButton.mode != .sending } else { hides = false }
