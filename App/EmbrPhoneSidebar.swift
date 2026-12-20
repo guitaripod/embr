@@ -168,6 +168,11 @@ extension EmbrPhoneSidebar: MidgarSidebarDelegate {
         root?.select(facts.user == nil ? .top : .following)
     }
 
+    /// The Favorites hearth is a toy whose favorites are flung sideways, so a swipe on it is never the sidebar's.
+    func sidebar(_ sidebar: MidgarSidebar, keepsSwipeAt view: UIView) -> Bool {
+        view is HearthView
+    }
+
     func sidebarYieldsToSystem(_ sidebar: MidgarSidebar) -> Bool {
         root?.showsTabletSidebar ?? true
     }
