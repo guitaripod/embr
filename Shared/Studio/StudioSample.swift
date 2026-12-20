@@ -219,6 +219,7 @@ final class SampleStudioAPI: StudioAPI {
     func activePrediction(broadcasterID: String) async throws -> StudioPrediction? { nil }
     func goals(broadcasterID: String) async throws -> [StudioGoal] { [] }
     func followers(broadcasterID: String) async throws -> (total: Int, recent: [StudioFollow]) { (1_284, []) }
+    func followersPage(broadcasterID: String, after: String?) async throws -> (total: Int, recent: [StudioFollow], cursor: String?) { (1_284, [], nil) }
     func liveStream(broadcasterID: String) async throws -> LiveStream? { nil }
     func user(id: String) async throws -> TwitchUser? { nil }
     func schedule(broadcasterID: String) async throws -> [ScheduleSegment] { [] }

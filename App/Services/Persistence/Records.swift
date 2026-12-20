@@ -174,3 +174,74 @@ nonisolated struct ClipRecord: Codable, Equatable, FetchableRecord, PersistableR
         )
     }
 }
+
+/// One kept activity entry of a channel the signed-in streamer owns.
+nonisolated struct ActivityRecord: Codable, Equatable, FetchableRecord, PersistableRecord {
+    var id: String
+    var channelID: String
+    var kind: String
+    var at: Date
+    var userID: String?
+    var userName: String
+    var userLogin: String?
+    var amount: Int
+    var tier: Int
+    var isPrime: Bool
+    var message: String
+    var detail: String
+    var currency: String
+    var decimals: Int
+    var thanked: Bool
+
+    static let databaseTableName = "activity"
+
+    enum Columns {
+        static let id = Column("id")
+        static let channelID = Column("channelID")
+        static let at = Column("at")
+        static let thanked = Column("thanked")
+    }
+
+    init(entry: ActivityEntry) {
+        id = entry.id
+        channelID = entry.channelID
+        kind = entry.kind.rawValue
+        at = entry.at
+        userID = entry.userID
+        userName = entry.userName
+        userLogin = entry.userLogin
+        amount = entry.amount
+        tier = entry.tier
+        isPrime = entry.isPrime
+        message = entry.message
+        detail = entry.detail
+        currency = entry.currency
+        decimals = entry.decimals
+        thanked = entry.thanked
+    }
+
+    var entry: ActivityEntry {
+        ActivityEntry(
+            id: id, channelID: channelID, kind: ActivityEntry.Kind(rawValue: kind) ?? .follow, at: at, userID: userID,
+            userName: userName, userLogin: userLogin, amount: amount, tier: tier, isPrime: isPrime, message: message,
+            detail: detail, currency: currency, decimals: decimals, thanked: thanked
+        )
+    }
+}
+
+/// One stream of a channel, as the activity page divides its history.
+nonisolated struct ActivityStreamRecord: Codable, Equatable, FetchableRecord, PersistableRecord {
+    var channelID: String
+    var startedAt: Date
+    var endedAt: Date?
+
+    static let databaseTableName = "activityStream"
+
+    enum Columns {
+        static let channelID = Column("channelID")
+        static let startedAt = Column("startedAt")
+        static let endedAt = Column("endedAt")
+    }
+
+    var stream: ActivityStream { ActivityStream(startedAt: startedAt, endedAt: endedAt) }
+}

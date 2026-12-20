@@ -9,7 +9,15 @@ import MidgarStage
 /// on this screen and in a chat preview drawn by the real chat, and the purchase keeps exactly what was tried on. For a
 /// member the same controls change the app at once, with their founding number and the state of their badge.
 final class SupporterViewController: UIViewController {
+    /// Where a look picked for a taste is worn: the viewer's chat on the next stream, or Embr Studio's activity page
+    /// behind the sheet.
+    enum TasteSurface {
+        case chat
+        case activity
+    }
+
     private let placement: MidgarSignal.Placement
+    private let tasteSurface: TasteSurface
     private var hasReportedShown = false
     private let scrollView = UIScrollView()
     private let stack = UIStackView()
@@ -37,8 +45,9 @@ final class SupporterViewController: UIViewController {
 
     /// - Parameter placement: Where the page was opened from, as `paywall.view` reports it: `settings` for its own
     ///   row, `feature` for Hyper Low Latency, `moment` for the offer after a watched stream.
-    init(placement: MidgarSignal.Placement) {
+    init(placement: MidgarSignal.Placement, tasteSurface: TasteSurface = .chat) {
         self.placement = placement
+        self.tasteSurface = tasteSurface
         super.init(nibName: nil, bundle: nil)
         hidesBottomBarWhenPushed = true
         navigationItem.largeTitleDisplayMode = .never
@@ -376,21 +385,28 @@ final class SupporterViewController: UIViewController {
         let state = LookTasteStore.shared.state
         let note: String?
         var offersButton = false
+        let onActivity = tasteSurface == .activity
         switch state {
         case .member:
             note = nil
         case .available:
-            offersButton = signedIn
-            note = signedIn
-                ? String(localized: "Try this look in your own chat for one stream a day. Only you see it, until you leave the stream.")
-                : nil
+            offersButton = signedIn || onActivity
+            note = !offersButton ? nil : onActivity
+                ? String(localized: "Try this look on your activity page once a day. Only you see it, until you leave the page.", comment: "Fitting room, a taste offered from Embr Studio's activity page")
+                : String(localized: "Try this look in your own chat for one stream a day. Only you see it, until you leave the stream.")
         case .ready:
             offersButton = true
-            note = String(localized: "Ready for the next stream you open. Pick another look to wear that one instead.")
+            note = onActivity
+                ? String(localized: "Close this to see it on your activity page.", comment: "Fitting room, a taste picked from Embr Studio's activity page")
+                : String(localized: "Ready for the next stream you open. Pick another look to wear that one instead.")
         case .wearing:
-            note = String(localized: "You're wearing a look in this stream's chat. It folds back when you leave.")
+            note = onActivity
+                ? String(localized: "You're wearing a look on this page. It folds back when you leave.", comment: "Fitting room, a taste worn on Embr Studio's activity page")
+                : String(localized: "You're wearing a look in this stream's chat. It folds back when you leave.")
         case .spent:
-            note = String(localized: "Tried in your chat today. Your next try is tomorrow.")
+            note = onActivity
+                ? String(localized: "Tried today. Your next try is tomorrow.", comment: "Fitting room, the day's taste is used, from Embr Studio's activity page")
+                : String(localized: "Tried in your chat today. Your next try is tomorrow.")
         }
         tasteButton.isHidden = !offersButton
         if case .ready(let chosen) = state, chosen == draft {
@@ -398,8 +414,10 @@ final class SupporterViewController: UIViewController {
             tasteButton.configuration?.image = UIImage(systemName: "checkmark")
             tasteButton.isEnabled = false
         } else {
-            tasteButton.configuration?.title = String(localized: "Wear It in My Chat")
-            tasteButton.configuration?.image = UIImage(systemName: "bubble.left.and.text.bubble.right.fill")
+            tasteButton.configuration?.title = onActivity
+                ? String(localized: "Wear It on My Activity", comment: "Fitting room button, wears the look on Embr Studio's activity page")
+                : String(localized: "Wear It in My Chat")
+            tasteButton.configuration?.image = UIImage(systemName: onActivity ? "paintbrush.pointed.fill" : "bubble.left.and.text.bubble.right.fill")
             tasteButton.isEnabled = true
         }
         tasteNote.text = note
@@ -519,8 +537,8 @@ final class SupporterViewController: UIViewController {
 
 extension SupporterViewController {
     /// The page on its own with a Close button, for the places that open it over what the viewer was doing.
-    static func sheet(placement: MidgarSignal.Placement) -> UINavigationController {
-        let page = SupporterViewController(placement: placement)
+    static func sheet(placement: MidgarSignal.Placement, tasteSurface: TasteSurface = .chat) -> UINavigationController {
+        let page = SupporterViewController(placement: placement, tasteSurface: tasteSurface)
         let navigation = UINavigationController(rootViewController: page)
         page.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak navigation] _ in
             navigation?.dismiss(animated: true)

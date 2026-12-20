@@ -9,6 +9,12 @@ import MidgarCore
 /// space with chat behind a switch. Moments show over chat as they do on the TV.
 final class StudioViewController: UIViewController {
     private let session: StudioSession
+    private let activity: ActivityStore
+    private let activityAPI: StudioAPI
+    private lazy var activityItem = UIBarButtonItem(
+        image: UIImage(systemName: "list.bullet.rectangle.portrait"),
+        primaryAction: UIAction(title: String(localized: "Activity", comment: "Studio activity page title")) { [weak self] _ in self?.openActivity() }
+    )
     private let settings: StudioSettingsStore
     private let pro: StudioProStore
     private let chatController: ChatViewController
@@ -29,8 +35,10 @@ final class StudioViewController: UIViewController {
     private var layoutConstraints: [NSLayoutConstraint] = []
     private var shownLive: Bool?
 
-    init(session: StudioSession, isAnonymous: Bool, userLogin: String?, settings: StudioSettingsStore = .shared, pro: StudioProStore = .shared) {
+    init(session: StudioSession, isAnonymous: Bool, userLogin: String?, api: StudioAPI = StudioAPIClient.shared, settings: StudioSettingsStore = .shared, pro: StudioProStore = .shared) {
         self.session = session
+        activity = session.snapshot.isSample ? .sample() : ActivityStore(channelID: session.snapshot.channel.id)
+        activityAPI = session.snapshot.isSample ? SampleStudioAPI() : api
         self.settings = settings
         self.pro = pro
         let wide = Self.startsWide()
@@ -72,9 +80,11 @@ final class StudioViewController: UIViewController {
         view.backgroundColor = StudioPalette.background
         navigationItem.title = String(localized: "Embr Studio", comment: "Studio screen title")
         navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self] _ in self?.close() })
-        navigationItem.rightBarButtonItem = UIBarButtonItem(image: UIImage(systemName: "ellipsis.circle"), menu: makeMenu())
+        navigationItem.rightBarButtonItems = [UIBarButtonItem(image: UIImage(systemName: "ellipsis.circle"), menu: makeMenu()), activityItem]
         build()
         bind()
+        Task { [weak self] in await self?.activity.load() }
+        showToThank()
         relayout(for: view.bounds.size)
         render(session.snapshot)
     }
@@ -234,6 +244,13 @@ final class StudioViewController: UIViewController {
     }
 
     private func bind() {
+        session.activity
+            .sink { [weak self] signal in self?.activity.apply(signal) }
+            .store(in: &cancellables)
+        activity.changes
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.showToThank() }
+            .store(in: &cancellables)
         session.changes
             .receive(on: DispatchQueue.main)
             .sink { [weak self] snapshot in self?.render(snapshot) }
@@ -444,6 +461,21 @@ final class StudioViewController: UIViewController {
                 success: active ? String(localized: "Shield Mode is on", comment: "Studio toast") : String(localized: "Shield Mode is off", comment: "Studio toast"))
     }
 
+    /// Opens the activity page: every follow, sub, gift, cheer and raid by stream, and who is still to thank.
+    private func openActivity() {
+        guard !(navigationController?.topViewController is ActivityViewController) else { return }
+        navigationController?.pushViewController(ActivityViewController(store: activity, session: session, api: activityAPI), animated: true)
+    }
+
+    /// Puts how many moments are still to thank on the activity button, where the system can draw a badge.
+    private func showToThank() {
+        let count = activity.toThank
+        activityItem.accessibilityValue = count > 0 ? String(localized: "\(count) to thank", comment: "Studio activity button, accessibility value") : nil
+        if #available(iOS 26.0, *) {
+            activityItem.badge = count > 0 ? .count(count) : nil
+        }
+    }
+
     private func showPro() {
         MidgarPaywallMoments.noteShown(placement: .feature)
         present(UINavigationController(rootViewController: StudioProViewController()), animated: true)
@@ -464,6 +496,13 @@ final class StudioViewController: UIViewController {
         case "alerts":
             switcher.selectedSegmentIndex = 1
             showSegment()
+        case "activity", "activityperson", "activitythank", "activitytothank", "activitywear":
+            openActivity()
+            let pose = String(moment.dropFirst("activity".count))
+            guard !pose.isEmpty else { break }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                (self?.navigationController?.topViewController as? ActivityViewController)?.poseForScreenshot(pose)
+            }
         default:
             break
         }

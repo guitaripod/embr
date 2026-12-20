@@ -13,6 +13,7 @@ protocol StudioAPI: Sendable {
     func activePrediction(broadcasterID: String) async throws -> StudioPrediction?
     func goals(broadcasterID: String) async throws -> [StudioGoal]
     func followers(broadcasterID: String) async throws -> (total: Int, recent: [StudioFollow])
+    func followersPage(broadcasterID: String, after: String?) async throws -> (total: Int, recent: [StudioFollow], cursor: String?)
     func liveStream(broadcasterID: String) async throws -> LiveStream?
     func user(id: String) async throws -> TwitchUser?
     func schedule(broadcasterID: String) async throws -> [ScheduleSegment]
@@ -82,6 +83,11 @@ final class StudioAPIClient: StudioAPI {
     func followers(broadcasterID: String) async throws -> (total: Int, recent: [StudioFollow]) {
         let response = try await perform(factory.channelFollowers(broadcasterID: broadcasterID, first: 20, token: token()))
         return StudioHelixDecoder.followers(response.body)
+    }
+
+    func followersPage(broadcasterID: String, after: String?) async throws -> (total: Int, recent: [StudioFollow], cursor: String?) {
+        let response = try await perform(factory.channelFollowers(broadcasterID: broadcasterID, first: 100, after: after, token: token()))
+        return StudioHelixDecoder.followersPage(response.body)
     }
 
     func liveStream(broadcasterID: String) async throws -> LiveStream? {

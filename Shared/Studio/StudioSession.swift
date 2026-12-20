@@ -16,6 +16,13 @@ final class LiveStudioFeed: StudioEventFeeding {
     }
 }
 
+/// What a Studio session tells the activity page as it happens.
+enum StudioActivitySignal: Sendable, Equatable {
+    case entry(ActivityEntry)
+    case streamBegan(Date)
+    case streamEnded(Date)
+}
+
 /// One Studio screen's live state for one channel: chat, the channel's numbers, the ad clock, the alert feed and its
 /// banners, hype trains, polls, predictions, goals and the stream's tally. Every screen (Apple TV, iPad, iPhone) draws
 /// from this; nothing here knows how it is drawn. Changes go out as whole snapshots, at most a few a second.
@@ -74,6 +81,8 @@ final class StudioSession {
     let changes = PassthroughSubject<Snapshot, Never>()
     let sounds = PassthroughSubject<StudioSound, Never>()
     let toasts = PassthroughSubject<String, Never>()
+    /// Every alert as it arrives, whether or not its kind is shown in the feed, and each stream's start and end.
+    let activity = PassthroughSubject<StudioActivitySignal, Never>()
     let chat: ChatViewModel
     private(set) var snapshot: Snapshot
 
@@ -327,6 +336,9 @@ final class StudioSession {
 
     /// Applies one event. Public to the sample stream, which drives the session without Twitch.
     func apply(_ event: StudioEvent, at now: Date) {
+        if let entry = ActivityEntry(event: event, channelID: snapshot.channel.id, at: now) {
+            activity.send(.entry(entry))
+        }
         let outcome = alerts.ingest(event, at: now)
         if outcome.feedChanged {
             snapshot.feed = alerts.feed
@@ -387,12 +399,14 @@ final class StudioSession {
             snapshot.tally = recaps.liveTally(for: snapshot.channel.id, startedAt: startedAt) ?? SessionTally(startedAt: startedAt)
         }
         if !wasLive {
+            activity.send(.streamBegan(startedAt))
             MidgarLog.info("Studio: \(snapshot.channel.broadcasterLogin) is live", category: .studio)
             if !snapshot.isSample { Task { await self.refreshEverything() } }
         }
     }
 
     private func goOffline(at now: Date) {
+        activity.send(.streamEnded(now))
         guard snapshot.isLive else { return }
         snapshot.isLive = false
         snapshot.wentOfflineAt = now
@@ -537,6 +551,8 @@ final class StudioSession {
                 snapshot.tally?.record(viewers: stream.viewerCount)
             } else if snapshot.isLive {
                 goOffline(at: Date())
+            } else {
+                activity.send(.streamEnded(Date()))
             }
             publish()
         } catch {

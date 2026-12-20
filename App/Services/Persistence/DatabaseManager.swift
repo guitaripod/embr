@@ -115,6 +115,33 @@ final class DatabaseManager: Sendable {
                 t.add(column: "sweptSince", .datetime)
             }
         }
+        migrator.registerMigration("v4") { db in
+            try db.create(table: ActivityRecord.databaseTableName) { t in
+                t.column("id", .text).notNull()
+                t.column("channelID", .text).notNull()
+                t.column("kind", .text).notNull()
+                t.column("at", .datetime).notNull()
+                t.column("userID", .text)
+                t.column("userName", .text).notNull()
+                t.column("userLogin", .text)
+                t.column("amount", .integer).notNull()
+                t.column("tier", .integer).notNull()
+                t.column("isPrime", .boolean).notNull()
+                t.column("message", .text).notNull()
+                t.column("detail", .text).notNull()
+                t.column("currency", .text).notNull()
+                t.column("decimals", .integer).notNull()
+                t.column("thanked", .boolean).notNull()
+                t.primaryKey(["channelID", "id"])
+            }
+            try db.create(indexOn: ActivityRecord.databaseTableName, columns: ["channelID", "at"])
+            try db.create(table: ActivityStreamRecord.databaseTableName) { t in
+                t.column("channelID", .text).notNull()
+                t.column("startedAt", .datetime).notNull()
+                t.column("endedAt", .datetime)
+                t.primaryKey(["channelID", "startedAt"])
+            }
+        }
         return migrator
     }
 
@@ -349,6 +376,56 @@ final class DatabaseManager: Sendable {
         }
     }
 
+    /// A channel's kept activity and streams since `since`, oldest first.
+    func activity(channelID: String, since: Date) async -> (entries: [ActivityEntry], streams: [ActivityStream]) {
+        await read { db in
+            let entries = try ActivityRecord
+                .filter(ActivityRecord.Columns.channelID == channelID && ActivityRecord.Columns.at >= since)
+                .order(ActivityRecord.Columns.at)
+                .fetchAll(db)
+                .map(\.entry)
+            let streams = try ActivityStreamRecord
+                .filter(ActivityStreamRecord.Columns.channelID == channelID && (ActivityStreamRecord.Columns.endedAt == nil || ActivityStreamRecord.Columns.endedAt >= since))
+                .order(ActivityStreamRecord.Columns.startedAt)
+                .fetchAll(db)
+                .map(\.stream)
+            return (entries, streams)
+        } ?? ([], [])
+    }
+
+    /// Keeps entries not kept yet; one already kept keeps its thanks.
+    func addActivity(_ entries: [ActivityEntry]) async {
+        let records = entries.map(ActivityRecord.init(entry:))
+        await write { db in
+            for record in records {
+                try record.insert(db, onConflict: .ignore)
+            }
+        }
+    }
+
+    func setActivityThanked(channelID: String, ids: [String], thanked: Bool) async {
+        await write { db in
+            try ActivityRecord
+                .filter(ActivityRecord.Columns.channelID == channelID && ids.contains(ActivityRecord.Columns.id))
+                .updateAll(db, ActivityRecord.Columns.thanked.set(to: thanked))
+        }
+    }
+
+    func saveActivityStream(channelID: String, stream: ActivityStream) async {
+        let record = ActivityStreamRecord(channelID: channelID, startedAt: stream.startedAt, endedAt: stream.endedAt)
+        await write { db in
+            try record.save(db)
+        }
+    }
+
+    /// Drops every channel's activity older than `olderThan`.
+    func pruneActivity(olderThan: Date) async {
+        await write { db in
+            try ActivityRecord.filter(ActivityRecord.Columns.at < olderThan).deleteAll(db)
+            try ActivityStreamRecord.filter(ActivityStreamRecord.Columns.endedAt != nil && ActivityStreamRecord.Columns.endedAt < olderThan).deleteAll(db)
+        }
+    }
+
     func saveAccount(_ record: AccountRecord) async {
         await write { db in
             try AccountRecord.deleteAll(db)
@@ -372,6 +449,8 @@ final class DatabaseManager: Sendable {
             try ClipSeenRecord.deleteAll(db)
             try ClipSweepRecord.deleteAll(db)
             try ClipRecord.deleteAll(db)
+            try ActivityRecord.deleteAll(db)
+            try ActivityStreamRecord.deleteAll(db)
         }
     }
 
