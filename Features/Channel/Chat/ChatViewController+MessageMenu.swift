@@ -10,7 +10,7 @@ extension ChatViewController: UIContextMenuInteractionDelegate {
               let id = dataSource.itemIdentifier(for: indexPath),
               let row = rowsByID[id] else { return nil }
         let cell = collectionView.cellForItem(at: indexPath)
-        if let cell = cell as? MessageCell, cell.holdsName(at: view.convert(location, to: cell.contentView)) { return nil }
+        if let cell = cell as? MessageCell, cell.holdsTarget(at: view.convert(location, to: cell.contentView)) { return nil }
         return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self, weak cell] _ in
             guard let self else { return nil }
             return self.messageActions(for: row.message, cell: cell).menu(from: self)

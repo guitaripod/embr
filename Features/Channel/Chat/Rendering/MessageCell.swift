@@ -29,8 +29,9 @@ final class MessageCell: UICollectionViewCell {
     private(set) var message: ChatMessage?
 
     var onTapUser: ((ChatUser) -> Void)?
-    /// Whether the author's name opens their card only on a press and hold, leaving a quick tap on it to the chat.
-    var nameNeedsHold: () -> Bool = { false }
+    /// Whether the author's name and the reply line open the card and the thread only on a press and hold, leaving a
+    /// quick tap on them to the chat.
+    var needsHold: () -> Bool = { false }
     var onTapEmote: ((Emote) -> Void)?
     var onTapLink: ((URL) -> Void)?
     var onSwipeReply: (() -> Void)?
@@ -165,27 +166,28 @@ final class MessageCell: UICollectionViewCell {
         action(at: point) != nil
     }
 
-    /// Opens the author's card when a press and hold lands on their name, and says whether it did.
-    func holdName(at point: CGPoint) -> Bool {
-        guard nameNeedsHold(), let target = target(at: point), target.isName else { return false }
+    /// Opens the author's card or the reply's thread when a press and hold lands on the name or the reply line, and
+    /// says whether it did.
+    func holdTarget(at point: CGPoint) -> Bool {
+        guard needsHold(), let target = target(at: point), target.waitsForHold else { return false }
         target.run()
         return true
     }
 
-    /// Whether a press here lands on the author's name while the name waits for a hold.
-    func holdsName(at point: CGPoint) -> Bool {
-        nameNeedsHold() && target(at: point)?.isName == true
+    /// Whether a press here lands on the author's name or the reply line while they wait for a hold.
+    func holdsTarget(at point: CGPoint) -> Bool {
+        needsHold() && target(at: point)?.waitsForHold == true
     }
 
     private func action(at point: CGPoint) -> (() -> Void)? {
-        guard let target = target(at: point), !(target.isName && nameNeedsHold()) else { return nil }
+        guard let target = target(at: point), !(target.waitsForHold && needsHold()) else { return nil }
         return target.run
     }
 
-    private func target(at point: CGPoint) -> (isName: Bool, run: () -> Void)? {
+    private func target(at point: CGPoint) -> (waitsForHold: Bool, run: () -> Void)? {
         guard let laidOut, let message else { return nil }
         if let onTapReplyLine, !replyPreview.isHidden, replyPreview.frame.insetBy(dx: 0, dy: -4).contains(point) {
-            return (false, onTapReplyLine)
+            return (true, onTapReplyLine)
         }
         if let placement = laidOut.emotePlacements.first(where: { $0.frame.contains(point) }), let onTapEmote {
             return (false, { onTapEmote(placement.emote) })
@@ -514,7 +516,7 @@ final class MessageCell: UICollectionViewCell {
         message = nil
         animator = nil
         onTapUser = nil
-        nameNeedsHold = { false }
+        needsHold = { false }
         onTapEmote = nil
         onTapLink = nil
         onSwipeReply = nil

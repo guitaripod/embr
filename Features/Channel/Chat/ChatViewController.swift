@@ -307,7 +307,7 @@ final class ChatViewController: UIViewController {
         tap.delegate = self
         collectionView.addGestureRecognizer(tap)
         chatTap = tap
-        let nameHold = UILongPressGestureRecognizer(target: self, action: #selector(nameHeld(_:)))
+        let nameHold = UILongPressGestureRecognizer(target: self, action: #selector(targetHeld(_:)))
         nameHold.minimumPressDuration = 0.35
         nameHold.delegate = self
         collectionView.addGestureRecognizer(nameHold)
@@ -332,7 +332,7 @@ final class ChatViewController: UIViewController {
             cell.onTapUser = { [weak self] user in
                 self?.presentUserCard(for: user, message: row.message)
             }
-            cell.nameNeedsHold = { [weak self] in self?.placement == .foot }
+            cell.needsHold = { [weak self] in self?.placement == .foot }
             cell.onTapEmote = { [weak self] emote in
                 guard let self else { return }
                 self.presentEmoteCard(emote)
