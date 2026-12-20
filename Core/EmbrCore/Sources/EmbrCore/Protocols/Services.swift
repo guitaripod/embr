@@ -8,6 +8,11 @@ public protocol TwitchAPIProviding: Sendable {
     func topCategories(after: String?, first: Int) async throws -> Page<GameCategory>
     func searchCategories(query: String, after: String?, first: Int) async throws -> Page<GameCategory>
     func searchChannels(query: String, liveOnly: Bool, after: String?, first: Int) async throws -> Page<ChannelInfo>
+    /// Live streams across up to 100 categories in one request, biggest first. A requirement with a default, so
+    /// sources without it answer with nothing and a caller holding `any TwitchAPIProviding` reaches the client's own.
+    func streams(gameIDs: [String], first: Int) async throws -> [LiveStream]
+    /// Categories by id, with their box art.
+    func categories(ids: [String]) async throws -> [GameCategory]
     func user(login: String) async throws -> TwitchUser?
     func users(ids: [String]) async throws -> [TwitchUser]
     func channelInfo(broadcasterID: String) async throws -> ChannelInfo?
@@ -35,6 +40,10 @@ public protocol TwitchAPIProviding: Sendable {
 }
 
 public extension TwitchAPIProviding {
+    func streams(gameIDs: [String], first: Int) async throws -> [LiveStream] { [] }
+
+    func categories(ids: [String]) async throws -> [GameCategory] { [] }
+
     /// Sources that cannot filter by creation date answer with the unfiltered list rather than with
     /// nothing.
     func clips(broadcasterID: String, after: String?, first: Int, since: Date?, until: Date?) async throws -> Page<Clip> {

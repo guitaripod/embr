@@ -64,11 +64,23 @@ public struct GameCategory: Codable, Sendable, Equatable, Hashable, Identifiable
         self.boxArtURLTemplate = boxArtURLTemplate
     }
 
+    /// The box art at `width` by `height` pixels. Search answers with art already sized at 52 by 72 rather than a
+    /// template, so a fixed size at the end of the address is replaced like the template's placeholders.
     public func boxArtURL(width: Int, height: Int) -> URL? {
-        let resolved = boxArtURLTemplate
+        let resolved = Self.sizedTemplate(boxArtURLTemplate)
             .replacingOccurrences(of: "{width}", with: String(width))
             .replacingOccurrences(of: "{height}", with: String(height))
         return URL(string: resolved)
+    }
+
+    /// `template` with a fixed `WxH` size in its last path component turned back into the `{width}x{height}`
+    /// placeholders, or unchanged when it has them already or names no size.
+    static func sizedTemplate(_ template: String) -> String {
+        guard !template.contains("{width}"),
+              let range = template.range(of: #"\d+x\d+(?=(\.[A-Za-z]+)?(\?.*)?$)"#, options: .regularExpression),
+              !template[range.upperBound...].contains("/")
+        else { return template }
+        return template.replacingCharacters(in: range, with: "{width}x{height}")
     }
 }
 

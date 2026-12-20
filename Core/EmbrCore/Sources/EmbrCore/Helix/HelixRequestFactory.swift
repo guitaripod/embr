@@ -46,6 +46,15 @@ public struct HelixRequestFactory: Sendable {
         )
     }
 
+    /// Live streams in any of `gameIDs` (Helix takes up to 100), biggest first.
+    public func streamsByGames(_ gameIDs: [String], first: Int = 100, token: String) -> HTTPRequest {
+        get("streams", items: [("type", "live"), ("first", String(first))] + gameIDs.prefix(100).map { ("game_id", $0) }, token: token)
+    }
+
+    public func gamesByIDs(_ ids: [String], token: String) -> HTTPRequest {
+        get("games", items: ids.prefix(100).map { ("id", $0) }, token: token)
+    }
+
     public func streamsByUserIDs(_ ids: [String], token: String) -> HTTPRequest {
         get("streams", items: [("type", "live")] + ids.map { ("user_id", $0) }, token: token)
     }
