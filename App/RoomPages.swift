@@ -15,5 +15,6 @@ protocol ScrollsToTop: AnyObject {
 extension ClipsViewController: ScrollsToTop {}
 extension FollowingViewController: ScrollsToTop {}
 extension FavoritesViewController: ScrollsToTop {}
+extension LibraryViewController: ScrollsToTop {}
 extension TopViewController: ScrollsToTop {}
 extension SearchViewController: ScrollsToTop {}

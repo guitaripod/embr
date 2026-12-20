@@ -58,6 +58,9 @@ extension ClipFeedViewController {
             self.report(clip)
         }
         var sections: [UIMenuElement] = [speedsMenu, settings]
+        if let clip = currentClip {
+            sections.insert(LibraryActions.saveAction(clip, library: library) { [weak self] in self?.libraryChanged(announcing: clip.id) }, at: 0)
+        }
         if let link = currentClip.flatMap({ channelLink?($0) }) {
             sections.append(UIAction(title: String(localized: "Open Channel"), image: UIImage(systemName: "person.crop.square")) { [weak self] _ in
                 self?.onOpenChannel?(link)

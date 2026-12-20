@@ -23,6 +23,7 @@ struct AppDataEraser: LocalDataErasing {
         WatchHistoryStore.shared.clear()
         SearchTasteStore.shared.reset()
         FavoritesStore.shared.reset()
+        LibraryStore.shared.reset()
         #if os(iOS)
         FollowedLiveService.shared.reset()
         LiveAlertCenter.shared.reset()

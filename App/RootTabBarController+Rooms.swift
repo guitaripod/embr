@@ -65,7 +65,7 @@ extension RootTabBarController {
     /// The gear opens Settings where Settings is not a tab, and the magnifier opens Search where
     /// Search is not on the bar: both are tools reached from wherever the viewer already is.
     func updateSettingsButtons() {
-        for controller in [topNav, favoritesNav, chatsNav, searchNav, clipsNav] {
+        for controller in [topNav, favoritesNav, libraryNav, chatsNav, searchNav, clipsNav] {
             applyRoomButtons(to: controller.viewControllers.first)
         }
         applyRoomButtons(to: followingNav?.viewControllers.first)
@@ -88,6 +88,44 @@ extension RootTabBarController {
     var hasSearchTab: Bool {
         guard let target = uiTab(for: .search) else { return false }
         return tabs.contains { $0 === target }
+    }
+
+    /// Opens a place that is not a tab here: Settings behind the gear, Search and the Library pushed on the room in
+    /// front. True when it was one of them.
+    func openOffTheBar(_ tab: Tab) -> Bool {
+        switch tab {
+        case .settings where !settingsIsTab: presentSettings()
+        case .search where !hasSearchTab: showSearch()
+        case .library where !hasLibraryTab: showLibrary()
+        default: return false
+        }
+        return true
+    }
+
+    var hasLibraryTab: Bool {
+        guard let target = uiTab(for: .library) else { return false }
+        return tabs.contains { $0 === target }
+    }
+
+    /// Opens the Library where its room is not on the bar (a signed-in phone with Clips leaves it to the sidebar): it
+    /// is pushed on the room in front, as Search is, after the Clips room hands the window back.
+    func showLibrary() {
+        phoneSidebar.leave()
+        if selectedRoom == .clips {
+            guard let target = uiTab(for: clipsReturnRoom), tabs.contains(where: { $0 === target }) else { return }
+            leaveClipsRoom(to: target) { [weak self] in self?.pushLibrary(animated: false) }
+            return
+        }
+        pushLibrary(animated: true)
+    }
+
+    private func pushLibrary(animated: Bool) {
+        guard let navigation = selectedNavigationController else { return }
+        if let open = navigation.viewControllers.last(where: { $0 is LibraryViewController }) {
+            navigation.popToViewController(open, animated: animated)
+            return
+        }
+        navigation.pushViewController(LibraryViewController(), animated: animated)
     }
 
     /// Opens Search with its field ready. Where Search is a tab it is selected; on a signed-in phone's bar it is a

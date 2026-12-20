@@ -225,6 +225,8 @@ enum ScreenshotRouter {
             }
         case "offer":
             after(Self.offerDelay) { tabBar.present(SupporterViewController.sheet(placement: .moment), animated: true) }
+        case "library":
+            poseLibrary(on: tabBar)
         case "favorites":
             tabBar.select(.favorites)
             if !DemoWorld.isActive {

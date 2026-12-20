@@ -167,6 +167,20 @@ final class TwitchAPIClient: TwitchAPIProviding {
         return try page(response, decoding: ClipDTO.self, map: Self.clip)
     }
 
+    func clips(ids: [String]) async throws -> [Clip] {
+        guard !ids.isEmpty else { return [] }
+        let token = try await browseToken()
+        let response = try await perform(factory.clipsByIDs(ids, token: token))
+        return try list(response, decoding: ClipDTO.self, map: Self.clip)
+    }
+
+    func videos(ids: [String]) async throws -> [VideoOnDemand] {
+        guard !ids.isEmpty else { return [] }
+        let token = try await browseToken()
+        let response = try await perform(factory.videosByIDs(ids, token: token))
+        return try list(response, decoding: VideoDTO.self, map: Self.video)
+    }
+
     func followedChannels(userID: String, after: String?, first: Int) async throws -> Page<FollowedChannel> {
         let token = try await userToken()
         let response = try await perform(factory.followedChannels(userID: userID, first: first, after: after, token: token))

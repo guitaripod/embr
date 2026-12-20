@@ -21,6 +21,7 @@ protocol ClipFeedCellDelegate: AnyObject {
     func clipCellDidTogglePlayback(_ cell: ClipFeedCell)
     func clipCellDidTapShare(_ cell: ClipFeedCell, clip: Clip)
     func clipCellDidTapMore(_ cell: ClipFeedCell, clip: Clip)
+    func clipCellDidTapSave(_ cell: ClipFeedCell, clip: Clip)
     func clipCellDidRequestRetry(_ cell: ClipFeedCell, clip: Clip)
     func clipCell(_ cell: ClipFeedCell, didScrubTo fraction: Double, clip: Clip, commit: Bool)
     func clipCell(_ cell: ClipFeedCell, skipBy seconds: TimeInterval, clip: Clip)
@@ -62,6 +63,9 @@ final class ClipFeedCell: UICollectionViewCell {
     private var channelLink: ClipChannelLink?
     private let titleLabel = UILabel()
     private let metaLabel = UILabel()
+    let saveButton = ClipRailButton(symbol: LibraryActions.unsavedSymbol, title: ClipFeedCell.saveCaption(saved: false))
+    let notePill = ClipPill(frame: .zero)
+    var isSaved = false
     private let shareButton = ClipRailButton(symbol: "square.and.arrow.up", title: String(localized: "Share", comment: "Clip feed button"))
     private let moreButton = ClipRailButton(symbol: "ellipsis", title: String(localized: "More", comment: "Clip feed button"))
     private let infoStack = UIStackView()
@@ -156,6 +160,7 @@ final class ClipFeedCell: UICollectionViewCell {
         poster.alpha = 1
         skipPill.alpha = 0
         holdPill.alpha = 0
+        notePill.alpha = 0
         duration = 0
         fraction = 0
         lastTickFraction = 0
@@ -197,6 +202,7 @@ final class ClipFeedCell: UICollectionViewCell {
         railShowsShare = showsShare
         railShowsMore = showsMore
         shareButton.isHidden = !showsShare
+        saveButton.isHidden = !showsShare
         moreButton.isHidden = !showsMore
         infoTrailingToRail.isActive = railShowsShare || railShowsMore
         infoTrailingToColumn.isActive = !(railShowsShare || railShowsMore)
@@ -220,8 +226,9 @@ final class ClipFeedCell: UICollectionViewCell {
     }
 
     /// Shows `clip`. A title the viewer's content filter would hide in chat is replaced by a note, and the clip still plays.
-    func configure(with clip: Clip, images: ImageLoading, hidesTitle: Bool) {
+    func configure(with clip: Clip, images: ImageLoading, hidesTitle: Bool, saved: Bool = false) {
         self.clip = clip
+        setSaved(saved, announce: false)
         channelLink = nil
         titleLabel.text = hidesTitle ? String(localized: "Title hidden by your content filter", comment: "Clip feed, filtered title") : clip.title
         metaLabel.text = [
@@ -265,6 +272,11 @@ final class ClipFeedCell: UICollectionViewCell {
         let channel = live ? "\(clip.broadcasterName), \(String(localized: "LIVE"))" : clip.broadcasterName
         accessibilityLabel = "\(channel), \(titleLabel.text ?? "")"
         var actions = [
+            UIAccessibilityCustomAction(name: LibraryActions.saveTitle(saved: isSaved)) { [weak self] _ in
+                guard let self, let clip = self.clip else { return false }
+                self.delegate?.clipCellDidTapSave(self, clip: clip)
+                return true
+            },
             UIAccessibilityCustomAction(name: String(localized: "Share", comment: "Clip feed button")) { [weak self] _ in
                 guard let self, let clip = self.clip else { return false }
                 self.delegate?.clipCellDidTapShare(self, clip: clip)
@@ -633,6 +645,10 @@ final class ClipFeedCell: UICollectionViewCell {
             guard let self, let clip = self.clip else { return }
             self.delegate?.clipCellDidTapShare(self, clip: clip)
         }, for: .touchUpInside)
+        saveButton.addAction(UIAction { [weak self] _ in
+            guard let self, let clip = self.clip else { return }
+            self.delegate?.clipCellDidTapSave(self, clip: clip)
+        }, for: .touchUpInside)
         moreButton.addAction(UIAction { [weak self] _ in
             guard let self, let clip = self.clip else { return }
             self.delegate?.clipCellDidTapMore(self, clip: clip)
@@ -643,6 +659,7 @@ final class ClipFeedCell: UICollectionViewCell {
         infoStack.addArrangedSubview(metaLabel)
         infoStack.axis = .vertical
         infoStack.spacing = 4
+        rail.addArrangedSubview(saveButton)
         rail.addArrangedSubview(shareButton)
         rail.addArrangedSubview(moreButton)
         rail.axis = .vertical
@@ -676,7 +693,7 @@ final class ClipFeedCell: UICollectionViewCell {
             $0.translatesAutoresizingMaskIntoConstraints = false
             contentView.addSubview($0)
         }
-        let columnContents: [UIView] = [playerView, poster, topShade, bottomShade, spinner, pauseGlyph, skipPill, holdPill, infoStack, rail, progressRow, errorCard]
+        let columnContents: [UIView] = [playerView, poster, topShade, bottomShade, spinner, pauseGlyph, skipPill, holdPill, notePill, infoStack, rail, progressRow, errorCard]
         columnContents.forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             column.addSubview($0)
@@ -740,6 +757,8 @@ final class ClipFeedCell: UICollectionViewCell {
             skipPillLeading,
             holdPill.centerXAnchor.constraint(equalTo: column.centerXAnchor),
             holdPill.topAnchor.constraint(equalTo: guide.topAnchor, constant: 64),
+            notePill.centerXAnchor.constraint(equalTo: column.centerXAnchor),
+            notePill.topAnchor.constraint(equalTo: guide.topAnchor, constant: 64),
         ]
         NSLayoutConstraint.activate(media)
 
@@ -783,6 +802,7 @@ final class ClipFeedCell: UICollectionViewCell {
             rail.widthAnchor.constraint(equalTo: shareButton.widthAnchor),
             rail.widthAnchor.constraint(lessThanOrEqualToConstant: 96),
             shareButton.widthAnchor.constraint(equalTo: moreButton.widthAnchor),
+            saveButton.widthAnchor.constraint(equalTo: shareButton.widthAnchor),
             scrubArea.leadingAnchor.constraint(equalTo: progressTrack.leadingAnchor),
             scrubArea.trailingAnchor.constraint(equalTo: progressTrack.trailingAnchor),
             scrubArea.centerYAnchor.constraint(equalTo: progressTrack.centerYAnchor),

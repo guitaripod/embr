@@ -120,6 +120,17 @@ final class ClipRailButton: UIControl {
         didSet { applyPressed(isHighlighted) }
     }
 
+    /// Changes what the button shows, bouncing its symbol when `bounces` and motion is welcome.
+    func set(symbol: String, title: String, tint: UIColor, bounces: Bool) {
+        icon.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold))
+        icon.tintColor = tint
+        caption.text = title
+        accessibilityLabel = title
+        if bounces, !Motion.reduced {
+            icon.addSymbolEffect(.bounce)
+        }
+    }
+
     private func applyPressed(_ pressed: Bool) {
         let changes = {
             self.transform = pressed ? CGAffineTransform(scaleX: 0.92, y: 0.92) : .identity

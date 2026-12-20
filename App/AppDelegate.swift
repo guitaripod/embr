@@ -32,6 +32,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         SupporterStore.shared.start()
         StudioProStore.shared.start()
         FavoritesSync.shared.start()
+        LibrarySync.shared.start()
         LiveAlertCenter.shared.startAtLaunch()
         WhisperCenter.shared.startAtLaunch()
         MidgarLog.info("app launched", category: .app)

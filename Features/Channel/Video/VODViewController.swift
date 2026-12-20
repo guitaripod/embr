@@ -5,7 +5,7 @@ import MidgarCore
 
 @MainActor
 final class VODViewController: UIViewController {
-    private let vod: VideoOnDemand
+    let vod: VideoOnDemand
     let video: VideoViewController
     let videoContainer = UIView()
     let chatContainer = UIView()
@@ -37,6 +37,7 @@ final class VODViewController: UIViewController {
         title = vod.title
         hidesBottomBarWhenPushed = true
         navigationItem.largeTitleDisplayMode = .never
+        resumeFromLibrary()
     }
 
     @available(*, unavailable)
@@ -63,6 +64,7 @@ final class VODViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = Theme.background
         setUpVideo()
+        setUpWatchLaterButton()
         setUpChatContainer()
         setUpPlayerChrome()
         setUpOverlayControl()
@@ -85,6 +87,7 @@ final class VODViewController: UIViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        noteProgress(video.lastProgress, flush: true)
         if isMovingFromParent {
             revealNavigationBarOnLeaving(animated: animated)
             if isFullscreenApplied { (tabBarController as? RootTabBarController)?.endPlayback() }
@@ -108,6 +111,7 @@ final class VODViewController: UIViewController {
         video.didMove(toParent: self)
         video.onProgress = { [weak self] progress in
             self?.chatViewModel?.setPlayback(seconds: progress.current)
+            self?.noteProgress(progress)
         }
         video.onToggleFullscreen = { [weak self] in
             self?.toggleVideoFullscreen()

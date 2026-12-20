@@ -26,6 +26,8 @@ final class ClipFeedViewController: UIViewController {
     let freshnessLabel = UILabel()
     let speedButton = UIButton(type: .system)
     let shareButton = UIButton(type: .system)
+    let saveButton = UIButton(type: .system)
+    let library: LibraryStore
     let playerSettingsButton = UIButton(type: .system)
     var trailerView: ClipFeedTrailerView?
     /// What the end card says when it next appears. The room answers from its current supply, so a
@@ -107,7 +109,8 @@ final class ClipFeedViewController: UIViewController {
         sources: ClipSourceCache = .shared,
         hidden: HiddenClips = HiddenClips(),
         settings: SettingsStore = .shared,
-        room: ClipRoomChrome? = nil
+        room: ClipRoomChrome? = nil,
+        library: LibraryStore = .shared
     ) {
         let startID = clips.indices.contains(startIndex) ? clips[startIndex].id : nil
         let visible = hidden.visible(clips)
@@ -118,6 +121,7 @@ final class ClipFeedViewController: UIViewController {
         self.images = images
         self.sources = sources
         self.hidden = hidden
+        self.library = library
         filter = settings.current.makeContentFilter()
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .fullScreen
@@ -240,7 +244,9 @@ final class ClipFeedViewController: UIViewController {
         slower.discoverabilityTitle = String(localized: "Slower Playback", comment: "Keyboard shortcut in the clip feed")
         let faster = UIKeyCommand(input: "]", modifierFlags: [], action: #selector(fasterPlayback))
         faster.discoverabilityTitle = String(localized: "Faster Playback", comment: "Keyboard shortcut in the clip feed")
-        let commands = [next, previous, pause, backward, forward, mute, close, slower, faster]
+        let save = UIKeyCommand(input: "s", modifierFlags: [], action: #selector(toggleSaveKey))
+        save.discoverabilityTitle = LibraryActions.saveTitle(saved: currentClip.map { library.isSaved(clipID: $0.id) } ?? false)
+        let commands = [next, previous, pause, backward, forward, mute, close, slower, faster, save]
         commands.forEach { $0.wantsPriorityOverSystemBehavior = true }
         return commands
     }
@@ -494,6 +500,9 @@ final class ClipFeedViewController: UIViewController {
         players.failed
             .sink { [weak self] clipID in self?.handleFailure(clipID) }
             .store(in: &cancellables)
+        library.changes
+            .sink { [weak self] in self?.libraryChanged() }
+            .store(in: &cancellables)
         NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
             .sink { [weak self] _ in self?.players.suspend() }
             .store(in: &cancellables)
@@ -576,6 +585,7 @@ final class ClipFeedViewController: UIViewController {
         let upcoming = Array(clips.dropFirst(index + 1).prefix(Self.lookahead))
         Task { await sources.prefetch(upcoming) }
         updateMoreMenu()
+        updateSaveButton()
         updateStage(for: clip)
         updatePagePill()
         updateCarouselFocus()

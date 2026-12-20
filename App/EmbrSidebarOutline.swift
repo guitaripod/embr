@@ -46,25 +46,27 @@ enum EmbrSidebarOutline {
     /// The sections under Live Now, in the order the sidebar shows them.
     static let sections: [SidebarModel.Section] = [.nowPlaying, .chats, .favorites, .recent]
 
-    /// Signed in, Following leads and Favorites sits beside it. Signed out, Top leads, so a first launch opens on
-    /// something to watch rather than an empty Favorites list.
+    /// Signed in, Following leads and Favorites sits beside it, the Library after them. Signed out, Top leads, so a
+    /// first launch opens on something to watch rather than an empty Favorites list.
     static func places(signedIn: Bool, showsClips: Bool = true) -> [Tab] {
         if signedIn {
-            let rooms: [Tab] = [.clips, .following, .favorites, .top, .chats, .search, .settings]
+            let rooms: [Tab] = [.clips, .following, .favorites, .library, .top, .chats, .search, .settings]
             return showsClips ? rooms : rooms.filter { $0 != .clips }
         }
-        return [.top, .favorites, .chats, .search, .settings]
+        return [.top, .favorites, .library, .chats, .search, .settings]
     }
 
     /// The five a phone's tab bar carries, in thumb order. Search is a tool rather than a room, so it
-    /// lives behind the magnifier in every room's bar and in the sidebar, which still lists every room.
+    /// lives behind the magnifier in every room's bar and in the sidebar, which still lists every room. With Clips on
+    /// the bar the Library is reached from the sidebar and from a saved clip's note; without it the Library takes
+    /// the place Clips leaves.
     static func barPlaces(signedIn: Bool, showsClips: Bool = true) -> [Tab] {
         if signedIn {
             return showsClips
                 ? [.clips, .following, .favorites, .top, .chats]
-                : [.following, .favorites, .top, .chats, .search]
+                : [.following, .favorites, .library, .top, .chats]
         }
-        return [.top, .favorites, .chats, .search]
+        return [.top, .favorites, .library, .chats, .search]
     }
 
     static func title(of tab: Tab) -> String {
@@ -72,6 +74,7 @@ enum EmbrSidebarOutline {
         case .clips: return String(localized: "Clips")
         case .following: return String(localized: "Following")
         case .favorites: return String(localized: "Favorites")
+        case .library: return String(localized: "Library", comment: "The room of saved clips, videos to watch later and videos to continue")
         case .top: return String(localized: "Top")
         case .chats: return String(localized: "Chats")
         case .search: return String(localized: "Search")
@@ -84,6 +87,7 @@ enum EmbrSidebarOutline {
         case .clips: return "play.square.stack"
         case .following: return "heart"
         case .favorites: return "star"
+        case .library: return "books.vertical"
         case .top: return "chart.line.uptrend.xyaxis"
         case .chats: return "bubble.left.and.bubble.right"
         case .search: return "magnifyingglass"
@@ -93,7 +97,7 @@ enum EmbrSidebarOutline {
 
     static func selectedSymbol(of tab: Tab) -> String {
         switch tab {
-        case .following, .favorites, .chats, .settings: return symbol(of: tab) + ".fill"
+        case .following, .favorites, .library, .chats, .settings: return symbol(of: tab) + ".fill"
         case .clips: return "play.square.stack.fill"
         case .top, .search: return symbol(of: tab)
         }

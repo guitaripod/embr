@@ -62,7 +62,7 @@ struct SidebarOutlineTests {
 
     @Test func aFullListingReachesEveryKindOfRowOnce() {
         let ids = EmbrSidebarOutline.listedIDs(EmbrSidebarOutline.Facts(user: Self.viewer, live: Self.live, groups: Self.groups))
-        #expect(ids == ["clips", "following", "favorites", "top", "chats", "search", "settings", "live.10", "live.11",
+        #expect(ids == ["clips", "following", "favorites", "library", "top", "chats", "search", "settings", "live.10", "live.11",
                         "now.20", "chat.21", "chat.22", "recent.30"])
         #expect(Set(ids).count == ids.count)
     }
@@ -130,14 +130,14 @@ struct SidebarOutlineTests {
         #expect(dressed.badge == ViewerFormat.string(1_200))
     }
 
-    @Test func hidingClipsTakesItOffTheBarAndSidebarAndGivesItsPlaceToSearch() {
+    @Test func hidingClipsTakesItOffTheBarAndSidebarAndGivesItsPlaceToTheLibrary() {
         let store = SettingsStore(defaults: UserDefaults(suiteName: "SidebarOutlineTests-\(UUID().uuidString)")!)
         let controller = RootTabBarController(settings: store)
         let withClips = controller.barTabIDs(signedIn: true, showsClips: true)
         #expect(withClips == ["clips", "following", "favorites", "top", "chats"])
         let withoutClips = controller.barTabIDs(signedIn: true, showsClips: false)
-        #expect(withoutClips == ["following", "favorites", "top", "chats", "search"])
-        #expect(EmbrSidebarOutline.places(signedIn: true, showsClips: false) == [.following, .favorites, .top, .chats, .search, .settings])
+        #expect(withoutClips == ["following", "favorites", "library", "top", "chats"])
+        #expect(EmbrSidebarOutline.places(signedIn: true, showsClips: false) == [.following, .favorites, .library, .top, .chats, .search, .settings])
         let facts = EmbrSidebarOutline.Facts(user: Self.viewer, live: Self.live, groups: Self.groups, isMember: false, showsClips: false)
         let ids = EmbrSidebarOutline.listedIDs(facts)
         #expect(!ids.contains("clips"))

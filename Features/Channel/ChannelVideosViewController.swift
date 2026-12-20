@@ -99,6 +99,21 @@ final class ChannelVideosViewController: UIViewController {
         if !isFirstResponder { becomeFirstResponder() }
     }
 
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        refreshVideoDetails()
+    }
+
+    /// Redraws the videos' lines, which say what is left of one the viewer started and which are kept to watch later.
+    private func refreshVideoDetails() {
+        guard dataSource != nil else { return }
+        var snapshot = dataSource.snapshot()
+        let videos = snapshot.itemIdentifiers.filter { if case .vod = $0 { true } else { false } }
+        guard !videos.isEmpty else { return }
+        snapshot.reconfigureItems(videos)
+        dataSource.apply(snapshot, animatingDifferences: false)
+    }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         if isFirstResponder { resignFirstResponder() }
@@ -179,7 +194,7 @@ final class ChannelVideosViewController: UIViewController {
             cell.configure(
                 thumbnail: MediaRowCell.thumbnailURL(vod.thumbnailURLTemplate),
                 title: vod.title,
-                meta: [MediaRowCell.relative(vod.publishedAt), MediaRowCell.views(vod.viewCount)].joined(separator: "  ·  "),
+                meta: Self.meta(of: vod),
                 duration: MediaRowCell.duration(Double(vod.durationSeconds))
             )
         }
@@ -195,7 +210,7 @@ final class ChannelVideosViewController: UIViewController {
             cell.configure(
                 thumbnail: MediaRowCell.thumbnailURL(vod.thumbnailURLTemplate, width: 640, height: 360),
                 title: vod.title,
-                meta: [MediaRowCell.relative(vod.publishedAt), MediaRowCell.views(vod.viewCount)].joined(separator: "  ·  "),
+                meta: Self.meta(of: vod),
                 duration: MediaRowCell.duration(Double(vod.durationSeconds))
             )
         }
@@ -224,6 +239,18 @@ final class ChannelVideosViewController: UIViewController {
                 return collectionView.dequeueConfiguredReusableCell(using: scheduleReg, for: indexPath, item: segment)
             }
         }
+    }
+
+    /// When the video came out and how often it was watched, or, for one the viewer left part way through, what is
+    /// left of it.
+    private static func meta(of vod: VideoOnDemand) -> String {
+        let library = LibraryStore.shared
+        if let entry = library.progress[vod.id], VideoResume.isInProgress(position: entry.position, duration: TimeInterval(vod.durationSeconds)) {
+            let left = LibraryActions.remaining(VideoResume.remaining(position: entry.position, duration: TimeInterval(vod.durationSeconds)))
+            return [MediaRowCell.relative(vod.publishedAt), left].joined(separator: "  ·  ")
+        }
+        let kept = library.isSaved(videoID: vod.id) ? [LibraryActions.watchLaterTitle(kept: false)] : []
+        return ([MediaRowCell.relative(vod.publishedAt), MediaRowCell.views(vod.viewCount)] + kept).joined(separator: "  ·  ")
     }
 
     private func setUpStates() {
@@ -345,6 +372,44 @@ extension ChannelVideosViewController: UICollectionViewDelegate {
             playClip(clip)
         case .schedule:
             break
+        }
+    }
+
+    /// A clip saves to the Library and a video keeps to watch later from its menu, beside its link.
+    func collectionView(
+        _ collectionView: UICollectionView,
+        contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
+        point: CGPoint
+    ) -> UIContextMenuConfiguration? {
+        guard let indexPath = indexPaths.first, let item = dataSource.itemIdentifier(for: indexPath) else { return nil }
+        let source = collectionView.cellForItem(at: indexPath)
+        switch item {
+        case .clip(let clip):
+            return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+                guard let self else { return nil }
+                let links = [
+                    LibraryActions.shareAction(LibraryActions.link(of: clip), from: self, sourceView: source),
+                    LibraryActions.copyLinkAction(LibraryActions.link(of: clip)),
+                ].compactMap { $0 }
+                return UIMenu(children: [
+                    LibraryActions.saveAction(clip),
+                    UIMenu(options: .displayInline, children: links),
+                ])
+            }
+        case .vod(let vod):
+            return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+                guard let self else { return nil }
+                let links = [
+                    LibraryActions.shareAction(LibraryActions.link(of: vod), from: self, sourceView: source),
+                    LibraryActions.copyLinkAction(LibraryActions.link(of: vod)),
+                ].compactMap { $0 }
+                return UIMenu(children: [
+                    LibraryActions.watchLaterAction(vod) { [weak self] in self?.refreshVideoDetails() },
+                    UIMenu(options: .displayInline, children: links),
+                ])
+            }
+        case .schedule:
+            return nil
         }
     }
 
@@ -717,7 +782,7 @@ private final class ScheduleRowCell: UICollectionViewListCell {
 }
 
 @MainActor
-private final class PaddedBadge: UILabel {
+final class PaddedBadge: UILabel {
     private let insets = UIEdgeInsets(top: 2, left: 5, bottom: 2, right: 5)
 
     override init(frame: CGRect) {

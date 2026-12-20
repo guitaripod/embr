@@ -279,52 +279,75 @@ enum DemoTransport {
     ]
 
     private static func videos(query: Query) -> HTTPResponse {
+        let ids = query.values("id")
+        if !ids.isEmpty {
+            return json(["data": ids.compactMap { demoItem($0, prefix: "vod-", count: 6, make: videoItem) }])
+        }
         guard let id = query.value("user_id"), let channel = DemoWorld.channel(id: id) else {
             return json(["data": [Any]()])
         }
-        let durations = ["3h41m12s", "42m8s", "2h5m33s", "1h17m20s", "4h2m9s", "7h11m48s"]
-        let kinds = ["archive", "highlight", "archive", "archive", "upload", "archive"]
-        let items: [[String: Any]] = (0..<6).map { index in
-            let created = Date().addingTimeInterval(-TimeInterval(index * 2 + 1) * 86400)
-            return [
-                "id": "vod-\(channel.login)-\(index)",
-                "user_id": channel.id,
-                "user_login": channel.login,
-                "user_name": channel.name,
-                "title": vodTitles[index],
-                "created_at": iso(created),
-                "published_at": iso(created),
-                "thumbnail_url": "https://\(DemoWorld.host)/vod/\(channel.login)\(index)/%{width}x%{height}",
-                "view_count": 38000 / (index + 2) + 211 * index,
-                "duration": durations[index],
-                "type": kinds[index]
-            ]
-        }
+        let items = (0..<6).map { videoItem(channel: channel, index: $0) }
         return page(items, from: query, total: items.count)
     }
 
+    /// A clip or video named by its demo id, `<prefix><login>-<index>`, as the lookups by id ask for it.
+    private static func demoItem(
+        _ id: String, prefix: String, count: Int, make: (DemoChannel, Int) -> [String: Any]
+    ) -> [String: Any]? {
+        guard id.hasPrefix(prefix), let dash = id.lastIndex(of: "-"), let index = Int(id[id.index(after: dash)...]), index < count else {
+            return nil
+        }
+        let login = String(id[id.index(id.startIndex, offsetBy: prefix.count)..<dash])
+        return DemoWorld.channel(login: login).map { make($0, index) }
+    }
+
+    static func videoItem(channel: DemoChannel, index: Int) -> [String: Any] {
+        let durations = ["3h41m12s", "42m8s", "2h5m33s", "1h17m20s", "4h2m9s", "7h11m48s"]
+        let kinds = ["archive", "highlight", "archive", "archive", "upload", "archive"]
+        let created = Date().addingTimeInterval(-TimeInterval(index * 2 + 1) * 86400)
+        return [
+            "id": "vod-\(channel.login)-\(index)",
+            "user_id": channel.id,
+            "user_login": channel.login,
+            "user_name": channel.name,
+            "title": vodTitles[index],
+            "created_at": iso(created),
+            "published_at": iso(created),
+            "thumbnail_url": "https://\(DemoWorld.host)/vod/\(channel.login)\(index)/%{width}x%{height}",
+            "view_count": 38000 / (index + 2) + 211 * index,
+            "duration": durations[index],
+            "type": kinds[index]
+        ]
+    }
+
     private static func clips(query: Query) -> HTTPResponse {
+        let ids = query.values("id")
+        if !ids.isEmpty {
+            return json(["data": ids.compactMap { demoItem($0, prefix: "clip-", count: 8, make: clipItem) }])
+        }
         guard let id = query.value("broadcaster_id"), let channel = DemoWorld.channel(id: id) else {
             return json(["data": [Any]()])
         }
-        let creators = ["tavernbard", "mapleowl", "quickbrownfox", "sundial", "nimbusnick", "cobblestone", "plumline", "harbourlight"]
-        let items: [[String: Any]] = (0..<8).map { index in
-            let views: Int = 9400 / (index + 1) + 37 * index
-            let created = Date().addingTimeInterval(-TimeInterval(index * 3 + 1) * 86400)
-            return [
-                "id": "clip-\(channel.login)-\(index)",
-                "broadcaster_id": channel.id,
-                "broadcaster_name": channel.name,
-                "creator_name": creators[index],
-                "title": clipTitles[index],
-                "view_count": views,
-                "created_at": iso(created),
-                "thumbnail_url": "https://\(DemoWorld.host)/clip/\(channel.login)\(index + 1)/480x272",
-                "duration": 18.0 + Double(index) * 4.5,
-                "url": "https://\(DemoWorld.host)/clips/\(channel.login)-\(index)"
-            ]
-        }
+        let items = (0..<8).map { clipItem(channel: channel, index: $0) }
         return page(items, from: query, total: items.count)
+    }
+
+    static func clipItem(channel: DemoChannel, index: Int) -> [String: Any] {
+        let creators = ["tavernbard", "mapleowl", "quickbrownfox", "sundial", "nimbusnick", "cobblestone", "plumline", "harbourlight"]
+        let views: Int = 9400 / (index + 1) + 37 * index
+        let created = Date().addingTimeInterval(-TimeInterval(index * 3 + 1) * 86400)
+        return [
+            "id": "clip-\(channel.login)-\(index)",
+            "broadcaster_id": channel.id,
+            "broadcaster_name": channel.name,
+            "creator_name": creators[index],
+            "title": clipTitles[index],
+            "view_count": views,
+            "created_at": iso(created),
+            "thumbnail_url": "https://\(DemoWorld.host)/clip/\(channel.login)\(index + 1)/480x272",
+            "duration": 18.0 + Double(index) * 4.5,
+            "url": "https://\(DemoWorld.host)/clips/\(channel.login)-\(index)"
+        ]
     }
 
     private static func followedChannels(query: Query) -> HTTPResponse {

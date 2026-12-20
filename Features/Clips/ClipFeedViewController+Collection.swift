@@ -14,7 +14,7 @@ extension ClipFeedViewController: UICollectionViewDataSource, UICollectionViewDa
         cell.delegate = self
         cell.isRoom = room != nil
         applyLayout(to: cell)
-        cell.configure(with: clip, images: images, hidesTitle: filter.shouldHide(clip.title))
+        cell.configure(with: clip, images: images, hidesTitle: filter.shouldHide(clip.title), saved: library.isSaved(clipID: clip.id))
         cell.setChannelLink(channelLink?(clip))
         if holdsPlayback { cell.holdForGate() }
         if let player = players.existingPlayer(for: clip.id) {

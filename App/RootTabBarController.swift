@@ -19,6 +19,7 @@ final class RootTabBarController: UITabBarController {
         case clips
         case following
         case favorites
+        case library
         case top
         case chats
         case search
@@ -28,6 +29,7 @@ final class RootTabBarController: UITabBarController {
     lazy var clipsNav = wrap(ClipsViewController())
     lazy var topNav = wrap(TopViewController())
     lazy var favoritesNav = wrap(FavoritesViewController())
+    lazy var libraryNav = wrap(LibraryViewController())
     lazy var chatsNav = wrap(ChatsViewController())
     lazy var searchNav = wrap(SearchViewController())
     private lazy var settingsNav = wrap(SettingsViewController())
@@ -36,6 +38,7 @@ final class RootTabBarController: UITabBarController {
     private lazy var clipsTab = makeTab(.clips, navigation: clipsNav)
     private lazy var topTab = makeTab(.top, navigation: topNav)
     private lazy var favoritesTab = makeTab(.favorites, navigation: favoritesNav)
+    private lazy var libraryTab = makeTab(.library, navigation: libraryNav)
     private lazy var chatsTab = makeTab(.chats, navigation: chatsNav)
     private lazy var searchTab: UITab = {
         let navigation = searchNav
@@ -293,14 +296,7 @@ final class RootTabBarController: UITabBarController {
 
     func select(_ tab: Tab) {
         phoneSidebar.leave()
-        if tab == .settings, !settingsIsTab {
-            presentSettings()
-            return
-        }
-        if tab == .search, !hasSearchTab {
-            showSearch()
-            return
-        }
+        if openOffTheBar(tab) { return }
         guard let target = uiTab(for: tab), tabs.contains(where: { $0 === target }) else { return }
         guard target !== selectedTab else { return }
         hasUserSelectedTab = true
@@ -379,6 +375,7 @@ final class RootTabBarController: UITabBarController {
         case .clips: return clipsTab
         case .following: return followingTab
         case .favorites: return favoritesTab
+        case .library: return libraryTab
         case .top: return topTab
         case .chats: return chatsTab
         case .search: return searchTab
@@ -506,7 +503,7 @@ final class RootTabBarController: UITabBarController {
 
     /// The navigation stack of every room on the phone's tab bar.
     private var roomStacks: [UINavigationController] {
-        [clipsNav, followingNav, favoritesNav, topNav, chatsNav, searchNav].compactMap { $0 }
+        [clipsNav, followingNav, favoritesNav, libraryNav, topNav, chatsNav, searchNav].compactMap { $0 }
     }
 
     private var preferredStartTab: UITab? {

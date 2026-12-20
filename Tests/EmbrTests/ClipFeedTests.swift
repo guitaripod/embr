@@ -303,6 +303,7 @@ struct ClipFeedCellTests {
         func clipCellDidTogglePlayback(_ cell: ClipFeedCell) { taps.append("toggle") }
         func clipCellDidTapShare(_ cell: ClipFeedCell, clip: Clip) { taps.append("share \(clip.id)") }
         func clipCellDidTapMore(_ cell: ClipFeedCell, clip: Clip) { taps.append("more \(clip.id)") }
+        func clipCellDidTapSave(_ cell: ClipFeedCell, clip: Clip) { taps.append("save \(clip.id)") }
         func clipCellDidRequestRetry(_ cell: ClipFeedCell, clip: Clip) { taps.append("retry") }
         func clipCell(_ cell: ClipFeedCell, didScrubTo fraction: Double, clip: Clip, commit: Bool) {}
         func clipCell(_ cell: ClipFeedCell, skipBy seconds: TimeInterval, clip: Clip) { taps.append("skip \(Int(seconds))") }
@@ -317,16 +318,17 @@ struct ClipFeedCellTests {
         Clip(id: "Calm", broadcasterID: "1", broadcasterName: "Someone", creatorName: "clipper", title: "A clip", viewCount: 10, createdAt: Date(timeIntervalSince1970: 0), thumbnailURL: nil)
     }
 
-    @Test func tappingShareAndMoreReachesTheFeed() throws {
+    @Test func tappingSaveShareAndMoreReachesTheFeed() throws {
         let cell = ClipFeedCell(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         let recorder = Recorder()
         cell.delegate = recorder
         cell.configure(with: Self.clip(), images: ImageLoader.shared, hidesTitle: false)
         let rail = cell.contentView.descendants(of: ClipRailButton.self)
-        try #require(rail.count == 2)
+        try #require(rail.count == 3)
         rail[0].sendActions(for: .touchUpInside)
-        #expect(rail[1].accessibilityActivate())
-        #expect(recorder.taps == ["share Calm", "more Calm"])
+        rail[1].sendActions(for: .touchUpInside)
+        #expect(rail[2].accessibilityActivate())
+        #expect(recorder.taps == ["save Calm", "share Calm", "more Calm"])
     }
 
     @Test func chromeHidesAndComesBack() throws {
@@ -418,12 +420,12 @@ struct ClipFeedCellTests {
         #expect(cell.accessibilityHint?.contains("15 seconds") == true)
         cell.setRail(showsShare: true, showsMore: false)
         let rail = cell.contentView.descendants(of: ClipRailButton.self)
-        #expect(rail.count == 2)
+        #expect(rail.count == 3)
         #expect(rail[0].isHidden == false)
-        #expect(rail[1].isHidden == true)
+        #expect(rail[1].isHidden == false)
+        #expect(rail[2].isHidden == true)
         cell.setRail(showsShare: false, showsMore: false)
-        #expect(rail[0].isHidden)
-        #expect(rail[1].isHidden)
+        #expect(rail.allSatisfy { $0.isHidden })
         cell.layoutIfNeeded()
         let title = try #require(cell.contentView.descendants(of: UILabel.self).first { $0.text == "A clip" })
         let frame = title.convert(title.bounds, to: cell.contentView)
@@ -613,7 +615,7 @@ struct ClipFeedChromeTests {
         let cell = try #require(collection.cellForItem(at: IndexPath(item: 0, section: 0)) as? ClipFeedCell)
         let rail = cell.contentView.descendants(of: ClipRailButton.self)
         let hidden = rail.allSatisfy { $0.isHidden }
-        #expect(rail.count == 2)
+        #expect(rail.count == 3)
         #expect(hidden)
     }
 
@@ -642,9 +644,10 @@ struct ClipFeedChromeTests {
         let collection = try #require(host.descendants(of: UICollectionView.self).first)
         let cell = try #require(collection.cellForItem(at: IndexPath(item: 0, section: 0)) as? ClipFeedCell)
         let rail = cell.contentView.descendants(of: ClipRailButton.self)
-        #expect(rail.count == 2)
+        #expect(rail.count == 3)
         #expect(!rail[0].isHidden)
-        #expect(rail[1].isHidden)
+        #expect(!rail[1].isHidden)
+        #expect(rail[2].isHidden)
     }
 
     @Test func theSpeedControlShowsAndChangesTheRate() throws {

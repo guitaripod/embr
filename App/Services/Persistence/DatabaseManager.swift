@@ -176,6 +176,7 @@ final class DatabaseManager: Sendable {
             }
             try db.create(indexOn: WhisperRecord.databaseTableName, columns: ["at"])
         }
+        registerLibrary(in: &migrator)
         return migrator
     }
 
@@ -554,7 +555,7 @@ final class DatabaseManager: Sendable {
     }
 
     @discardableResult
-    private func write<T: Sendable>(_ body: @Sendable @escaping (Database) throws -> T) async -> T? {
+    func write<T: Sendable>(_ body: @Sendable @escaping (Database) throws -> T) async -> T? {
         do {
             return try await queue.write(body)
         } catch {
@@ -563,7 +564,7 @@ final class DatabaseManager: Sendable {
         }
     }
 
-    private func read<T: Sendable>(_ body: @Sendable @escaping (Database) throws -> T) async -> T? {
+    func read<T: Sendable>(_ body: @Sendable @escaping (Database) throws -> T) async -> T? {
         do {
             return try await queue.read(body)
         } catch {

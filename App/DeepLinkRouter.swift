@@ -18,6 +18,12 @@ final class DeepLinkRouter {
             root.select(.favorites)
             return
         }
+        if isLibraryLink(url) {
+            MidgarLog.info("deep link opens the Library", category: .app)
+            root.presentedViewController?.dismiss(animated: false)
+            root.select(.library)
+            return
+        }
         if isStudioLink(url) {
             MidgarLog.info("deep link opens the Studio sample stream", category: .app)
             guard let covering = root.presentedViewController else {
@@ -71,6 +77,11 @@ final class DeepLinkRouter {
     /// `embr://favorites`, the destination of the App Store in-app event that announces the tab.
     private func isFavoritesLink(_ url: URL) -> Bool {
         url.scheme?.lowercased() == "embr" && url.host?.lowercased() == "favorites"
+    }
+
+    /// `embr://library`: the saved clips, the videos kept to watch later and the ones to continue.
+    private func isLibraryLink(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "embr" && url.host?.lowercased() == "library"
     }
 
     /// `embr://studio`, the destination of the App Store in-app event that announces Embr Studio: the sample stream,

@@ -17,6 +17,8 @@ extension ClipFeedViewController {
         moreButton.showsMenuAsPrimaryAction = true
         configureChromeButton(shareButton, symbol: "square.and.arrow.up", label: String(localized: "Share", comment: "Clip feed button"), tint: .white)
         shareButton.addAction(UIAction { [weak self] _ in self?.shareCurrentClipFromChrome() }, for: .touchUpInside)
+        configureChromeButton(saveButton, symbol: LibraryActions.unsavedSymbol, label: LibraryActions.saveTitle(saved: false), tint: .white)
+        saveButton.addAction(UIAction { [weak self] _ in self?.toggleSaveFromChrome() }, for: .touchUpInside)
         configureChromeButton(playerSettingsButton, symbol: "slider.horizontal.3", label: String(localized: "Player Settings", comment: "Clip feed player settings button"), tint: .white)
         playerSettingsButton.addAction(UIAction { [weak self] _ in self?.presentPlayerSettings() }, for: .touchUpInside)
         configureSpeedButton()
@@ -65,7 +67,7 @@ extension ClipFeedViewController {
         titleLabel.layer.shadowOpacity = 0.55
         titleLabel.layer.shadowRadius = 6
         titleLabel.layer.shadowOffset = .zero
-        [closeButton, muteButton, moreButton, speedButton, shareButton, playerSettingsButton, titleLabel].forEach {
+        [closeButton, muteButton, moreButton, speedButton, shareButton, saveButton, playerSettingsButton, titleLabel].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview($0)
         }
@@ -98,6 +100,8 @@ extension ClipFeedViewController {
             moreButton.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
             shareButton.widthAnchor.constraint(equalToConstant: Self.chromeButtonSide),
             shareButton.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
+            saveButton.widthAnchor.constraint(equalToConstant: Self.chromeButtonSide),
+            saveButton.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
             playerSettingsButton.widthAnchor.constraint(equalToConstant: Self.chromeButtonSide),
             playerSettingsButton.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
             speedButton.heightAnchor.constraint(equalToConstant: Self.chromeButtonSide),
@@ -139,6 +143,7 @@ extension ClipFeedViewController {
             moreButton.isHidden = false
             speedButton.isHidden = true
             shareButton.isHidden = true
+            saveButton.isHidden = true
             playerSettingsButton.isHidden = true
             orderControl.isHidden = true
             chromeConstraints = [
@@ -158,6 +163,7 @@ extension ClipFeedViewController {
             moreButton.isHidden = false
             speedButton.isHidden = false
             shareButton.isHidden = true
+            saveButton.isHidden = true
             playerSettingsButton.isHidden = false
             orderControl.isHidden = false
             chromeConstraints = [
@@ -185,6 +191,7 @@ extension ClipFeedViewController {
             moreButton.isHidden = false
             speedButton.isHidden = false
             shareButton.isHidden = false
+            saveButton.isHidden = false
             playerSettingsButton.isHidden = true
             orderControl.isHidden = false
             let dock = Self.dockMargin
@@ -196,7 +203,9 @@ extension ClipFeedViewController {
                 orderControl.trailingAnchor.constraint(lessThanOrEqualTo: speedButton.leadingAnchor, constant: -12),
                 moreButton.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -dock),
                 moreButton.centerYAnchor.constraint(equalTo: exitButton.centerYAnchor),
-                shareButton.trailingAnchor.constraint(equalTo: moreButton.leadingAnchor, constant: -gap),
+                saveButton.trailingAnchor.constraint(equalTo: moreButton.leadingAnchor, constant: -gap),
+                saveButton.centerYAnchor.constraint(equalTo: exitButton.centerYAnchor),
+                shareButton.trailingAnchor.constraint(equalTo: saveButton.leadingAnchor, constant: -gap),
                 shareButton.centerYAnchor.constraint(equalTo: exitButton.centerYAnchor),
                 muteButton.trailingAnchor.constraint(equalTo: shareButton.leadingAnchor, constant: -gap),
                 muteButton.centerYAnchor.constraint(equalTo: exitButton.centerYAnchor),
@@ -234,7 +243,7 @@ extension ClipFeedViewController {
     }
 
     var roomChromeViews: [UIView] {
-        [titleLabel, freshnessLabel, exitButton, muteButton, moreButton, speedButton, shareButton, orderControl, playerSettingsButton]
+        [titleLabel, freshnessLabel, exitButton, muteButton, moreButton, speedButton, shareButton, saveButton, orderControl, playerSettingsButton]
     }
 
     func applyRoomChromeAlpha(animated: Bool) {
@@ -318,7 +327,19 @@ extension ClipFeedViewController {
     func updateChromeControls() {
         updateMuteButton()
         updateSpeedButton()
+        updateSaveButton()
         updateMoreMenu()
+    }
+
+    /// The dock's star: filled in the accent while the clip on screen is in the Library.
+    func updateSaveButton() {
+        guard var configuration = saveButton.configuration else { return }
+        let saved = currentClip.map { library.isSaved(clipID: $0.id) } ?? false
+        configuration.image = UIImage(
+            systemName: saved ? LibraryActions.savedSymbol : LibraryActions.unsavedSymbol, withConfiguration: Self.chromeSymbol)
+        configuration.baseForegroundColor = saved ? Theme.accent : .white
+        saveButton.configuration = configuration
+        saveButton.accessibilityLabel = LibraryActions.saveTitle(saved: saved)
     }
 
     private var muteSymbol: String { players.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill" }

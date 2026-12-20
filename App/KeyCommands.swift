@@ -120,6 +120,7 @@ enum KeyCommands {
         case .clips: return #selector(AppDelegate.goToClips(_:))
         case .following: return #selector(AppDelegate.goToFollowing(_:))
         case .favorites: return #selector(AppDelegate.goToFavorites(_:))
+        case .library: return #selector(AppDelegate.goToLibrary(_:))
         case .top: return #selector(AppDelegate.goToTop(_:))
         case .chats: return #selector(AppDelegate.goToChats(_:))
         case .search: return #selector(AppDelegate.goToSearch(_:))
@@ -357,6 +358,7 @@ extension AppDelegate {
     @objc func goToClips(_ sender: Any?) { KeyCommands.activeRoot?.select(.clips) }
     @objc func goToFollowing(_ sender: Any?) { KeyCommands.activeRoot?.select(.following) }
     @objc func goToFavorites(_ sender: Any?) { KeyCommands.activeRoot?.select(.favorites) }
+    @objc func goToLibrary(_ sender: Any?) { KeyCommands.activeRoot?.select(.library) }
     @objc func goToTop(_ sender: Any?) { KeyCommands.activeRoot?.select(.top) }
     @objc func goToChats(_ sender: Any?) { KeyCommands.activeRoot?.select(.chats) }
     @objc func goToSearch(_ sender: Any?) {
