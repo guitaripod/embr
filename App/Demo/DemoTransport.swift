@@ -231,7 +231,7 @@ enum DemoTransport {
             items.append([
                 "id": identifier, "login": login, "display_name": login,
                 "profile_image_url": DemoWorld.avatarURL(login: login), "description": "Here for the chat.",
-                "broadcaster_type": "", "created_at": iso(Date().addingTimeInterval(-2 * 365 * 86400))
+                "broadcaster_type": "", "created_at": iso(Date().addingTimeInterval(-TimeInterval(5 + Int(generator.next() % 5)) * 365 * 86400))
             ])
         }
         items += DemoChatters.users(ids: ids)

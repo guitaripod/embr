@@ -42,7 +42,7 @@ enum DemoChatters {
             return [
                 "id": user.id, "login": user.login, "display_name": user.displayName,
                 "profile_image_url": DemoWorld.avatarURL(login: user.login), "description": "Here for the chat.",
-                "broadcaster_type": "", "created_at": "2023-04-01T12:00:00Z"
+                "broadcaster_type": "", "created_at": "2019-04-01T12:00:00Z"
             ]
         }
     }
