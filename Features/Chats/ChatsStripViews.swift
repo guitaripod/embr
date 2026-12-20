@@ -47,7 +47,7 @@ final class ChatColumnView: UIView {
             row.centerYAnchor.constraint(equalTo: header.centerYAnchor),
         ])
         wornPill.isHidden = true
-        wornPill.addAction(UIAction { [weak self] _ in self?.onStyle?() }, for: .primaryActionTriggered)
+        wornPill.addAction(UIAction { [weak self] _ in self?.onStyle?() }, for: .touchUpInside)
         wornPill.translatesAutoresizingMaskIntoConstraints = false
         addSubview(wornPill)
         NSLayoutConstraint.activate([

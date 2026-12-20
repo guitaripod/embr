@@ -68,7 +68,7 @@ final class LookTastePill: UIControl {
         accessibilityTraits = .button
         accessibilityLabel = String(localized: "Keep this look")
         accessibilityHint = String(localized: "You're trying a Founding Member look in your chat. Only you see it, until you leave this stream.")
-        addAction(UIAction { [weak self] _ in self?.onKeep?() }, for: .primaryActionTriggered)
+        addAction(UIAction { [weak self] _ in self?.onKeep?() }, for: .touchUpInside)
     }
 
     override func layoutSubviews() {

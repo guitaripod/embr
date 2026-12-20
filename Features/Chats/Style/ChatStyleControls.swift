@@ -208,7 +208,7 @@ final class ChatStyleControls: UIStackView {
         card.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             self.pick(self.style.wearing(template))
-        }, for: .primaryActionTriggered)
+        }, for: .touchUpInside)
         cards[template.id] = card
         return card
     }
@@ -218,7 +218,7 @@ final class ChatStyleControls: UIStackView {
         card.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             self.pick(self.style.freeParts)
-        }, for: .primaryActionTriggered)
+        }, for: .touchUpInside)
         cards[Self.plainCard] = card
         return card
     }
