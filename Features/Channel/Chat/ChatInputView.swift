@@ -627,6 +627,7 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
         }
         dropReason = nil
         updateStatus()
+        sendButton.launch()
         delegate?.chatInput(self, didSubmit: text)
     }
 
@@ -694,7 +695,9 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
     }
 
     private func startCooldown(_ seconds: Int) {
-        cooldownEnds = Date().addingTimeInterval(TimeInterval(seconds))
+        let ends = Date().addingTimeInterval(TimeInterval(seconds))
+        cooldownEnds = ends
+        sendButton.cooldownWindow = (ends, TimeInterval(seconds))
         cooldownTimer?.invalidate()
         let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tickCooldown() }
@@ -718,6 +721,7 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
         cooldownTimer?.invalidate()
         cooldownTimer = nil
         cooldownEnds = nil
+        sendButton.cooldownWindow = nil
         updateSendState()
         updateStatus()
     }
