@@ -204,6 +204,12 @@ vertex HearthQuadOut hearth_orb_vertex(uint vertexID [[vertex_id]], constant Hea
     return out;
 }
 
+/// A point of a favorite's disc turned by the favorite's angle, given as its cosine and sine, so its picture and its
+/// cracks roll with it.
+static inline float2 hearth_turn(float2 p, float2 turn) {
+    return float2(turn.x * p.x + turn.y * p.y, -turn.y * p.x + turn.x * p.y);
+}
+
 /// A coal: the favorite's picture dimmed to embers, its edge and cracks glowing as it breathes, lifted by a finger.
 /// The same look as a coal in ``hearth_orb_fragment`` with none of a live channel's work, for the many that rest.
 fragment float4 hearth_coal_fragment(
@@ -221,7 +227,8 @@ fragment float4 hearth_coal_fragment(
     float seed = orb.motion.y;
 
     float2 p = (in.pixel - orb.frame.xy) / radius;
-    float2 uv = p * 0.5 + 0.5;
+    float2 turned = hearth_turn(p, orb.motion.zw);
+    float2 uv = turned * 0.5 + 0.5;
     float2 uvAcross = dfdx(uv);
     float2 uvDown = dfdy(uv);
     float d = length(p);
@@ -238,7 +245,7 @@ fragment float4 hearth_coal_fragment(
         float luminance = dot(face, float3(0.299, 0.587, 0.114));
         float vein = 0.0;
         if (d > 0.45) {
-            float crust = hearth_noise(p * 3.4 + seed * 50.0);
+            float crust = hearth_noise(turned * 3.4 + seed * 50.0);
             vein = (1.0 - smoothstep(0.0, 0.06, abs(crust - 0.5))) * smoothstep(0.45, 0.95, d) * (0.45 + 0.55 * breath);
         }
         float wake = press * 0.65;
@@ -295,7 +302,8 @@ fragment float4 hearth_orb_fragment(
     float coal = 1.0 - glowing;
 
     float2 p = (in.pixel - orb.frame.xy) / radius;
-    float2 uv = p * 0.5 + 0.5;
+    float2 turned = hearth_turn(p, orb.motion.zw);
+    float2 uv = turned * 0.5 + 0.5;
     float2 uvAcross = dfdx(uv);
     float2 uvDown = dfdy(uv);
     float d = length(p);
@@ -318,7 +326,7 @@ fragment float4 hearth_orb_fragment(
             float luminance = dot(face, float3(0.299, 0.587, 0.114));
             float vein = 0.0;
             if (d > 0.45) {
-                float crust = hearth_noise(p * 3.4 + seed * 50.0);
+                float crust = hearth_noise(turned * 3.4 + seed * 50.0);
                 vein = (1.0 - smoothstep(0.0, 0.06, abs(crust - 0.5))) * smoothstep(0.45, 0.95, d) * (0.45 + 0.55 * breath);
             }
             float wake = press * 0.65;

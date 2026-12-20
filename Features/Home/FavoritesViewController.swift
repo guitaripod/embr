@@ -274,7 +274,11 @@ final class FavoritesViewController: UIViewController {
         }
         hearth.menu = { [weak self] entry in
             guard let self else { return nil }
-            return ChannelActions.menu(login: entry.login, broadcasterID: entry.id, name: entry.name, from: self)
+            let open = UIAction(title: String(localized: "Open Channel"), image: UIImage(systemName: "play.tv")) { [weak self] _ in
+                self?.open(entry)
+            }
+            let actions = ChannelActions.menu(login: entry.login, broadcasterID: entry.id, name: entry.name, from: self)
+            return UIMenu(children: [UIMenu(options: .displayInline, children: [open])] + actions.children)
         }
         hearth.dragItems = { entry in
             ChannelActions.dragItems(id: entry.id, login: entry.login, name: entry.name)
@@ -456,6 +460,16 @@ final class FavoritesViewController: UIViewController {
     /// Logs what VoiceOver reads in the hearth.
     func logHearthReadingForScreenshot() {
         hearth.logReading()
+    }
+
+    /// Pokes favorites in the hearth so they play their sounds.
+    func posePlayForScreenshot(count: Int) {
+        hearth.rehearsePlay(count: count)
+    }
+
+    /// Throws a coal across the hearth.
+    func poseThrowForScreenshot() {
+        hearth.rehearseThrow()
     }
     #endif
 

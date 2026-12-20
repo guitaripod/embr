@@ -34,7 +34,6 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
     private var labels: [String: HearthLabelArt] = [:]
     private var lifted: String?
     private var lastTick: Double?
-    private var quietSince = 0.0
     private var paceHint = MidgarStagePace.full
     private var backdrop: MTLTexture?
     private var backdropTime: Double?
@@ -49,10 +48,6 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
     private var costedPace: MidgarStagePace?
     private let onFirstFrame: (@Sendable () -> Void)?
 
-    /// Seconds the stage stays at full rate after the field last moved, so settling bodies do not flick it between rates.
-    private static let fullAfterMotion = 0.6
-    /// How long the hearth keeps 60 frames a second after its last quick movement before it settles to 30.
-    private static let calmAfterMotion = 6.0
 
     init(parts: HearthRenderer.Parts, size: SIMD2<Double>, onFirstFrame: (@Sendable () -> Void)? = nil) {
         self.parts = parts
@@ -99,6 +94,7 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
             let motionChanged = next.reducedMotion != look.reducedMotion
             look = next
             lookChanged = true
+            field.headroom = next.rise
             field.drifts = !next.reducedMotion
             field.sparksRise = !next.reducedMotion
             field.sparkBudget = next.lowPower ? 70 : 150
@@ -136,6 +132,26 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
 
     func press(_ id: String?) {
         lock.withLock { field.press(id) }
+    }
+
+    @discardableResult
+    func grab(_ id: String, at point: SIMD2<Double>) -> Bool {
+        lock.withLock { field.grab(id, at: point) }
+    }
+
+    func drag(to point: SIMD2<Double>, velocity: SIMD2<Double>) {
+        lock.withLock { field.drag(to: point, velocity: velocity) }
+    }
+
+    func release(throwing velocity: SIMD2<Double>) {
+        lock.withLock { field.release(throwing: velocity) }
+    }
+
+    func poke(_ id: String) {
+        lock.withLock {
+            field.poke(id)
+            if look.reducedMotion { field.settle() }
+        }
     }
 
     func body(at point: SIMD2<Double>) -> HearthBody? {
@@ -317,13 +333,10 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
         let step = lastTick.map { time - $0 } ?? 0
         lastTick = time
         if !look.reducedMotion { field.advance(by: step) }
-        let busy = field.isBusy
-        if busy { quietSince = field.time }
         if look.reducedMotion {
-            paceHint = busy ? .calm : .rest
+            paceHint = field.isBusy ? .calm : .rest
         } else {
-            let still = field.time - quietSince
-            paceHint = still < Self.fullAfterMotion ? .full : still < Self.calmAfterMotion ? .calm : .rest
+            paceHint = .full
         }
         let changed = lookChanged
         lookChanged = false
@@ -388,7 +401,7 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
             let center = frame.point(body.position)
             orb.frame = SIMD4(center.x, center.y, Float(radius), Float(radius * reach))
             orb.state = SIMD4(Float(body.heat), Float(body.glow), Float(body.presence), Float(body.press))
-            orb.motion = SIMD4(Float(min(body.ignitionAge, 99)), Float(body.seed), 0, 0)
+            orb.motion = SIMD4(Float(min(body.ignitionAge, 99)), Float(body.seed), Float(cos(body.angle)), Float(sin(body.angle)))
             let pipeline = Self.isCoal(body) ? parts.coal : parts.orb
             if current !== pipeline {
                 encoder.setRenderPipelineState(pipeline)

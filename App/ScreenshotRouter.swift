@@ -682,7 +682,8 @@ enum ScreenshotRouter {
 
     /// `-screenshotHearthIgnite <seconds>` makes the first coal in the Favorites hearth go live then,
     /// `-screenshotHearthStir <seconds>` drags a finger through the fire for four seconds from then, and
-    /// `-screenshotHearthReads <seconds>` logs what VoiceOver reads in it then.
+    /// `-screenshotHearthReads <seconds>` logs what VoiceOver reads in it then, `-screenshotHearthPlay <seconds>` pokes
+    /// four favorites 1.6 s apart so each plays a sound, and `-screenshotHearthThrow <seconds>` throws a coal.
     private static func poseHearth(on tabBar: RootTabBarController) {
         let favoritesPage = {
             (tabBar.selectedNavigationController?.viewControllers.first as? FavoritesViewController)
@@ -695,6 +696,12 @@ enum ScreenshotRouter {
         }
         if let seconds = option("HearthReads").flatMap(Double.init) {
             after(seconds) { favoritesPage()?.logHearthReadingForScreenshot() }
+        }
+        if let seconds = option("HearthPlay").flatMap(Double.init) {
+            after(seconds) { favoritesPage()?.posePlayForScreenshot(count: 4) }
+        }
+        if let seconds = option("HearthThrow").flatMap(Double.init) {
+            after(seconds) { favoritesPage()?.poseThrowForScreenshot() }
         }
     }
 

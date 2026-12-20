@@ -17,12 +17,27 @@ public struct HearthBody: Sendable, Equatable {
     public internal(set) var press: Double
     /// How far it burns as a live channel rather than a coal, easing over a second when it catches or goes out.
     public internal(set) var glow: Double
+    /// How far its picture has turned, in radians: a coal rolls as it moves along the floor and keeps the turn, a live
+    /// channel spins when it is thrown and rights itself again.
+    public internal(set) var angle: Double
+    public internal(set) var velocity: SIMD2<Double>
     var targetHeat: Double
     var target: SIMD2<Double>
     var targetRadius: Double
-    var velocity: SIMD2<Double>
+    var spin: Double
     var isLeaving: Bool
     var isPressed: Bool
+    /// True while a finger holds it, which moves it with the finger and lets nothing push it.
+    var isHeld: Bool
+    /// True while a live channel climbs to its place from the floor, when it passes over the others.
+    var isTravelling: Bool
+    /// Seconds a coal has stayed within ``HearthField/sleepReach`` of ``calmAt``; past ``HearthField/sleepAfter`` it
+    /// sleeps.
+    var calm: Double = 0
+    var calmAt = SIMD2<Double>.zero
+    /// A coal at rest on the floor or a pile: it stands still, takes no gravity and is pushed by nothing slow, until a
+    /// finger, a hard knock or a change in the hearth wakes it. This is what lets a pile rest without trembling.
+    var isAsleep = false
 
     public var isShown: Bool { presence > 0.01 }
 }
@@ -42,11 +57,12 @@ public struct HearthSpark: Sendable, Equatable {
     public var fraction: Double { min(age / life, 1) }
 }
 
-/// The favorites as a fire, in points with y downwards: live channels burn in rows above the bed and rise into place
-/// when they go live, the rest rest on the floor as coals, sparks rise from both, and a finger stirs it. Every
-/// favorite springs towards its place in a ``HearthArrangement`` and is kept clear of its neighbours, so a change in
-/// who is live is a movement and never a jump. Pure and seeded: the same favorites and the same steps give the same
-/// fire, on any platform.
+/// The favorites as a fire, in points with y downwards: live channels float in rows above the bed and rise into place
+/// when they go live, the rest are coals that fall, bounce, roll and pile on the floor under gravity, sparks rise from
+/// both, and a finger stirs the fire, pokes a favorite into a hop or picks one up and throws it. Live channels spring
+/// towards their place in a ``HearthArrangement``, so a change in who is live is a movement and never a jump, and every
+/// favorite collides with the others and with the walls, the floor and the ceiling ``headroom`` points above the
+/// field. Pure and seeded: the same favorites and the same steps give the same fire, on any platform.
 public struct HearthField: Sendable {
     public private(set) var size: SIMD2<Double>
     public private(set) var bodies: [HearthBody] = []
@@ -59,12 +75,15 @@ public struct HearthField: Sendable {
     public var sparksRise = true
     /// The most sparks in the air at once.
     public var sparkBudget = 150
+    /// Points above the field's top a thrown favorite may fly into before it meets the ceiling.
+    public var headroom = 0.0
 
     private var members: [HearthMember] = []
     private var random: HearthRandom
     private var sparkDebt: [String: Double] = [:]
     private var bedDebt = 0.0
     private var finger: Finger?
+    private var hand: Hand?
     private var lastStir = -Double.infinity
     private var leftover = 0.0
 
@@ -73,12 +92,30 @@ public struct HearthField: Sendable {
         var velocity: SIMD2<Double>
     }
 
+    /// A finger holding a favorite: where it is, how fast it moves, and where on the favorite it took hold.
+    private struct Hand: Sendable {
+        let id: String
+        var point: SIMD2<Double>
+        var velocity: SIMD2<Double>
+        let grip: SIMD2<Double>
+    }
+
     static let stepLength = 1.0 / 120
     static let mostStepsPerFrame = 10
     static let stiffness = 30.0
     static let damping = 7.6
     static let ignitionLength = 1.8
     static let fingerReach = 84.0
+    static let gravity = 1_500.0
+    static let bounce = 0.46
+    /// Below this closing speed a contact does not bounce, so a pile comes to rest instead of trembling.
+    static let restingSpeed = 70.0
+    static let fastestThrow = 3_200.0
+    static let collisionPasses = 3
+    static let sleepReach = 2.5
+    static let sleepAfter = 0.3
+    /// A knock closing faster than this wakes a sleeping coal.
+    static let wakeSpeed = 90.0
 
     public init(size: SIMD2<Double>, seed: UInt64 = 0x00E3_B5C1) {
         self.size = size
@@ -99,7 +136,7 @@ public struct HearthField: Sendable {
     /// Whether something moves quickly enough to need the display's fastest rate: a finger, a channel catching fire,
     /// one fading in or out, or one still travelling to its place.
     public var isBusy: Bool {
-        if finger != nil || time - lastStir < 0.6 { return true }
+        if finger != nil || hand != nil || time - lastStir < 0.6 { return true }
         return bodies.contains { body in
             body.ignitionAge < Self.ignitionLength
                 || abs(body.glow - (body.isLive ? 1 : 0)) > 0.02
@@ -133,7 +170,11 @@ public struct HearthField: Sendable {
                     ignited.append(member.id)
                     bodies[index].ignitionAge = 0
                     bodies[index].velocity.y -= 220
+                    bodies[index].isTravelling = true
                     burst(at: bodies[index].position, radius: bodies[index].radius, count: 34)
+                }
+                if member.isLive, simdLength(bodies[index].target - place.center) > place.radius {
+                    bodies[index].isTravelling = true
                 }
                 bodies[index].isLive = member.isLive
                 bodies[index].targetHeat = heat
@@ -147,12 +188,15 @@ public struct HearthField: Sendable {
         for index in bodies.indices where !seen.contains(bodies[index].id) {
             bodies[index].isLeaving = true
             bodies[index].isPressed = false
+            bodies[index].isHeld = false
         }
+        if let hand, !seen.contains(hand.id) { self.hand = nil }
         sparkDebt = sparkDebt.filter { seen.contains($0.key) }
+        wakeAll()
         return ignited
     }
 
-    /// A new favorite enters: a live one climbs out of the floor, a coal drops onto the mound.
+    /// A new favorite enters: a live one climbs out of the floor, a coal drops onto the floor from a little above it.
     private mutating func arrival(of member: HearthMember, heat: Double, place: HearthArrangement.Place, firstFill: Bool) -> HearthBody {
         let seed = HearthRandom.seed(for: member.id)
         let start: SIMD2<Double>
@@ -160,7 +204,7 @@ public struct HearthField: Sendable {
             let x = firstFill ? place.center.x : size.x / 2 + random.range(-20, 20)
             start = SIMD2(x, size.y + place.radius * 1.2)
         } else {
-            start = SIMD2(place.center.x, place.center.y - random.range(24, 70))
+            start = SIMD2(place.center.x, place.center.y - random.range(30, 120))
         }
         return HearthBody(
             id: member.id,
@@ -173,12 +217,16 @@ public struct HearthField: Sendable {
             ignitionAge: .infinity,
             press: 0,
             glow: member.isLive ? 1 : 0,
+            angle: 0,
+            velocity: SIMD2(0, member.isLive ? -120 : 0),
             targetHeat: heat,
             target: place.center,
             targetRadius: place.radius,
-            velocity: SIMD2(0, member.isLive ? -120 : 0),
+            spin: 0,
             isLeaving: false,
-            isPressed: false
+            isPressed: false,
+            isHeld: false,
+            isTravelling: member.isLive
         )
     }
 
@@ -198,6 +246,15 @@ public struct HearthField: Sendable {
         guard let index = bodies.firstIndex(where: { $0.id == id }) else { return }
         bodies[index].ignitionAge = 0
         burst(at: bodies[index].position, radius: bodies[index].radius, count: 34)
+        wakeAll()
+    }
+
+    /// Wakes every coal, for a change that can take away what one rests on.
+    private mutating func wakeAll() {
+        for index in bodies.indices {
+            bodies[index].isAsleep = false
+            bodies[index].calm = 0
+        }
     }
 
     /// Everything at its place at once with nothing in the air, for Reduce Motion and for pictures of the hearth.
@@ -211,6 +268,11 @@ public struct HearthField: Sendable {
             bodies[index].glow = bodies[index].isLive ? 1 : 0
             bodies[index].velocity = .zero
             bodies[index].ignitionAge = .infinity
+            bodies[index].angle = 0
+            bodies[index].spin = 0
+            bodies[index].isTravelling = false
+            bodies[index].isAsleep = !bodies[index].isLive
+            bodies[index].calm = 0
         }
         sparks.removeAll()
     }
@@ -247,6 +309,57 @@ public struct HearthField: Sendable {
         }
     }
 
+    /// A finger takes hold of `id` at `point`: from now on it follows the finger, wherever on it the finger landed.
+    /// Returns false when there is nothing there to hold.
+    @discardableResult
+    public mutating func grab(_ id: String, at point: SIMD2<Double>) -> Bool {
+        guard let index = bodies.firstIndex(where: { $0.id == id && !$0.isLeaving }) else { return false }
+        release(throwing: .zero)
+        wakeAll()
+        bodies[index].isHeld = true
+        bodies[index].isTravelling = false
+        hand = Hand(id: id, point: point, velocity: .zero, grip: bodies[index].position - point)
+        lastStir = time
+        return true
+    }
+
+    /// The holding finger moved.
+    public mutating func drag(to point: SIMD2<Double>, velocity: SIMD2<Double>) {
+        guard hand != nil else { return }
+        hand?.point = point
+        hand?.velocity = velocity
+        lastStir = time
+    }
+
+    /// The holding finger lifted at `velocity`, which the favorite keeps as it flies, up to the fastest throw.
+    public mutating func release(throwing velocity: SIMD2<Double>) {
+        guard let hand else { return }
+        self.hand = nil
+        guard let index = bodies.firstIndex(where: { $0.id == hand.id }) else { return }
+        bodies[index].isHeld = false
+        let speed = simdLength(velocity)
+        let thrown = speed > Self.fastestThrow ? velocity * (Self.fastestThrow / speed) : velocity
+        bodies[index].velocity = thrown
+        bodies[index].spin += thrown.x / max(bodies[index].radius, 1) * 0.35
+        wakeAll()
+        lastStir = time
+    }
+
+    /// The id of the favorite a finger holds, or nil.
+    public var heldID: String? { hand?.id }
+
+    /// A tap on `id`: it hops up with a turn and throws a few sparks.
+    public mutating func poke(_ id: String) {
+        guard let index = bodies.firstIndex(where: { $0.id == id && !$0.isLeaving }) else { return }
+        let side = random.range(-1, 1)
+        let lift = bodies[index].isLive ? random.range(320, 420) : random.range(460, 620)
+        wakeAll()
+        bodies[index].velocity += SIMD2(side * 150, -lift)
+        bodies[index].spin += side * 9
+        burst(at: bodies[index].position, radius: bodies[index].radius, count: 12)
+        lastStir = time
+    }
+
 
     /// Moves the fire on by `seconds`, in fixed steps of 1/120 s so the result does not depend on the frame rate.
     public mutating func advance(by seconds: Double) {
@@ -264,7 +377,13 @@ public struct HearthField: Sendable {
             move(&body, dt: dt)
             bodies[index] = body
         }
-        separate()
+        collide()
+        for index in bodies.indices {
+            var body = bodies[index]
+            contain(&body)
+            rest(&body, dt: dt)
+            bodies[index] = body
+        }
         bodies.removeAll { $0.isLeaving && $0.presence <= 0 }
         if sparksRise { rise(dt) }
     }
@@ -273,39 +392,110 @@ public struct HearthField: Sendable {
         body.radius += (body.targetRadius - body.radius) * min(dt * 7, 1)
         body.heat += (body.targetHeat - body.heat) * min(dt * 2.4, 1)
         body.presence = body.isLeaving ? max(body.presence - dt * 3.2, 0) : min(body.presence + dt * 2.4, 1)
-        body.press += ((body.isPressed ? 1 : 0) - body.press) * min(dt * 16, 1)
+        body.press += ((body.isPressed || body.isHeld ? 1 : 0) - body.press) * min(dt * 16, 1)
         body.glow += ((body.isLive ? 1 : 0) - body.glow) * min(dt * 2.2, 1)
         if body.ignitionAge.isFinite {
             body.ignitionAge += dt
             if body.ignitionAge > Self.ignitionLength * 2 { body.ignitionAge = .infinity }
         }
-        var anchor = body.target
-        if drifts, body.isLive {
-            let phase = body.seed * 40
-            anchor += SIMD2(sin(time * 0.37 + phase), cos(time * 0.29 + phase * 1.3)) * body.radius * 0.09
+        if body.isHeld, let hand, hand.id == body.id {
+            follow(&body, hand: hand, dt: dt)
+            return
         }
-        var force = (anchor - body.position) * Self.stiffness - body.velocity * Self.damping
-        if let finger {
-            force += push(body, from: finger)
+        let pushed = finger.map { push(body, from: $0) } ?? .zero
+        if body.isAsleep {
+            guard simdLengthSquared(pushed) > 400 * 400 else { return }
+            body.isAsleep = false
+            body.calm = 0
         }
+        var force: SIMD2<Double>
+        if body.isLive {
+            var anchor = body.target
+            if drifts {
+                let phase = body.seed * 40
+                anchor += SIMD2(sin(time * 0.37 + phase), cos(time * 0.29 + phase * 1.3)) * body.radius * 0.09
+            }
+            force = (anchor - body.position) * Self.stiffness - body.velocity * Self.damping
+            body.spin += (-Self.wrapped(body.angle) * 60 - body.spin * 9) * dt
+            if body.isTravelling, simdLengthSquared(body.position - body.target) < body.radius * body.radius {
+                body.isTravelling = false
+            }
+        } else {
+            force = SIMD2(0, Self.gravity) - body.velocity * 0.12
+            body.spin -= body.spin * 0.4 * dt
+        }
+        force += pushed
         body.velocity += force * dt
         body.position += body.velocity * dt
-        let low = body.radius + 2
+        body.angle += body.spin * dt
+    }
+
+    /// A held favorite stays under the finger where it was taken, and carries the finger's speed into what it hits.
+    private func follow(_ body: inout HearthBody, hand: Hand, dt: Double) {
+        let goal = hand.point + hand.grip
+        body.velocity = (goal - body.position) / dt
+        body.position = goal
+        body.spin += (hand.velocity.x / max(body.radius, 1) * 0.2 - body.spin) * min(dt * 8, 1)
+        body.angle += body.spin * dt
+    }
+
+    /// A coal that has stayed in one spot for a moment falls asleep there. It is judged by where it is rather than
+    /// by its speed, so a coal wedged between others, which the collisions nudge back and forth, sleeps too.
+    private func rest(_ body: inout HearthBody, dt: Double) {
+        guard !body.isLive, !body.isHeld, !body.isLeaving, !body.isAsleep else { return }
+        guard simdLengthSquared(body.position - body.calmAt) < Self.sleepReach * Self.sleepReach else {
+            body.calm = 0
+            body.calmAt = body.position
+            return
+        }
+        body.calm += dt
+        guard body.calm >= Self.sleepAfter else { return }
+        body.isAsleep = true
+        body.velocity = .zero
+        body.spin = 0
+    }
+
+    /// Keeps a favorite between the walls, under the ceiling and on the floor, bouncing off each, and rolls a coal
+    /// along the floor: the floor's friction slows it and its turn follows how far it went.
+    private func contain(_ body: inout HearthBody) {
+        let dt = Self.stepLength
         let left = body.radius + 4
-        let right = size.x - body.radius - 4
-        if body.position.x < left || body.position.x > right {
-            body.position.x = min(max(body.position.x, left), max(right, left))
-            body.velocity.x *= -0.3
+        let right = max(size.x - body.radius - 4, left)
+        if body.position.x < left {
+            body.position.x = left
+            if body.velocity.x < 0 { body.velocity.x = Self.bounced(body.velocity.x) }
+        } else if body.position.x > right {
+            body.position.x = right
+            if body.velocity.x > 0 { body.velocity.x = Self.bounced(body.velocity.x) }
         }
-        if body.position.y < low {
-            body.position.y = low
-            body.velocity.y = max(body.velocity.y, 0)
+        let ceiling = body.radius + 2 - headroom
+        if body.position.y < ceiling {
+            body.position.y = ceiling
+            if body.velocity.y < 0 { body.velocity.y = Self.bounced(body.velocity.y) }
         }
-        let deepest = body.isLive || body.presence < 1 ? size.y + body.radius * 2 : floor - body.radius + 2
-        if body.position.y > deepest {
-            body.position.y = deepest
-            body.velocity.y = min(body.velocity.y, 0)
-        }
+        let arriving = body.isLive && (body.presence < 1 || body.isTravelling)
+        let deepest = arriving ? size.y + body.radius * 2 : floor - body.radius + 2
+        guard body.position.y >= deepest else { return }
+        body.position.y = deepest
+        if body.velocity.y > 0 { body.velocity.y = Self.bounced(body.velocity.y) }
+        guard !body.isLive, !body.isHeld else { return }
+        body.velocity.x -= body.velocity.x * min(dt * 2.2, 1)
+        if abs(body.velocity.x) < 4 { body.velocity.x = 0 }
+        body.spin = body.velocity.x / max(body.radius, 1)
+    }
+
+    /// The speed a favorite leaves a wall with: a share of the speed it came in with, or none below the resting speed.
+    private static func bounced(_ speed: Double) -> Double {
+        abs(speed) < restingSpeed ? 0 : -speed * bounce
+    }
+
+    /// An angle brought into -π...π, so a live channel rights itself the short way round.
+    private static func wrapped(_ angle: Double) -> Double {
+        let turn = 2 * Double.pi
+        var value = angle.truncatingRemainder(dividingBy: turn)
+        if value > Double.pi { value -= turn }
+        if value < -Double.pi { value += turn }
+        return value
     }
 
     private func push(_ body: HearthBody, from finger: Finger) -> SIMD2<Double> {
@@ -315,40 +505,94 @@ public struct HearthField: Sendable {
         guard distance < reach else { return .zero }
         let closeness = 1 - distance / reach
         let away = distance > 0.001 ? offset / distance : SIMD2(0, -1)
-        let weight = body.isLive ? 1.0 : 0.55
+        let weight = body.isLive ? 1.0 : 0.4
         return (away * closeness * closeness * 2600 + finger.velocity * closeness * 2.6) * weight
     }
 
-    /// Keeps every pair of favorites near their places apart, the smaller one giving way more. A favorite still
-    /// travelling to its place passes over the others, so a crowd can never jam on the way.
-    private mutating func separate() {
+    /// How hard a favorite is to move in a collision: a coal by its size, a live channel four times that since its
+    /// place holds it, and a held one not at all.
+    private static func inverseMass(_ body: HearthBody) -> Double {
+        if body.isHeld || body.isAsleep { return 0 }
+        let mass = body.radius * body.radius * (body.isLive ? 4 : 1)
+        return 1 / max(mass, 1)
+    }
+
+    /// Every pair of favorites that touch is pushed apart and, if they were closing, bounces off each other (or comes
+    /// to rest against the other below the resting speed). A live channel climbing to its place, or one fading in or
+    /// out, passes over the others, so a crowd can never jam on the way.
+    private mutating func collide() {
         guard bodies.count > 1 else { return }
-        let settled = bodies.map { body in
-            body.presence > 0.05 && !body.isLeaving && simdLengthSquared(body.position - body.target) < body.radius * body.radius
-        }
-        for first in 0..<(bodies.count - 1) where settled[first] {
-            for second in (first + 1)..<bodies.count where settled[second] {
-                let offset = bodies[second].position - bodies[first].position
-                let reach = bodies[first].radius + bodies[second].radius + 2
-                let squared = simdLengthSquared(offset)
-                guard squared < reach * reach else { continue }
-                let distance = squared.squareRoot()
-                let normal = distance > 0.0001 ? offset / distance : SIMD2(1, 0)
-                let overlap = reach - distance
-                let firstWeight = 1 / (bodies[first].radius * bodies[first].radius)
-                let secondWeight = 1 / (bodies[second].radius * bodies[second].radius)
-                let total = firstWeight + secondWeight
-                bodies[first].position -= normal * overlap * firstWeight / total
-                bodies[second].position += normal * overlap * secondWeight / total
-                let closing = simdDot(bodies[second].velocity - bodies[first].velocity, normal)
-                if closing < 0 {
-                    bodies[first].velocity += normal * closing * firstWeight / total
-                    bodies[second].velocity -= normal * closing * secondWeight / total
+        let solid = bodies.map { body in body.presence > 0.3 && !body.isLeaving && !body.isTravelling }
+        wakeKnocked(solid)
+        let masses = bodies.map(Self.inverseMass)
+        for pass in 0..<Self.collisionPasses {
+            for first in 0..<(bodies.count - 1) where solid[first] {
+                for second in (first + 1)..<bodies.count where solid[second] {
+                    let offset = bodies[second].position - bodies[first].position
+                    let reach = bodies[first].radius + bodies[second].radius + 1
+                    let squared = simdLengthSquared(offset)
+                    guard squared < reach * reach else { continue }
+                    let bothAsleep = bodies[first].isAsleep && bodies[second].isAsleep
+                    let firstWeight = bothAsleep ? 1 : masses[first]
+                    let secondWeight = bothAsleep ? 1 : masses[second]
+                    let total = firstWeight + secondWeight
+                    guard total > 0 else { continue }
+                    let distance = squared.squareRoot()
+                    let normal = distance > 0.0001 ? offset / distance : SIMD2(1, 0)
+                    let overlap = reach - distance
+                    bodies[first].position -= normal * overlap * firstWeight / total
+                    bodies[second].position += normal * overlap * secondWeight / total
+                    guard pass == 0, !bothAsleep else { continue }
+                    let relative = bodies[second].velocity - bodies[first].velocity
+                    let closing = simdDot(relative, normal)
+                    guard closing < 0 else { continue }
+                    let restitution = -closing > Self.restingSpeed ? Self.bounce : 0
+                    let impulse = -(1 + restitution) * closing / total
+                    bodies[first].velocity -= normal * impulse * firstWeight
+                    bodies[second].velocity += normal * impulse * secondWeight
+                    let tangent = SIMD2(-normal.y, normal.x)
+                    let slide = simdDot(relative, tangent)
+                    bodies[first].spin += slide / max(bodies[first].radius, 1) * 0.25 * firstWeight / total
+                    bodies[second].spin -= slide / max(bodies[second].radius, 1) * 0.25 * secondWeight / total
                 }
             }
         }
     }
 
+    /// A sleeping coal wakes when something touching it closes on it faster than the wake speed or holds it, and when
+    /// nothing is left under it: off the floor, a coal sleeps only while another favorite touches it from below.
+    private mutating func wakeKnocked(_ solid: [Bool]) {
+        guard bodies.contains(where: \.isAsleep) else { return }
+        for index in bodies.indices where bodies[index].isAsleep && !isSupported(index, solid: solid) {
+            bodies[index].isAsleep = false
+            bodies[index].calm = 0
+        }
+        for first in bodies.indices where solid[first] && !bodies[first].isAsleep {
+            for second in bodies.indices where second != first && solid[second] && bodies[second].isAsleep {
+                let offset = bodies[second].position - bodies[first].position
+                let reach = bodies[first].radius + bodies[second].radius + 2
+                guard simdLengthSquared(offset) < reach * reach else { continue }
+                let distance = max(simdLength(offset), 0.0001)
+                let closing = simdDot(bodies[first].velocity, offset / distance)
+                let held = bodies[first].isHeld
+                guard closing > Self.wakeSpeed || held else { continue }
+                bodies[second].isAsleep = false
+                bodies[second].calm = 0
+            }
+        }
+    }
+
+    private func isSupported(_ index: Int, solid: [Bool]) -> Bool {
+        let body = bodies[index]
+        if body.position.y >= floor - body.radius - 1 { return true }
+        return bodies.indices.contains { other in
+            guard other != index, solid[other] else { return false }
+            let below = bodies[other]
+            let offset = below.position - body.position
+            let reach = body.radius + below.radius + 2
+            return offset.y > body.radius * 0.2 && simdLengthSquared(offset) < reach * reach
+        }
+    }
 
     private mutating func rise(_ dt: Double) {
         for index in sparks.indices {

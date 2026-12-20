@@ -14,10 +14,13 @@ struct HearthEntry: Equatable {
     var member: HearthMember { HearthMember(id: id, viewers: stream?.viewerCount) }
 }
 
-/// The top of Favorites: every favorite in one Metal fire (``HearthScene`` on a `MidgarStageView`). Live channels burn
-/// above the bed, sized by their audience, and a coal that goes live while the page is open catches fire and rises;
-/// the rest rest as coals. A tap opens a channel, a press and hold shows its menu, a drag stirs the fire, and VoiceOver
-/// reads each favorite as a button in its place.
+/// The top of Favorites: every favorite in one Metal fire (``HearthScene`` on a `MidgarStageView`), drawn at the
+/// display's full rate. Live channels burn above the bed, sized by their audience, and a coal that goes live while the
+/// page is open catches fire and rises; the rest are coals that fall, roll and pile up on the floor. It is a toy and a
+/// soundboard: a tap makes a favorite hop and say something in the streamer's own voice (``HearthSoundboard``), a quick
+/// drag picks one up to throw it, a press and hold shows its menu with Open Channel first, a drag through the fire
+/// stirs it, and a sideways swipe on it never opens the sidebar. VoiceOver reads each favorite as a button in its
+/// place that opens the channel, with Play a Sound among its actions.
 ///
 /// The view is the size of the field; the stage reaches above it by ``rise`` points, behind the navigation bar and
 /// the large title up to the top of the screen, so the fire has no top edge on a page scrolled to the top, and
@@ -66,7 +69,11 @@ final class HearthView: UIView {
     private var pictureTasks: [String: Task<Void, Never>] = [:]
     private var pictureImages: [String: UIImage] = [:]
     private var lastTouch: (point: CGPoint, time: TimeInterval)?
+    private var touchedAt: TimeInterval = 0
     private var pressed: String?
+    private var grabbing: String?
+    private let grab = UIPanGestureRecognizer()
+    private let soundboard = HearthSoundboard()
     private var settleHold: Task<Void, Never>?
     /// Points the fire's glow runs on below the hearth, under the first header, as it fades into the page.
     static let fadeBelow: CGFloat = 40
@@ -114,6 +121,7 @@ final class HearthView: UIView {
         self.stage = stage
         artwork = HearthArtwork(parts: parts)
         insertSubview(stage, at: 0)
+        HearthSoundboard.prepare()
         setUpGestures()
         setNeedsLayout()
         layoutIfNeeded()
@@ -166,7 +174,10 @@ final class HearthView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        guard window != nil else { return }
+        guard window != nil else {
+            soundboard.stopAll()
+            return
+        }
         requestStage()
         updateLook()
         updateHolding()
@@ -191,6 +202,7 @@ final class HearthView: UIView {
             task.cancel()
             pictureTasks[id] = nil
         }
+        soundboard.keep(only: ids)
         pictureKeys = pictureKeys.filter { ids.contains($0.key) }
         pictureImages = pictureImages.filter { ids.contains($0.key) }
         labelKeys = labelKeys.filter { ids.contains($0.key) }
@@ -350,6 +362,12 @@ final class HearthView: UIView {
                 element.entry = entry
                 element.open = { [weak self] in self?.onOpen?(entry) }
                 element.accessibilityLabel = Self.spoken(entry)
+                element.accessibilityCustomActions = [
+                    UIAccessibilityCustomAction(name: String(localized: "Play a Sound"), image: UIImage(systemName: "speaker.wave.2")) { [weak self] _ in
+                        self?.sound(entry)
+                        return true
+                    }
+                ]
                 element.accessibilityTraits = .button
                 let radius = CGFloat(body.radius)
                 let frame = CGRect(x: CGFloat(body.position.x) - radius, y: CGFloat(body.position.y) - radius, width: radius * 2, height: radius * 2)
@@ -387,22 +405,93 @@ extension HearthView: UIGestureRecognizerDelegate {
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
         tap.delegate = self
         addGestureRecognizer(tap)
+        grab.maximumNumberOfTouches = 1
+        grab.addTarget(self, action: #selector(grabbed(_:)))
+        grab.delegate = self
+        addGestureRecognizer(grab)
         addInteraction(UIContextMenuInteraction(delegate: self))
         let drag = UIDragInteraction(delegate: self)
         addInteraction(drag)
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-        true
+        guard gestureRecognizer === grab || other === grab else { return true }
+        return gestureRecognizer is HearthTouchTracker || other is HearthTouchTracker
+    }
+
+    /// A drag that starts on a favorite within a moment of the finger landing picks it up; one that starts in the
+    /// fire's empty air, or after the finger rested long enough for the menu, leaves the page to scroll.
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard gestureRecognizer === grab else { return super.gestureRecognizerShouldBegin(gestureRecognizer) }
+        guard CACurrentMediaTime() - touchedAt < Self.grabWindow else { return false }
+        let start = grabStart()
+        return entry(at: start) != nil
+    }
+
+    /// The page's scrolling and the sidebar's swipe wait for a grab to fail, so a favorite picked up moves alone.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        gestureRecognizer === grab && other is UIPanGestureRecognizer && other.view !== self
+    }
+
+    /// Seconds after landing on a favorite that a drag still picks it up; a finger that rests longer is asking for the
+    /// menu (or, on iPad, to drag the channel out).
+    private static let grabWindow = 0.4
+
+    private func grabStart() -> CGPoint {
+        let location = grab.location(in: self)
+        let moved = grab.translation(in: self)
+        return CGPoint(x: location.x - moved.x, y: location.y - moved.y)
+    }
+
+    @objc private func grabbed(_ recognizer: UIPanGestureRecognizer) {
+        let point = recognizer.location(in: self)
+        let velocity = recognizer.velocity(in: self)
+        switch recognizer.state {
+        case .began:
+            let start = grabStart()
+            guard let entry = entry(at: start), scene?.grab(entry.id, at: SIMD2(Double(start.x), Double(start.y))) == true else {
+                recognizer.state = .failed
+                return
+            }
+            grabbing = entry.id
+            scene?.touch(at: nil, velocity: .zero)
+            scene?.drag(to: SIMD2(Double(point.x), Double(point.y)), velocity: SIMD2(Double(velocity.x), Double(velocity.y)))
+            Haptics.impact(.light)
+            soundboard.play(entry.id, name: entry.name)
+        case .changed:
+            scene?.drag(to: SIMD2(Double(point.x), Double(point.y)), velocity: SIMD2(Double(velocity.x), Double(velocity.y)))
+        case .ended:
+            grabbing = nil
+            scene?.release(throwing: SIMD2(Double(velocity.x), Double(velocity.y)))
+        default:
+            grabbing = nil
+            scene?.release(throwing: .zero)
+        }
+    }
+
+    /// Makes `entry` hop and say something.
+    private func sound(_ entry: HearthEntry) {
+        scene?.poke(entry.id)
+        soundboard.play(entry.id, name: entry.name)
     }
 
     private func track(_ phase: HearthTouchTracker.Phase, at point: CGPoint, time: TimeInterval) {
+        if phase == .began { touchedAt = time }
+        guard grabbing == nil else {
+            if phase == .ended {
+                lastTouch = nil
+                pressed = nil
+                scene?.press(nil)
+            }
+            return
+        }
         switch phase {
         case .began:
             lastTouch = (point, time)
             scene?.touch(at: SIMD2(Double(point.x), Double(point.y)), velocity: .zero)
             pressed = entry(at: point)?.id
             scene?.press(pressed)
+            if let pressed { soundboard.warm(pressed) }
         case .moved:
             var velocity = SIMD2<Double>.zero
             if let last = lastTouch, time > last.time {
@@ -453,12 +542,68 @@ extension HearthView: UIGestureRecognizerDelegate {
             }
         }
     }
+    /// Pokes up to `count` favorites 1.6 s apart, the live ones first, so a device run hears the soundboard and reads
+    /// in the log which bite each played.
+    func rehearsePlay(count: Int) {
+        let ids = (scene?.bodies ?? []).filter(\.isShown).sorted { $0.isLive && !$1.isLive }.prefix(count).map(\.id)
+        MidgarLog.info("Favorites hearth plays \(ids.count) favorites", category: .ui)
+        for (index, id) in ids.enumerated() {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(1.6 * Double(index)))
+                guard let self, let entry = self.entries[id] else { return }
+                self.sound(entry)
+            }
+        }
+    }
+
+    /// Picks up the coal nearest the middle, swings it up and to the left for a quarter of a second and lets go fast,
+    /// then logs how high it flew, where it landed and whether the pile came to rest, and ends the stage's stretch so
+    /// its frame count is logged too.
+    func rehearseThrow() {
+        guard let scene, let coal = scene.bodies.filter({ !$0.isLive && $0.isShown }).min(by: { abs($0.position.x - Double(bounds.midX)) < abs($1.position.x - Double(bounds.midX)) }) else {
+            MidgarLog.info("Favorites hearth throw: no coal to throw", category: .ui)
+            return
+        }
+        let start = coal.position
+        let velocity = SIMD2(-1_800.0, -2_400.0)
+        scene.grab(coal.id, at: start)
+        if let entry = entries[coal.id] { soundboard.play(entry.id, name: entry.name) }
+        Task { @MainActor [weak self] in
+            let began = CACurrentMediaTime()
+            var highest = start.y
+            while CACurrentMediaTime() - began < 0.25 {
+                let elapsed = CACurrentMediaTime() - began
+                scene.drag(to: start + velocity * elapsed * 0.4, velocity: velocity)
+                try? await Task.sleep(for: .milliseconds(8))
+            }
+            scene.release(throwing: velocity)
+            let thrown = CACurrentMediaTime()
+            while CACurrentMediaTime() - thrown < 5 {
+                if let body = scene.bodies.first(where: { $0.id == coal.id }) { highest = min(highest, body.position.y) }
+                try? await Task.sleep(for: .milliseconds(8))
+            }
+            let bodies = scene.bodies
+            let landed = bodies.first { $0.id == coal.id }
+            let coals = bodies.filter { !$0.isLive }
+            let fastest = coals.map { ($0.velocity * $0.velocity).sum().squareRoot() }.max() ?? 0
+            let still = coals.filter { ($0.velocity * $0.velocity).sum().squareRoot() < 1 }.count
+            MidgarLog.info(
+                "Favorites hearth throw: flew to y \(Int(highest)) from \(Int(start.y)), landed at \(landed.map { "\(Int($0.position.x)),\(Int($0.position.y))" } ?? "-"), "
+                    + "\(still) of \(coals.count) coals still, fastest \(String(format: "%.1f", fastest)) pt/s",
+                category: .ui
+            )
+            guard let self else { return }
+            self.isOutOfSight = true
+            try? await Task.sleep(for: .milliseconds(300))
+            self.isOutOfSight = false
+        }
+    }
     #endif
 
     @objc private func tapped(_ recognizer: UITapGestureRecognizer) {
         guard let entry = entry(at: recognizer.location(in: self)) else { return }
-        Haptics.selection()
-        onOpen?(entry)
+        Haptics.impact(.light)
+        sound(entry)
     }
 }
 

@@ -27,7 +27,8 @@ public enum HearthHeat {
 }
 
 /// Where every favorite rests in a hearth of a given size: the live ones in rows above the bed, hottest first and
-/// nearest the middle, each row lower and narrower than the last; the resting ones as coals in a mound on the floor.
+/// nearest the middle, each row lower and narrower than the last; the resting ones as coals scattered across the
+/// floor when they fit in one row, and in a mound on it when they do not.
 /// Places never overlap, and a hearth with more coals than its floor holds keeps the first ones it is given.
 public struct HearthArrangement: Sendable, Equatable {
     public struct Place: Sendable, Equatable {
@@ -108,6 +109,9 @@ public struct HearthArrangement: Sendable, Equatable {
     }
 
     static func mound(ids: [String], radius: Double, width: Double, floor: Double, seeds: [String: Double]) -> [String: Place] {
+        if !ids.isEmpty, ids.count <= rowCapacity(row: 0, radius: radius, width: width) {
+            return scatter(ids: ids, radius: radius, width: width, floor: floor, seeds: seeds)
+        }
         var places: [String: Place] = [:]
         var remaining = ids[...]
         let step = 2 * radius + coalGap
@@ -128,6 +132,22 @@ public struct HearthArrangement: Sendable, Equatable {
             }
             below = (rowIDs.count, shift)
             row += 1
+        }
+        return places
+    }
+
+    /// Coals that fit on the floor in one row lie scattered across all of it rather than packed in the middle: each
+    /// has an equal share of the floor in an order of their seeds, and lies somewhere in its share, so no two touch.
+    static func scatter(ids: [String], radius: Double, width: Double, floor: Double, seeds: [String: Double]) -> [String: Place] {
+        let share = width / Double(ids.count)
+        let room = max(share - 2 * radius - coalGap, 0)
+        let ordered = ids.sorted { (seeds[$0] ?? 0.5, $0) < (seeds[$1] ?? 0.5, $1) }
+        var places: [String: Place] = [:]
+        for (slot, id) in ordered.enumerated() {
+            let seed = seeds[id] ?? 0.5
+            let x = sidePadding + share * (Double(slot) + 0.5) + (fract(seed * 17.3) - 0.5) * room * 0.8
+            let y = floor - radius + (fract(seed * 7.31) - 0.5) * radius * 0.16
+            places[id] = Place(center: SIMD2(x, y), radius: radius)
         }
         return places
     }

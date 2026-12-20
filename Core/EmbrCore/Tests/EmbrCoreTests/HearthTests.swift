@@ -27,6 +27,14 @@ struct HearthTests {
         return found
     }
 
+    private static func distance(_ lhs: SIMD2<Double>, _ rhs: SIMD2<Double>) -> Double {
+        ((lhs - rhs) * (lhs - rhs)).sum().squareRoot()
+    }
+
+    private static func speed(_ body: HearthBody) -> Double {
+        (body.velocity * body.velocity).sum().squareRoot()
+    }
+
     private static func inside(_ body: HearthBody, _ size: SIMD2<Double>) -> Bool {
         body.position.x - body.radius >= 0 && body.position.x + body.radius <= size.x
             && body.position.y - body.radius >= 0 && body.position.y + body.radius <= size.y
@@ -101,20 +109,109 @@ struct HearthTests {
         #expect(flood.capacity == HearthArrangement.moundCapacity(radius: HearthArrangement.smallestCoal, width: width))
     }
 
-    @Test("Moving from the arrival to rest never leaves two favorites overlapping once they have settled")
-    func arrivalSettles() {
-        var field = HearthField(size: Self.phone)
+    @Test("Arrivals come to rest: the live channels at their places, the coals on the floor, none overlapping", arguments: [5, 14, 60])
+    func arrivalSettles(resting: Int) {
+        var field = HearthField(size: Self.pad)
         field.drifts = false
-        field.show(Self.members(live: 5, resting: 14))
+        field.show(Self.members(live: 5, resting: resting))
         #expect(field.isBusy)
         field.advance(by: 0)
-        for _ in 0..<(6 * 60) { field.advance(by: 1.0 / 60) }
+        for _ in 0..<(8 * 60) { field.advance(by: 1.0 / 60) }
         #expect(!field.isBusy)
-        #expect(Self.overlaps(field.bodies, slack: 1).isEmpty)
+        #expect(Self.overlaps(field.bodies, slack: 1.5).isEmpty)
         for body in field.bodies {
             #expect(body.presence == 1)
-            #expect(((body.position - body.target) * (body.position - body.target)).sum().squareRoot() < 1.5, "\(body.id) did not reach its place")
+            #expect(Self.speed(body) < 2, "\(body.id) still moves at \(Self.speed(body))")
+            #expect(Self.inside(body, Self.pad), "\(body.id) outside")
+            if body.isLive {
+                #expect(Self.distance(body.position, body.target) < 1.5, "\(body.id) did not reach its place")
+            } else {
+                #expect(body.position.y > field.bedTop - 4 * body.radius, "\(body.id) floats above the bed")
+            }
         }
+    }
+
+    @Test("A few coals lie scattered across the whole floor rather than packed in the middle")
+    func coalsScatter() {
+        var field = HearthField(size: Self.phone)
+        field.show(Self.members(live: 0, resting: 4))
+        field.settle()
+        let xs = field.bodies.map(\.position.x)
+        #expect((xs.max()! - xs.min()!) > Self.phone.x * 0.55)
+        #expect(Self.overlaps(field.bodies).isEmpty)
+    }
+
+    @Test("A coal picked up and thrown flies, bounces off the walls and comes to rest on the floor")
+    func throwing() {
+        var field = HearthField(size: Self.phone)
+        field.headroom = 100
+        field.show(Self.members(live: 2, resting: 6))
+        field.settle()
+        let coal = field.bodies.first { !$0.isLive }!
+        let grabbed = field.grab(coal.id, at: coal.position)
+        #expect(grabbed)
+        #expect(field.heldID == coal.id)
+        var point = coal.position
+        for _ in 0..<12 {
+            point += SIMD2(-14, -18)
+            field.drag(to: point, velocity: SIMD2(-1_680, -2_160))
+            field.advance(by: 1.0 / 60)
+        }
+        let held = field.bodies.first { $0.id == coal.id }!
+        #expect(Self.distance(held.position, point) < 12)
+        field.release(throwing: SIMD2(-1_680, -2_160))
+        #expect(field.heldID == nil)
+        var highest = Double.infinity
+        var bounced = false
+        for _ in 0..<(8 * 60) {
+            field.advance(by: 1.0 / 60)
+            let flying = field.bodies.first { $0.id == coal.id }!
+            highest = min(highest, flying.position.y)
+            if flying.velocity.x > 0 { bounced = true }
+            #expect(flying.position.y - flying.radius >= -field.headroom - 0.5)
+        }
+        let landed = field.bodies.first { $0.id == coal.id }!
+        #expect(highest < 0, "it never flew above the field")
+        #expect(bounced, "it never came back off the left wall")
+        #expect(Self.speed(landed) < 2)
+        #expect(Self.inside(landed, Self.phone))
+        #expect(landed.angle != 0, "it did not roll")
+        #expect(Self.overlaps(field.bodies, slack: 1.5).isEmpty)
+    }
+
+    @Test("A poked favorite hops, and a coal lands back on the floor")
+    func poking() {
+        var field = HearthField(size: Self.phone)
+        field.show(Self.members(live: 1, resting: 3))
+        field.settle()
+        let coal = field.bodies.first { !$0.isLive }!
+        field.poke(coal.id)
+        for _ in 0..<12 { field.advance(by: 1.0 / 60) }
+        #expect(field.bodies.first { $0.id == coal.id }!.position.y < coal.position.y - coal.radius)
+        for _ in 0..<(5 * 60) { field.advance(by: 1.0 / 60) }
+        let landed = field.bodies.first { $0.id == coal.id }!
+        #expect(Self.speed(landed) < 2)
+        #expect(abs(landed.position.y - coal.position.y) < 3)
+    }
+
+    @Test("Coals thrown onto a crowded floor pile up and come to rest without trembling")
+    func pileRests() {
+        var field = HearthField(size: Self.phone)
+        field.drifts = false
+        field.show(Self.members(live: 3, resting: 40))
+        field.settle()
+        for (index, coal) in field.bodies.filter({ !$0.isLive }).prefix(8).enumerated() {
+            field.grab(coal.id, at: coal.position)
+            field.drag(to: SIMD2(60 + Double(index) * 30, 40), velocity: .zero)
+            for _ in 0..<20 { field.advance(by: 1.0 / 60) }
+            field.release(throwing: SIMD2(Double(index % 2 == 0 ? 900 : -900), 300))
+        }
+        for _ in 0..<(10 * 60) { field.advance(by: 1.0 / 60) }
+        #expect(!field.isBusy)
+        #expect(Self.overlaps(field.bodies, slack: 1.5).isEmpty)
+        let fastest = field.bodies.map(Self.speed).max() ?? 0
+        #expect(fastest < 2, "the pile still trembles at \(fastest) pt/s")
+        for body in field.bodies { #expect(Self.inside(body, Self.phone), "\(body.id) outside") }
     }
 
     @Test("A coal that goes live catches fire and rises into the flames")
@@ -200,7 +297,34 @@ struct HearthTests {
         #expect(still.sparks.isEmpty)
     }
 
-    @Test("A finger pushes the coals aside, and they settle back once it lifts")
+    @Test("A coal asleep on top of the pile falls once what it rested on is pulled away")
+    func supportTaken() {
+        var field = HearthField(size: Self.phone)
+        field.drifts = false
+        field.show(Self.members(live: 0, resting: 12))
+        field.advance(by: 0)
+        for _ in 0..<(4 * 60) { field.advance(by: 1.0 / 60) }
+        let floorY = field.floor
+        guard let top = field.bodies.min(by: { $0.position.y < $1.position.y }), top.position.y < floorY - top.radius * 2 else {
+            Issue.record("no coal rests on another")
+            return
+        }
+        let under = field.bodies.filter { $0.id != top.id && $0.position.y > top.position.y && Self.distance($0.position, top.position) < $0.radius + top.radius + 2 }
+        #expect(!under.isEmpty)
+        for support in under {
+            field.touch(at: support.position + SIMD2(0, support.radius * 0.6), velocity: .zero)
+            for _ in 0..<30 { field.advance(by: 1.0 / 60) }
+        }
+        field.touch(at: nil)
+        for _ in 0..<(5 * 60) { field.advance(by: 1.0 / 60) }
+        #expect(Self.overlaps(field.bodies, slack: 1.5).isEmpty)
+        for body in field.bodies where body.position.y < floorY - body.radius - 1 {
+            let resting = field.bodies.contains { $0.id != body.id && $0.position.y > body.position.y + body.radius * 0.2 && Self.distance($0.position, body.position) < $0.radius + body.radius + 2 }
+            #expect(resting, "\(body.id) sleeps in the air")
+        }
+    }
+
+    @Test("A finger pushes the coals aside, and they come to rest on the floor once it lifts")
     func stirring() {
         var field = HearthField(size: Self.phone)
         field.drifts = false
@@ -210,11 +334,15 @@ struct HearthTests {
         field.touch(at: coal.position + SIMD2(coal.radius * 0.5, 0), velocity: .zero)
         for _ in 0..<20 { field.advance(by: 1.0 / 60) }
         let pushed = field.bodies.first { $0.id == coal.id }!
-        #expect(((pushed.position - coal.position) * (pushed.position - coal.position)).sum().squareRoot() > 4)
+        #expect(Self.distance(pushed.position, coal.position) > 4)
         field.touch(at: nil)
-        for _ in 0..<300 { field.advance(by: 1.0 / 60) }
-        let back = field.bodies.first { $0.id == coal.id }!
-        #expect(((back.position - coal.position) * (back.position - coal.position)).sum().squareRoot() < 1.5)
+        for _ in 0..<(6 * 60) { field.advance(by: 1.0 / 60) }
+        #expect(!field.isBusy)
+        #expect(Self.overlaps(field.bodies, slack: 1.5).isEmpty)
+        for body in field.bodies {
+            #expect(Self.speed(body) < 2)
+            #expect(Self.inside(body, Self.phone))
+        }
     }
 
     @Test("A resized hearth keeps every favorite and arranges them for the new size")
