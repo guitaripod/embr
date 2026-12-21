@@ -61,6 +61,8 @@ final class ChatViewController: UIViewController {
     var tapFoundListMoving = false
     var pullBeganAtNewest = false
     var pullArmed = false
+    var pullTicked = false
+    var pullOpensComposer = false
     var pillRoom: CGFloat = 0
     var lastListBottom: CGFloat?
     private let animator = EmoteAnimator.shared
@@ -899,6 +901,7 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
     }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        openComposerFromPull()
         if !decelerate { resumeEmoteAnimation() }
     }
 

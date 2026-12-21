@@ -187,6 +187,11 @@ extension ChatViewController {
             collectionView.verticalScrollIndicatorInsets = insets
         }
         let offset = collectionView.contentOffset.y
+        if pullOpensComposer {
+            pullOpensComposer = false
+            collectionView.setContentOffset(CGPoint(x: collectionView.contentOffset.x, y: -foot), animated: false)
+            return
+        }
         guard !collectionView.isTracking, !collectionView.isDecelerating else { return }
         if atNewest || !isPaused {
             if offset != -foot { collectionView.contentOffset.y = -foot }
@@ -231,25 +236,41 @@ extension ChatViewController {
     /// so scrolling back down from reading never opens it.
     func beginPullToWrite() {
         pullArmed = false
+        pullTicked = false
+        pullOpensComposer = false
         pullBeganAtNewest = canCompose && placement == .foot && !isPaused && !searchShown && pullPastNewest > -1
+        if pullBeganAtNewest { Haptics.prepareImpact(.soft) }
     }
 
-    /// A tick under the finger when the pull is far enough to open the composer, and again if it goes back.
+    /// One soft tap under the finger the first time the pull is far enough to open the composer; going back and
+    /// forth over the line in the same pull stays quiet.
     func trackPullToWrite() {
         guard pullBeganAtNewest, collectionView.isTracking else { return }
-        let armed = pullPastNewest >= ChatMetrics.pullToWrite
-        guard armed != pullArmed else { return }
-        pullArmed = armed
-        UISelectionFeedbackGenerator().selectionChanged()
+        pullArmed = pullPastNewest >= ChatMetrics.pullToWrite
+        guard pullArmed, !pullTicked else { return }
+        pullTicked = true
+        Haptics.impact(.soft)
     }
 
     func endPullToWrite() {
-        let opens = pullBeganAtNewest && pullArmed && placement == .foot
+        pullOpensComposer = pullBeganAtNewest && pullArmed && placement == .foot
         pullBeganAtNewest = false
         pullArmed = false
-        guard opens else { return }
+    }
+
+    /// Opens the composer once the finger has left the list. The list's bounce back is stopped where it stands, and
+    /// while the flag is up the next inset pass, inside the keyboard's own animation, sets the list at its newest line
+    /// even if UIKit still counts it as moving; the bounce used to win and leave the chat read back under the keyboard.
+    func openComposerFromPull() {
+        guard pullOpensComposer else { return }
+        guard placement == .foot else {
+            pullOpensComposer = false
+            return
+        }
+        collectionView.setContentOffset(collectionView.contentOffset, animated: false)
         MidgarLog.info("composer opened by pulling up", category: .chat)
         focusComposer()
+        pullOpensComposer = false
     }
 
     /// While the composer rests at the foot a quick tap on a name or a reply line opens the composer like the rest of
