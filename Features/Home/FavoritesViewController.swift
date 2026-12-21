@@ -394,8 +394,7 @@ final class FavoritesViewController: UIViewController {
             snapshot.appendSections([.offline])
             snapshot.appendItems(offline.map(Item.channel), toSection: .offline)
         }
-        let shown = Set(dataSource.snapshot().itemIdentifiers)
-        snapshot.reconfigureItems(snapshot.itemIdentifiers.filter { shown.contains($0) && $0 != .hearth })
+        snapshot.reconfigureItems(snapshot.reconfigurableItems(since: dataSource.snapshot()).filter { $0 != .hearth })
         dataSource.apply(snapshot, animatingDifferences: view.window != nil)
         keyboardFocus?.refresh()
 
