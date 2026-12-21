@@ -204,7 +204,7 @@ final class StreamInfoView: UIView {
 
     func setExpanded(_ expanded: Bool, animated: Bool) {
         isExpanded = expanded
-        UISelectionFeedbackGenerator().selectionChanged()
+        Haptics.selection()
         guard animated, !Motion.reduced, window != nil else {
             applyDisclosure()
             return

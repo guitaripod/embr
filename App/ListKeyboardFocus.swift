@@ -7,7 +7,6 @@ import UIKit
 final class ListKeyboardFocus {
     private let collectionView: UICollectionView
     private let ring: KeyboardFocusRing
-    private let feedback = UISelectionFeedbackGenerator()
     private var focused: IndexPath?
     private var observations: [NSKeyValueObservation] = []
 
@@ -78,7 +77,7 @@ final class ListKeyboardFocus {
         focused = path
         reveal(path)
         placeRing()
-        feedback.selectionChanged()
+        Haptics.selection()
     }
 
     /// Opens the row under the keys the way a tap would, while that row is still the one on screen.
