@@ -1,4 +1,5 @@
 import UIKit
+import EmbrCore
 
 /// The full-screen stage: the picture and the chat are placed by arithmetic rather than by a stack,
 /// since every layout is a plain division of one rectangle and the chat measures itself from the
@@ -20,15 +21,51 @@ final class FullscreenChatStageView: UIView {
     var onOverlayWidthChange: ((CGFloat) -> Void)?
     /// Called on every step of a drag on the Overlay card's handle, so the chrome stays awake while it is in use.
     var onOverlayResizeActivity: (() -> Void)?
+    /// Which gestures the stage answers; the owner sets it from Settings › Full Screen › Gestures.
+    var gestures: FullscreenGestures = .standard { didSet { updateGestureAvailability() } }
+    /// Whether the picture fills the window, cropping its edges, instead of fitting inside it.
+    var pictureZoomed = false {
+        didSet { videoPane.accessibilityValue = pictureZoomed ? "filled" : "fitted" }
+    }
+    /// A drag or pinch on the Overlay card let go on one of its preset widths.
+    var onOverlaySizeSnap: ((OverlayChatSize) -> Void)?
+    /// The Overlay card was carried to the other side of the window.
+    var onOverlayEdgeChange: ((OverlayChatEdge) -> Void)?
+    /// A gesture put the chat away: a handle pulled past its smallest size, or the card thrown off its edge.
+    var onChatHideRequest: (() -> Void)?
+    /// A swipe in from the window's edge brought hidden chat back.
+    var onChatShowRequest: (() -> Void)?
+    var onHandleDoubleTap: (() -> Void)?
+    var onCardTwoFingerTap: (() -> Void)?
+    var onPictureTwoFingerTap: (() -> Void)?
+    var onPictureZoomChange: ((Bool) -> Void)?
+    /// A two-finger swipe across the picture: 1 steps to the next layout, -1 back.
+    var onLayoutSwipe: ((Int) -> Void)?
+    /// What pressing and holding the Overlay card's handle offers.
+    var handleMenuElements: (() -> [UIMenuElement])?
 
-    private static let inset: CGFloat = 12
+    static let inset: CGFloat = 12
     /// Room kept beside the floating picture for the layout chip, which holds the window's top-right corner.
     private static let chipClearance: CGFloat = 52
     static let minimumOverlayWidth: CGFloat = 160
 
-    private let overlayResizeHandle = OverlayResizeHandleView()
+    let overlayResizeHandle = OverlayResizeHandleView()
     private lazy var overlayResizePan = UIPanGestureRecognizer(target: self, action: #selector(handleOverlayResizePan(_:)))
-    private var overlayDragStartWidth: CGFloat = 0
+    lazy var handleDoubleTap = Self.tap(self, #selector(handleHandleDoubleTap), taps: 2, touches: 1)
+    lazy var cardPinch = UIPinchGestureRecognizer(target: self, action: #selector(handleCardPinch(_:)))
+    lazy var cardPan = Self.twoFingerPan(self, #selector(handleCardPan(_:)))
+    lazy var cardTwoFingerTap = Self.tap(self, #selector(handleCardTwoFingerTap), taps: 1, touches: 2)
+    lazy var picturePinch = UIPinchGestureRecognizer(target: self, action: #selector(handlePicturePinch(_:)))
+    lazy var pictureSwipe = Self.twoFingerPan(self, #selector(handlePictureSwipe(_:)))
+    lazy var pictureTwoFingerTap = Self.tap(self, #selector(handlePictureTwoFingerTap), taps: 1, touches: 2)
+    lazy var edgeSwipe = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(handleEdgeSwipe(_:)))
+    var overlayDragStartWidth: CGFloat = 0
+    /// The width the card shows while a drag or pinch is under way, which may sit below its smallest under a pull to hide.
+    var resize = OverlayResize()
+    /// The chat's own recognizers that started alongside a two-finger gesture on the card, cancelled once it takes over.
+    var displacedRecognizers: [UIGestureRecognizer] = []
+    var pictureGestureZoomed = false
+    var edgeSwipeFired = false
 
     init() {
         super.init(frame: .zero)
@@ -36,6 +73,8 @@ final class FullscreenChatStageView: UIView {
         backgroundColor = .clear
         videoPane.backgroundColor = .black
         videoPane.clipsToBounds = true
+        videoPane.accessibilityIdentifier = "fullscreen.picture"
+        chatPane.accessibilityIdentifier = "fullscreen.chatcard"
         chatPane.backgroundColor = .clear
         addSubview(videoPane)
         addSubview(chatPane)
@@ -43,6 +82,7 @@ final class FullscreenChatStageView: UIView {
         overlayResizeHandle.addGestureRecognizer(overlayResizePan)
         overlayResizeHandle.onAccessibilityAdjust = { [weak self] delta in self?.adjustOverlayWidth(by: delta) }
         addSubview(overlayResizeHandle)
+        installGestures()
     }
 
     @available(*, unavailable)
@@ -105,7 +145,7 @@ final class FullscreenChatStageView: UIView {
             video = bounds
         }
         videoPane.frame = video.integral
-        chatPane.frame = chat.integral
+        place(chatPane, in: chat.integral)
         videoPane.isHidden = video.isEmpty
         chatPane.isHidden = chat.isEmpty
         layoutOverlayResizeHandle(in: chat.integral)
@@ -120,48 +160,42 @@ final class FullscreenChatStageView: UIView {
     private func layoutOverlayResizeHandle(in chat: CGRect) {
         let shows = layout == .glass && !hidesChat && !chat.isEmpty
         overlayResizeHandle.isHidden = !shows
+        updateGestureAvailability()
         guard shows else { return }
         let edgeX = overlayEdge == .leading ? chat.maxX : chat.minX
-        overlayResizeHandle.frame = CGRect(
+        place(overlayResizeHandle, in: CGRect(
             x: edgeX - OverlayResizeHandleView.hitWidth / 2,
             y: chat.minY,
             width: OverlayResizeHandleView.hitWidth,
             height: chat.height
-        )
+        ))
         bringSubviewToFront(overlayResizeHandle)
     }
 
-    private func resolvedOverlayWidth(in area: CGRect) -> CGFloat {
+    func resolvedOverlayWidth(in area: CGRect) -> CGFloat {
         let available = area.width - 2 * Self.inset
+        if let shown = resize.shownWidth { return max(0, min(shown, available)) }
         let width = overlayWidth > 0 ? overlayWidth : chatWidth * overlayScale
         return max(0, min(width, available))
     }
 
-    private func clampedOverlayWidth(_ proposed: CGFloat, in area: CGRect) -> CGFloat {
+    func clampedOverlayWidth(_ proposed: CGFloat, in area: CGRect) -> CGFloat {
         let available = max(Self.minimumOverlayWidth, area.width - 2 * Self.inset)
         let minimum = min(Self.minimumOverlayWidth, available)
         return min(available, max(minimum, proposed))
     }
 
     @objc private func handleOverlayResizePan(_ recognizer: UIPanGestureRecognizer) {
-        let area = bounds.inset(by: safeAreaInsets)
         onOverlayResizeActivity?()
+        let translation = recognizer.translation(in: self).x
         switch recognizer.state {
         case .began:
-            overlayDragStartWidth = resolvedOverlayWidth(in: area)
-            overlayResizeHandle.setDragging(true)
+            beginOverlayResize()
         case .changed:
-            let translation = recognizer.translation(in: self).x
-            let proposed = overlayEdge == .trailing ? overlayDragStartWidth - translation : overlayDragStartWidth + translation
-            overlayWidth = clampedOverlayWidth(proposed, in: area)
-            setNeedsLayout()
-            layoutIfNeeded()
+            proposeOverlayWidth(overlayEdge == .trailing ? overlayDragStartWidth - translation : overlayDragStartWidth + translation)
         default:
-            overlayResizeHandle.setDragging(false)
-            let committed = clampedOverlayWidth(resolvedOverlayWidth(in: area), in: area)
-            overlayWidth = committed
-            setNeedsLayout()
-            onOverlayWidthChange?(committed)
+            let velocity = recognizer.velocity(in: self).x
+            endOverlayResize(velocityTowardEdge: overlayEdge == .trailing ? velocity : -velocity, cancelled: recognizer.state == .cancelled)
         }
     }
 
@@ -242,10 +276,53 @@ final class OverlayResizeHandleView: UIView {
     }
 
     func setDragging(_ dragging: Bool) {
+        isDragging = dragging
+        if !dragging { isArmed = false }
         UIView.animate(withDuration: 0.15) {
-            self.grip.backgroundColor = dragging ? Theme.accent : Theme.secondaryText.withAlphaComponent(0.45)
-            self.grip.transform = dragging ? CGAffineTransform(scaleX: 1.4, y: 1.2) : .identity
+            self.applyGripLook()
         }
+    }
+
+    /// Marks a pull far enough past the smallest width that letting go hides the chat.
+    func setArmed(_ armed: Bool) {
+        guard armed != isArmed else { return }
+        isArmed = armed
+        UIView.animate(withDuration: 0.15) {
+            self.applyGripLook()
+        }
+    }
+
+    /// A short swell of the grip as a drag settles on one of the card's preset widths.
+    func pulse() {
+        guard !Motion.reduced else { return }
+        UIView.animate(withDuration: 0.09, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+            self.grip.transform = CGAffineTransform(scaleX: 2, y: 1.45)
+        } completion: { _ in
+            UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                self.applyGripLook()
+            }
+        }
+    }
+
+    private var isDragging = false
+    private var isArmed = false
+
+    private func applyGripLook() {
+        if isArmed {
+            grip.backgroundColor = UIColor.white.withAlphaComponent(0.35)
+            grip.transform = CGAffineTransform(scaleX: 1, y: 0.6)
+        } else if isDragging {
+            grip.backgroundColor = Theme.accent
+            grip.transform = CGAffineTransform(scaleX: 1.4, y: 1.2)
+        } else {
+            grip.backgroundColor = Theme.secondaryText.withAlphaComponent(0.45)
+            grip.transform = .identity
+        }
+    }
+
+    /// The hairline is thin to look at but catches a finger 12 points either side of it.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        bounds.insetBy(dx: -6, dy: 0).contains(point)
     }
 
     override func accessibilityIncrement() {

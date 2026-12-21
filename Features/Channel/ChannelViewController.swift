@@ -352,6 +352,7 @@ final class ChannelViewController: UIViewController {
     let bandDivider = BandDividerView()
     var videoPinConstraints: [NSLayoutConstraint] = []
     var bandDragStart: CGFloat = 0
+    var dividerArmed = false
     var chatBandHeight: CGFloat = {
         let stored = UserDefaults.standard.double(forKey: chatBandHeightKey)
         return stored > 0 ? CGFloat(stored) : 0
@@ -857,7 +858,8 @@ final class ChannelViewController: UIViewController {
         )
         video.setMiniPlayerMode(false)
         video.onDoubleTapToggleChat = { [weak self] in
-            self?.toggleFullscreenChat()
+            guard let self else { return }
+            self.performPictureGesture(self.fullscreenGestures.pictureDoubleTap)
         }
         video.onAudioOnlyChanged = { [weak self] on in
             self?.applyAudioOnly(on)

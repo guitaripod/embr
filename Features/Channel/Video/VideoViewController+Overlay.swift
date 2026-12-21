@@ -77,11 +77,11 @@ extension VideoViewController: VideoOverlayViewDelegate {
     }
 
     func videoOverlay(_ overlay: VideoOverlayView, didDoubleTapForward forward: Bool) {
-        Haptics.impact(.light)
         if isImmersive, let onDoubleTapToggleChat {
             onDoubleTapToggleChat()
             return
         }
+        Haptics.impact(.light)
         if isSeekableSource {
             skip(by: forward ? 10 : -10)
         } else {

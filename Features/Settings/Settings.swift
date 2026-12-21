@@ -77,6 +77,7 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     var chattersSort: String?
     var chatBeam: Bool?
     var notifications: NotificationPreferences?
+    var gestures: FullscreenGestures?
 
     enum ChatPlacement: String, Codable, Sendable, Equatable, CaseIterable {
         case right
@@ -142,6 +143,11 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     /// How notifications look and sound, and when they arrive quietly.
     var notificationPreferences: NotificationPreferences {
         notifications ?? .standard
+    }
+
+    /// Which full-screen gestures are on and what each tap does.
+    var fullscreenGestures: FullscreenGestures {
+        gestures ?? .standard
     }
 
     /// Whether a chatter's card asks IVR's free services for their follow and subscription age and their earlier

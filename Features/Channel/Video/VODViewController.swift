@@ -154,6 +154,7 @@ final class VODViewController: UIViewController {
             )
         }
         overlayControl.onMenuPresented = { [weak self] open in self?.overlayChromeFader.hold(open) }
+        wireOverlayGestures()
         overlayChromeFader.attach(to: view)
         overlayChromeFader.onChange = { [weak self] _ in
             guard let self else { return }

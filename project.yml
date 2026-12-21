@@ -164,6 +164,23 @@ targets:
         DEVELOPMENT_TEAM: P4DQK6SRKR
         CODE_SIGN_STYLE: Automatic
 
+  EmbrUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: Tests/EmbrUITests
+    dependencies:
+      - target: Embr
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.guitaripod.embr.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "6.0"
+        DEVELOPMENT_TEAM: P4DQK6SRKR
+        CODE_SIGN_STYLE: Automatic
+        TEST_TARGET_NAME: Embr
+
   EmbrTV:
     type: application
     platform: tvOS
@@ -316,12 +333,15 @@ schemes:
       targets:
         Embr: all
         EmbrTests: [test]
+        EmbrUITests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
         - EmbrTests
+        - name: EmbrUITests
+          parallelizable: false
   EmbrTV:
     build:
       targets:

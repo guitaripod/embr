@@ -38,9 +38,14 @@ nonisolated enum FullscreenChatLayout: String, CaseIterable, Codable, Sendable {
 
     /// The next layout in the order the control steps through.
     var next: FullscreenChatLayout {
+        stepped(by: 1)
+    }
+
+    /// The layout `offset` places along the order the control steps through, wrapping at either end.
+    func stepped(by offset: Int) -> FullscreenChatLayout {
         let all = Self.allCases
         let index = all.firstIndex(of: self) ?? 0
-        return all[(index + 1) % all.count]
+        return all[((index + offset) % all.count + all.count) % all.count]
     }
 
     /// The layout a window gets before the viewer picks one: a window with an iPad's room gives
@@ -61,8 +66,9 @@ nonisolated enum FullscreenChatLayout: String, CaseIterable, Codable, Sendable {
 
     /// A chat column's width beside the picture, within bounds that leave the picture usable and
     /// shrink with a window too narrow to give chat a full phone's width.
-    static func columnWidth(_ preferred: CGFloat, windowWidth: CGFloat) -> CGFloat {
+    static func columnWidth(_ preferred: CGFloat, windowWidth: CGFloat, smallest: Bool = false) -> CGFloat {
         let least = min(300, windowWidth * 0.42)
+        guard !smallest else { return least }
         let maximum = max(least, min(620, windowWidth - max(220, windowWidth * 0.3)))
         let target = preferred > 0 ? preferred : windowWidth * 0.36
         return min(maximum, max(least, target))

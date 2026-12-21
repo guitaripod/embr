@@ -87,6 +87,7 @@ extension ChannelViewController {
     /// Builds the full-screen stage the chosen layout, the fold and the window call for, or takes
     /// it down when the page is no longer full screen.
     func applyFullscreenChat(_ state: LayoutState) {
+        fullscreenStageView.gestures = fullscreenGestures
         guard state.arrangement == .immersive, mode.showsVideo, let chat = chatController else {
             removeFullscreenChatStage()
             return
@@ -120,6 +121,8 @@ extension ChannelViewController {
             return
         }
         fullscreenChatStage = nil
+        fullscreenStageView.pictureZoomed = false
+        videoController?.setPictureFills(false)
         clearFullscreenChat(restoring: true)
         updateFullscreenChatChrome()
     }
@@ -200,6 +203,12 @@ extension ChannelViewController {
         rebuildFullscreenChat()
     }
 
+    /// An Overlay change a gesture made, which has already answered with its own haptic.
+    func updateOverlaySetup(_ change: (inout Settings) -> Void) {
+        updateFullscreenSetup(change)
+        rebuildFullscreenChat()
+    }
+
     func commitOverlayChatWidth(_ width: CGFloat) {
         updateFullscreenSetup { $0.overlayChatWidthPoints = Double(width) }
         Haptics.selection()
@@ -255,7 +264,6 @@ extension ChannelViewController {
         fullscreenStageView.overlayEdge = stage.edge
         fullscreenStageView.overlayScale = stage.overlaySize.scale
         fullscreenStageView.overlayWidth = stage.overlayWidth
-        fullscreenStageView.onOverlayWidthChange = { [weak self] width in self?.commitOverlayChatWidth(width) }
         fullscreenStageView.chatWidth = FullscreenChatLayout.columnWidth(chatColumnWidth, windowWidth: stage.size.width)
         fullscreenStageView.band = chatBandHeight > 0
             ? clampedChatBandHeight(chatBandHeight)
@@ -305,6 +313,7 @@ extension ChannelViewController {
         view.bringSubviewToFront(fullscreenChatControl)
         fullscreenStageView.setNeedsLayout()
         fullscreenStageView.layoutIfNeeded()
+        applyPictureZoom(fullscreenStageView.pictureZoomed, announce: false)
     }
 
     @objc func expandFocusedPicture() {
@@ -486,25 +495,64 @@ extension ChannelViewController {
         switch recognizer.state {
         case .began:
             bandDragStart = vertical ? fullscreenStageView.chatWidth : fullscreenStageView.band
+            dividerArmed = false
             column?.setDragging(true)
             band?.setDragging(true)
         case .changed:
             let translation = recognizer.translation(in: view)
+            let pull: (shown: CGFloat, overshoot: CGFloat, armed: Bool)
             if vertical {
-                fullscreenStageView.chatWidth = FullscreenChatLayout.columnWidth(
-                    bandDragStart - translation.x,
-                    windowWidth: view.bounds.width
-                )
+                let smallest = FullscreenChatLayout.columnWidth(0, windowWidth: view.bounds.width, smallest: true)
+                pull = dividerOvershoot(proposed: bandDragStart - translation.x, smallest: smallest)
+                fullscreenStageView.chatWidth = pull.overshoot > 0
+                    ? pull.shown
+                    : FullscreenChatLayout.columnWidth(bandDragStart - translation.x, windowWidth: view.bounds.width)
             } else {
-                fullscreenStageView.band = clampedChatBandHeight(bandDragStart - translation.y)
+                pull = dividerOvershoot(proposed: bandDragStart - translation.y, smallest: clampedChatBandHeight(0))
+                fullscreenStageView.band = pull.overshoot > 0 ? pull.shown : clampedChatBandHeight(bandDragStart - translation.y)
             }
+            setDividerArmed(pull.armed, column: column, band: band)
         default:
             column?.setDragging(false)
             band?.setDragging(false)
-            chatColumnWidth = FullscreenChatLayout.columnWidth(fullscreenStageView.chatWidth, windowWidth: view.bounds.width)
-            UserDefaults.standard.set(Double(chatColumnWidth), forKey: Self.chatColumnWidthKey)
-            chatBandHeight = fullscreenStageView.band
-            UserDefaults.standard.set(Double(chatBandHeight), forKey: Self.chatBandHeightKey)
+            let translation = recognizer.translation(in: view)
+            let velocity = recognizer.velocity(in: view)
+            let overshoot = vertical
+                ? FullscreenChatLayout.columnWidth(0, windowWidth: view.bounds.width, smallest: true) - (bandDragStart - translation.x)
+                : clampedChatBandHeight(0) - (bandDragStart - translation.y)
+            fullscreenStageView.chatPane.alpha = 1
+            if recognizer.state == .ended, FullscreenGestureMath.dragHides(
+                overshoot: Double(overshoot),
+                velocityTowardEdge: Double(vertical ? velocity.x : velocity.y),
+                enabled: fullscreenGestures.handleDragToHide
+            ) {
+                if vertical { fullscreenStageView.chatWidth = bandDragStart } else { fullscreenStageView.band = bandDragStart }
+                setFullscreenChatChatHidden(true)
+                return
+            }
+            let settledWidth = FullscreenChatLayout.columnWidth(fullscreenStageView.chatWidth, windowWidth: view.bounds.width)
+            let settledBand = clampedChatBandHeight(fullscreenStageView.band)
+            UIView.animate(withDuration: Motion.reduced ? 0 : 0.35, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0.3, options: [.allowUserInteraction]) {
+                if vertical { self.fullscreenStageView.chatWidth = settledWidth } else { self.fullscreenStageView.band = settledBand }
+                self.fullscreenStageView.layoutIfNeeded()
+            }
+            if vertical {
+                chatColumnWidth = settledWidth
+                UserDefaults.standard.set(Double(chatColumnWidth), forKey: Self.chatColumnWidthKey)
+            } else {
+                chatBandHeight = settledBand
+                UserDefaults.standard.set(Double(chatBandHeight), forKey: Self.chatBandHeightKey)
+            }
+        }
+    }
+
+    /// Dims the chat and answers with a firmer tap once a pull on a seam has gone far enough to put chat away.
+    private func setDividerArmed(_ armed: Bool, column: ColumnDividerView?, band: BandDividerView?) {
+        guard armed != dividerArmed else { return }
+        dividerArmed = armed
+        Haptics.impact(armed ? .medium : .light)
+        UIView.animate(withDuration: 0.15) {
+            self.fullscreenStageView.chatPane.alpha = armed ? 0.4 : 1
         }
     }
 

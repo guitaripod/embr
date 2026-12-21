@@ -332,6 +332,7 @@ class SettingsPageViewController: UIViewController, UICollectionViewDelegate {
             run(self, cell)
         default:
             collectionView.deselectItem(at: indexPath, animated: true)
+            item.onSelect?()
         }
     }
 

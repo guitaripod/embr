@@ -210,6 +210,7 @@ extension ChannelViewController {
         fullscreenPageDivider.onAccessibilityAdjust = { [weak self] delta in
             self?.adjustFullscreenChatWidth(by: delta)
         }
+        wireFullscreenGestures()
         fullscreenChatControlConstraints = [
             fullscreenChatControl.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
             fullscreenChatControl.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -10)
@@ -479,7 +480,13 @@ extension ChannelViewController {
     }
 
     @objc func handleOverlayDoubleTap() {
-        toggleFullscreenChat()
+        performPictureGesture(fullscreenGestures.pictureDoubleTap)
+    }
+
+    /// Whether a swipe in from the left edge belongs to the hidden Overlay card coming back rather than to going back.
+    private var leftEdgeBringsChatBack: Bool {
+        isVideoFullscreen && fullscreenChatHidden && fullscreenGestures.edgeSwipe
+            && chosenFullscreenChatLayout == .glass && fullscreenSettings.overlayChatEdge == .leading
     }
 
     func toggleFullscreenChat() {
@@ -496,6 +503,7 @@ extension ChannelViewController: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard gestureRecognizer === navigationController?.interactivePopGestureRecognizer else { return true }
         guard let navigationController else { return false }
+        if leftEdgeBringsChatBack { return false }
         return navigationController.viewControllers.count > 1 && !navigationController.isBeingDismissed
     }
 

@@ -23,6 +23,9 @@ final class FullscreenNoticeView: UIView {
         label.numberOfLines = 2
         label.textAlignment = .center
         addSubview(label)
+        isAccessibilityElement = true
+        accessibilityIdentifier = "fullscreen.notice"
+        accessibilityTraits = .staticText
         NSLayoutConstraint.activate([
             background.topAnchor.constraint(equalTo: topAnchor),
             background.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -50,6 +53,7 @@ final class FullscreenNoticeView: UIView {
     func show(_ text: String, for duration: TimeInterval = 3.2) {
         hideWork?.cancel()
         label.text = text
+        accessibilityLabel = text
         superview?.bringSubviewToFront(self)
         animate(to: 1)
         UIAccessibility.post(notification: .announcement, argument: text)

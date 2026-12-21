@@ -61,6 +61,8 @@ extension VODViewController {
         chatContainer.removeFromSuperview()
         view.addSubview(videoContainer)
         view.addSubview(chatContainer)
+        overlayStageView.pictureZoomed = false
+        video.setPictureFills(false)
         overlayStageView.removeFromSuperview()
         NSLayoutConstraint.deactivate(overlayConstraints)
         overlayConstraints = []
@@ -117,6 +119,7 @@ extension VODViewController {
         guard isFullscreenApplied else { return }
         let settings = SettingsStore.shared.current
         overlayStageView.layout = .glass
+        overlayStageView.gestures = settings.fullscreenGestures
         overlayStageView.hidesChat = overlayChatHidden
         overlayStageView.overlayEdge = settings.overlayChatEdge
         overlayStageView.overlayScale = settings.overlayChatSize.scale
@@ -140,10 +143,75 @@ extension VODViewController {
     }
 
     func toggleOverlayChatHidden() {
-        let next = !overlayChatHidden
-        overlayChatHidden = next
-        SettingsStore.shared.update { $0.overlayChatHidden = next ? true : nil }
+        setOverlayChatHidden(!overlayChatHidden)
+    }
+
+    private func setOverlayChatHidden(_ hidden: Bool) {
+        guard hidden != overlayChatHidden else { return }
+        overlayChatHidden = hidden
+        SettingsStore.shared.update { $0.overlayChatHidden = hidden ? true : nil }
         Haptics.impact(.light)
+        applyOverlayStageConfiguration(reapplyBackdrop: false)
+    }
+
+    /// The full-screen gestures as a past broadcast answers them: the same card and handle gestures as a live stream,
+    /// and the picture's taps without a layout to step through, since a VOD keeps its chat in the Overlay card.
+    func wireOverlayGestures() {
+        let stage = overlayStageView
+        stage.onOverlaySizeSnap = { size in
+            SettingsStore.shared.update {
+                $0.overlayChatWidth = size == .standard ? nil : size.rawValue
+                $0.overlayChatWidthPoints = nil
+            }
+        }
+        stage.onOverlayEdgeChange = { edge in
+            SettingsStore.shared.update { $0.overlayChatSide = edge == .trailing ? nil : edge.rawValue }
+        }
+        stage.onChatHideRequest = { [weak self] in self?.setOverlayChatHidden(true) }
+        stage.onChatShowRequest = { [weak self] in self?.setOverlayChatHidden(false) }
+        stage.onHandleDoubleTap = { [weak self] in
+            switch SettingsStore.shared.current.fullscreenGestures.handleDoubleTap {
+            case .resetSize:
+                SettingsStore.shared.update {
+                    $0.overlayChatWidth = nil
+                    $0.overlayChatWidthPoints = nil
+                }
+            case .hideChat:
+                self?.setOverlayChatHidden(true)
+            case .off:
+                break
+            }
+        }
+        stage.onCardTwoFingerTap = { [weak self] in
+            switch SettingsStore.shared.current.fullscreenGestures.cardTwoFingerTap {
+            case .cycleOpacity:
+                let all = OverlayChatBackdrop.allCases
+                let current = SettingsStore.shared.current.overlayChatBackdrop
+                let next = all[((all.firstIndex(of: current) ?? 0) + 1) % all.count]
+                SettingsStore.shared.update { $0.overlayChatOpacity = next == .glass ? nil : next.rawValue }
+            case .hideChat:
+                self?.setOverlayChatHidden(true)
+            case .off:
+                break
+            }
+        }
+        stage.onPictureTwoFingerTap = { [weak self] in
+            guard let self, self.isFullscreenApplied else { return }
+            switch SettingsStore.shared.current.fullscreenGestures.pictureTwoFingerTap {
+            case .toggleChat, .nextLayout:
+                self.toggleOverlayChatHidden()
+            case .zoom:
+                self.overlayStageView.pictureZoomed.toggle()
+                Haptics.impact(.light)
+                self.video.setPictureFills(self.overlayStageView.pictureZoomed)
+            case .mute:
+                self.video.toggleMute()
+            case .off:
+                break
+            }
+        }
+        stage.onPictureZoomChange = { [weak self] zoomed in self?.video.setPictureFills(zoomed) }
+        stage.handleMenuElements = { [weak self] in self?.overlayControl.menuElements?() ?? [] }
     }
 
     func applyOverlayChange(_ change: (inout Settings) -> Void) {

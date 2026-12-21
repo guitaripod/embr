@@ -98,6 +98,8 @@ struct SettingsItem {
     /// Extra words the search matches, besides the title.
     var keywords: [String] = []
     var badge: SettingsBadge?
+    /// Runs when the row itself is tapped, beside its switch or menu, as the Gestures page plays a row's gesture.
+    var onSelect: (() -> Void)?
 
     init(id: String, title: String, subtitle: String? = nil, icon: SettingsIcon? = nil, keywords: [String] = [], badge: SettingsBadge? = nil, kind: Kind) {
         self.id = id
@@ -131,7 +133,7 @@ struct SettingsItem {
     var isSelectable: Bool {
         switch kind {
         case .link, .action, .profile: return true
-        default: return false
+        default: return onSelect != nil
         }
     }
 }

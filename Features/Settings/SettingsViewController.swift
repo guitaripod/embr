@@ -18,6 +18,7 @@ final class SettingsViewController: SettingsPageViewController {
     private var avatar: UIImage?
     private var avatarUserID: String?
     private var enablingModeratorTools = false
+    weak var gestureDemo: GestureDemoView?
     private var observers = Set<AnyCancellable>()
 
     init(store: SettingsStore = .shared, auth: AuthService = .shared) {
@@ -101,7 +102,7 @@ final class SettingsViewController: SettingsPageViewController {
 
     /// The areas with a page of their own, in the order they appear.
     private enum Page: CaseIterable {
-        case general, home, chat, video, fullscreen, notifications, safety, help, about, account
+        case general, home, chat, video, fullscreen, gestures, notifications, safety, help, about, account
 
         var title: String {
             switch self {
@@ -110,6 +111,7 @@ final class SettingsViewController: SettingsPageViewController {
             case .chat: String(localized: "Chat")
             case .video: String(localized: "Video")
             case .fullscreen: String(localized: "Full Screen")
+            case .gestures: String(localized: "Gestures")
             case .notifications: String(localized: "Notifications")
             case .safety: String(localized: "Safety & Moderation")
             case .help: String(localized: "Help & Feedback")
@@ -125,6 +127,7 @@ final class SettingsViewController: SettingsPageViewController {
             case .chat: SettingsIcon(symbol: "bubble.left.and.bubble.right.fill", color: .systemPurple)
             case .video: SettingsIcon(symbol: "play.rectangle.fill", color: .systemRed)
             case .fullscreen: SettingsIcon(symbol: "arrow.up.left.and.arrow.down.right", color: .systemOrange)
+            case .gestures: SettingsIcon(symbol: "hand.draw.fill", color: .systemPink)
             case .notifications: SettingsIcon(symbol: "bell.badge.fill", color: .systemRed)
             case .safety: SettingsIcon(symbol: "hand.raised.fill", color: .systemIndigo)
             case .help: SettingsIcon(symbol: "questionmark.circle.fill", color: .systemTeal)
@@ -141,6 +144,7 @@ final class SettingsViewController: SettingsPageViewController {
         case .chat: chatSections()
         case .video: videoSections()
         case .fullscreen: fullscreenSections()
+        case .gestures: gestureSections()
         case .notifications: notificationSections()
         case .safety: safetySections()
         case .help: helpSections()
@@ -428,7 +432,12 @@ final class SettingsViewController: SettingsPageViewController {
                 self?.confirmForgetFullscreenSetups(from: presenter)
             }))
         }
+        let gestures = settings.fullscreenGestures
+        let gestureCount = String(localized: "\(gestures.enabledCount) of \(FullscreenGestures.gestureCount)", comment: "How many full-screen gestures are on, as 9 of 11")
         return [
+            SettingsSection(id: "fullscreen.gestures", footer: String(localized: "Double-tap, pinch, swipe and drag the picture, the chat card and its handle."), items: [
+                pageLink(.gestures, value: gestures.enabledCount == FullscreenGestures.gestureCount ? String(localized: "All On") : gestureCount),
+            ]),
             SettingsSection(id: "fullscreen.layout", footer: String(localized: "How chat and the picture share the screen when you watch full screen. Tap the chat layout button over the picture, or press and hold the chat button there, to change it as you watch."), items: layoutItems),
             SettingsSection(id: "fullscreen.memory", footer: String(localized: "Embr remembers the chat layout and Overlay options you pick while watching a channel full screen, and brings them back the next time you watch it. Channels you haven't set up use the layout above."), items: memoryItems),
             SettingsSection(id: "fullscreen.overlay", header: String(localized: "Overlay Chat"), footer: String(localized: "How the Overlay layout's chat card sits on the picture. With the message box hidden, press and hold the chat layout button and choose Send a Message to write."), items: [

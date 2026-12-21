@@ -1,3 +1,4 @@
+import AVFoundation
 import UIKit
 import EmbrCore
 
@@ -16,6 +17,15 @@ extension VideoViewController {
 
     func toggleMute() {
         videoOverlayDidTapMute(overlay)
+    }
+
+    /// Fills the window with the picture, cropping what falls outside it, or fits all of it inside again. The web
+    /// player keeps Twitch's own framing.
+    func setPictureFills(_ fills: Bool) {
+        guard let playerView = player.view as? HLSVideoPlayer.PlayerView else { return }
+        let gravity: AVLayerVideoGravity = fills ? .resizeAspectFill : .resizeAspect
+        guard playerView.playerLayer.videoGravity != gravity else { return }
+        playerView.playerLayer.videoGravity = gravity
     }
 
     func presentSpeedPicker(from sourceView: UIView) {
