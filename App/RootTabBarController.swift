@@ -750,6 +750,7 @@ extension RootTabBarController: UITabBarControllerDelegate {
     /// Reached only if UIKit selects a sidebar row without first asking `shouldSelectTab`: the
     /// previous tab comes back and the row opens in it all the same.
     func tabBarController(_ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?) {
+        phoneSidebar.roomUncovered()
         guard !clipGate.isRunning else { return }
         if let previous = previousTab.flatMap(tab(of:)), previous != .clips {
             lastRoom = previous

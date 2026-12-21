@@ -54,6 +54,7 @@ final class EmbrPhoneSidebar: NSObject {
     /// The app is going somewhere by its own hand, a link, a key command or a sheet, so an open panel goes at once.
     func leave() {
         sidebar.leave()
+        DispatchQueue.main.async { [weak self] in self?.roomUncovered() }
     }
 
     /// The window changed shape or its rooms changed: each room's first screen gets the button or loses it, and a
@@ -81,7 +82,7 @@ final class EmbrPhoneSidebar: NSObject {
 
     private func readWhenStill() {
         pending = nil
-        guard isStale, sidebar.isAvailable else { return }
+        guard isStale, sidebar.isAvailable, !isCovered else { return }
         if isUnderFinger { return listingChanged() }
         let shown = listed
         if read() != shown { sidebar.reload() }
@@ -94,6 +95,16 @@ final class EmbrPhoneSidebar: NSObject {
         listed = content
         isStale = false
         return content
+    }
+
+    /// Whether the room in front shows a page over its first screen, where the sidebar cannot be opened. Redrawing the
+    /// shut panel there held a stream's page for 75 ms about two seconds after it opened; what moved is read on the way
+    /// back.
+    private var isCovered: Bool { (root?.selectedNavigationController?.viewControllers.count ?? 0) > 1 }
+
+    /// The room in front is back on its first screen, or another room is in front.
+    func roomUncovered() {
+        if isStale, !isCovered { listingChanged() }
     }
 
     /// Whether a finger holds or flings a list on the screen in front, whose frames a read must not share.
@@ -194,6 +205,7 @@ extension EmbrPhoneSidebar: UINavigationControllerDelegate {
 
     func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
         guard navigationController.viewControllers.first === viewController else { return }
+        roomUncovered()
         sidebar.peekWhenDue()
     }
 }
