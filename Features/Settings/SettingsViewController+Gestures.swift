@@ -53,6 +53,7 @@ extension SettingsViewController {
                     ) { $0.handleDoubleTap = $1 },
                     gestureToggle(.handleSnaps, String(localized: "Snap to Sizes"), symbol: "rectangle.2.swap", color: .systemBlue, isOn: gestures.handleSnaps) { $0.handleSnaps = $1 },
                     gestureToggle(.handleDragToHide, String(localized: "Pull Past the Edge to Hide"), symbol: "eye.slash.fill", color: .systemBlue, isOn: gestures.handleDragToHide) { $0.handleDragToHide = $1 },
+                    gestureToggle(.handleOpacity, String(localized: "Drag Up or Down for Opacity"), symbol: "circle.lefthalf.filled", color: .systemBlue, isOn: gestures.handleOpacityDrag) { $0.handleOpacityDrag = $1 },
                 ]
             ),
         ]

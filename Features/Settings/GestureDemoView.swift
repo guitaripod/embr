@@ -24,6 +24,7 @@ final class GestureDemoView: UIView {
         var band = false
         var cardDark = false
         var cardDim = false
+        var cardShade: CGFloat?
         var zoomed = false
         var muted = false
         var menu = false
@@ -336,7 +337,11 @@ final class GestureDemoView: UIView {
         picture.transform = scene.zoomed ? CGAffineTransform(scaleX: 1.32, y: 1.32) : .identity
         let cardFrame = self.cardFrame(in: size)
         card.frame = cardFrame
-        card.backgroundColor = scene.cardDark ? UIColor.black.withAlphaComponent(0.62) : UIColor.white.withAlphaComponent(0.16)
+        if let shade = scene.cardShade {
+            card.backgroundColor = UIColor.black.withAlphaComponent(shade * 0.8)
+        } else {
+            card.backgroundColor = scene.cardDark ? UIColor.black.withAlphaComponent(0.62) : UIColor.white.withAlphaComponent(0.16)
+        }
         card.alpha = scene.cardHidden ? 0 : (scene.cardDim ? 0.4 : 1)
         card.layer.cornerRadius = scene.band ? 0 : 9
         let handleX = scene.cardLeading ? cardFrame.maxX : cardFrame.minX
@@ -432,6 +437,8 @@ final class GestureDemoView: UIView {
             start.cardHidden = true
         case .handleDoubleTap:
             start.cardWidth = 0.42
+        case .handleOpacity:
+            start.cardShade = 0.3
         default:
             break
         }
@@ -591,6 +598,22 @@ final class GestureDemoView: UIView {
                 self.layoutScene()
                 self.change { $0 = self.initialScene(for: demo) }
             }
+        case .handleOpacity:
+            at(0.2) { one.touch(at: self.point(self.handleShare, 0.72)) }
+            at(0.4) { one.move(to: self.point(self.handleShare, 0.24), duration: 1.0) }
+            if on {
+                for (index, shade) in [0.4, 0.5, 0.6, 0.7].enumerated() {
+                    at(0.6 + Double(index) * 0.22) {
+                        self.change(duration: 0.12) {
+                            $0.cardShade = CGFloat(shade)
+                            $0.gripLit = true
+                        }
+                        self.at(0.1) { self.change(duration: 0.1) { $0.gripLit = false } }
+                    }
+                }
+            }
+            at(1.55) { one.lift() }
+            at(2.7) { self.change { $0 = self.initialScene(for: demo) } }
         case .handleHold:
             at(0.25) { one.touch(at: self.point(self.handleShare, 0.5)) }
             at(0.4) { one.press() }
@@ -649,6 +672,9 @@ final class GestureDemoView: UIView {
             scene.cardWidth = 0.12
             scene.cardDim = on
             one.place(at: point(handleShare, 0.5))
+        case .handleOpacity:
+            one.place(at: point(handleShare, 0.24))
+            scene.cardShade = on ? 0.7 : 0.3
         case .handleHold:
             one.place(at: point(handleShare, 0.5))
             scene.menu = true

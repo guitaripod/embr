@@ -14,7 +14,7 @@ enum OverlayChatMenu {
     ) -> [UIMenuElement] {
         let backdrops = OverlayChatBackdrop.allCases.map { backdrop in
             UIAction(title: backdrop.title, state: backdrop == settings.overlayChatBackdrop ? .on : .off) { _ in
-                onChange { value in value.overlayChatOpacity = backdrop == .glass ? nil : backdrop.rawValue }
+                onChange { value in value.overlayChatOpacity = backdrop.stored }
             }
         }
         let edges = OverlayChatEdge.allCases.map { edge in
@@ -94,6 +94,13 @@ enum OverlayChatCardStyle {
             backdrop.bottomAnchor.constraint(equalTo: host.bottomAnchor)
         ])
         return backdrop
+    }
+
+    /// Swaps the card's backdrop for another in place, as a drag on the handle steps through them, without building the
+    /// card again.
+    static func restyle(_ host: UIView, replacing old: UIView?, with chosen: OverlayChatBackdrop) -> UIView {
+        old?.removeFromSuperview()
+        return install(on: host, backdrop: chosen)
     }
 
     static func reset(_ host: UIView) {

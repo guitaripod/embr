@@ -90,4 +90,31 @@ import Testing
         #expect(FullscreenGestureMath.layoutStep(translationX: -40, translationY: 5, velocityX: -200) == nil)
         #expect(FullscreenGestureMath.layoutStep(translationX: -90, translationY: 80, velocityX: -900) == nil)
     }
+
+    @Test func anUpAndDownDragOnTheHandleStepsOpacityByTenths() {
+        let step = FullscreenGestureMath.opacityStepDistance
+        #expect(FullscreenGestureMath.opacity(from: 0.5, dragUp: step * 0.9) == 0.5)
+        #expect(FullscreenGestureMath.opacity(from: 0.5, dragUp: step) == 0.6)
+        #expect(FullscreenGestureMath.opacity(from: 0.5, dragUp: -step * 2) == 0.3)
+        #expect(FullscreenGestureMath.opacity(from: 0.75, dragUp: step) == 0.8)
+        #expect(FullscreenGestureMath.opacity(from: 0.75, dragUp: -step) == 0.7)
+        #expect(FullscreenGestureMath.opacity(from: 0.9, dragUp: step * 5) == 1)
+        #expect(FullscreenGestureMath.opacity(from: 0.1, dragUp: -step * 5) == 0)
+        for start in stride(from: 0.0, through: 1.0, by: 0.05) {
+            for travel in stride(from: -400.0, through: 400, by: 7) {
+                let value = FullscreenGestureMath.opacity(from: start, dragUp: travel)
+                #expect((0...1).contains(value))
+                if value != start { #expect(abs(value * 10 - (value * 10).rounded()) < 1e-9) }
+                if travel > 0 { #expect(value >= start - 1e-9) } else { #expect(value <= start + 1e-9) }
+            }
+        }
+    }
+
+    @Test func theOpacityDragIsOnByDefaultAndDecodesOnItsOwn() throws {
+        #expect(FullscreenGestures.standard.handleOpacityDrag)
+        #expect(!FullscreenGestures.none.handleOpacityDrag)
+        let decoded = try JSONDecoder().decode(FullscreenGestures.self, from: Data(#"{"handleOpacityDrag":false}"#.utf8))
+        #expect(!decoded.handleOpacityDrag)
+        #expect(decoded.handleSnaps)
+    }
 }

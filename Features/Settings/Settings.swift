@@ -302,12 +302,27 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
 
 /// How much backdrop the Overlay chat card lays over the picture: frosted glass, a dark film at a
 /// chosen strength, or none, leaving the messages straight over the stream.
-nonisolated enum OverlayChatBackdrop: Double, CaseIterable, Sendable {
-    case glass = 1
-    case threeQuarters = 0.75
-    case half = 0.5
-    case quarter = 0.25
-    case none = 0
+nonisolated struct OverlayChatBackdrop: Hashable, Sendable {
+    /// From 0, no backdrop, to 1, glass; anything between is a dark film of that strength.
+    let rawValue: Double
+
+    init?(rawValue: Double) {
+        guard rawValue.isFinite, (0...1).contains(rawValue) else { return nil }
+        self.rawValue = (rawValue * 100).rounded() / 100
+    }
+
+    private init(_ level: Double) {
+        rawValue = level
+    }
+
+    static let glass = OverlayChatBackdrop(1)
+    static let threeQuarters = OverlayChatBackdrop(0.75)
+    static let half = OverlayChatBackdrop(0.5)
+    static let quarter = OverlayChatBackdrop(0.25)
+    static let none = OverlayChatBackdrop(0)
+
+    /// The strengths the menus offer; a drag on the handle reaches every tenth between them too.
+    static let allCases: [OverlayChatBackdrop] = [.glass, .threeQuarters, .half, .quarter, .none]
 
     var title: String {
         switch self {
@@ -325,6 +340,17 @@ nonisolated enum OverlayChatBackdrop: Double, CaseIterable, Sendable {
     /// Whether the card keeps an edge, which only reads where there is a backdrop for it to bound.
     var drawsEdge: Bool {
         self != .none
+    }
+
+    /// The menu strength after this one, from glass down to none and round again; a strength a drag left between
+    /// them goes on to the next one below it.
+    var nextPreset: OverlayChatBackdrop {
+        Self.allCases.first { $0.rawValue < rawValue - 1e-9 } ?? .glass
+    }
+
+    /// The value Settings keeps for it: nothing for glass, the default.
+    var stored: Double? {
+        self == .glass ? nil : rawValue
     }
 }
 

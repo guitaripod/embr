@@ -48,10 +48,22 @@ extension ChannelViewController {
             self?.noteGesture("overlay width set to \(Int(width)) pt")
             self?.commitOverlayChatWidth(width)
         }
+        stage.onOverlayOpacityPreview = { [weak self] backdrop in self?.previewOverlayBackdrop(backdrop) }
+        stage.onOverlayOpacityChange = { [weak self] backdrop in
+            self?.noteGesture("handle drag set overlay opacity to \(backdrop.title)")
+            self?.commitOverlayBackdrop(backdrop)
+        }
         stage.handleMenuElements = { [weak self] in self?.overlayChatMenuElements ?? [] }
         stage.gestures = fullscreenGestures
         bandDivider.addGestureRecognizer(dividerDoubleTap(#selector(resetChatBand)))
         fullscreenPageDivider.addGestureRecognizer(dividerDoubleTap(#selector(resetFullscreenChatWidth)))
+    }
+
+    /// Shows the Overlay card in a backdrop a drag on its handle has reached, swapping only the backdrop.
+    private func previewOverlayBackdrop(_ backdrop: OverlayChatBackdrop) {
+        guard fullscreenChatStage?.layout == .glass else { return }
+        glassBackdrop = OverlayChatCardStyle.restyle(fullscreenStageView.chatPane, replacing: glassBackdrop, with: backdrop)
+        fullscreenNotice.show(String(localized: "Overlay Opacity: \(backdrop.title)"), for: 1.8)
     }
 
     private func dividerDoubleTap(_ action: Selector) -> UITapGestureRecognizer {
@@ -127,10 +139,8 @@ extension ChannelViewController {
         noteGesture("card two-finger tap ran \(fullscreenGestures.cardTwoFingerTap.rawValue)")
         switch fullscreenGestures.cardTwoFingerTap {
         case .cycleOpacity:
-            let all = OverlayChatBackdrop.allCases
-            let current = fullscreenSettings.overlayChatBackdrop
-            let next = all[((all.firstIndex(of: current) ?? 0) + 1) % all.count]
-            updateOverlaySetup { $0.overlayChatOpacity = next == .glass ? nil : next.rawValue }
+            let next = fullscreenSettings.overlayChatBackdrop.nextPreset
+            updateOverlaySetup { $0.overlayChatOpacity = next.stored }
             fullscreenNotice.show(String(localized: "Overlay Opacity: \(next.title)"), for: 1.8)
         case .hideChat:
             setFullscreenChatChatHidden(true)

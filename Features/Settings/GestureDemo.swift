@@ -15,6 +15,7 @@ enum GestureDemo: String, CaseIterable {
     case handleDoubleTap
     case handleSnaps
     case handleDragToHide
+    case handleOpacity
     case handleHold
 
     /// What the finger does, as the row under the demo and the row's subtitle say it.
@@ -29,8 +30,9 @@ enum GestureDemo: String, CaseIterable {
         case .cardTwoFingerTap: String(localized: "Tap the chat card with two fingers")
         case .edgeSwipe: String(localized: "Swipe in from the edge of the screen")
         case .handleDoubleTap: String(localized: "Double-tap the handle")
-        case .handleSnaps: String(localized: "Drag the handle")
+        case .handleSnaps: String(localized: "Drag the handle sideways")
         case .handleDragToHide: String(localized: "Drag the handle past its smallest size")
+        case .handleOpacity: String(localized: "Drag the handle up or down")
         case .handleHold: String(localized: "Press and hold the handle")
         }
     }
@@ -66,6 +68,8 @@ enum GestureDemo: String, CaseIterable {
             gestures.handleSnaps ? String(localized: "Catches Narrow, Standard and Wide on the way") : String(localized: "Moves freely")
         case .handleDragToHide:
             gestures.handleDragToHide ? String(localized: "Hides chat when you let go") : Self.offText
+        case .handleOpacity:
+            gestures.handleOpacityDrag ? String(localized: "Changes the overlay's opacity in 10% steps") : Self.offText
         case .handleHold:
             String(localized: "Opens the Overlay options")
         }
@@ -84,6 +88,7 @@ enum GestureDemo: String, CaseIterable {
         case .handleDoubleTap: gestures.handleDoubleTap != .off
         case .handleSnaps: true
         case .handleDragToHide: gestures.handleDragToHide
+        case .handleOpacity: gestures.handleOpacityDrag
         case .handleHold: true
         }
     }

@@ -155,6 +155,35 @@ extension FullscreenChatStageView {
     }
 
     /// Sends the card off its own edge of the window, then asks the owner to hide chat.
+    func beginOpacityDrag() {
+        opacityDrag = (overlayBackdrop, overlayBackdrop)
+        overlayResizeHandle.setDragging(true)
+    }
+
+    /// Moves the card's backdrop to the 10 % step the finger has reached, with a tick and a swell of the grip on each.
+    func proposeOpacity(dragUp: CGFloat) {
+        guard let drag = opacityDrag else { return }
+        let level = FullscreenGestureMath.opacity(from: drag.start.rawValue, dragUp: Double(dragUp))
+        guard let next = OverlayChatBackdrop(rawValue: level), next != drag.shown else { return }
+        opacityDrag = (drag.start, next)
+        Haptics.selection()
+        overlayResizeHandle.pulse()
+        onOverlayOpacityPreview?(next)
+    }
+
+    func endOpacityDrag(cancelled: Bool) {
+        guard let drag = opacityDrag else { return }
+        opacityDrag = nil
+        overlayResizeHandle.setDragging(false)
+        guard drag.shown != drag.start else { return }
+        if cancelled {
+            onOverlayOpacityPreview?(drag.start)
+        } else {
+            overlayBackdrop = drag.shown
+            onOverlayOpacityChange?(drag.shown)
+        }
+    }
+
     func throwCardOff() {
         Haptics.impact(.medium)
         let leading = overlayEdge == .leading

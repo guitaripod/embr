@@ -88,6 +88,7 @@ extension ChannelViewController {
     /// it down when the page is no longer full screen.
     func applyFullscreenChat(_ state: LayoutState) {
         fullscreenStageView.gestures = fullscreenGestures
+        fullscreenStageView.overlayBackdrop = fullscreenSettings.overlayChatBackdrop
         guard state.arrangement == .immersive, mode.showsVideo, let chat = chatController else {
             removeFullscreenChatStage()
             return
@@ -207,6 +208,11 @@ extension ChannelViewController {
     func updateOverlaySetup(_ change: (inout Settings) -> Void) {
         updateFullscreenSetup(change)
         rebuildFullscreenChat()
+    }
+
+    /// Keeps the backdrop a drag on the handle left; the card already shows it, so nothing is built again.
+    func commitOverlayBackdrop(_ backdrop: OverlayChatBackdrop) {
+        updateFullscreenSetup { $0.overlayChatOpacity = backdrop.stored }
     }
 
     func commitOverlayChatWidth(_ width: CGFloat) {

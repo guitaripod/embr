@@ -88,6 +88,13 @@ final class FullscreenGestureUITests: XCTestCase {
         XCTAssertTrue(notice("Overlay Opacity: ", prefix: true), "a two-finger tap on the card did not change its opacity")
         snap("12-card-two-finger-tap")
         pause(1.6)
+        let widthBefore = handle.frame.midX
+        let along = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        along.press(forDuration: 0.05, thenDragTo: along.withOffset(CGVector(dx: 0, dy: -70)))
+        XCTAssertTrue(notice("Overlay Opacity: ", prefix: true), "dragging the handle up did not change the opacity")
+        XCTAssertEqual(handle.frame.midX, widthBefore, accuracy: 4, "dragging the handle up changed the card's width")
+        snap("12b-handle-dragged-up-opacity")
+        pause(1.6)
         let grip = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         grip.press(forDuration: 0.05, thenDragTo: grip.withOffset(CGVector(dx: 600, dy: 0)))
         pause(1.2)

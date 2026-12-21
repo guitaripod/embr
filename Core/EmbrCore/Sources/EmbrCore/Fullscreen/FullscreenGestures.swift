@@ -37,6 +37,7 @@ public nonisolated struct FullscreenGestures: Codable, Sendable, Equatable {
     public var handleDoubleTap: HandleGestureAction
     public var handleSnaps: Bool
     public var handleDragToHide: Bool
+    public var handleOpacityDrag: Bool
 
     public init(
         pictureDoubleTap: PictureGestureAction = .toggleChat,
@@ -49,7 +50,8 @@ public nonisolated struct FullscreenGestures: Codable, Sendable, Equatable {
         edgeSwipe: Bool = true,
         handleDoubleTap: HandleGestureAction = .resetSize,
         handleSnaps: Bool = true,
-        handleDragToHide: Bool = true
+        handleDragToHide: Bool = true,
+        handleOpacityDrag: Bool = true
     ) {
         self.pictureDoubleTap = pictureDoubleTap
         self.pictureTwoFingerTap = pictureTwoFingerTap
@@ -62,11 +64,12 @@ public nonisolated struct FullscreenGestures: Codable, Sendable, Equatable {
         self.handleDoubleTap = handleDoubleTap
         self.handleSnaps = handleSnaps
         self.handleDragToHide = handleDragToHide
+        self.handleOpacityDrag = handleOpacityDrag
     }
 
     private enum CodingKeys: String, CodingKey {
         case pictureDoubleTap, pictureTwoFingerTap, pinchToZoom, swipeBetweenLayouts, cardPinch, cardMove
-        case cardTwoFingerTap, edgeSwipe, handleDoubleTap, handleSnaps, handleDragToHide
+        case cardTwoFingerTap, edgeSwipe, handleDoubleTap, handleSnaps, handleDragToHide, handleOpacityDrag
     }
 
     public init(from decoder: Decoder) throws {
@@ -83,6 +86,7 @@ public nonisolated struct FullscreenGestures: Codable, Sendable, Equatable {
         handleDoubleTap = Self.decode(container, .handleDoubleTap) ?? fallback.handleDoubleTap
         handleSnaps = Self.decode(container, .handleSnaps) ?? fallback.handleSnaps
         handleDragToHide = Self.decode(container, .handleDragToHide) ?? fallback.handleDragToHide
+        handleOpacityDrag = Self.decode(container, .handleOpacityDrag) ?? fallback.handleOpacityDrag
     }
 
     public static let standard = FullscreenGestures()
@@ -99,19 +103,20 @@ public nonisolated struct FullscreenGestures: Codable, Sendable, Equatable {
         edgeSwipe: false,
         handleDoubleTap: .off,
         handleSnaps: false,
-        handleDragToHide: false
+        handleDragToHide: false,
+        handleOpacityDrag: false
     )
 
-    /// How many of the eleven gestures are on, for the row that opens the page.
+    /// How many of the twelve gestures are on, for the row that opens the page.
     public var enabledCount: Int {
         [
             pictureDoubleTap != .off, pictureTwoFingerTap != .off, pinchToZoom, swipeBetweenLayouts,
             cardPinch, cardMove, cardTwoFingerTap != .off, edgeSwipe,
-            handleDoubleTap != .off, handleSnaps, handleDragToHide
+            handleDoubleTap != .off, handleSnaps, handleDragToHide, handleOpacityDrag
         ].filter { $0 }.count
     }
 
-    public static let gestureCount = 11
+    public static let gestureCount = 12
 
     /// A value written by a newer or older build that this one cannot read is dropped rather than failing the whole
     /// settings file.
@@ -185,6 +190,20 @@ public nonisolated enum FullscreenGestureMath {
         if scale >= 1.08 { return true }
         if scale <= 0.92 { return false }
         return wasZoomed
+    }
+
+    /// How far, in points, a finger travels up or down the handle for each 10 % of overlay opacity.
+    public static let opacityStepDistance: Double = 26
+
+    /// The overlay opacity an up-and-down drag on the handle leaves, in 10 % steps from where it began: `dragUp` is
+    /// how far the finger has gone up, in points. A start between steps (75 %) moves to the next step in the
+    /// direction of the drag, and the result never leaves 0 to 100 %.
+    public static func opacity(from start: Double, dragUp: Double) -> Double {
+        let steps = Int((dragUp / opacityStepDistance).rounded(.towardZero))
+        guard steps != 0 else { return start }
+        let tenths = start * 10
+        let base = steps > 0 ? (tenths + 1e-6).rounded(.down) : (tenths - 1e-6).rounded(.up)
+        return min(10, max(0, base + Double(steps))) / 10
     }
 
     /// Which way a two-finger swipe across the picture steps the layouts: nil when it was too short, too slow or

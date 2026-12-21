@@ -120,6 +120,7 @@ extension VODViewController {
         let settings = SettingsStore.shared.current
         overlayStageView.layout = .glass
         overlayStageView.gestures = settings.fullscreenGestures
+        overlayStageView.overlayBackdrop = settings.overlayChatBackdrop
         overlayStageView.hidesChat = overlayChatHidden
         overlayStageView.overlayEdge = settings.overlayChatEdge
         overlayStageView.overlayScale = settings.overlayChatSize.scale
@@ -185,10 +186,8 @@ extension VODViewController {
         stage.onCardTwoFingerTap = { [weak self] in
             switch SettingsStore.shared.current.fullscreenGestures.cardTwoFingerTap {
             case .cycleOpacity:
-                let all = OverlayChatBackdrop.allCases
-                let current = SettingsStore.shared.current.overlayChatBackdrop
-                let next = all[((all.firstIndex(of: current) ?? 0) + 1) % all.count]
-                SettingsStore.shared.update { $0.overlayChatOpacity = next == .glass ? nil : next.rawValue }
+                let next = SettingsStore.shared.current.overlayChatBackdrop.nextPreset
+                SettingsStore.shared.update { $0.overlayChatOpacity = next.stored }
             case .hideChat:
                 self?.setOverlayChatHidden(true)
             case .off:
@@ -211,6 +210,13 @@ extension VODViewController {
             }
         }
         stage.onPictureZoomChange = { [weak self] zoomed in self?.video.setPictureFills(zoomed) }
+        stage.onOverlayOpacityPreview = { [weak self] backdrop in
+            guard let self, self.isFullscreenApplied else { return }
+            self.glassBackdrop = OverlayChatCardStyle.restyle(self.chatContainer, replacing: self.glassBackdrop, with: backdrop)
+        }
+        stage.onOverlayOpacityChange = { backdrop in
+            SettingsStore.shared.update { $0.overlayChatOpacity = backdrop.stored }
+        }
         stage.handleMenuElements = { [weak self] in self?.overlayControl.menuElements?() ?? [] }
     }
 

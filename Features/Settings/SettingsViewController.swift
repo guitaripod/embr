@@ -559,7 +559,7 @@ final class SettingsViewController: SettingsPageViewController {
         let chosen = settings.overlayChatBackdrop
         let choices = OverlayChatBackdrop.allCases.map { backdrop in
             SettingsChoice(title: backdrop.title, isSelected: chosen == backdrop) { [weak self] in
-                self?.store.update { $0.overlayChatOpacity = backdrop == .glass ? nil : backdrop.rawValue }
+                self?.store.update { $0.overlayChatOpacity = backdrop.stored }
             }
         }
         return SettingsItem(

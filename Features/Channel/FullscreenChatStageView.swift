@@ -43,6 +43,13 @@ final class FullscreenChatStageView: UIView {
     var onLayoutSwipe: ((Int) -> Void)?
     /// What pressing and holding the Overlay card's handle offers.
     var handleMenuElements: (() -> [UIMenuElement])?
+    /// The Overlay card's backdrop as Settings has it, where an up-and-down drag on the handle starts from.
+    var overlayBackdrop: OverlayChatBackdrop = .glass
+    /// Each 10 % step an up-and-down drag on the handle reaches, for the card to show at once; the drag let go of
+    /// early or cancelled sends the backdrop it began with.
+    var onOverlayOpacityPreview: ((OverlayChatBackdrop) -> Void)?
+    /// An up-and-down drag on the handle let go of on a new backdrop.
+    var onOverlayOpacityChange: ((OverlayChatBackdrop) -> Void)?
 
     static let inset: CGFloat = 12
     /// Room kept beside the floating picture for the layout chip, which holds the window's top-right corner.
@@ -65,6 +72,8 @@ final class FullscreenChatStageView: UIView {
     /// The chat's own recognizers that started alongside a two-finger gesture on the card, cancelled once it takes over.
     var displacedRecognizers: [UIGestureRecognizer] = []
     var pictureGestureZoomed = false
+    /// The backdrop an up-and-down drag on the handle began from and the one it shows now; nil while none is under way.
+    var opacityDrag: (start: OverlayChatBackdrop, shown: OverlayChatBackdrop)?
     var edgeSwipeFired = false
 
     init() {
@@ -187,16 +196,36 @@ final class FullscreenChatStageView: UIView {
 
     @objc private func handleOverlayResizePan(_ recognizer: UIPanGestureRecognizer) {
         onOverlayResizeActivity?()
-        let translation = recognizer.translation(in: self).x
+        let moved = recognizer.translation(in: self)
+        let translation = moved.x
         switch recognizer.state {
         case .began:
-            beginOverlayResize()
+            if gestures.handleOpacityDrag, Self.runsUpOrDown(moved, velocity: recognizer.velocity(in: self)) {
+                beginOpacityDrag()
+            } else {
+                beginOverlayResize()
+            }
         case .changed:
-            proposeOverlayWidth(overlayEdge == .trailing ? overlayDragStartWidth - translation : overlayDragStartWidth + translation)
+            if opacityDrag != nil {
+                proposeOpacity(dragUp: -moved.y)
+            } else {
+                proposeOverlayWidth(overlayEdge == .trailing ? overlayDragStartWidth - translation : overlayDragStartWidth + translation)
+            }
         default:
+            if opacityDrag != nil {
+                endOpacityDrag(cancelled: recognizer.state == .cancelled)
+                return
+            }
             let velocity = recognizer.velocity(in: self).x
             endOverlayResize(velocityTowardEdge: overlayEdge == .trailing ? velocity : -velocity, cancelled: recognizer.state == .cancelled)
         }
+    }
+
+    /// Whether a drag on the handle goes more up and down than across: by where the finger has gone, or by its velocity
+    /// when the pan reports no travel yet as it begins.
+    private static func runsUpOrDown(_ moved: CGPoint, velocity: CGPoint) -> Bool {
+        let probe = moved == .zero ? velocity : moved
+        return abs(probe.y) > abs(probe.x)
     }
 
     private func adjustOverlayWidth(by delta: CGFloat) {
