@@ -55,6 +55,10 @@ public struct HelixRequestFactory: Sendable {
         get("games", items: ids.prefix(100).map { ("id", $0) }, token: token)
     }
 
+    public func gamesByIGDBID(_ igdbID: Int, token: String) -> HTTPRequest {
+        get("games", items: [("igdb_id", String(igdbID))], token: token)
+    }
+
     public func streamsByUserIDs(_ ids: [String], token: String) -> HTTPRequest {
         get("streams", items: [("type", "live")] + ids.map { ("user_id", $0) }, token: token)
     }
