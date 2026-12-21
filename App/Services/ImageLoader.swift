@@ -50,6 +50,10 @@ final class ImageLoader: ImageLoading {
         await load(url: url, context: [.imageScaleFactor: targetScale])
     }
 
+    func stillImage(for url: URL, targetScale: CGFloat) async -> UIImage? {
+        await load(url: url, context: [.imageScaleFactor: targetScale], options: [.decodeFirstFrameOnly])
+    }
+
     func emoteImage(for emote: Emote, scale: EmoteScale) async -> UIImage? {
         guard let url = emote.images.url(preferring: scale) else { return nil }
         let context: [SDWebImageContextOption: Any] = emote.isAnimated
@@ -73,7 +77,7 @@ final class ImageLoader: ImageLoading {
         return SDImageCache.shared.imageFromMemoryCache(forKey: key)
     }
 
-    private func load(url: URL, context: [SDWebImageContextOption: Any]) async -> UIImage? {
+    private func load(url: URL, context: [SDWebImageContextOption: Any], options: SDWebImageOptions = []) async -> UIImage? {
         #if DEBUG
         if DemoWorld.isActive, !url.isFileURL { return DemoArt.image(for: url) }
         #endif
@@ -83,7 +87,7 @@ final class ImageLoader: ImageLoading {
                 request.begin(continuation)
                 let operation = manager.loadImage(
                     with: url,
-                    options: [.retryFailed, .scaleDownLargeImages],
+                    options: options.union([.retryFailed, .scaleDownLargeImages]),
                     context: context,
                     progress: nil
                 ) { image, _, error, _, _, _ in

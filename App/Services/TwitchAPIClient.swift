@@ -88,6 +88,30 @@ final class TwitchAPIClient: TwitchAPIProviding {
         return try ActivityRadar.releases(from: response.body, channelsByIGDB: channelsByIGDB)
     }
 
+    /// One IGDB `multiquery` for a game page, answered as IGDB sends it.
+    func igdbGame(igdbID: Int) async throws -> IGDBGameDetail? {
+        let token = try await auth.appAccessToken()
+        let request = HTTPRequest(
+            method: .post,
+            url: IGDBGameQuery.endpoint,
+            headers: ["Client-ID": clientID, "Authorization": "Bearer \(token)", "Accept": "application/json", "Content-Type": "text/plain"],
+            body: Data(IGDBGameQuery.body(igdbID: igdbID).utf8)
+        )
+        let response = try await transport.send(request)
+        guard response.isSuccess else {
+            MidgarLog.notice("IGDB game \(igdbID): \(response.status)", category: .api)
+            throw APIError.from(status: response.status, rateLimitReset: nil)
+        }
+        return try IGDBGameQuery.decode(response.body)
+    }
+
+    /// Twitch's category for an IGDB game, when Twitch has one.
+    func category(igdbID: Int) async throws -> GameCategory? {
+        let token = try await browseToken()
+        let response = try await perform(factory.gamesByIGDBID(igdbID, token: token))
+        return try list(response, decoding: GameDTO.self, map: Self.gameCategory).first
+    }
+
     /// Twitch's own status page: which of its services are down or slow, and the incidents it is working on.
     func twitchStatus() async throws -> ActivityRadar.TwitchStatus {
         guard let url = URL(string: "https://status.twitch.com/api/v2/summary.json") else { throw APIError.notFound }

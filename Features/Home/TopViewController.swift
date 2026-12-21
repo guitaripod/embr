@@ -10,8 +10,9 @@ final class TopViewController: UIViewController {
         case game(GameCategory)
     }
 
-    private enum Section: Hashable { case recent, main }
+    private enum Section: Hashable { case game, recent, main }
     private enum Item: Hashable {
+        case gameBanner
         case stream(LiveStream)
         case category(GameCategory)
         case recentChannel(WatchedChannel)
@@ -76,6 +77,13 @@ final class TopViewController: UIViewController {
     private var categoryTask: Task<Void, Never>?
 
     private var showingCategories = false
+    private var gamePage: GamePageData?
+    private var gameTask: Task<Void, Never>?
+
+    /// The category this list shows, or nil for Top.
+    var gameID: String? {
+        if case .game(let category) = mode { category.id } else { nil }
+    }
 
     init(
         mode: Mode = .top,
@@ -104,6 +112,8 @@ final class TopViewController: UIViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    isolated deinit { gameTask?.cancel() }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = Theme.background
@@ -117,6 +127,7 @@ final class TopViewController: UIViewController {
         bindSettings()
         bindFavorites()
         streamsViewModel.load()
+        loadGamePage()
         foregroundRefresh.noteRefreshed()
         registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (controller: TopViewController, _) in
             controller.reloadForWidthClass()
@@ -346,12 +357,47 @@ final class TopViewController: UIViewController {
     private func makeStreamsLayout() -> UICollectionViewCompositionalLayout {
         UICollectionViewCompositionalLayout { [weak self] sectionIndex, environment in
             MainActor.assumeIsolated {
-                if self?.dataSource?.sectionIdentifier(for: sectionIndex) == .recent {
-                    return Self.recentRailSection(environment: environment)
+                switch self?.dataSource?.sectionIdentifier(for: sectionIndex) {
+                case .recent: return Self.recentRailSection(environment: environment)
+                case .game: return Self.gameBannerSection()
+                default: break
                 }
                 return StreamListLayout.streamsSection(environment: environment, fold: StreamListLayout.foldGrid(in: self?.collectionView))
             }
         }
+    }
+
+    private static func gameBannerSection() -> NSCollectionLayoutSection {
+        let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(132))
+        let section = NSCollectionLayoutSection(group: .vertical(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)]))
+        section.contentInsetsReference = .layoutMargins
+        section.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 0, bottom: 4, trailing: 0)
+        return section
+    }
+
+    /// Starts the game's page loading behind its stream list, so the banner fills in and the page opens complete.
+    private func loadGamePage() {
+        guard case .game(let category) = mode else { return }
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            image: UIImage(systemName: "info.circle"),
+            primaryAction: UIAction(title: String(localized: "About this game")) { [weak self] _ in self?.openGamePage() }
+        )
+        gamePage = GamePageData(category: category)
+        gameTask = Task { [weak self] in
+            await DetailLoader.shared.loadGame(category) { [weak self] data in
+                guard let self else { return }
+                self.gamePage = data
+                guard !self.showingCategories, var snapshot = self.dataSource?.snapshot(), snapshot.indexOfItem(.gameBanner) != nil else { return }
+                snapshot.reconfigureItems([.gameBanner])
+                self.dataSource.apply(snapshot, animatingDifferences: false)
+            }
+        }
+    }
+
+    private func openGamePage() {
+        guard case .game(let category) = mode else { return }
+        Haptics.selection()
+        navigationController?.pushViewController(GameDetailViewController(category: category), animated: true)
     }
 
     private static func recentRailSection(environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
@@ -442,8 +488,14 @@ final class TopViewController: UIViewController {
         let recentRegistration = UICollectionView.CellRegistration<RecentChannelCell, WatchedChannel> { [weak self] cell, _, channel in
             cell.configure(with: channel, avatarURL: self?.avatars[channel.id])
         }
+        let bannerRegistration = UICollectionView.CellRegistration<GameBannerCell, GamePageData> { cell, _, data in
+            cell.configure(with: data)
+        }
         dataSource = UICollectionViewDiffableDataSource<Section, Item>(collectionView: collectionView) { [weak self] collectionView, indexPath, item in
             switch item {
+            case .gameBanner:
+                guard let data = self?.gamePage else { return nil }
+                return collectionView.dequeueConfiguredReusableCell(using: bannerRegistration, for: indexPath, item: data)
             case .stream(let stream):
                 if StreamListLayout.usesCards(self?.traitCollection ?? collectionView.traitCollection) {
                     return collectionView.dequeueConfiguredReusableCell(using: cardRegistration, for: indexPath, item: stream)
@@ -557,6 +609,10 @@ final class TopViewController: UIViewController {
         let displayed = favoritesOnly ? favorites.liveStreams : streams
         loadingIndicator.stopAnimating()
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
+        if gamePage != nil {
+            snapshot.appendSections([.game])
+            snapshot.appendItems([.gameBanner], toSection: .game)
+        }
         if showsRecentRail, !recentChannels.isEmpty {
             snapshot.appendSections([.recent])
             snapshot.appendItems(recentChannels.map(Item.recentChannel), toSection: .recent)
@@ -664,6 +720,8 @@ extension TopViewController: UICollectionViewDelegate {
         guard let item = dataSource.itemIdentifier(for: indexPath) else { return }
         Haptics.selection()
         switch item {
+        case .gameBanner:
+            openGamePage()
         case .stream(let stream):
             navigationController?.pushViewController(ChannelViewController(channel: StreamRouting.channel(from: stream)), animated: true)
         case .category(let category):

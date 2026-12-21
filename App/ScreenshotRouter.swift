@@ -223,6 +223,27 @@ enum ScreenshotRouter {
             after(0.6) {
                 tabBar.settingsNavigationController.pushViewController(SupporterViewController(placement: .settings), animated: false)
             }
+        case "gamepage":
+            tabBar.select(.top)
+            let id = option("Game") ?? "9104"
+            let openAt = option("DetailOpenAt").flatMap(Double.init)
+            Task {
+                let found = try? await AppContainer.shared.api.categories(ids: [id]).first
+                let category = found ?? GameCategory(id: id, name: DemoWorld.game(id: id)?.name ?? id, boxArtURLTemplate: DemoWorld.boxArtTemplate(gameID: id))
+                after(openAt ?? 0) {
+                    tabBar.selectedNavigationController?.pushViewController(GameDetailViewController(category: category), animated: openAt != nil)
+                    poseDetailScrolls(on: tabBar, named: "gamepage")
+                }
+            }
+        case "profilepage":
+            tabBar.select(.top)
+            let openAt = option("DetailOpenAt").flatMap(Double.init)
+            after(openAt ?? 1.0) {
+                let sheet = ProfileSheetViewController(login: option("Profile") ?? "kitsunetea", navigator: tabBar.selectedNavigationController)
+                if option("SheetLarge") == "1" { sheet.sheetPresentationController?.selectedDetentIdentifier = .large }
+                tabBar.selectedNavigationController?.topViewController?.present(sheet, animated: openAt != nil)
+                poseDetailScrolls(on: tabBar, named: "profilepage")
+            }
         case "offer":
             after(Self.offerDelay) { tabBar.present(SupporterViewController.sheet(placement: .moment), animated: true) }
         case "library":
@@ -628,6 +649,32 @@ enum ScreenshotRouter {
         let chain = sequence(first: hit, next: { $0?.superview }).prefix(6).compactMap { $0.map { String(describing: type(of: $0)) } }
         MidgarLog.info("search channel: navigation bar hidden \(navigation.isNavigationBarHidden), bar on screen \(navigation.navigationBar.window != nil && !navigation.navigationBar.isHidden), player tap reaches \(chain.joined(separator: " < ")), page bar shown \(!page.playerChrome.isHidden && page.playerChrome.alpha > 0.5)", category: .app)
         snapshotWindow(of: tabBar, named: "search-channel")
+    }
+
+    /// Scrolls a game page or profile to each of `SHOT_DETAILSCROLLS` (points, comma separated) from `SHOT_DETAILSCROLLAT`
+    /// seconds, `SHOT_DETAILSTEP` apart, and draws the window at each into `Library/Logs/<name>-<n>.png`.
+    private static func poseDetailScrolls(on tabBar: RootTabBarController, named name: String) {
+        guard let offsets = option("DetailScrolls")?.split(separator: ",").compactMap({ Double($0) }), !offsets.isEmpty else { return }
+        let start = option("DetailScrollAt").flatMap(Double.init) ?? 8
+        let step = option("DetailStep").flatMap(Double.init) ?? 1.5
+        for (index, offset) in offsets.enumerated() {
+            after(start + Double(index) * step) {
+                let host = tabBar.selectedNavigationController?.presentedViewController ?? tabBar.selectedNavigationController?.topViewController
+                guard let page = host.flatMap({ firstDetailPage(in: $0.view) }) else { return }
+                let maxOffset = max(page.scrollView.contentSize.height + page.scrollView.adjustedContentInset.bottom - page.scrollView.bounds.height, 0)
+                page.scrollView.setContentOffset(CGPoint(x: 0, y: min(offset, maxOffset)), animated: option("DetailAnimated") == "1")
+                after(0.8) { snapshotWindow(of: tabBar, named: "\(name)-\(index)") }
+                MidgarLog.info("detail pose \(name)-\(index): offset \(Int(min(offset, maxOffset))) of \(Int(page.scrollView.contentSize.height))", category: .app)
+            }
+        }
+    }
+
+    private static func firstDetailPage(in view: UIView) -> DetailPageView? {
+        if let page = view as? DetailPageView { return page }
+        for child in view.subviews {
+            if let page = firstDetailPage(in: child) { return page }
+        }
+        return nil
     }
 
     private static func snapshotWindow(of tabBar: RootTabBarController, named name: String) {

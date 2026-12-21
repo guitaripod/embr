@@ -10,6 +10,9 @@ protocol ImageLoading: Sendable {
     /// A profile picture decoded at the size it is drawn rather than Twitch's 300-pixel original.
     func avatarImage(for url: URL, side: CGFloat, scale: CGFloat) async -> UIImage?
     func cachedAvatar(for url: URL, side: CGFloat, scale: CGFloat) -> UIImage?
+    /// A picture that may be an animated GIF, decoded to its first frame only, so showing it never decodes every frame
+    /// on the main thread.
+    func stillImage(for url: URL, targetScale: CGFloat) async -> UIImage?
 }
 
 extension ImageLoading {
@@ -19,5 +22,9 @@ extension ImageLoading {
 
     func cachedAvatar(for url: URL, side: CGFloat, scale: CGFloat) -> UIImage? {
         cachedImage(for: url)
+    }
+
+    func stillImage(for url: URL, targetScale: CGFloat) async -> UIImage? {
+        await image(for: url, targetScale: targetScale)
     }
 }

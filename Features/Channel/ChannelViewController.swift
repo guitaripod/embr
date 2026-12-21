@@ -8,6 +8,7 @@ import MidgarCore
 @MainActor
 final class ChannelViewController: UIViewController {
     private let channel: ChannelInfo
+    var channelLogin: String { channel.broadcasterLogin }
     let auth: AuthService
     let store: SettingsStore
 
