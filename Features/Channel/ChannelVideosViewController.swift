@@ -461,9 +461,7 @@ final class MediaRowCell: UICollectionViewListCell {
     override var isHighlighted: Bool {
         didSet {
             guard isHighlighted != oldValue else { return }
-            UIView.animate(withDuration: 0.15, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
-                self.contentView.alpha = self.isHighlighted ? 0.7 : 1
-            }
+            PressFeedback.apply(isHighlighted, to: contentView, scale: 0.98, dimming: 0.8)
         }
     }
 
@@ -480,7 +478,7 @@ final class MediaRowCell: UICollectionViewListCell {
         imageTask = Task { [weak self] in
             let image = await self?.images.image(for: url, targetScale: scale)
             guard !Task.isCancelled else { return }
-            self?.thumbnail.image = image
+            self?.thumbnail.reveal(image)
         }
     }
 
@@ -488,7 +486,7 @@ final class MediaRowCell: UICollectionViewListCell {
         super.prepareForReuse()
         imageTask?.cancel()
         thumbnail.image = nil
-        contentView.alpha = 1
+        PressFeedback.reset(contentView)
     }
 
     private func setUp() {
@@ -590,10 +588,7 @@ private final class MediaCardCell: UICollectionViewCell {
     override var isHighlighted: Bool {
         didSet {
             guard isHighlighted != oldValue else { return }
-            UIView.animate(withDuration: 0.18, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
-                self.contentView.transform = self.isHighlighted ? CGAffineTransform(scaleX: 0.97, y: 0.97) : .identity
-                self.contentView.alpha = self.isHighlighted ? 0.85 : 1
-            }
+            PressFeedback.apply(isHighlighted, to: contentView)
         }
     }
 
@@ -610,7 +605,7 @@ private final class MediaCardCell: UICollectionViewCell {
         imageTask = Task { [weak self] in
             let image = await self?.images.image(for: url, targetScale: scale)
             guard !Task.isCancelled else { return }
-            self?.thumbnail.image = image
+            self?.thumbnail.reveal(image)
         }
     }
 
@@ -618,8 +613,7 @@ private final class MediaCardCell: UICollectionViewCell {
         super.prepareForReuse()
         imageTask?.cancel()
         thumbnail.image = nil
-        contentView.transform = .identity
-        contentView.alpha = 1
+        PressFeedback.reset(contentView)
     }
 
     private func setUp() {

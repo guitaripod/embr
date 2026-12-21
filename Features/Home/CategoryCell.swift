@@ -32,15 +32,13 @@ final class CategoryCell: UICollectionViewCell {
     override var isHighlighted: Bool {
         didSet {
             guard isHighlighted != oldValue else { return }
-            UIView.animate(withDuration: 0.18, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
-                self.transform = self.isHighlighted ? CGAffineTransform(scaleX: 0.95, y: 0.95) : .identity
-                self.alpha = self.isHighlighted ? 0.88 : 1
-            }
+            PressFeedback.apply(isHighlighted, to: contentView, scale: 0.95, dimming: 0.88)
         }
     }
 
     override func prepareForReuse() {
         super.prepareForReuse()
+        PressFeedback.reset(contentView)
         imageTask?.cancel()
         imageTask = nil
         currentCategoryID = nil
@@ -121,7 +119,7 @@ final class CategoryCell: UICollectionViewCell {
         imageTask = Task { [weak self] in
             let image = await self?.images.image(for: url, targetScale: scale)
             guard let self, !Task.isCancelled, self.currentCategoryID == targetID else { return }
-            self.boxArt.image = image
+            self.boxArt.reveal(image)
         }
     }
 

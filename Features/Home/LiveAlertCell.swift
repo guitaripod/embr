@@ -163,17 +163,23 @@ final class LiveAlertCell: UICollectionViewListCell {
         return text
     }
 
+    private static let shortAgo = ago(.abbreviated)
+    private static let spokenAgo = ago(.full)
+
+    /// Kept for the life of the app: building a formatter for every row costs more than formatting its date.
+    private static func ago(_ style: RelativeDateTimeFormatter.UnitsStyle) -> RelativeDateTimeFormatter {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = style
+        return formatter
+    }
+
     static func when(_ date: Date, now: Date) -> String {
         if now.timeIntervalSince(date) < 60 { return String(localized: "now", comment: "Live alerts, a moment ago") }
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
-        return formatter.localizedString(for: date, relativeTo: now)
+        return shortAgo.localizedString(for: date, relativeTo: now)
     }
 
     private static func spoken(_ alert: LiveAlert, now: Date) -> String {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .full
-        let when = formatter.localizedString(for: alert.at, relativeTo: now)
+        let when = spokenAgo.localizedString(for: alert.at, relativeTo: now)
         return switch alert.kind {
         case .live: String(localized: "\(alert.displayName) went live \(when)", comment: "Live alerts, VoiceOver")
         case .category: String(localized: "\(alert.displayName) switched to \(alert.gameName) \(when)", comment: "Live alerts, VoiceOver")
@@ -196,7 +202,7 @@ final class LiveAlertCell: UICollectionViewListCell {
         avatarTask = Task { [weak self] in
             let image = cover ? await self?.images.image(for: url, targetScale: scale) : await self?.images.avatarImage(for: url, side: 40, scale: scale)
             guard let self, let image, !Task.isCancelled, self.currentID == id else { return }
-            self.avatar.image = image
+            self.avatar.reveal(image)
         }
     }
 
@@ -213,7 +219,7 @@ final class LiveAlertCell: UICollectionViewListCell {
         pictureTask = Task { [weak self] in
             let image = await self?.images.image(for: url, targetScale: scale)
             guard let self, !Task.isCancelled, self.currentID == id else { return }
-            self.picture.image = image
+            self.picture.reveal(image)
         }
     }
 

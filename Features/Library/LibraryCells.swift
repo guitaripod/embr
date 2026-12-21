@@ -39,11 +39,7 @@ final class LibraryMediaCell: UICollectionViewCell {
     override var isHighlighted: Bool {
         didSet {
             guard isHighlighted != oldValue else { return }
-            let pressed = isHighlighted
-            UIView.animate(withDuration: 0.18, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
-                self.contentView.transform = pressed && !Motion.reduced ? CGAffineTransform(scaleX: 0.97, y: 0.97) : .identity
-                self.contentView.alpha = pressed ? 0.85 : 1
-            }
+            PressFeedback.apply(isHighlighted, to: contentView)
         }
     }
 
@@ -51,8 +47,7 @@ final class LibraryMediaCell: UICollectionViewCell {
         super.prepareForReuse()
         imageTask?.cancel()
         thumbnail.image = nil
-        contentView.transform = .identity
-        contentView.alpha = 1
+        PressFeedback.reset(contentView)
     }
 
     func configure(_ model: LibraryCardModel) {
@@ -86,7 +81,7 @@ final class LibraryMediaCell: UICollectionViewCell {
         imageTask = Task { [weak self] in
             let image = await self?.images.image(for: url, targetScale: scale)
             guard !Task.isCancelled else { return }
-            self?.thumbnail.image = image
+            self?.thumbnail.reveal(image)
         }
     }
 

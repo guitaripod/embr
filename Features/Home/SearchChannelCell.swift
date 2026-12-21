@@ -119,7 +119,7 @@ final class SearchChannelCell: UICollectionViewListCell {
         imageTask = Task { [weak self] in
             let image = await self?.images.avatarImage(for: url, side: Self.avatarSide, scale: scale)
             guard let self, !Task.isCancelled, self.currentID == id else { return }
-            self.avatar.image = image
+            self.avatar.reveal(image)
         }
     }
 

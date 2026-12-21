@@ -26,6 +26,7 @@ final class RecentChannelCell: UICollectionViewCell {
 
     override func prepareForReuse() {
         super.prepareForReuse()
+        PressFeedback.reset(contentView)
         imageTask?.cancel()
         imageTask = nil
         currentID = nil
@@ -35,10 +36,7 @@ final class RecentChannelCell: UICollectionViewCell {
     override var isHighlighted: Bool {
         didSet {
             guard isHighlighted != oldValue else { return }
-            UIView.animate(withDuration: 0.16, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
-                self.avatar.transform = self.isHighlighted ? CGAffineTransform(scaleX: 0.92, y: 0.92) : .identity
-                self.alpha = self.isHighlighted ? 0.85 : 1
-            }
+            PressFeedback.apply(isHighlighted, to: contentView, scale: 0.94)
         }
     }
 
@@ -60,7 +58,7 @@ final class RecentChannelCell: UICollectionViewCell {
         imageTask = Task { [weak self] in
             let image = await self?.images.avatarImage(for: url, side: 56, scale: scale)
             guard let self, !Task.isCancelled, self.currentID == target else { return }
-            self.avatar.image = image
+            self.avatar.reveal(image)
         }
     }
 

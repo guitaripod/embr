@@ -72,7 +72,7 @@ final class FollowedChannelCell: UICollectionViewCell {
         imageTask = Task { [weak self] in
             let image = await self?.images.avatarImage(for: url, side: 36, scale: scale)
             guard let self, !Task.isCancelled, self.currentID == target else { return }
-            self.avatar.image = image
+            self.avatar.reveal(image)
         }
     }
 
