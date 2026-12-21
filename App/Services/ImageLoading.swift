@@ -13,6 +13,8 @@ protocol ImageLoading: Sendable {
     /// A picture that may be an animated GIF, decoded to its first frame only, so showing it never decodes every frame
     /// on the main thread.
     func stillImage(for url: URL, targetScale: CGFloat) async -> UIImage?
+    /// The last picture shown of a live stream whose preview is due again, to stand in while the new one loads.
+    func earlierPreview(for url: URL) -> UIImage?
 }
 
 extension ImageLoading {
@@ -27,4 +29,6 @@ extension ImageLoading {
     func stillImage(for url: URL, targetScale: CGFloat) async -> UIImage? {
         await image(for: url, targetScale: targetScale)
     }
+
+    func earlierPreview(for url: URL) -> UIImage? { nil }
 }

@@ -11,12 +11,19 @@ final class ImageLoader: ImageLoading {
     nonisolated(unsafe) private let manager: SDWebImageManager
     /// See `manager`.
     nonisolated(unsafe) private let prefetcher: SDWebImagePrefetcher
+    /// The newest preview of each live stream, kept past its lifetime. `NSCache` is safe to use from any thread.
+    nonisolated(unsafe) private let previews: NSCache<NSURL, UIImage> = {
+        let cache = NSCache<NSURL, UIImage>()
+        cache.totalCostLimit = 24 * 1024 * 1024
+        return cache
+    }()
 
     init(manager: SDWebImageManager = .shared, prefetcher: SDWebImagePrefetcher = .shared) {
         self.manager = manager
         self.prefetcher = prefetcher
         SDImageCodersManager.shared.addCoder(SDImageWebPCoder.shared)
         Self.limitCaches(SDImageCache.shared.config)
+        manager.cacheKeyFilter = SDWebImageCacheKeyFilter { StreamPreview.cacheKey(for: $0) }
     }
 
     /// Bounds the image caches: decoded images in memory to what a few screens of thumbnails and a busy chat's emotes
@@ -47,7 +54,25 @@ final class ImageLoader: ImageLoading {
     }
 
     func image(for url: URL, targetScale: CGFloat) async -> UIImage? {
-        await load(url: url, context: [.imageScaleFactor: targetScale])
+        guard StreamPreview.isPreview(url) else {
+            return await load(url: url, context: [.imageScaleFactor: targetScale])
+        }
+        let image = await load(url: url, context: Self.previewContext(scale: targetScale))
+        if let image { previews.setObject(image, forKey: url as NSURL, cost: Int(image.sd_memoryCost)) }
+        return image
+    }
+
+    /// A preview is out of date within minutes, so it lives in memory only and never costs the disk a write or a lookup.
+    private static func previewContext(scale: CGFloat) -> [SDWebImageContextOption: Any] {
+        [
+            .imageScaleFactor: scale,
+            .storeCacheType: SDImageCacheType.memory.rawValue,
+            .queryCacheType: SDImageCacheType.memory.rawValue,
+        ]
+    }
+
+    func earlierPreview(for url: URL) -> UIImage? {
+        previews.object(forKey: url as NSURL)
     }
 
     func stillImage(for url: URL, targetScale: CGFloat) async -> UIImage? {
