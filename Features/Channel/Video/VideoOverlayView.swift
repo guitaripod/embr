@@ -32,6 +32,7 @@ final class VideoOverlayView: UIView {
     private var hideTimer: Timer?
     private(set) var controlsVisible = true
     private var isBuffering = false
+    private(set) var hasReportedPlayback = false
 
     private let dimmingView = UIView()
     private let topBar = UIStackView()
@@ -45,7 +46,9 @@ final class VideoOverlayView: UIView {
     private let speedButton = VideoOverlayView.makeButton(symbol: "speedometer")
     private let playPauseButton = VideoOverlayView.makeButton(symbol: "pause.fill", pointSize: 34)
 
-    private let routePicker: AVRoutePickerView = {
+    private let routeSlot = UIView()
+    private var hasRoutePicker = false
+    private lazy var routePicker: AVRoutePickerView = {
         let picker = AVRoutePickerView()
         picker.tintColor = .white
         picker.activeTintColor = Theme.accent
@@ -88,11 +91,12 @@ final class VideoOverlayView: UIView {
     private let externalLabel = UILabel()
     private var externalText: String?
 
-    private let adCover = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterialDark))
+    private var hasAdCover = false
+    private lazy var adCover = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterialDark))
     private let adStatusLabel = UILabel()
     private let adInfoButton = UIButton(type: .system)
     private let adBottomStack = UIStackView()
-    private let adGameView = AdBreakGameView()
+    private lazy var adGameView = AdBreakGameView()
 
     private let latencyLabel: UILabel = {
         let label = UILabel()
@@ -125,6 +129,7 @@ final class VideoOverlayView: UIView {
         super.init(frame: frame)
         buildHierarchy()
         configureActions()
+        applyCenterButtonVisibility()
         scheduleAutoHide()
     }
 
@@ -132,6 +137,10 @@ final class VideoOverlayView: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     func setPlaying(_ playing: Bool) {
+        if !hasReportedPlayback {
+            hasReportedPlayback = true
+            applyCenterButtonVisibility()
+        }
         let symbol = playing ? "pause.fill" : "play.fill"
         let config = UIImage.SymbolConfiguration(pointSize: 34, weight: .semibold)
         playPauseButton.setImage(UIImage(systemName: symbol, withConfiguration: config), for: .normal)
@@ -224,8 +233,10 @@ final class VideoOverlayView: UIView {
         }
     }
 
+    /// The button waits for the player's first word: a stream still on its way has nothing to play or pause, and a Play
+    /// button would flash over its picture as the page opens.
     private func applyCenterButtonVisibility() {
-        let visible = controlsVisible && !isBuffering && !errorActive
+        let visible = controlsVisible && !isBuffering && !errorActive && hasReportedPlayback
         playPauseButton.alpha = visible ? 1.0 : 0.0
         playPauseButton.isUserInteractionEnabled = visible
     }
@@ -297,8 +308,27 @@ final class VideoOverlayView: UIView {
         pipButton.accessibilityLabel = active ? String(localized: "Exit Picture in Picture") : String(localized: "Picture in Picture")
     }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil, !hasRoutePicker else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in self?.fillRouteSlot() }
+    }
+
+    /// The system reads the AirPlay button's artwork from disk as the button is made, slow enough to hold up a page that
+    /// is opening, so its place is kept and it fades in once the page stands.
+    private func fillRouteSlot() {
+        guard !hasRoutePicker else { return }
+        hasRoutePicker = true
+        routePicker.frame = routeSlot.bounds
+        routePicker.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        routePicker.translatesAutoresizingMaskIntoConstraints = true
+        routePicker.alpha = 0
+        routeSlot.addSubview(routePicker)
+        UIView.animate(withDuration: 0.2) { self.routePicker.alpha = 1 }
+    }
+
     func setAirPlayHidden(_ hidden: Bool) {
-        routePicker.isHidden = hidden
+        routeSlot.isHidden = hidden
     }
 
     /// While a TV has the picture, the top bar says where the stream plays, beside the live badge where fullscreen chat
@@ -334,6 +364,7 @@ final class VideoOverlayView: UIView {
             return
         }
         let seconds = max(1, Int(remaining.rounded(.up)))
+        buildAdCoverIfNeeded()
         let wasShowing = !adCover.isHidden && adCover.alpha > 0.01
         adStatusLabel.text = String(localized: "Ad break · stream resumes in \(seconds)s")
         setAdCoverVisible(true)
@@ -345,6 +376,7 @@ final class VideoOverlayView: UIView {
     }
 
     private func setAdCoverVisible(_ visible: Bool) {
+        guard hasAdCover else { return }
         if visible {
             if adCover.isHidden {
                 adCover.alpha = 0
@@ -468,7 +500,7 @@ final class VideoOverlayView: UIView {
         bottomBar.addArrangedSubview(speedButton)
         bottomBar.addArrangedSubview(muteButton)
         bottomBar.addArrangedSubview(qualityButton)
-        bottomBar.addArrangedSubview(routePicker)
+        bottomBar.addArrangedSubview(routeSlot)
         bottomBar.addArrangedSubview(pipButton)
         bottomBar.addArrangedSubview(fullscreenButton)
         speedButton.isHidden = true
@@ -511,7 +543,6 @@ final class VideoOverlayView: UIView {
         addSubview(errorStack)
 
         buildReconnectPill()
-        buildAdCover()
 
         let reconnectTop = reconnectPill.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor, constant: 52)
         reconnectTopConstraint = reconnectTop
@@ -531,10 +562,6 @@ final class VideoOverlayView: UIView {
             errorStack.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 24),
             errorStack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -24),
 
-            adCover.topAnchor.constraint(equalTo: topAnchor),
-            adCover.leadingAnchor.constraint(equalTo: leadingAnchor),
-            adCover.trailingAnchor.constraint(equalTo: trailingAnchor),
-            adCover.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
 
         NSLayoutConstraint.activate([
@@ -568,8 +595,8 @@ final class VideoOverlayView: UIView {
             liveBadge.widthAnchor.constraint(equalToConstant: 22),
             liveBadge.heightAnchor.constraint(equalToConstant: 22),
 
-            routePicker.widthAnchor.constraint(equalToConstant: 36),
-            routePicker.heightAnchor.constraint(equalToConstant: 36)
+            routeSlot.widthAnchor.constraint(equalToConstant: 36),
+            routeSlot.heightAnchor.constraint(equalToConstant: 36)
         ])
 
         let flashCenter = seekFlashLabel.centerXAnchor.constraint(equalTo: centerXAnchor)
@@ -632,7 +659,10 @@ final class VideoOverlayView: UIView {
         reconnectPill.accessibilityLabel = String(localized: "Reconnecting")
     }
 
-    private func buildAdCover() {
+    /// The ad cover and its game are built when a break first starts, not with every page.
+    private func buildAdCoverIfNeeded() {
+        guard !hasAdCover else { return }
+        hasAdCover = true
         adCover.translatesAutoresizingMaskIntoConstraints = false
         adCover.isHidden = true
         adCover.isUserInteractionEnabled = true
@@ -678,6 +708,11 @@ final class VideoOverlayView: UIView {
         }
 
         NSLayoutConstraint.activate([
+            adCover.topAnchor.constraint(equalTo: topAnchor),
+            adCover.leadingAnchor.constraint(equalTo: leadingAnchor),
+            adCover.trailingAnchor.constraint(equalTo: trailingAnchor),
+            adCover.bottomAnchor.constraint(equalTo: bottomAnchor),
+
             adGameView.topAnchor.constraint(equalTo: adCover.contentView.topAnchor),
             adGameView.leadingAnchor.constraint(equalTo: adCover.contentView.leadingAnchor),
             adGameView.trailingAnchor.constraint(equalTo: adCover.contentView.trailingAnchor),
@@ -838,8 +873,8 @@ final class VideoOverlayView: UIView {
 
     func acceptsBackgroundTouch(_ touch: UITouch) -> Bool {
         if touch.isOnControl { return false }
-        if let view = touch.view, view.isDescendant(of: routePicker) { return false }
-        guard !adCover.isHidden else { return true }
+        if let view = touch.view, view.isDescendant(of: routeSlot) { return false }
+        guard hasAdCover, !adCover.isHidden else { return true }
         return !adCover.bounds.contains(touch.location(in: adCover))
     }
 

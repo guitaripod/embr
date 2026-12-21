@@ -3,7 +3,8 @@ import UIKit
 import MidgarKit
 
 /// Walks the heaviest screens in one launch, giving each its own frame-watch line and drawing it into
-/// `Library/Logs/<name>.png`, so the same walk measures a screen before and after a change. Reached with
+/// `Library/Logs/<name>.png`, so the same walk measures a screen before and after a change. It also runs the moves
+/// between screens: a list brought up to date in place, a stream opened from its row and left again. Reached with
 /// `SHOT_ROUTE=walk` and `EMBR_DEMO=1`; every step runs the ordinary screenshot route for that screen.
 @MainActor
 enum ScreenshotWalk {
@@ -23,8 +24,11 @@ enum ScreenshotWalk {
         Step(name: "Following", route: "following", entry: 7.4, dwell: 4.6, scrolls: true),
         Step(name: "Channel", route: "channel", entry: 12.8, dwell: 6.4, scrolls: true),
         Step(name: "Chats", route: "chats", entry: 20.0, dwell: 4.2, scrolls: true),
-        Step(name: "Clips", route: "clips", entry: 25.0, dwell: 5.4, scrolls: false),
-        Step(name: "Supporter", route: "supporter", entry: 31.2, dwell: 5.0, scrolls: true)
+        Step(name: "Refresh", route: "refreshtop", entry: 25.0, dwell: 4.0, scrolls: false),
+        Step(name: "Open and back", route: "opentop", entry: 30.0, dwell: 7.0, scrolls: false),
+        Step(name: "Categories and back", route: "switchtop", entry: 38.0, dwell: 4.0, scrolls: false),
+        Step(name: "Clips", route: "clips", entry: 43.0, dwell: 5.4, scrolls: false),
+        Step(name: "Supporter", route: "supporter", entry: 49.2, dwell: 5.0, scrolls: true)
     ]
 
     static func start(on tabBar: RootTabBarController, deepLinks: DeepLinkRouter) {

@@ -9,10 +9,11 @@ final class FavoritesViewController: UIViewController {
     private enum Section: Hashable { case hearth, fresh, live, offline }
     private enum Item: Hashable {
         case hearth
-        case stream(LiveStream, fresh: Bool)
+        case stream(String, fresh: Bool)
         case channel(FavoriteChannel)
     }
 
+    private let rest = ListRest()
     private let favorites: FavoritesStore
     private let monitor: FavoritesLiveMonitor
 
@@ -33,6 +34,7 @@ final class FavoritesViewController: UIViewController {
     private var cancellables = Set<AnyCancellable>()
     private let widthWatch = LayoutWidthWatch()
     private let hearth = HearthView()
+    private var book = StreamBook()
     private var hearthHeight: CGFloat = 280
     private var emptyCenter: NSLayoutConstraint?
     private var loadingCenter: NSLayoutConstraint?
@@ -94,12 +96,14 @@ final class FavoritesViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        rest.returning(collectionView, with: transitionCoordinator)
         monitor.refresh(force: false)
         startRefreshing()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        rest.leaving(collectionView)
         if isFirstResponder { resignFirstResponder() }
         refreshTimer?.invalidate()
         refreshTimer = nil
@@ -314,7 +318,8 @@ final class FavoritesViewController: UIViewController {
             switch item {
             case .hearth:
                 return collectionView.dequeueConfiguredReusableCell(using: hearthRegistration, for: indexPath, item: item)
-            case .stream(let stream, let fresh):
+            case .stream(let id, let fresh):
+                guard let stream = self?.book[id] else { return nil }
                 if fresh || StreamListLayout.usesCards(self?.traitCollection ?? collectionView.traitCollection) {
                     return collectionView.dequeueConfiguredReusableCell(using: cardRegistration, for: indexPath, item: stream)
                 }
@@ -380,14 +385,14 @@ final class FavoritesViewController: UIViewController {
             snapshot.appendItems([.hearth], toSection: .hearth)
             showInHearth(live: live)
         }
-        let split = StreamListLayout.splitFresh(live)
+        let split = StreamListLayout.splitFresh(book.take(live).order.compactMap { book[$0] })
         if !split.fresh.isEmpty {
             snapshot.appendSections([.fresh])
-            snapshot.appendItems(split.fresh.map { Item.stream($0, fresh: true) }, toSection: .fresh)
+            snapshot.appendItems(split.fresh.map { Item.stream($0.id, fresh: true) }, toSection: .fresh)
         }
         if !split.rest.isEmpty {
             snapshot.appendSections([.live])
-            snapshot.appendItems(split.rest.map { Item.stream($0, fresh: false) }, toSection: .live)
+            snapshot.appendItems(split.rest.map { Item.stream($0.id, fresh: false) }, toSection: .live)
         }
         if monitor.status == .loaded, !offline.isEmpty {
             snapshot.appendSections([.offline])
@@ -506,7 +511,8 @@ final class FavoritesViewController: UIViewController {
 extension FavoritesViewController: UICollectionViewDragDelegate {
     func collectionView(_ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath) -> [UIDragItem] {
         switch dataSource.itemIdentifier(for: indexPath) {
-        case .stream(let stream, _):
+        case .stream(let id, _):
+            guard let stream = book[id] else { return [] }
             return ChannelActions.dragItems(id: stream.userID, login: stream.userLogin, name: stream.userName)
         case .channel(let channel):
             return ChannelActions.dragItems(id: channel.id, login: channel.login, name: channel.displayName)
@@ -517,6 +523,10 @@ extension FavoritesViewController: UICollectionViewDragDelegate {
 }
 
 extension FavoritesViewController: UICollectionViewDelegate {
+    private func picture(of item: Item) -> UIImageView? {
+        StreamOpening.picture(at: dataSource.indexPath(for: item), in: collectionView)
+    }
+
     func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
         dataSource.itemIdentifier(for: indexPath) != .hearth
     }
@@ -536,8 +546,9 @@ extension FavoritesViewController: UICollectionViewDelegate {
         switch item {
         case .hearth:
             return
-        case .stream(let stream, _):
-            navigationController?.pushViewController(ChannelViewController(channel: StreamRouting.channel(from: stream)), animated: true)
+        case .stream(let id, _):
+            guard let stream = book[id] else { return }
+            StreamOpening.open(StreamRouting.channel(from: stream), from: self) { [weak self] in self?.picture(of: item) }
         case .channel(let channel):
             navigationController?.pushViewController(ChannelViewController(channel: Self.channelInfo(for: channel)), animated: true)
         }
@@ -545,7 +556,8 @@ extension FavoritesViewController: UICollectionViewDelegate {
 
     func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration? {
         switch dataSource.itemIdentifier(for: indexPath) {
-        case .stream(let stream, _):
+        case .stream(let id, _):
+            guard let stream = book[id] else { return nil }
             return ChannelActions.configuration(login: stream.userLogin, broadcasterID: stream.userID, name: stream.userName, from: self)
         case .channel(let channel):
             return ChannelActions.configuration(login: channel.login, broadcasterID: channel.id, name: channel.displayName, from: self)

@@ -35,6 +35,10 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     var latencyPublisher: AnyPublisher<TimeInterval?, Never> { latencySubject.eraseToAnyPublisher() }
     var adBreakPublisher: AnyPublisher<TimeInterval?, Never> { adBreakSubject.eraseToAnyPublisher() }
     var progressPublisher: AnyPublisher<PlaybackProgress, Never> { progressSubject.eraseToAnyPublisher() }
+    /// The layer says when its first frame is ready, which comes after the player reports that it plays.
+    var pictureReadyPublisher: AnyPublisher<Bool, Never> {
+        playerView.playerLayer.publisher(for: \.isReadyForDisplay, options: [.initial, .new]).eraseToAnyPublisher()
+    }
     /// The TV playing the stream while AirPlay or a mirrored or wired display has the picture; nil while it plays here.
     var externalRoutePublisher: AnyPublisher<ExternalRoute?, Never> { externalRouteSubject.eraseToAnyPublisher() }
     /// Whether the audio goes to an AirPlay receiver or a wired display, which Hyper's on-device playlists cannot be

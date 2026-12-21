@@ -812,7 +812,9 @@ extension SearchViewController: UICollectionViewDelegate {
         case .channel(let result, _):
             navigationController?.pushViewController(ChannelViewController(channel: Self.opening(result)), animated: true)
         case .stream(let stream, _):
-            navigationController?.pushViewController(ChannelViewController(channel: StreamRouting.channel(from: stream)), animated: true)
+            StreamOpening.open(StreamRouting.channel(from: stream), from: self, zooms: false) {
+                StreamOpening.picture(at: indexPath, in: collectionView)
+            }
         case .category(let tile):
             navigationController?.pushViewController(TopViewController(mode: .game(tile.category), api: api), animated: true)
         }

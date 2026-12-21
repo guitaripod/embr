@@ -14,7 +14,8 @@ final class MiniPlayerBarView: UIView {
     private let subtitleLabel = UILabel()
     private let liveBadge = UIImageView()
     private let playPauseButton = UIButton(type: .system)
-    private let routePicker = AVRoutePickerView()
+    private let row = UIStackView()
+    private var routePicker: AVRoutePickerView?
     private let restoreButton = UIButton(type: .system)
     private var streamTitle = ""
     private var externalRoute: ExternalRoute?
@@ -63,11 +64,10 @@ final class MiniPlayerBarView: UIView {
 
         configureButton(playPauseButton, symbol: "pause.fill", label: String(localized: "Pause"))
         playPauseButton.addAction(UIAction { [weak self] _ in self?.onPlayPause?() }, for: .touchUpInside)
-        configureRoutePicker()
         configureButton(restoreButton, symbol: "play.rectangle.fill", label: String(localized: "Show Video"))
         restoreButton.addAction(UIAction { [weak self] _ in self?.onRestoreVideo?() }, for: .touchUpInside)
 
-        let row = UIStackView(arrangedSubviews: [avatarView, textStack, playPauseButton, routePicker, restoreButton])
+        for part in [avatarView, textStack, playPauseButton, restoreButton] { row.addArrangedSubview(part) }
         row.axis = .horizontal
         row.spacing = 8
         row.setCustomSpacing(12, after: avatarView)
@@ -94,8 +94,6 @@ final class MiniPlayerBarView: UIView {
             row.bottomAnchor.constraint(equalTo: bottomAnchor),
             avatarView.widthAnchor.constraint(equalToConstant: 40),
             avatarView.heightAnchor.constraint(equalToConstant: 40),
-            routePicker.widthAnchor.constraint(equalToConstant: 38),
-            routePicker.heightAnchor.constraint(equalToConstant: 38),
             separator.leadingAnchor.constraint(equalTo: leadingAnchor),
             separator.trailingAnchor.constraint(equalTo: trailingAnchor),
             separator.bottomAnchor.constraint(equalTo: bottomAnchor),
@@ -117,13 +115,22 @@ final class MiniPlayerBarView: UIView {
         button.setContentCompressionResistancePriority(.required, for: .horizontal)
     }
 
-    private func configureRoutePicker() {
+    /// The AirPlay picker joins the bar when the bar is first shown: making one is slow, and most visits never show it.
+    private func addRoutePickerIfNeeded() {
+        guard routePicker == nil else { return }
+        let routePicker = AVRoutePickerView()
         routePicker.tintColor = Theme.accent
         routePicker.activeTintColor = Theme.accent
         routePicker.prioritizesVideoDevices = true
         routePicker.translatesAutoresizingMaskIntoConstraints = false
         routePicker.setContentHuggingPriority(.required, for: .horizontal)
         routePicker.setContentCompressionResistancePriority(.required, for: .horizontal)
+        row.insertArrangedSubview(routePicker, at: 3)
+        NSLayoutConstraint.activate([
+            routePicker.widthAnchor.constraint(equalToConstant: 38),
+            routePicker.heightAnchor.constraint(equalToConstant: 38)
+        ])
+        self.routePicker = routePicker
     }
 
     /// Tops `stack` while it is shown and leaves it otherwise: the page above chat, or the stream details beside chat on a
@@ -134,6 +141,7 @@ final class MiniPlayerBarView: UIView {
             removeFromSuperview()
             return
         }
+        addRoutePickerIfNeeded()
         if superview !== stack {
             stack.insertArrangedSubview(self, at: 0)
         }

@@ -363,6 +363,14 @@ final class ChatViewController: UIViewController {
         }
     }
 
+    /// Most chats have their first lines within a moment of opening, so the wait is only put into words once it is one.
+    private func showEmptyLabelAfterAMoment() {
+        emptyLabel.alpha = 0
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
+            UIView.animate(withDuration: 0.25) { self?.emptyLabel.alpha = 1 }
+        }
+    }
+
     private func setUpOverlays() {
         emptyLabel.translatesAutoresizingMaskIntoConstraints = false
         emptyLabel.text = isReadOnly
@@ -373,6 +381,7 @@ final class ChatViewController: UIViewController {
         emptyLabel.textColor = Theme.secondaryText
         emptyLabel.textAlignment = .center
         view.insertSubview(emptyLabel, belowSubview: collectionView)
+        showEmptyLabelAfterAMoment()
         NSLayoutConstraint.activate([
             emptyLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             emptyLabel.centerYAnchor.constraint(equalTo: view.centerYAnchor)

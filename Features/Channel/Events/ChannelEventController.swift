@@ -9,13 +9,18 @@ import MidgarCore
 /// and results leave on time; it runs only while there is something to show.
 @MainActor
 final class ChannelEventController {
-    let card = ChannelEventCardView()
-    let backdrop = EventBackdropView()
+    /// The card and the strip behind it are built when a channel's first poll or prediction arrives: most visits never
+    /// see one, and building it was a quarter of the time a channel page took to open.
+    private(set) lazy var card = makeCard()
+    private(set) lazy var backdrop = makeBackdrop()
+    private(set) var hasCard = false
     let tallies = CurrentValueSubject<EventTally?, Never>(nil)
     private(set) var history = EventHistory()
 
     /// Called when the card appears, leaves or changes height, so the page can lay out around it.
     var onLayoutChange: (() -> Void)?
+    /// Called once the card is built, for the page to put it over the chat.
+    var onCardBuilt: (() -> Void)?
     /// Presents the details page.
     var presentDetails: ((UIViewController) -> Void)?
 
@@ -39,16 +44,33 @@ final class ChannelEventController {
         self.channelLogin = channelLogin
         self.store = store
         policy = EventCardPolicy(arrival: store.current.eventCardArrival)
+        observeSettings()
+    }
+
+    private func makeCard() -> ChannelEventCardView {
+        let card = ChannelEventCardView()
         card.translatesAutoresizingMaskIntoConstraints = false
-        backdrop.translatesAutoresizingMaskIntoConstraints = false
         card.isHidden = true
-        backdrop.isHidden = true
+        card.isUserInteractionEnabled = !suppressed
         card.onOpen = { [weak self] in self?.send(.open) }
         card.onFold = { [weak self] in self?.send(.fold) }
         card.onDismiss = { [weak self] in self?.dismiss() }
         card.onDetails = { [weak self] in self?.showDetails() }
         card.menuProvider = { [weak self] in self?.menu() }
-        observeSettings()
+        return card
+    }
+
+    private func makeBackdrop() -> EventBackdropView {
+        let backdrop = EventBackdropView()
+        backdrop.translatesAutoresizingMaskIntoConstraints = false
+        backdrop.isHidden = true
+        return backdrop
+    }
+
+    private func buildCardIfNeeded() {
+        guard !hasCard else { return }
+        hasCard = true
+        onCardBuilt?()
     }
 
     /// Follows a poller's looks at the channel.
@@ -64,6 +86,7 @@ final class ChannelEventController {
     /// Keeps the card out of the way while the viewer writes a message; call inside the page's animation.
     func setSuppressed(_ suppressed: Bool) {
         self.suppressed = suppressed
+        guard hasCard else { return }
         card.isUserInteractionEnabled = !suppressed
         guard shown != .hidden else { return }
         card.alpha = suppressed ? 0 : 1
@@ -82,7 +105,7 @@ final class ChannelEventController {
     func pause() {
         isActive = false
         stopTicker()
-        card.pause()
+        if hasCard { card.pause() }
     }
 
     /// The height of the chat column the card sits over, read on every layout pass.
@@ -111,6 +134,7 @@ final class ChannelEventController {
         policy.send(.tally(tally), now: now)
         tallies.send(tally)
         if let tally {
+            buildCardIfNeeded()
             card.show(tally, gains: changes?.gains ?? [], now: now)
             feel(tally, previous: previous, changes: changes, wasShown: wasShown)
         }
@@ -141,7 +165,7 @@ final class ChannelEventController {
 
     private func dismiss() {
         send(.dismiss)
-        card.resetPosition()
+        if hasCard { card.resetPosition() }
     }
 
     /// The presentation the room allows: an open card folds in a short chat column, and goes away in a very short one.
@@ -229,7 +253,7 @@ final class ChannelEventController {
 
     /// Puts the strip and the card on top of the chat, which is attached after the page is built.
     func bringForward() {
-        guard let host = card.superview, !card.isHidden else { return }
+        guard hasCard, let host = card.superview, !card.isHidden else { return }
         host.bringSubviewToFront(backdrop)
         host.bringSubviewToFront(card)
     }

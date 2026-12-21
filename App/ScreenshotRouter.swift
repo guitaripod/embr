@@ -165,6 +165,23 @@ enum ScreenshotRouter {
                 let top = (tabBar.selectedViewController as? UINavigationController)?.viewControllers.first as? TopViewController
                 top?.showCategoriesForScreenshot()
             }
+        case "refreshtop", "opentop", "switchtop":
+            tabBar.presentedViewController?.dismiss(animated: false)
+            tabBar.select(.top)
+            tabBar.selectedNavigationController?.popToRootViewController(animated: false)
+            guard let top = tabBar.selectedNavigationController?.viewControllers.first as? TopViewController else { return }
+            after(1.5) {
+                switch route {
+                case "refreshtop": top.refreshForScreenshot()
+                case "opentop": top.openStreamForScreenshot(at: option("Index").flatMap(Int.init) ?? 1)
+                default: top.showCategoriesForScreenshot()
+                }
+            }
+            if route == "opentop" {
+                let back = option("BackAt").flatMap(Double.init) ?? 5
+                after(back) { tabBar.selectedNavigationController?.popViewController(animated: true) }
+            }
+            if route == "switchtop" { after(2.7) { top.showStreamsForScreenshot() } }
         case "game":
             tabBar.select(.top)
             let id = option("Game") ?? "9104"

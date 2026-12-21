@@ -18,6 +18,9 @@ final class DemoVideoPlayer: VideoPlaying {
 
     private let imageView = UIImageView()
     private let stateSubject = CurrentValueSubject<VideoState, Never>(.idle)
+    var pictureReadyPublisher: AnyPublisher<Bool, Never> { readySubject.eraseToAnyPublisher() }
+
+    private let readySubject = CurrentValueSubject<Bool, Never>(false)
     private let progressSubject = CurrentValueSubject<PlaybackProgress, Never>(.empty)
 
     init() {
@@ -26,7 +29,17 @@ final class DemoVideoPlayer: VideoPlaying {
         imageView.clipsToBounds = true
     }
 
+    /// `SHOT_STREAMDELAY=<seconds>` keeps the stream loading that long, as a real one does before its first frame.
     func load(_ resolution: PlaybackResolution) {
+        guard let delay = ScreenshotRouter.option("StreamDelay").flatMap(Double.init) else {
+            start(resolution)
+            return
+        }
+        stateSubject.send(.loading)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.start(resolution) }
+    }
+
+    private func start(_ resolution: PlaybackResolution) {
         let parts = resolution.masterPlaylistURL.pathComponents.filter { $0 != "/" }
         let isVOD = parts.contains("vod") || parts.contains("clips")
         let key = Self.pictureKey(from: parts)
@@ -38,6 +51,7 @@ final class DemoVideoPlayer: VideoPlaying {
             progressSubject.send(PlaybackProgress(current: 2290, duration: 13272, isLive: false))
         }
         stateSubject.send(.playing)
+        readySubject.send(true)
     }
 
     private static func pictureKey(from parts: [String]) -> String {

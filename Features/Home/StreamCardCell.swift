@@ -5,7 +5,7 @@ import EmbrCore
 /// iPad grids use it wherever a phone shows a `StreamCell` row.
 @MainActor
 final class StreamCardCell: UICollectionViewCell {
-    private let thumbnail = UIImageView()
+    private let thumbnail: StreamThumbnailView
     private let liveBadge = CardBadge(style: .live)
     private let viewersBadge = CardBadge(style: .dark)
     private let uptimeBadge = CardBadge(style: .dark)
@@ -16,7 +16,6 @@ final class StreamCardCell: UICollectionViewCell {
     private let categoryLabel = UILabel()
 
     private let images: ImageLoading
-    private var thumbTask: Task<Void, Never>?
     private var avatarTask: Task<Void, Never>?
     private var currentStreamID: String?
     private var thumbnailWidth: CGFloat = 0
@@ -24,6 +23,7 @@ final class StreamCardCell: UICollectionViewCell {
 
     override init(frame: CGRect) {
         self.images = AppContainer.shared.images
+        self.thumbnail = StreamThumbnailView(images: images)
         super.init(frame: frame)
         setUp()
     }
@@ -34,23 +34,18 @@ final class StreamCardCell: UICollectionViewCell {
     override var isHighlighted: Bool {
         didSet {
             guard isHighlighted != oldValue else { return }
-            UIView.animate(withDuration: 0.18, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
-                self.contentView.transform = self.isHighlighted ? CGAffineTransform(scaleX: 0.97, y: 0.97) : .identity
-                self.contentView.alpha = self.isHighlighted ? 0.85 : 1
-            }
+            PressFeedback.apply(isHighlighted, to: contentView)
         }
     }
 
     override func prepareForReuse() {
         super.prepareForReuse()
-        thumbTask?.cancel(); thumbTask = nil
         avatarTask?.cancel(); avatarTask = nil
         currentStreamID = nil
         stream = nil
-        thumbnail.image = nil
+        thumbnail.clear()
         avatar.image = nil
-        contentView.transform = .identity
-        contentView.alpha = 1
+        PressFeedback.reset(contentView)
     }
 
     /// The thumbnail is requested once the card knows its width, at the size it is drawn, so a
@@ -61,6 +56,9 @@ final class StreamCardCell: UICollectionViewCell {
         guard let stream, thumbnailWidth != Self.pixelWidth(bounds.width, scale: displayScale) else { return }
         loadThumbnail(stream)
     }
+
+    /// The stream's picture, which grows into the player when the card opens its channel.
+    var picture: UIImageView { thumbnail }
 
     func configure(with stream: LiveStream, avatarURL: URL? = nil) {
         let isNewStream = currentStreamID != stream.id
@@ -84,7 +82,7 @@ final class StreamCardCell: UICollectionViewCell {
         }
         if isNewStream {
             thumbnailWidth = 0
-            thumbnail.image = nil
+            thumbnail.clear()
         }
         if bounds.width > 0 { loadThumbnail(stream) }
         loadAvatar(avatarURL)
@@ -116,15 +114,7 @@ final class StreamCardCell: UICollectionViewCell {
         let width = Self.pixelWidth(bounds.width, scale: displayScale)
         guard width > 0, let url = stream.thumbnailURL(width: Int(width), height: Int(width * 9 / 16)) else { return }
         thumbnailWidth = width
-        if let cached = images.cachedImage(for: url) { thumbnail.image = cached; return }
-        let targetID = stream.id
-        let scale = displayScale
-        thumbTask?.cancel()
-        thumbTask = Task { [weak self] in
-            let image = await self?.images.image(for: url, targetScale: scale)
-            guard let self, !Task.isCancelled, self.currentStreamID == targetID, let image else { return }
-            self.thumbnail.image = image
-        }
+        thumbnail.show(url, scale: displayScale)
     }
 
     private func loadAvatar(_ url: URL?) {
@@ -136,7 +126,7 @@ final class StreamCardCell: UICollectionViewCell {
         avatarTask = Task { [weak self] in
             let image = await self?.images.avatarImage(for: url, side: 36, scale: scale)
             guard let self, !Task.isCancelled, self.currentStreamID == targetID else { return }
-            self.avatar.image = image
+            self.avatar.reveal(image)
         }
     }
 
@@ -144,11 +134,7 @@ final class StreamCardCell: UICollectionViewCell {
         hoverStyle = UIHoverStyle(effect: .highlight, shape: .rect(cornerRadius: 16))
 
         thumbnail.translatesAutoresizingMaskIntoConstraints = false
-        thumbnail.contentMode = .scaleAspectFill
-        thumbnail.clipsToBounds = true
-        thumbnail.backgroundColor = Theme.surface
         thumbnail.layer.cornerRadius = 12
-        thumbnail.layer.cornerCurve = .continuous
 
         for badge in [liveBadge, viewersBadge, uptimeBadge] {
             badge.translatesAutoresizingMaskIntoConstraints = false

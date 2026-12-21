@@ -31,6 +31,8 @@ protocol VideoPlaying: AnyObject {
     var latencyPublisher: AnyPublisher<TimeInterval?, Never> { get }
     var adBreakPublisher: AnyPublisher<TimeInterval?, Never> { get }
     var progressPublisher: AnyPublisher<PlaybackProgress, Never> { get }
+    /// Whether the player has a frame of its own on screen, so a picture standing in for the stream can step aside.
+    var pictureReadyPublisher: AnyPublisher<Bool, Never> { get }
 
     func load(_ resolution: PlaybackResolution)
     func play()
@@ -41,4 +43,9 @@ protocol VideoPlaying: AnyObject {
     func setRate(_ rate: Float)
     func setMuted(_ muted: Bool)
     func teardown()
+}
+
+extension VideoPlaying {
+    /// A player that draws itself, as Twitch's embed does, is never covered.
+    var pictureReadyPublisher: AnyPublisher<Bool, Never> { Just(true).eraseToAnyPublisher() }
 }

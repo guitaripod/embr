@@ -37,6 +37,9 @@ final class VideoViewController: UIViewController {
     let imageLoader: ImageLoading
 
     let overlay = VideoOverlayView()
+    let poster = UIImageView()
+    var hasShownPicture = false
+    let openedAt = CACurrentMediaTime()
     private var cancellables = Set<AnyCancellable>()
     private var playerCancellables = Set<AnyCancellable>()
     private var triedWebFallback = false
@@ -150,7 +153,6 @@ final class VideoViewController: UIViewController {
         bindPlayer()
         observeLifecycle()
         observeLatencySetting()
-        registerRemoteCommands()
         startPlayback()
         #if DEBUG
         applyScreenshotExternalRoute()
@@ -493,6 +495,14 @@ final class VideoViewController: UIViewController {
             }
             .store(in: &playerCancellables)
 
+        player.pictureReadyPublisher
+            .filter { $0 }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.pictureBecameReady() }
+            }
+            .store(in: &playerCancellables)
+
         player.latencyPublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] latency in
@@ -641,6 +651,7 @@ final class VideoViewController: UIViewController {
             overlay.setBuffering(true)
             startStallWatchdog()
         case .playing:
+            registerRemoteCommands()
             showingError = false
             overlay.clearError()
             overlay.setReconnecting(false)
@@ -658,7 +669,7 @@ final class VideoViewController: UIViewController {
         case .idle:
             overlay.setReconnecting(false)
             overlay.setBuffering(false)
-            overlay.setPlaying(false)
+            if overlay.hasReportedPlayback { overlay.setPlaying(false) }
             stallWork?.cancel(); stallWork = nil
         case .ended:
             overlay.setReconnecting(false)
@@ -686,6 +697,7 @@ final class VideoViewController: UIViewController {
             cancelRecoveryTimers()
             recoveryAttempts = 0
             showingError = true
+            dropPoster(animated: true)
             MidgarLog.info("live source ended — presenting offline notice", category: .playback)
             overlay.showEnded(String(localized: "\(login) is offline."), symbol: "tv.slash")
         case .vod, .clip:
@@ -697,6 +709,7 @@ final class VideoViewController: UIViewController {
         guard on != isAudioOnly, case .live = source else { return }
         isAudioOnly = on
         if on {
+            dropPoster(animated: false)
             if isPiPActive {
                 pendingAudioOnlyOnPiPStop = true
                 (player as? HLSVideoPlayer)?.stopPictureInPicture()

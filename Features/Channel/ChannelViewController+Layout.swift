@@ -483,6 +483,9 @@ extension ChannelViewController {
         performPictureGesture(fullscreenGestures.pictureDoubleTap)
     }
 
+    /// Whether a swipe in from the leading edge goes back, rather than bringing hidden chat in over the picture.
+    var allowsSwipeBack: Bool { !leftEdgeBringsChatBack }
+
     /// Whether a swipe in from the left edge belongs to the hidden Overlay card coming back rather than to going back.
     private var leftEdgeBringsChatBack: Bool {
         isVideoFullscreen && fullscreenChatHidden && fullscreenGestures.edgeSwipe

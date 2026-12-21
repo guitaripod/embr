@@ -12,7 +12,7 @@ final class StreamCell: UICollectionViewCell {
         OrientationCoordinator.isSideways(traits) ? 128 : thumbnailWidth
     }
 
-    private let thumbnail = UIImageView()
+    private let thumbnail: StreamThumbnailView
     private let liveBadge = LiveBadgeView()
     private let uptimeBadge = UptimeBadgeView()
 
@@ -23,7 +23,6 @@ final class StreamCell: UICollectionViewCell {
     private let viewersLabel = UILabel()
 
     private let images: ImageLoading
-    private var thumbTask: Task<Void, Never>?
     private var avatarTask: Task<Void, Never>?
     private var currentStreamID: String?
     private var currentStream: LiveStream?
@@ -31,6 +30,7 @@ final class StreamCell: UICollectionViewCell {
 
     override init(frame: CGRect) {
         self.images = AppContainer.shared.images
+        self.thumbnail = StreamThumbnailView(images: images)
         super.init(frame: frame)
         setUp()
         registerForTraitChanges([UITraitVerticalSizeClass.self]) { (cell: StreamCell, _) in
@@ -51,11 +51,10 @@ final class StreamCell: UICollectionViewCell {
 
     override func prepareForReuse() {
         super.prepareForReuse()
-        thumbTask?.cancel(); thumbTask = nil
         avatarTask?.cancel(); avatarTask = nil
         currentStreamID = nil
         currentStream = nil
-        thumbnail.image = nil
+        thumbnail.clear()
         avatar.image = nil
     }
 
@@ -77,6 +76,9 @@ final class StreamCell: UICollectionViewCell {
         loadAvatar(avatarURL)
         applyAccessibility(stream)
     }
+
+    /// The stream's picture, which grows into the player when the row opens its channel.
+    var picture: UIImageView { thumbnail }
 
     func setAvatar(url: URL?) {
         loadAvatar(url)
@@ -143,14 +145,7 @@ final class StreamCell: UICollectionViewCell {
         let scale = traitCollection.displayScale
         let width = thumbnailWidthConstraint?.constant ?? Self.thumbnailWidth
         guard let url = stream.thumbnailURL(width: Int(width * scale), height: Int(width * scale * 9 / 16)) else { return }
-        if let cached = images.cachedImage(for: url) { thumbnail.image = cached; return }
-        let targetID = stream.id
-        thumbTask?.cancel()
-        thumbTask = Task { [weak self] in
-            let image = await self?.images.image(for: url, targetScale: scale)
-            guard let self, !Task.isCancelled, self.currentStreamID == targetID else { return }
-            self.thumbnail.image = image
-        }
+        thumbnail.show(url, scale: scale)
     }
 
     /// The thumbnail follows the window's shape: a sideways row is 80 points tall, which a
@@ -171,7 +166,7 @@ final class StreamCell: UICollectionViewCell {
         avatarTask = Task { [weak self] in
             let image = await self?.images.avatarImage(for: url, side: 18, scale: scale)
             guard let self, !Task.isCancelled, self.currentStreamID == targetID else { return }
-            self.avatar.image = image
+            self.avatar.reveal(image)
         }
     }
 
@@ -179,11 +174,7 @@ final class StreamCell: UICollectionViewCell {
         contentView.backgroundColor = .clear
         hoverStyle = UIHoverStyle(effect: .highlight, shape: .rect(cornerRadius: 14))
         thumbnail.translatesAutoresizingMaskIntoConstraints = false
-        thumbnail.contentMode = .scaleAspectFill
-        thumbnail.clipsToBounds = true
-        thumbnail.backgroundColor = Theme.surface
         thumbnail.layer.cornerRadius = 10
-        thumbnail.layer.cornerCurve = .continuous
 
         for badge in [liveBadge, uptimeBadge] {
             badge.translatesAutoresizingMaskIntoConstraints = false

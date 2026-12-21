@@ -363,11 +363,12 @@ final class ChannelViewController: UIViewController {
     lazy var events = ChannelEventController(channelLogin: channel.broadcasterLogin, store: store)
     var eventCard: ChannelEventCardView { events.card }
     var eventBackdrop: EventBackdropView { events.backdrop }
-    private var eventCardConstraints: [NSLayoutConstraint] = []
+    var eventCardConstraints: [NSLayoutConstraint] = []
+    weak var eventHost: UIView?
     var isChatComposing = false
     /// How much of the window the keyboard last covered, for the band to make room for it while the viewer writes.
     var keyboardCover: CGFloat = 0
-    private lazy var eventsPoller = ChannelEventsPoller(login: channel.broadcasterLogin)
+    lazy var eventsPoller = ChannelEventsPoller(login: channel.broadcasterLogin)
     private lazy var liveStatsPoller = LiveStatsPoller(userID: channel.id)
 
     init(channel: ChannelInfo, auth: AuthService = AuthService.shared, store: SettingsStore = .shared) {
@@ -415,6 +416,7 @@ final class ChannelViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        settleBackButton()
         videoController?.endSessionOwnership()
         scheduleWatchCount()
         liveSince = Date()
@@ -497,7 +499,11 @@ final class ChannelViewController: UIViewController {
         cancelWatchCount()
         endLiveStretch()
         applySwipeBack(enabled: false)
-        revealNavigationBarOnLeaving(animated: animated)
+        if opensFromPicture {
+            navigationController?.setNavigationBarHidden(false, animated: false)
+        } else {
+            revealNavigationBarOnLeaving(animated: animated)
+        }
         if navigationController?.topViewController !== self {
             navigationController?.setToolbarHidden(true, animated: false)
         }
@@ -599,16 +605,6 @@ final class ChannelViewController: UIViewController {
         #endif
     }
 
-    private func setUpEventCard() {
-        events.onLayoutChange = { [weak self] in self?.view.setNeedsLayout() }
-        events.presentDetails = { [weak self] details in
-            guard let self, self.presentedViewController == nil else { return }
-            self.present(details, animated: true)
-        }
-        placeEventCard(in: chatContainer)
-        events.bind(eventsPoller.events)
-    }
-
     /// Follows the Overlay card's hidden switch, opacity, side, width and message box from Settings into the stage.
     private func observeOverlayChatSettings() {
         store.changes
@@ -628,6 +624,13 @@ final class ChannelViewController: UIViewController {
             }
             .store(in: &cancellables)
     }
+
+    /// The stream's picture from the list that opened this page, shown in the player until the stream's first frame.
+    var openingPicture: UIImage?
+
+    /// Whether the page grows out of that picture and shrinks back into it. The list's navigation bar is then back before
+    /// the page moves: sliding in during the zoom, it drew the list's large title over the first rows.
+    var opensFromPicture = false
 
     private var avatarURL: URL?
     private var avatarImage: UIImage?
@@ -688,6 +691,7 @@ final class ChannelViewController: UIViewController {
 
     private func applyLiveStream(_ stream: LiveStream) {
         isStreamOffline = false
+        if !hasConfirmedLiveStream { loadPoster(of: stream) }
         hasConfirmedLiveStream = true
         infoView.configure(stream: stream)
         if !stream.gameName.isEmpty {
@@ -827,42 +831,6 @@ final class ChannelViewController: UIViewController {
         }
     }
 
-    /// The poll or prediction card travels with the chat, so a full-screen stage keeps it too.
-    func placeEventCard(in host: UIView) {
-        guard eventCard.superview !== host else { return }
-        let width = eventCard.widthAnchor.constraint(lessThanOrEqualToConstant: 520)
-        NSLayoutConstraint.deactivate(eventCardConstraints)
-        eventBackdrop.removeFromSuperview()
-        eventCard.removeFromSuperview()
-        host.addSubview(eventBackdrop)
-        host.addSubview(eventCard)
-        let trailing: CGFloat = host === fullscreenStageView.chatPane ? -56 : -8
-        let fill = eventCard.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: trailing)
-        fill.priority = .required - 1
-        eventCardConstraints = [
-            eventCard.topAnchor.constraint(equalTo: host.safeAreaLayoutGuide.topAnchor, constant: 8),
-            eventCard.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 8),
-            eventCard.trailingAnchor.constraint(lessThanOrEqualTo: host.trailingAnchor, constant: trailing),
-            fill,
-            width,
-            eventBackdrop.topAnchor.constraint(equalTo: host.topAnchor),
-            eventBackdrop.leadingAnchor.constraint(equalTo: host.leadingAnchor),
-            eventBackdrop.trailingAnchor.constraint(equalTo: host.trailingAnchor),
-            eventBackdrop.bottomAnchor.constraint(equalTo: eventCard.bottomAnchor, constant: 4 + EventBackdropView.fade)
-        ]
-        NSLayoutConstraint.activate(eventCardConstraints)
-    }
-
-    /// The poll or prediction card floats over the chat's top edge on a strip of the page's background that fades
-    /// out under it, so a line of chat is never half hidden above it. A short chat column keeps it folded, and a very
-    /// short one goes without it: the conversation outranks the poll. The chat itself is attached after this page is
-    /// built, so the card is put back on top on every pass.
-    private func updateEventOverlayOrder() {
-        let host = eventCard.superview ?? chatContainer
-        events.hostHeightChanged(host.bounds.height)
-        events.bringForward()
-    }
-
 
     var videoAspectConstraints: [NSLayoutConstraint] = []
 
@@ -925,6 +893,7 @@ final class ChannelViewController: UIViewController {
         NSLayoutConstraint.activate(videoPinConstraints)
         video.didMove(toParent: self)
         videoController = video
+        if adopted == nil, let openingPicture { video.setPoster(openingPicture) }
         video.setSuppressedMute(clipsSuppressed)
         if !mode.streamPlays {
             video.setStreamActive(false)
@@ -937,6 +906,7 @@ final class ChannelViewController: UIViewController {
         Task { [weak self] in
             guard let self else { return }
             let user = await self.auth.currentUser()
+            await self.holdForOpening()
             #if DEBUG
             self.attachChat(user: user ?? Self.posedChatUser)
             #else

@@ -13,7 +13,7 @@ final class TopViewController: UIViewController {
     private enum Section: Hashable { case game, recent, main }
     private enum Item: Hashable {
         case gameBanner
-        case stream(LiveStream)
+        case stream(String)
         case category(GameCategory)
         case recentChannel(WatchedChannel)
     }
@@ -24,7 +24,10 @@ final class TopViewController: UIViewController {
     private let settings: SettingsStore
     private let favorites: FavoritesLiveMonitor
 
+    private var owesRecents = false
+    private let rest = ListRest()
     private var recentChannels: [WatchedChannel] = []
+    private var book = StreamBook()
     private var avatars: [String: URL] = [:]
     private var showsRecentRail: Bool {
         mode == .top && settings.current.showsRecentlyWatchedEnabled && !favoritesOnly
@@ -154,10 +157,19 @@ final class TopViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         foregroundRefresh.listWillAppear()
+        rest.returning(collectionView, with: transitionCoordinator)
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        guard owesRecents else { return }
+        owesRecents = false
+        refreshForBackgroundChange()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        rest.leaving(collectionView)
         if isFirstResponder { resignFirstResponder() }
     }
 
@@ -185,6 +197,29 @@ final class TopViewController: UIViewController {
         segmented.selectedSegmentIndex = 1
         segmentChanged()
     }
+
+    func showStreamsForScreenshot() {
+        guard mode == .top, isViewLoaded else { return }
+        segmented.selectedSegmentIndex = 0
+        segmentChanged()
+    }
+
+    /// Brings the list up to date as a return to the app does, then logs how many of the rows on screen lived through it.
+    func refreshForScreenshot() {
+        let before = Set(collectionView.visibleCells.map(ObjectIdentifier.init))
+        reloadInPlace()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self else { return }
+            let kept = self.collectionView.visibleCells.filter { before.contains(ObjectIdentifier($0)) }.count
+            MidgarLog.info("Top refreshed: \(kept) of \(before.count) rows on screen kept their cell", category: .ui)
+        }
+    }
+
+    /// Taps the stream at `index` in the list, through the same path a finger takes.
+    func openStreamForScreenshot(at index: Int) {
+        guard let section = dataSource.snapshot().indexOfSection(.main) else { return }
+        collectionView(collectionView, didSelectItemAt: IndexPath(item: index, section: section))
+    }
     #endif
 
     private func bindHistory() {
@@ -198,7 +233,7 @@ final class TopViewController: UIViewController {
                     guard let self else { return }
                     self.recentChannels = channels
                     self.loadRecentAvatars()
-                    self.refreshForBackgroundChange()
+                    self.showRecentsWhenCovered()
                 }
             }
             .store(in: &cancellables)
@@ -234,6 +269,16 @@ final class TopViewController: UIViewController {
 
     /// Redraws the list for a change the viewer did not make here: opening a channel writes watch history while the
     /// channel's page is being pushed, and an animated diff of every row lands in the frames that push owns.
+    /// The channel just opened moves to the front of Recently Watched. The list waits until its page covers it, so the
+    /// rows hold still under the picture growing out of them.
+    private func showRecentsWhenCovered() {
+        guard view.window != nil, let navigation = navigationController, navigation.topViewController !== self else {
+            refreshForBackgroundChange()
+            return
+        }
+        owesRecents = true
+    }
+
     private func refreshForBackgroundChange() {
         guard !showingCategories else { return }
         applyStreams(streamsViewModel.currentStreams, animated: false)
@@ -496,7 +541,8 @@ final class TopViewController: UIViewController {
             case .gameBanner:
                 guard let data = self?.gamePage else { return nil }
                 return collectionView.dequeueConfiguredReusableCell(using: bannerRegistration, for: indexPath, item: data)
-            case .stream(let stream):
+            case .stream(let id):
+                guard let stream = self?.book[id] else { return nil }
                 if StreamListLayout.usesCards(self?.traitCollection ?? collectionView.traitCollection) {
                     return collectionView.dequeueConfiguredReusableCell(using: cardRegistration, for: indexPath, item: stream)
                 }
@@ -618,7 +664,12 @@ final class TopViewController: UIViewController {
             snapshot.appendItems(recentChannels.map(Item.recentChannel), toSection: .recent)
         }
         snapshot.appendSections([.main])
-        snapshot.appendItems(displayed.map(Item.stream), toSection: .main)
+        let taken = book.take(displayed)
+        snapshot.appendItems(taken.order.map(Item.stream), toSection: .main)
+        snapshot.reconfigureItems(snapshot.reconfigurableItems(since: dataSource.snapshot()).filter { item in
+            guard case .stream(let id) = item else { return false }
+            return taken.changed.contains(id)
+        })
         dataSource.apply(snapshot, animatingDifferences: animated)
         keyboardFocus?.refresh()
         emptyView.setMessage(favoritesOnly
@@ -628,7 +679,7 @@ final class TopViewController: UIViewController {
         emptyView.isHidden = !displayed.isEmpty
     }
 
-    private func applyCategories() {
+    private func applyCategories(animated: Bool = true) {
         #if DEBUG
         let categories = ScreenshotHarness.isPosing ? categories.filter(ScreenshotHarness.suitsStoreShot) : categories
         #endif
@@ -636,24 +687,35 @@ final class TopViewController: UIViewController {
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
         snapshot.appendSections([.main])
         snapshot.appendItems(categories.map(Item.category), toSection: .main)
-        dataSource.apply(snapshot, animatingDifferences: true)
+        dataSource.apply(snapshot, animatingDifferences: animated)
         keyboardFocus?.refresh()
         emptyView.setMessage(Self.emptyCategoriesMessage)
         emptyView.onRetry = nil
         emptyView.isHidden = !categories.isEmpty
     }
 
+    /// Streams and categories trade places with a short fade, since their rows have nothing in common to move between.
+    private func crossfadeList() {
+        guard view.window != nil else { return }
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = 0.2
+        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        collectionView.layer.add(fade, forKey: "embr.segment")
+    }
+
     @objc private func segmentChanged() {
         Haptics.selection()
         keyboardFocus?.clear()
         showingCategories = segmented.selectedSegmentIndex == 1
+        crossfadeList()
         if showingCategories {
             collectionView.setCollectionViewLayout(
                 StreamListLayout.categoriesLayout { [weak self] in StreamListLayout.foldGrid(in: self?.collectionView) }, animated: false)
-            if categories.isEmpty { loadCategories(replacing: true) } else { applyCategories() }
+            if categories.isEmpty { loadCategories(replacing: true) } else { applyCategories(animated: false) }
         } else {
             collectionView.setCollectionViewLayout(makeStreamsLayout(), animated: false)
-            applyStreams(streamsViewModel.currentStreams)
+            applyStreams(streamsViewModel.currentStreams, animated: false)
         }
         collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: false)
     }
@@ -715,6 +777,10 @@ final class TopViewController: UIViewController {
 }
 
 extension TopViewController: UICollectionViewDelegate {
+    private func picture(of item: Item) -> UIImageView? {
+        StreamOpening.picture(at: dataSource.indexPath(for: item), in: collectionView)
+    }
+
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
         guard let item = dataSource.itemIdentifier(for: indexPath) else { return }
@@ -722,8 +788,9 @@ extension TopViewController: UICollectionViewDelegate {
         switch item {
         case .gameBanner:
             openGamePage()
-        case .stream(let stream):
-            navigationController?.pushViewController(ChannelViewController(channel: StreamRouting.channel(from: stream)), animated: true)
+        case .stream(let id):
+            guard let stream = book[id] else { return }
+            StreamOpening.open(StreamRouting.channel(from: stream), from: self) { [weak self] in self?.picture(of: item) }
         case .category(let category):
             navigationController?.pushViewController(TopViewController(mode: .game(category), api: api), animated: true)
         case .recentChannel(let channel):
@@ -733,7 +800,8 @@ extension TopViewController: UICollectionViewDelegate {
 
     func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration? {
         switch dataSource.itemIdentifier(for: indexPath) {
-        case .stream(let stream):
+        case .stream(let id):
+            guard let stream = book[id] else { return nil }
             return ChannelActions.configuration(login: stream.userLogin, broadcasterID: stream.userID, name: stream.userName, from: self)
         case .recentChannel(let channel):
             let remove = UIAction(
@@ -759,7 +827,8 @@ extension TopViewController: UICollectionViewDelegate {
 extension TopViewController: UICollectionViewDragDelegate {
     func collectionView(_ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath) -> [UIDragItem] {
         switch dataSource.itemIdentifier(for: indexPath) {
-        case .stream(let stream):
+        case .stream(let id):
+            guard let stream = book[id] else { return [] }
             return ChannelActions.dragItems(id: stream.userID, login: stream.userLogin, name: stream.userName)
         case .recentChannel(let channel):
             return ChannelActions.dragItems(id: channel.id, login: channel.login, name: channel.displayName)

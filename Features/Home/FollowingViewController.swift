@@ -7,10 +7,11 @@ import MidgarCore
 final class FollowingViewController: UIViewController {
     private enum Section: Hashable { case fresh, live, offline }
     private enum Item: Hashable {
-        case stream(LiveStream, fresh: Bool)
+        case stream(String, fresh: Bool)
         case channel(FollowedChannel)
     }
 
+    private let rest = ListRest()
     private let auth: AuthService
     private let api: TwitchAPIProviding
 
@@ -30,6 +31,7 @@ final class FollowingViewController: UIViewController {
     private static var emptyMessage: String { String(localized: "You don't follow any channels yet.") }
 
     private var liveStreams: [LiveStream] = []
+    private var book = StreamBook()
     private var followedChannels: [FollowedChannel] = []
     private var avatars: [String: URL] = [:]
     private var userID: String?
@@ -122,11 +124,13 @@ final class FollowingViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        rest.returning(collectionView, with: transitionCoordinator)
         foregroundRefresh.listWillAppear()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        rest.leaving(collectionView)
         if isFirstResponder { resignFirstResponder() }
     }
 
@@ -369,7 +373,8 @@ final class FollowingViewController: UIViewController {
         }
         dataSource = UICollectionViewDiffableDataSource<Section, Item>(collectionView: collectionView) { [weak self] collectionView, indexPath, item in
             switch item {
-            case .stream(let stream, let fresh):
+            case .stream(let id, let fresh):
+                guard let stream = self?.book[id] else { return nil }
                 if fresh || StreamListLayout.usesCards(self?.traitCollection ?? collectionView.traitCollection) {
                     return collectionView.dequeueConfiguredReusableCell(using: cardRegistration, for: indexPath, item: stream)
                 }
@@ -479,19 +484,24 @@ final class FollowingViewController: UIViewController {
             .filter { !liveIDs.contains($0.id) }
             .sorted { $0.broadcasterName.localizedCaseInsensitiveCompare($1.broadcasterName) == .orderedAscending }
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
-        let split = StreamListLayout.splitFresh(liveStreams)
+        let taken = book.take(liveStreams)
+        let split = StreamListLayout.splitFresh(taken.order.compactMap { book[$0] })
         if !split.fresh.isEmpty {
             snapshot.appendSections([.fresh])
-            snapshot.appendItems(split.fresh.map { Item.stream($0, fresh: true) }, toSection: .fresh)
+            snapshot.appendItems(split.fresh.map { Item.stream($0.id, fresh: true) }, toSection: .fresh)
         }
         if !split.rest.isEmpty {
             snapshot.appendSections([.live])
-            snapshot.appendItems(split.rest.map { Item.stream($0, fresh: false) }, toSection: .live)
+            snapshot.appendItems(split.rest.map { Item.stream($0.id, fresh: false) }, toSection: .live)
         }
         if !offline.isEmpty {
             snapshot.appendSections([.offline])
             snapshot.appendItems(offline.map(Item.channel), toSection: .offline)
         }
+        snapshot.reconfigureItems(snapshot.reconfigurableItems(since: dataSource.snapshot()).filter { item in
+            guard case .stream(let id, _) = item else { return false }
+            return taken.changed.contains(id)
+        })
         dataSource.apply(snapshot, animatingDifferences: true)
         keyboardFocus?.refresh()
         emptyView.setMessage(Self.emptyMessage)
@@ -532,13 +542,18 @@ final class FollowingViewController: UIViewController {
 }
 
 extension FollowingViewController: UICollectionViewDelegate {
+    private func picture(of item: Item) -> UIImageView? {
+        StreamOpening.picture(at: dataSource.indexPath(for: item), in: collectionView)
+    }
+
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
         guard let item = dataSource.itemIdentifier(for: indexPath) else { return }
         Haptics.selection()
         switch item {
-        case .stream(let stream, _):
-            navigationController?.pushViewController(ChannelViewController(channel: StreamRouting.channel(from: stream)), animated: true)
+        case .stream(let id, _):
+            guard let stream = book[id] else { return }
+            StreamOpening.open(StreamRouting.channel(from: stream), from: self) { [weak self] in self?.picture(of: item) }
         case .channel(let channel):
             let info = ChannelInfo(id: channel.id, broadcasterLogin: channel.broadcasterLogin, broadcasterName: channel.broadcasterName, gameID: "", gameName: "", title: "", language: "")
             navigationController?.pushViewController(ChannelViewController(channel: info), animated: true)
@@ -547,7 +562,8 @@ extension FollowingViewController: UICollectionViewDelegate {
 
     func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration? {
         switch dataSource.itemIdentifier(for: indexPath) {
-        case .stream(let stream, _):
+        case .stream(let id, _):
+            guard let stream = book[id] else { return nil }
             return ChannelActions.configuration(login: stream.userLogin, broadcasterID: stream.userID, name: stream.userName, from: self)
         case .channel(let channel):
             return ChannelActions.configuration(login: channel.broadcasterLogin, broadcasterID: channel.id, name: channel.broadcasterName, from: self)
@@ -560,7 +576,8 @@ extension FollowingViewController: UICollectionViewDelegate {
 extension FollowingViewController: UICollectionViewDragDelegate {
     func collectionView(_ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath) -> [UIDragItem] {
         switch dataSource.itemIdentifier(for: indexPath) {
-        case .stream(let stream, _):
+        case .stream(let id, _):
+            guard let stream = book[id] else { return [] }
             return ChannelActions.dragItems(id: stream.userID, login: stream.userLogin, name: stream.userName)
         case .channel(let channel):
             return ChannelActions.dragItems(id: channel.id, login: channel.broadcasterLogin, name: channel.broadcasterName)
