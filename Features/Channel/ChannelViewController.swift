@@ -319,6 +319,7 @@ final class ChannelViewController: UIViewController {
 
     var appliedLayout: LayoutState?
     var isApplyingLayout = false
+    private var layoutRecheckQueued = false
     var prefersFullscreen = false
     var edgeConstraints: [NSLayoutConstraint] = []
     var safeAreaEdgeConstraints: [NSLayoutConstraint] = []
@@ -793,6 +794,9 @@ final class ChannelViewController: UIViewController {
         super.viewWillTransition(to: size, with: coordinator)
         coordinator.animate(alongsideTransition: { [weak self] _ in
             self?.applyLayout(for: size)
+        }, completion: { [weak self] _ in
+            guard let self, self.appliedLayout != nil, self.layoutState(for: self.view.bounds.size) != self.appliedLayout else { return }
+            self.applyLayout(for: self.view.bounds.size)
         })
     }
 
@@ -802,8 +806,24 @@ final class ChannelViewController: UIViewController {
         super.viewDidLayoutSubviews()
         updateAboutVisibility()
         updateEventOverlayOrder()
-        guard !isApplyingLayout, appliedLayout != nil, layoutState(for: view.bounds.size) != appliedLayout else { return }
-        applyLayout(for: view.bounds.size)
+        queueLayoutRecheckIfNeeded()
+    }
+
+    /// Rebuilding the page tears down and installs the stream, the chat and the full-screen stage, so it never runs
+    /// inside a layout pass: iOS ended Embr 1.8.0 for blocking a scene update while a rebuild started here was laying
+    /// the chat out again within the pass (crash card 0fc108969e8182f3). A transition rebuilds alongside its own
+    /// animation and settles once it ends, so the recheck leaves it alone and otherwise runs once, after the pass.
+    private func queueLayoutRecheckIfNeeded() {
+        guard !isApplyingLayout, !layoutRecheckQueued, transitionCoordinator == nil, appliedLayout != nil,
+              layoutState(for: view.bounds.size) != appliedLayout else { return }
+        layoutRecheckQueued = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.layoutRecheckQueued = false
+            guard self.transitionCoordinator == nil, self.appliedLayout != nil,
+                  self.layoutState(for: self.view.bounds.size) != self.appliedLayout else { return }
+            self.applyLayout(for: self.view.bounds.size)
+        }
     }
 
     /// The poll or prediction card travels with the chat, so a full-screen stage keeps it too.
