@@ -34,7 +34,7 @@ final class ChatViewController: UIViewController {
     var canModerate = false {
         didSet { composerIfLoaded?.isExemptFromSlowMode = canModerate }
     }
-    private var composerIfLoaded: ChatInputView?
+    private(set) var composerIfLoaded: ChatInputView?
 
     /// Where the composer sits: in the chat, folded into the tab bar's accessory while the viewer is not writing, or
     /// out of sight at the chat's foot, which runs to the bottom of the screen. Folded either way, it opens above the
@@ -63,6 +63,9 @@ final class ChatViewController: UIViewController {
     var pullArmed = false
     var pullTicked = false
     var pullOpensComposer = false
+    var writeDragBeganAtNewest = false
+    var writeDragEndedAt: CFTimeInterval = 0
+    var settlesAtNewest = false
     var pillRoom: CGFloat = 0
     var lastListBottom: CGFloat?
     private let animator = EmoteAnimator.shared
@@ -429,6 +432,7 @@ final class ChatViewController: UIViewController {
         composer.onEditingChanged = { [weak self] editing in
             guard let self else { return }
             if editing, self.isPaused { self.jumpToLatest() }
+            if !editing { self.settleIfSwipedAway() }
             if self.foldsIdleComposer, self.composerOpen != editing {
                 self.composerOpen = editing
                 self.applyComposerPlacement(animated: true)
@@ -902,6 +906,7 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
         openComposerFromPull()
+        endWriteDrag()
         if !decelerate { resumeEmoteAnimation() }
     }
 

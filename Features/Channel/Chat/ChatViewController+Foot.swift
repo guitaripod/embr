@@ -192,6 +192,11 @@ extension ChatViewController {
             collectionView.setContentOffset(CGPoint(x: collectionView.contentOffset.x, y: -foot), animated: false)
             return
         }
+        if settlesAtNewest, !collectionView.isTracking {
+            settlesAtNewest = false
+            collectionView.setContentOffset(CGPoint(x: collectionView.contentOffset.x, y: -foot), animated: false)
+            return
+        }
         guard !collectionView.isTracking, !collectionView.isDecelerating else { return }
         if atNewest || !isPaused {
             if offset != -foot { collectionView.contentOffset.y = -foot }
@@ -239,6 +244,7 @@ extension ChatViewController {
         pullTicked = false
         pullOpensComposer = false
         pullBeganAtNewest = canCompose && placement == .foot && !isPaused && !searchShown && pullPastNewest > -1
+        writeDragBeganAtNewest = composerIfLoaded?.isEditing == true && !isPaused && !searchShown && pullPastNewest > -1
         if pullBeganAtNewest { Haptics.prepareImpact(.soft) }
     }
 
@@ -256,6 +262,27 @@ extension ChatViewController {
         pullOpensComposer = pullBeganAtNewest && pullArmed && placement == .foot
         pullBeganAtNewest = false
         pullArmed = false
+    }
+
+    /// Swiping the chat down to put the keyboard away drags the list back from its newest line, and the fold's inset
+    /// pass leaves a list under a finger or still moving from one alone, so the chat stayed read back and the next pull
+    /// up to write did nothing. A swipe that began at the newest line while writing settles back there instead: in the
+    /// keyboard's own pass when the finger has already lifted, else as it lifts.
+    func settleIfSwipedAway() {
+        let swipe = collectionView.isTracking || collectionView.isDecelerating || CACurrentMediaTime() - writeDragEndedAt < 0.5
+        guard writeDragBeganAtNewest, swipe, composerDock == .foot, foldsIdleComposer else { return }
+        writeDragBeganAtNewest = false
+        settlesAtNewest = true
+        MidgarLog.info("chat settles at its newest line after the keyboard was swiped away", category: .chat)
+    }
+
+    /// Ends a drag: a settle waiting on the finger runs now on a short spring.
+    func endWriteDrag() {
+        writeDragEndedAt = CACurrentMediaTime()
+        guard settlesAtNewest else { return }
+        UIView.animate(springDuration: 0.3, bounce: 0, initialSpringVelocity: 0, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+            self.applyListInsets()
+        }
     }
 
     /// Opens the composer once the finger has left the list. The list's bounce back is stopped where it stands, and
