@@ -17,6 +17,8 @@ actor AuthService: AuthControlling {
     private var credentials: StoredCredentials?
     private var loadedFromStore = false
     private var appToken: (token: String, expiresAt: Date)?
+    private var appTokenRead = false
+    private let appTokens: AppTokenStore
     private var validateTask: Task<Void, Never>?
     private var refreshingTask: Task<String, Error>?
     private var appTokenTask: Task<String, Error>?
@@ -30,9 +32,11 @@ actor AuthService: AuthControlling {
     init(
         store: TokenStoring = KeychainTokenStore.shared,
         worker: WorkerAuthClient = WorkerAuthClient.shared,
-        transport: HTTPTransport = URLSessionTransport.shared
+        transport: HTTPTransport = URLSessionTransport.shared,
+        appTokens: AppTokenStore = AppTokenStore()
     ) {
         self.store = store
+        self.appTokens = appTokens
         self.worker = worker
         self.transport = transport
         self.clientID = Configuration.current.twitchClientID
@@ -76,6 +80,7 @@ actor AuthService: AuthControlling {
         try await coordinator.deleteAccount(accessToken: accessToken)
         credentials = nil
         appToken = nil
+        appTokens.clear()
         cancelTokenTasks()
         validateTask?.cancel()
         validateTask = nil
@@ -170,6 +175,10 @@ actor AuthService: AuthControlling {
     }
 
     func appAccessToken() async throws -> String {
+        if appToken == nil, !appTokenRead {
+            appTokenRead = true
+            appToken = appTokens.load().map { ($0.token, $0.expiresAt) }
+        }
         if let cached = appToken, cached.expiresAt.timeIntervalSinceNow > 300 {
             return cached.token
         }
@@ -180,11 +189,20 @@ actor AuthService: AuthControlling {
             let result = try await self.worker.appToken()
             let expiresAt = Date().addingTimeInterval(TimeInterval(result.expiresIn))
             self.appToken = (result.token, expiresAt)
+            self.appTokens.save(AppTokenStore.Kept(token: result.token, expiresAt: expiresAt))
+            MidgarLog.info("app token from the worker, kept until \(expiresAt.formatted(date: .abbreviated, time: .omitted))", category: .auth)
             return result.token
         }
         appTokenTask = task
         defer { appTokenTask = nil }
         return try await awaitValue(from: task, signOutOnDefinitiveFailure: false)
+    }
+
+    func appTokenRejected(_ token: String) async {
+        guard appToken?.token == token else { return }
+        appToken = nil
+        appTokens.clear()
+        MidgarLog.notice("app token refused by Twitch, dropped", category: .auth)
     }
 
     #if os(iOS)

@@ -35,8 +35,9 @@ nonisolated struct StreamerPageData: Sendable, Equatable {
 }
 
 /// The sources behind game pages and streamer profiles, asked straight from the device: IGDB with Embr's app token,
-/// Twitch's GQL, Steam's store, SteamSpy and Grokipedia. Answers are kept in memory only, a few dozen pages for a
-/// quarter of an hour, so going back and forth costs nothing and nothing is written to disk.
+/// Twitch's GQL, Steam's store, SteamSpy and Grokipedia. Finished pages are kept in memory, a few dozen for a quarter of
+/// an hour, so going back and forth costs nothing; the answers that change slowly (store pages, reviews, articles) wait
+/// on ``ResponseShelf`` for a day or a week, so a page opened again after a relaunch asks only for what is live.
 @MainActor
 final class DetailLoader {
     static let shared = DetailLoader()
@@ -44,6 +45,7 @@ final class DetailLoader {
     private let api: TwitchAPIProviding
     private let twitch: TwitchAPIClient
     private let web: HTTPTransport
+    private nonisolated let shelf: ResponseShelf
     private var games = DetailMemory<GamePageData>()
     private var streamers = DetailMemory<StreamerPageData>()
     private var gameRuns = DetailRuns<GamePageData>()
@@ -52,8 +54,9 @@ final class DetailLoader {
     /// Below this many followers a streamer is too small for an encyclopedia, and a namesake's article is the likelier match.
     static let articleFollowerFloor = 50_000
 
-    init(api: TwitchAPIProviding = AppContainer.shared.api, twitch: TwitchAPIClient = .shared, web: HTTPTransport = URLSessionTransport.shared) {
+    init(api: TwitchAPIProviding = AppContainer.shared.api, twitch: TwitchAPIClient = .shared, web: HTTPTransport = URLSessionTransport.shared, shelf: ResponseShelf = .shared) {
         self.api = api
+        self.shelf = shelf
         self.twitch = twitch
         self.web = web
     }
@@ -117,8 +120,9 @@ final class DetailLoader {
         games.store(data, for: category.id)
         update(data)
         gameRuns.finish(category.id)
+        let shelved = await shelf.tally()
         MidgarLog.info(
-            "game page \(category.id): igdb \(data.igdb != nil), steam \(data.steam != nil), article \(data.article != nil), \(data.liveStreams.count) live, \(data.clips.count) clips in \(Int(Date().timeIntervalSince(started) * 1000)) ms",
+            "game page \(category.id), shelf \(shelved.hits) read and \(shelved.misses) asked since launch: igdb \(data.igdb != nil), steam \(data.steam != nil), article \(data.article != nil), \(data.liveStreams.count) live, \(data.clips.count) clips in \(Int(Date().timeIntervalSince(started) * 1000)) ms",
             category: .api
         )
     }
@@ -170,8 +174,9 @@ final class DetailLoader {
         streamers.store(data, for: key)
         update(data)
         streamerRuns.finish(key)
+        let shelved = await shelf.tally()
         MidgarLog.info(
-            "streamer page \(key): profile \(data.profile != nil), \(data.profile?.broadcasts.count ?? 0) broadcasts, \(data.schedule.count) scheduled, article \(data.article != nil) in \(Int(Date().timeIntervalSince(started) * 1000)) ms",
+            "streamer page \(key), shelf \(shelved.hits) read and \(shelved.misses) asked since launch: profile \(data.profile != nil), \(data.profile?.broadcasts.count ?? 0) broadcasts, \(data.schedule.count) scheduled, article \(data.article != nil) in \(Int(Date().timeIntervalSince(started) * 1000)) ms",
             category: .api
         )
     }
@@ -218,7 +223,7 @@ final class DetailLoader {
 
     private func steamDetail(_ appID: Int) async -> SteamGameDetail? {
         guard let url = SteamGameDetail.detailsURL(appID: appID, countryCode: Locale.current.region?.identifier) else { return nil }
-        return await send(HTTPRequest(url: url, headers: ["Accept": "application/json"]), what: "steam \(appID)") {
+        return await send(HTTPRequest(url: url, headers: ["Accept": "application/json"]), what: "steam \(appID)", keep: .day) {
             try SteamGameDetail.decode($0, appID: appID)
         }
     }
@@ -230,18 +235,18 @@ final class DetailLoader {
 
     private func steamReviews(_ appID: Int) async -> SteamReviews? {
         guard let url = SteamGameDetail.reviewsURL(appID: appID) else { return nil }
-        return await send(HTTPRequest(url: url), what: "steamspy") { SteamReviews.decode($0) }
+        return await send(HTTPRequest(url: url), what: "steamspy", keep: .day) { SteamReviews.decode($0) }
     }
 
     /// Finds the subject's Grokipedia article: a search, then the best two titles that name it, kept only when the page
     /// is about the subject.
     private func article(for subject: Grokipedia.Subject) async -> GrokipediaArticle? {
         guard !isDemo, let searchURL = Grokipedia.searchURL(subject),
-              let slugs = await send(HTTPRequest(url: searchURL), what: "grokipedia search", decode: { Grokipedia.candidates(fromSearch: $0, for: subject) })
+              let slugs = await send(HTTPRequest(url: searchURL), what: "grokipedia search", keep: .week, decode: { Grokipedia.candidates(fromSearch: $0, for: subject) })
         else { return nil }
         for slug in slugs.prefix(2) {
             guard let url = Grokipedia.pageURL(slug: slug) else { continue }
-            if let article = await send(HTTPRequest(url: url), what: "grokipedia page", decode: { Grokipedia.article(fromPage: $0, for: subject) }) {
+            if let article = await send(HTTPRequest(url: url), what: "grokipedia page", keep: .week, decode: { Grokipedia.article(fromPage: $0, for: subject) }) {
                 return article
             }
         }
@@ -250,14 +255,21 @@ final class DetailLoader {
 
     /// Sends a request and reads its answer off the main thread: a Steam page or a Grokipedia article is tens of
     /// kilobytes to parse, which held an iPhone XS's main thread for frames at a time while the page was filling in.
-    private nonisolated func send<T: Sendable>(_ request: HTTPRequest, what: String, decode: @Sendable (Data) throws -> T?) async -> T? {
+    /// With `keep`, an answer the shelf holds that is younger than it is read instead, and every answer that reads is
+    /// shelved, also one that names nothing (an article about someone else), so it is not asked again either.
+    private nonisolated func send<T: Sendable>(_ request: HTTPRequest, what: String, keep: TimeInterval? = nil, decode: @Sendable (Data) throws -> T?) async -> T? {
+        if let keep, let body = await shelf.body(for: request, maxAge: keep), let value = try? Optional(decode(body)) {
+            return value
+        }
         do {
             let response = try await web.send(request)
             guard response.isSuccess else {
                 MidgarLog.notice("\(what): \(response.status)", category: .api)
                 return nil
             }
-            return try decode(response.body)
+            let value = try decode(response.body)
+            if keep != nil { await shelf.keep(response.body, for: request) }
+            return value
         } catch {
             if !(error is CancellationError) { MidgarLog.notice("\(what) failed: \(error)", category: .api) }
             return nil

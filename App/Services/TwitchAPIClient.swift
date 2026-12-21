@@ -9,13 +9,16 @@ final class TwitchAPIClient: TwitchAPIProviding {
     private let auth: AuthControlling
     private let factory: HelixRequestFactory
     private let clientID: String
+    private let shelf: ResponseShelf
 
     init(
         transport: HTTPTransport = URLSessionTransport.shared,
         auth: AuthControlling = AuthService.shared,
-        clientID: String = Configuration.current.twitchClientID
+        clientID: String = Configuration.current.twitchClientID,
+        shelf: ResponseShelf = .shared
     ) {
         self.transport = transport
+        self.shelf = shelf
         self.auth = auth
         self.factory = HelixRequestFactory(clientID: clientID)
         self.clientID = clientID
@@ -63,53 +66,73 @@ final class TwitchAPIClient: TwitchAPIProviding {
     /// The IGDB ids Twitch keeps for its categories, which name the same games on IGDB.
     func igdbIDs(gameIDs: [String]) async throws -> [String: Int] {
         guard !gameIDs.isEmpty else { return [:] }
-        let token = try await browseToken()
-        let response = try await perform(factory.gamesByIDs(gameIDs, token: token))
-        return try decodeList(response, as: GameDTO.self).reduce(into: [:]) { result, game in
-            if let id = game.igdbID.flatMap(Int.init) { result[game.id] = id }
+        return try await shelved(keep: .month, token: browseToken, request: { self.factory.gamesByIDs(gameIDs, token: $0) }, send: perform) { response in
+            try self.decodeList(response, as: GameDTO.self).reduce(into: [:]) { result, game in
+                if let id = game.igdbID.flatMap(Int.init) { result[game.id] = id }
+            }
         }
     }
 
     /// Asks IGDB, which Twitch runs and opens to any Twitch app with its app token, for games coming out.
     func igdbReleases(query: String, channelsByIGDB: [Int: Int]) async throws -> [ActivityRadar.Release] {
-        let token = try await auth.appAccessToken()
         guard let url = URL(string: "https://api.igdb.com/v4/games") else { return [] }
-        let request = HTTPRequest(
-            method: .post,
-            url: url,
-            headers: ["Client-ID": clientID, "Authorization": "Bearer \(token)", "Accept": "application/json", "Content-Type": "text/plain"],
-            body: Data(query.utf8)
-        )
-        let response = try await transport.send(request)
-        guard response.isSuccess else {
-            MidgarLog.notice("IGDB \(response.status)", category: .api)
-            throw APIError.from(status: response.status, rateLimitReset: nil)
-        }
+        let token = try await auth.appAccessToken()
+        let response = try await sendIGDB(igdbRequest(url: url, query: query, token: token))
         return try ActivityRadar.releases(from: response.body, channelsByIGDB: channelsByIGDB)
     }
 
     /// One IGDB `multiquery` for a game page, answered as IGDB sends it.
     func igdbGame(igdbID: Int) async throws -> IGDBGameDetail? {
-        let token = try await auth.appAccessToken()
-        let request = HTTPRequest(
+        let query = IGDBGameQuery.body(igdbID: igdbID)
+        return try await shelved(keep: .week, token: auth.appAccessToken, request: { self.igdbRequest(url: IGDBGameQuery.endpoint, query: query, token: $0) }, send: sendIGDB) {
+            try IGDBGameQuery.decode($0.body)
+        }
+    }
+
+    private func igdbRequest(url: URL, query: String, token: String) -> HTTPRequest {
+        HTTPRequest(
             method: .post,
-            url: IGDBGameQuery.endpoint,
+            url: url,
             headers: ["Client-ID": clientID, "Authorization": "Bearer \(token)", "Accept": "application/json", "Content-Type": "text/plain"],
-            body: Data(IGDBGameQuery.body(igdbID: igdbID).utf8)
+            body: Data(query.utf8)
         )
+    }
+
+    private func sendIGDB(_ request: HTTPRequest) async throws -> HTTPResponse {
         let response = try await transport.send(request)
         guard response.isSuccess else {
-            MidgarLog.notice("IGDB game \(igdbID): \(response.status)", category: .api)
+            await reportRejected(request, response)
+            MidgarLog.notice("IGDB \(request.url.lastPathComponent): \(response.status)", category: .api)
             throw APIError.from(status: response.status, rateLimitReset: nil)
         }
-        return try IGDBGameQuery.decode(response.body)
+        return response
+    }
+
+    /// Answers a request whose answer changes slowly from ``ResponseShelf`` when it holds one younger than `keep`, so
+    /// no token is fetched and no quota is spent; otherwise sends it and shelves the answer once it reads. The shelf is
+    /// keyed by the request without its credentials.
+    private func shelved<T>(
+        keep: TimeInterval,
+        token: () async throws -> String,
+        request make: (String) -> HTTPRequest,
+        send: (HTTPRequest) async throws -> HTTPResponse,
+        decode: (HTTPResponse) throws -> T
+    ) async throws -> T {
+        let key = make("")
+        if let body = await shelf.body(for: key, maxAge: keep), let value = try? decode(HTTPResponse(status: 200, headers: [:], body: body)) {
+            return value
+        }
+        let response = try await send(make(try await token()))
+        let value = try decode(response)
+        await shelf.keep(response.body, for: key)
+        return value
     }
 
     /// Twitch's category for an IGDB game, when Twitch has one.
     func category(igdbID: Int) async throws -> GameCategory? {
-        let token = try await browseToken()
-        let response = try await perform(factory.gamesByIGDBID(igdbID, token: token))
-        return try list(response, decoding: GameDTO.self, map: Self.gameCategory).first
+        try await shelved(keep: .month, token: browseToken, request: { self.factory.gamesByIGDBID(igdbID, token: $0) }, send: perform) {
+            try self.list($0, decoding: GameDTO.self, map: Self.gameCategory).first
+        }
     }
 
     /// Twitch's own status page: which of its services are down or slow, and the incidents it is working on.
@@ -360,8 +383,17 @@ final class TwitchAPIClient: TwitchAPIProviding {
 
     private func perform(_ request: HTTPRequest) async throws -> HTTPResponse {
         let response = try await transport.send(request)
-        guard response.isSuccess else { throw mappedError(response) }
+        guard response.isSuccess else {
+            await reportRejected(request, response)
+            throw mappedError(response)
+        }
         return response
+    }
+
+    /// Tells the session a 401 came back for the app token it shares, so a token Twitch no longer takes is not kept.
+    private func reportRejected(_ request: HTTPRequest, _ response: HTTPResponse) async {
+        guard response.status == 401, let header = request.headers["Authorization"], header.hasPrefix("Bearer ") else { return }
+        await auth.appTokenRejected(String(header.dropFirst("Bearer ".count)))
     }
 
     private func expectNoContent(_ response: HTTPResponse) throws {

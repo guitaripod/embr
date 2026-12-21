@@ -115,6 +115,12 @@ public protocol AuthControlling: Sendable {
     func logout() async
     func validAccessToken() async throws -> String
     func appAccessToken() async throws -> String
+    /// Twitch refused `token` with a 401; when it is the shared app token the session stops using it.
+    func appTokenRejected(_ token: String) async
+}
+
+extension AuthControlling {
+    public func appTokenRejected(_ token: String) async {}
 }
 
 public protocol RecentMessagesProviding: Sendable {

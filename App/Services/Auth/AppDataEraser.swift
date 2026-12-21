@@ -47,6 +47,7 @@ struct AppDataEraser: LocalDataErasing {
 
     private func clearCaches() async {
         URLCache.shared.removeAllCachedResponses()
+        await ResponseShelf.shared.eraseAll()
         SDImageCache.shared.clearMemory()
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             SDImageCache.shared.clearDisk { continuation.resume() }
