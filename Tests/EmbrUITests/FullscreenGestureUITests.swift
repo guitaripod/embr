@@ -8,6 +8,7 @@ final class FullscreenGestureUITests: XCTestCase {
     private var app: XCUIApplication!
 
     override func setUp() async throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the gestures are placed for an iPad held upright")
         continueAfterFailure = true
         app = XCUIApplication()
         app.launchEnvironment = [
