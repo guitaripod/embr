@@ -9,7 +9,7 @@ final class FavoritesViewController: UIViewController {
     private enum Section: Hashable { case hearth, fresh, live, offline }
     private enum Item: Hashable {
         case hearth
-        case stream(LiveStream)
+        case stream(LiveStream, fresh: Bool)
         case channel(FavoriteChannel)
     }
 
@@ -314,8 +314,7 @@ final class FavoritesViewController: UIViewController {
             switch item {
             case .hearth:
                 return collectionView.dequeueConfiguredReusableCell(using: hearthRegistration, for: indexPath, item: item)
-            case .stream(let stream):
-                let fresh = self?.dataSource.sectionIdentifier(for: indexPath.section) == .fresh
+            case .stream(let stream, let fresh):
                 if fresh || StreamListLayout.usesCards(self?.traitCollection ?? collectionView.traitCollection) {
                     return collectionView.dequeueConfiguredReusableCell(using: cardRegistration, for: indexPath, item: stream)
                 }
@@ -384,11 +383,11 @@ final class FavoritesViewController: UIViewController {
         let split = StreamListLayout.splitFresh(live)
         if !split.fresh.isEmpty {
             snapshot.appendSections([.fresh])
-            snapshot.appendItems(split.fresh.map(Item.stream), toSection: .fresh)
+            snapshot.appendItems(split.fresh.map { Item.stream($0, fresh: true) }, toSection: .fresh)
         }
         if !split.rest.isEmpty {
             snapshot.appendSections([.live])
-            snapshot.appendItems(split.rest.map(Item.stream), toSection: .live)
+            snapshot.appendItems(split.rest.map { Item.stream($0, fresh: false) }, toSection: .live)
         }
         if monitor.status == .loaded, !offline.isEmpty {
             snapshot.appendSections([.offline])
@@ -507,7 +506,7 @@ final class FavoritesViewController: UIViewController {
 extension FavoritesViewController: UICollectionViewDragDelegate {
     func collectionView(_ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath) -> [UIDragItem] {
         switch dataSource.itemIdentifier(for: indexPath) {
-        case .stream(let stream):
+        case .stream(let stream, _):
             return ChannelActions.dragItems(id: stream.userID, login: stream.userLogin, name: stream.userName)
         case .channel(let channel):
             return ChannelActions.dragItems(id: channel.id, login: channel.login, name: channel.displayName)
@@ -537,7 +536,7 @@ extension FavoritesViewController: UICollectionViewDelegate {
         switch item {
         case .hearth:
             return
-        case .stream(let stream):
+        case .stream(let stream, _):
             navigationController?.pushViewController(ChannelViewController(channel: StreamRouting.channel(from: stream)), animated: true)
         case .channel(let channel):
             navigationController?.pushViewController(ChannelViewController(channel: Self.channelInfo(for: channel)), animated: true)
@@ -546,7 +545,7 @@ extension FavoritesViewController: UICollectionViewDelegate {
 
     func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration? {
         switch dataSource.itemIdentifier(for: indexPath) {
-        case .stream(let stream):
+        case .stream(let stream, _):
             return ChannelActions.configuration(login: stream.userLogin, broadcasterID: stream.userID, name: stream.userName, from: self)
         case .channel(let channel):
             return ChannelActions.configuration(login: channel.login, broadcasterID: channel.id, name: channel.displayName, from: self)
