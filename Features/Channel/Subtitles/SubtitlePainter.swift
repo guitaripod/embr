@@ -33,6 +33,12 @@ struct SubtitlePainter: Equatable {
         )
     }
 
+    /// How tall a page of `rows` rows is.
+    static func height(ofRows rows: Int, style: SubtitleStyle, points: CGFloat) -> CGFloat {
+        let painter = SubtitlePainter(blocks: [SubtitleStage.Block(line: -1, rows: Array(repeating: "", count: rows), said: 0)], style: style, points: points)
+        return painter.size.height - 2 * painter.bleed
+    }
+
     /// How far the drawing reaches past the backs on each side.
     var bleed: CGFloat { margin }
 

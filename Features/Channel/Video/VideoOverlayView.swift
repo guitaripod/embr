@@ -85,9 +85,12 @@ final class VideoOverlayView: UIView {
     private let reconnectPill = UIView()
     /// Where the controls stand; the picture, its dimming and the ad cover take the whole player.
     let room = PlayerRoom()
+    /// Where the play button and the skips stand: in the middle, or clear of a subtitle on a small picture.
+    let middle = UILayoutGuide()
+    private(set) lazy var middleStep = middle.centerYAnchor.constraint(equalTo: centerYAnchor)
     private var reconnectTopConstraint: NSLayoutConstraint?
     private var topBarTopConstraint: NSLayoutConstraint?
-    private var topInset: CGFloat = 0
+    private(set) var topInset: CGFloat = 0
     private let reconnectStack = UIStackView()
     private let reconnectSpinner = UIActivityIndicatorView(style: .medium)
     private let reconnectLabel = UILabel()
@@ -484,6 +487,7 @@ final class VideoOverlayView: UIView {
 
     private func buildHierarchy() {
         room.install(in: self)
+        addLayoutGuide(middle)
         dimmingView.backgroundColor = UIColor.black.withAlphaComponent(0.28)
         dimmingView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(dimmingView)
@@ -596,6 +600,11 @@ final class VideoOverlayView: UIView {
         ])
 
         NSLayoutConstraint.activate([
+            middleStep,
+            middle.heightAnchor.constraint(equalToConstant: 0),
+            middle.leadingAnchor.constraint(equalTo: room.leadingAnchor),
+            middle.trailingAnchor.constraint(equalTo: room.trailingAnchor),
+
             dimmingView.topAnchor.constraint(equalTo: topAnchor),
             dimmingView.leadingAnchor.constraint(equalTo: leadingAnchor),
             dimmingView.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -613,15 +622,15 @@ final class VideoOverlayView: UIView {
             scrubRow.trailingAnchor.constraint(equalTo: room.trailingAnchor, constant: -14),
             scrubRow.bottomAnchor.constraint(equalTo: bottomBar.topAnchor, constant: -2),
 
-            seekFlashLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            seekFlashLabel.centerYAnchor.constraint(equalTo: middle.centerYAnchor),
             seekFlashLabel.widthAnchor.constraint(equalToConstant: 72),
             seekFlashLabel.heightAnchor.constraint(equalToConstant: 44),
 
             playPauseButton.centerXAnchor.constraint(equalTo: room.centerXAnchor),
-            playPauseButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            playPauseButton.centerYAnchor.constraint(equalTo: middle.centerYAnchor),
 
             bufferingIndicator.centerXAnchor.constraint(equalTo: room.centerXAnchor),
-            bufferingIndicator.centerYAnchor.constraint(equalTo: centerYAnchor),
+            bufferingIndicator.centerYAnchor.constraint(equalTo: middle.centerYAnchor),
 
             liveBadge.widthAnchor.constraint(equalToConstant: 22),
             liveBadge.heightAnchor.constraint(equalToConstant: 22),

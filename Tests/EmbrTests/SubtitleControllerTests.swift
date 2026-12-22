@@ -91,6 +91,49 @@ struct SubtitleControllerTests {
         #expect(page.subtitles.spokenText(of: line) == "eres un ••• •••")
     }
 
+    /// Puts the page's picture on a screen of `size`, with its controls up or not.
+    private func onScreen(_ page: Page, size: CGSize, controls: Bool) -> UIWindow {
+        let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+        window.rootViewController = page.video
+        window.isHidden = false
+        window.layoutIfNeeded()
+        if controls { page.video.overlay.showControls(thenHide: false) } else { page.video.overlay.hideControls() }
+        return window
+    }
+
+    @Test func aLineThatIsReadyIsShownAtOnce() async throws {
+        let page = try page(speaking: "en")
+        let window = onScreen(page, size: CGSize(width: 402, height: 226), controls: false)
+        await settled(page)
+        let live = try #require(page.video.pictureTime)
+        let line = SpokenLine(id: 0, from: live - 1, to: live + 60, spoken: "here it is", translation: nil, ready: live - 2)
+        page.subtitles.choose(.asSpoken)
+        try await Task.sleep(for: .milliseconds(300))
+        let words = try #require(page.video.view.subviews.compactMap { $0 as? SubtitleView }.first)
+        let notes = page.video.view.subviews.compactMap { $0 as? PlayerPill }
+        #expect(words.isHidden && notes.contains { $0.content != nil })
+        page.listening.listener.pose([line], in: .init(spoken: Locale(identifier: "en-US"), read: nil))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(!words.isHidden && words.painter.blocks.first?.rows == ["here it is"])
+        #expect(notes.allSatisfy { $0.content == nil })
+        window.isHidden = true
+    }
+
+    @Test(arguments: [(CGSize(width: 402, height: 226), true), (CGSize(width: 1000, height: 563), false)])
+    func theMiddleButtonsStepAsideOnASmallPicture(size: CGSize, steps: Bool) async throws {
+        let page = try page(speaking: "en")
+        let window = onScreen(page, size: size, controls: true)
+        await settled(page)
+        #expect(page.video.overlay.middleStep.constant == 0)
+        page.subtitles.choose(.asSpoken)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect((page.video.overlay.middleStep.constant < 0) == steps)
+        page.subtitles.choose(.off)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(page.video.overlay.middleStep.constant == 0)
+        window.isHidden = true
+    }
+
     @Test func timesAreToldFromTheStartOfTheRecordingOrTheStream() async throws {
         let live = try page(speaking: "en")
         let zero = try #require(live.video.rewinding?.recordingStart)

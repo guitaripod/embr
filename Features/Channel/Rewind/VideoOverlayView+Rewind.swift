@@ -44,8 +44,8 @@ extension VideoOverlayView {
         NSLayoutConstraint.activate([
             rewind.back.centerXAnchor.constraint(equalTo: room.centerXAnchor, constant: -Self.skipDistance),
             rewind.forward.centerXAnchor.constraint(equalTo: room.centerXAnchor, constant: Self.skipDistance),
-            rewind.back.centerYAnchor.constraint(equalTo: centerYAnchor),
-            rewind.forward.centerYAnchor.constraint(equalTo: centerYAnchor),
+            rewind.back.centerYAnchor.constraint(equalTo: middle.centerYAnchor),
+            rewind.forward.centerYAnchor.constraint(equalTo: middle.centerYAnchor),
             rewind.card.centerXAnchor.constraint(equalTo: room.centerXAnchor),
             rewind.card.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -8),
             rewind.card.widthAnchor.constraint(lessThanOrEqualToConstant: 420),

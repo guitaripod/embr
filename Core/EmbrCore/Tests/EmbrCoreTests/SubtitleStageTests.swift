@@ -79,6 +79,13 @@ import Testing
         #expect(SubtitleRoom.room(in: picture, clearOf: [CGRect(x: 900, y: 0, width: 100, height: 400)]) == picture)
         #expect(SubtitleRoom.room(in: picture, clearOf: [CGRect(x: -10, y: -10, width: 900, height: 500)]) == picture)
     }
+
+    @Test("The buttons in the middle step aside only for what covers them, the shorter way that fits") func stepsAside() {
+        #expect(SubtitleRoom.step(of: 94 ... 132, clearOf: 97 ... 140, within: 52 ... 154) == -39)
+        #expect(SubtitleRoom.step(of: 131 ... 169, clearOf: 89 ... 135, within: 52 ... 250) == 8)
+        #expect(SubtitleRoom.step(of: 230 ... 268, clearOf: 400 ... 460, within: 52 ... 470) == 0)
+        #expect(SubtitleRoom.step(of: 94 ... 132, clearOf: 80 ... 130, within: 52 ... 140) == -42)
+    }
 }
 
 @Suite("Masked speech") struct MaskedSpeechTests {

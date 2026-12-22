@@ -5,6 +5,8 @@ import Foundation
 public nonisolated enum SubtitleRoom {
     /// A part narrower or lower than this holds no subtitle, so the thing that leaves only that is ignored.
     static let smallest = CGSize(width: 150, height: 40)
+    /// Kept between a subtitle and the buttons that step aside for it.
+    static let gap: CGFloat = 4
 
     /// The part of `picture` left once each obstacle has taken the side it lies on: of the four ways to stay clear of
     /// one, the one that keeps most of the picture.
@@ -20,5 +22,14 @@ public nonisolated enum SubtitleRoom {
             ].filter { $0.width >= smallest.width && $0.height >= smallest.height }
             return parts.max { $0.width * $0.height < $1.width * $1.height } ?? room
         }
+    }
+
+    /// How far the buttons in the middle of the picture step up or down to stay clear of what is written over them, the
+    /// shorter way if both fit into the free part of the picture. Where neither fits they go up as far as they can.
+    public static func step(of buttons: ClosedRange<CGFloat>, clearOf written: ClosedRange<CGFloat>, within free: ClosedRange<CGFloat>) -> CGFloat {
+        guard written.lowerBound < buttons.upperBound, written.upperBound > buttons.lowerBound else { return 0 }
+        let up = written.lowerBound - gap - buttons.upperBound, down = written.upperBound + gap - buttons.lowerBound
+        let ways = [up, down].filter { buttons.lowerBound + $0 >= free.lowerBound && buttons.upperBound + $0 <= free.upperBound }
+        return ways.min { abs($0) < abs($1) } ?? min(0, max(up, free.lowerBound - buttons.lowerBound))
     }
 }

@@ -72,6 +72,9 @@ final class SubtitleController {
     private static let rows = 2
     /// The lowest picture subtitles can be read on.
     static let lowestPicture: CGFloat = 120
+    /// A picture lower than this has room for fewer rows.
+    private static let lowPicture: CGFloat = 260
+    private static let pillInset: CGFloat = 10
     /// How long what is missing is said over the picture before it waits for the player's controls.
     private static let pillStay: TimeInterval = 9
     /// How long an answer to the viewer's own choice may take to be one.
@@ -217,16 +220,19 @@ final class SubtitleController {
         return true
     }
 
-    /// The picture is on its way to another part of the stream, where lines turn their pages by the words alone.
-    func pictureMoved() {
-        stage.removeAll()
+    private func endNews() {
         newsUntil = nil
         news.show(nil)
     }
 
+    /// The picture is on its way to another part of the stream, where lines turn their pages by the words alone.
+    func pictureMoved() {
+        stage.removeAll()
+        endNews()
+    }
+
     func stop() {
-        newsUntil = nil
-        news.show(nil)
+        endNews()
         stopClock()
     }
 
@@ -329,6 +335,7 @@ final class SubtitleController {
         clock = nil
         view.isHidden = true
         pill.show(nil)
+        page?.overlay.keepMiddleClear(of: nil)
     }
 
     private func tick() {
@@ -344,30 +351,38 @@ final class SubtitleController {
         }
         isSeen = true
         let preferences = store.current.subtitlePreferences
-        let onTop = preferences.atTop == true
-        let room = room(on: picture, in: page)
-        followNews(at: page.pictureTime, in: room, onTop: !onTop)
-        guard choice != .off || isDressing else { return view.isHidden = true }
-        let content = isDressing ? nil : pillContent
-        view.isHidden = content != nil
-        if content == nil {
-            let points = Self.typeSize(on: picture.height, style: style) * preferences.textScale
+        let onTop = preferences.atTop == true, isWriting = choice != .off || isDressing
+        let points = Self.typeSize(on: picture.height, style: style) * preferences.textScale
+        let taken = taken(in: page), controls = page.overlay.controlFrames.map { page.view.convert($0, from: page.overlay) }
+        let raised = room(on: picture, in: page, clearOf: taken + controls)
+        let room = page.overlay.controlsVisible ? raised : room(on: picture, in: page, clearOf: taken)
+        let written = isWriting ? written(in: raised, onTop: onTop, points: points, picture: picture) : newsUntil == nil ? nil : frame(of: news, in: raised, onTop: !onTop)
+        page.overlay.keepMiddleClear(of: written.map { page.view.convert($0, to: page.overlay) })
+        followNews(at: page.pictureTime, in: room, onTop: !onTop, besides: isWriting ? written?.height ?? 0 : 0)
+        guard isWriting, !page.overlay.isScrubbing else {
+            view.isHidden = true
+            return pill.show(nil)
+        }
+        if isDressing || listening.status.value == .listening || pillContent == nil {
             drawLines(at: page.pictureTime, points: points, in: room, onTop: onTop, picture: picture, page: page)
         }
+        let content = isDressing ? nil : pillContent
+        view.isHidden = content != nil
         pill.show(content)
         if content != nil { place(pill, in: room, onTop: onTop) }
         getReadyToFloat(from: page)
     }
 
-    /// Takes the news away once the picture is past it.
-    private func followNews(at time: Double?, in room: CGRect, onTop: Bool) {
+    /// Takes the news away once the picture is past it. Where the player's controls leave no room for it besides `written`
+    /// points of subtitles it waits until they are gone.
+    private func followNews(at time: Double?, in room: CGRect, onTop: Bool, besides written: CGFloat) {
         guard let newsUntil else { return }
         if let time, time > newsUntil {
-            self.newsUntil = nil
-            news.show(nil)
+            endNews()
             if choice == .off, !isDressing { stopClock() }
         } else {
             place(news, in: room, onTop: onTop)
+            news.isHidden = page?.overlay.controlsVisible == true && room.height < written + news.frame.height + 3 * Self.pillInset
         }
     }
 
@@ -376,16 +391,29 @@ final class SubtitleController {
         min(max(8 + 0.0298 * height, 13), 34) * style.size
     }
 
-    /// The part of the picture the subtitles may use: its foot as wide as the player, clear of the player's own controls
-    /// and of what the page lays over the picture.
-    private func room(on picture: CGRect, in page: VideoViewController) -> CGRect {
+    /// The part of the picture the subtitles may use: its foot as wide as the player, clear of what lies over the picture.
+    private func room(on picture: CGRect, in page: VideoViewController, clearOf taken: [CGRect]) -> CGRect {
         let safe = page.view.bounds.inset(by: page.view.safeAreaInsets)
         let foot = CGRect(x: safe.minX, y: max(picture.minY, safe.minY), width: safe.width, height: min(picture.maxY, safe.maxY) - max(picture.minY, safe.minY))
-        let window = page.view.window
-        var taken = obstacles().map { page.view.convert($0, from: window) }
-        taken += page.overlay.controlFrames.map { page.view.convert($0, from: page.overlay) }
-        if let card, card.view.window != nil { taken.append(page.view.convert(card.view.bounds, from: card.view)) }
         return SubtitleRoom.room(in: foot, clearOf: taken)
+    }
+
+    /// What the hosting page lays over the picture, in the page's coordinates.
+    private func taken(in page: VideoViewController) -> [CGRect] {
+        var taken = obstacles().map { page.view.convert($0, from: page.view.window) }
+        if let card, card.view.window != nil { taken.append(page.view.convert(card.view.bounds, from: card.view)) }
+        return taken
+    }
+
+    /// The part of `room` a full page of subtitles takes.
+    private func written(in room: CGRect, onTop: Bool, points: CGFloat, picture: CGRect) -> CGRect {
+        let height = SubtitlePainter.height(ofRows: Self.rows, style: style, points: points), inset = Self.inset(on: picture)
+        return CGRect(x: room.minX, y: onTop ? room.minY + inset : room.maxY - inset - height, width: room.width, height: height)
+    }
+
+    /// How far from the edge of its room a subtitle stands.
+    private static func inset(on picture: CGRect) -> CGFloat {
+        max(6, picture.height * 0.035)
     }
 
     private func drawLines(at time: Double?, points: CGFloat, in room: CGRect, onTop: Bool, picture: CGRect, page: VideoViewController) {
@@ -398,14 +426,15 @@ final class SubtitleController {
         }
         let font = style.font(of: points)
         let typesetter = SubtitleTypesetter(width: width, rows: Self.rows) { ($0 as NSString).size(withAttributes: [.font: font]).width }
-        var blocks = choice == .off ? [] : stage.blocks(of: listening.listener.ledger, at: time, setting: typesetter, rowLimit: picture.height < 260 ? 3 : 4) { [self] in text(of: $0) }
+        let rowLimit = picture.height >= Self.lowPicture ? 4 : page.overlay.controlsVisible ? Self.rows : 3
+        var blocks = choice == .off ? [] : stage.blocks(of: listening.listener.ledger, at: time, setting: typesetter, rowLimit: rowLimit) { [self] in text(of: $0) }
         if !blocks.isEmpty, !hasShownLine {
             hasShownLine = true
             looks.visitBegan(page)
         }
         if blocks.isEmpty, isDressing { blocks = [Self.sample(at: time, setting: typesetter)] }
         let painter = SubtitlePainter(blocks: blocks, style: style, points: points)
-        let size = painter.size, inset = max(6, picture.height * 0.035) - painter.bleed
+        let size = painter.size, inset = Self.inset(on: picture) - painter.bleed
         let place = CGRect(
             x: (room.midX - size.width / 2).rounded(), y: (onTop ? room.minY + inset : room.maxY - inset - size.height).rounded(),
             width: size.width, height: size.height
@@ -421,10 +450,14 @@ final class SubtitleController {
     }
 
     private func place(_ pill: PlayerPill, in room: CGRect, onTop: Bool) {
+        move(pill, to: frame(of: pill, in: room, onTop: onTop), gently: true)
+    }
+
+    private func frame(of pill: PlayerPill, in room: CGRect, onTop: Bool) -> CGRect {
         let fitting = pill.sizeThatFits(CGSize(width: room.width - 24, height: 60))
         let size = CGSize(width: min(fitting.width, room.width - 24), height: fitting.height)
-        let y = onTop ? room.minY + 10 : room.maxY - 10 - size.height
-        move(pill, to: CGRect(x: (room.midX - size.width / 2).rounded(), y: y.rounded(), width: size.width, height: size.height), gently: true)
+        let y = onTop ? room.minY + Self.pillInset : room.maxY - Self.pillInset - size.height
+        return CGRect(x: (room.midX - size.width / 2).rounded(), y: y.rounded(), width: size.width, height: size.height)
     }
 
     private var pillContent: PlayerPill.Content? {
