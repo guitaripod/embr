@@ -291,7 +291,13 @@ final class SubtitleController {
         listening.need(.subtitles, next != .off)
         listening.need(.list, isListOpen)
         page?.overlay.setCaptions(on: next != .off)
+        settleOwnCaptions()
         next == .off && newsUntil == nil && !isDressing ? stopClock() : startClock()
+    }
+
+    /// The stream's own captions stay for whoever has them on in iOS until there are words of ours to read.
+    private func settleOwnCaptions() {
+        (page?.player as? HLSVideoPlayer)?.withholdsOwnCaptions = choice != .off && listening.status.value == .listening
     }
 
     private func contentFilter(for language: String, _ preferences: SubtitlePreferences) -> ContentFilter {
@@ -315,6 +321,7 @@ final class SubtitleController {
     }
 
     private func statusChanged(to status: ListeningController.Status) {
+        settleOwnCaptions()
         pillSince = Date()
         pill.menu = nil
         pill.showsMenuAsPrimaryAction = false

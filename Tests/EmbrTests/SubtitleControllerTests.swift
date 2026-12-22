@@ -17,12 +17,14 @@ struct SubtitleControllerTests {
 
     private static let start = Date().timeIntervalSince1970 - 3725
 
-    private func page(speaking language: String?, source: VideoSource = .live(login: "lumenfox")) throws -> Page {
+    private func page(
+        speaking language: String?, source: VideoSource = .live(login: "lumenfox"), player: VideoPlaying? = nil
+    ) throws -> Page {
         let name = "SubtitleControllerTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
         defaults.removePersistentDomain(forName: name)
         let store = SettingsStore(defaults: defaults)
-        let video = VideoViewController(source: source, player: DemoVideoPlayer(), store: store, active: false)
+        let video = VideoViewController(source: source, player: player ?? DemoVideoPlayer(), store: store, active: false)
         video.loadViewIfNeeded()
         let listening = ListeningController(page: video, store: store)
         listening.isPosed = true
@@ -49,6 +51,21 @@ struct SubtitleControllerTests {
         #expect(page.listening.needs(.subtitles))
         #expect(page.store.current.subtitlePreferences.foreign == "to:en")
         #expect(page.store.current.subtitlePreferences.own == nil)
+    }
+
+    @Test func aStreamsOwnCaptionsGiveWayWhileThereAreWordsOfOurs() async throws {
+        let hls = HLSVideoPlayer()
+        let page = try page(speaking: "ja", player: hls)
+        page.listening.pose(.starting)
+        page.subtitles.choose(.translated("en"))
+        await settled(page)
+        #expect(!hls.withholdsOwnCaptions && hls.player.appliesMediaSelectionCriteriaAutomatically)
+        page.listening.pose(.listening)
+        await settled(page)
+        #expect(hls.withholdsOwnCaptions && !hls.player.appliesMediaSelectionCriteriaAutomatically)
+        page.subtitles.choose(.off)
+        await settled(page)
+        #expect(!hls.withholdsOwnCaptions && hls.player.appliesMediaSelectionCriteriaAutomatically)
     }
 
     @Test func theShortcutBringsBackWhatWasOn() async throws {
