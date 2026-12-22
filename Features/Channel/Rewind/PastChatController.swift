@@ -60,9 +60,8 @@ final class PastChatController {
 
     func stop() {
         following?.cancel()
-        reading?.cancel()
         following = nil
-        reading = nil
+        stopReading()
         isPast = false
         chat.showPast(nil)
         onPast?(false)
@@ -111,8 +110,7 @@ final class PastChatController {
     private func leave() async {
         guard isPast else { return }
         isPast = false
-        reading?.cancel()
-        reading = nil
+        stopReading()
         MidgarLog.info("chat is live again", category: .chat)
         if let snapshot = await store.showLive() { chat.viewModel.snapshotSubject.send(snapshot) }
     }
@@ -121,6 +119,7 @@ final class PastChatController {
         guard isPast else { return }
         if let snapshot = step.snapshot { chat.viewModel.snapshotSubject.send(snapshot) }
         if !step.arrived.isEmpty { onMessages?(step.arrived) }
+        if step.jumped { stopReading() }
         guard let ask = step.ask, let recording, reading == nil, Date() >= readsAgainAt else { return }
         reading = Task { [weak self] in await self?.read(ask, of: recording) }
     }
@@ -139,6 +138,11 @@ final class PastChatController {
         guard !Task.isCancelled else { return }
         reading = nil
         show(step, recording: recording)
+    }
+
+    private func stopReading() {
+        reading?.cancel()
+        reading = nil
     }
 
     private func readOlder() {

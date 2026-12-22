@@ -378,6 +378,8 @@ actor MessageStore {
         var ask: PastChat.Ask?
         /// The messages the list came to.
         var arrived: [ChatMessage] = []
+        /// Whether the picture jumped, so a page that is still on its way is not worth waiting for.
+        var jumped = false
     }
 
     /// Shows the chat as it was once everything written by `moment` was in it. What arrives from here on is kept for
@@ -387,8 +389,10 @@ actor MessageStore {
             live = timeline
             past = PastChat()
         }
-        past?.move(to: moment, recording: recording)
-        return stepBack()
+        let jumped = past?.move(to: moment, recording: recording) ?? false
+        var step = stepBack()
+        step.jumped = jumped
+        return step
     }
 
     /// Takes in the page that was asked for, or that it could not be read.

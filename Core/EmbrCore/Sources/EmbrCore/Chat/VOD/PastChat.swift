@@ -65,17 +65,20 @@ public nonisolated struct PastChat: Sendable {
     /// Whether the list has begun to show the chat as it was, rather than wait for the page it begins with.
     public var hasBegun: Bool { shown != nil }
 
-    /// Takes the chat to what was written by `moment`, going on from where it was or beginning anew after a jump.
-    public mutating func move(to moment: Double, recording: RunningRecording?) {
+    /// Takes the chat to what was written by `moment`, going on from where it was or beginning anew after a jump. Returns
+    /// whether the picture jumped, which makes a page that is on its way one of another moment.
+    @discardableResult
+    public mutating func move(to moment: Double, recording: RunningRecording?) -> Bool {
         if recorded?.recording != recording { recorded = recording.map(RecordedChat.init) }
-        let jumps = shown == nil || moment < until - Self.slack || moment > until + Self.stride
+        let jumps = moment < until - Self.slack || moment > until + Self.stride
         until = moment
-        guard jumps else { return }
+        guard jumps || shown == nil else { return false }
         shown = nil
         wantsOlder = false
         fetched = []
         hasFirst = false
         goesWithout = false
+        return jumps
     }
 
     /// The viewer reads back and is about to run out of messages.

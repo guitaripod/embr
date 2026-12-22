@@ -136,6 +136,39 @@ struct PastChatListTests {
         #expect(back.rows.allSatisfy { $0.message.moderation == .deleted })
     }
 
+    /// Never answers for the first moment it is asked for, and at once for every other.
+    private final actor StuckReader: RecordedChatReading {
+        private(set) var asked: [Int] = []
+
+        func page(of recording: RunningRecording, at offset: Int, channelID: String) async throws -> RecordedChatPage {
+            asked.append(offset)
+            if offset == asked.first { try await Task.sleep(for: .seconds(60)) }
+            let message = ChatMessage(
+                id: "at \(offset)", channelID: "c", timestamp: recording.createdAt.addingTimeInterval(Double(offset) - 1),
+                author: ChatUser(id: "7", login: "u7", displayName: "U7"), fragments: [.text("hello")]
+            )
+            return RecordedChatPage(messages: [message], hasEarlier: false, hasLater: false)
+        }
+    }
+
+    @Test func aJumpDoesNotWaitForThePageOfTheMomentBefore() async throws {
+        let channel = ChannelInfo(id: "c", broadcasterLogin: "lumenfox", broadcasterName: "LumenFox", gameID: "", gameName: "", title: "", language: "en")
+        let room = AppContainer.shared.makeChatRoom(channel: channel, loggedIn: false, mode: .sample)
+        let model = ChatViewModel(room: room, currentUserLogin: "me"), reader = StuckReader()
+        let chat = ChatViewController(viewModel: model, isAnonymous: true)
+        chat.loadViewIfNeeded()
+        var place = PastPlace(moment: zero + 600, behind: 6000, recording: recording)
+        let past = PastChatController(chat: chat, reader: reader, place: { place }, goLive: {})
+        past.update()
+        for _ in 0 ..< 100 where await reader.asked.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(await reader.asked == [603])
+        place = PastPlace(moment: zero + 300, behind: 6300, recording: recording)
+        for _ in 0 ..< 100 where await model.store.snapshot().rows.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(await model.store.snapshot().rows.map(\.id) == ["at 303"])
+        #expect(await reader.asked.prefix(2) == [603, 303])
+        past.stop()
+    }
+
     @Test func thePillSaysWhichChatIsShownAndGivesWay() {
         let pill = PastChatPill()
         pill.show(.past)

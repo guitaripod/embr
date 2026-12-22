@@ -139,6 +139,16 @@ struct PastChatTests {
         #expect(shown.map(\.id) == memory.filter { $0.written <= zero + 330 }.map(\.id))
     }
 
+    @Test("A picture that goes on while its page is on the way has not jumped")
+    func tellsAJump() {
+        let stream = Stream(seed: 9, length: 600, perSecond: 1)
+        let zero = stream.recording.createdAt.timeIntervalSince1970
+        var chat = PastChat()
+        let jumps = [400, 400.25, 200, 203, 213].map { chat.move(to: zero + $0, recording: stream.recording) }
+        #expect(jumps == [true, false, true, false, true])
+        #expect(!chat.hasBegun)
+    }
+
     @Test("Messages that arrived out of order each show once")
     func takesArrivalsOutOfOrder() {
         let stream = Stream(seed: 3, length: 300, perSecond: 2)
