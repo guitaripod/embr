@@ -17,7 +17,7 @@ extension VideoViewController: VideoOverlayViewDelegate {
             player.seek(to: 0)
             player.play()
         default:
-            if case .live = source { player.seekToLive() }
+            catchUpWithLive()
             player.play()
         }
     }
@@ -82,8 +82,8 @@ extension VideoViewController: VideoOverlayViewDelegate {
             return
         }
         Haptics.impact(.light)
-        if isSeekableSource {
-            skip(by: forward ? 10 : -10)
+        if isSeekable, isSeekableSource || isBehind || !forward {
+            skip(by: forward ? Self.skip : -Self.skip)
         } else {
             overlay.toggleControls()
         }

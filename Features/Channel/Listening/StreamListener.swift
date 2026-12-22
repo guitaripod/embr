@@ -113,6 +113,11 @@ final class StreamListener {
     }
     #endif
 
+    /// Every line written so far is there before it is said, now that the picture goes elsewhere.
+    func forgetArrivals() {
+        ledger.forgetArrivals()
+    }
+
     /// Drops everything that was written down.
     func forget() {
         ledger.removeAll()

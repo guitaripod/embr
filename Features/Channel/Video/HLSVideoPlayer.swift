@@ -9,26 +9,6 @@ import os
 @MainActor
 final class HLSVideoPlayer: NSObject, VideoPlaying {
 
-    final class PlayerView: UIView {
-        override static var layerClass: AnyClass { AVPlayerLayer.self }
-
-        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
-
-        var player: AVPlayer? {
-            get { playerLayer.player }
-            set { playerLayer.player = newValue }
-        }
-
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            backgroundColor = .black
-            playerLayer.videoGravity = .resizeAspect
-        }
-
-        @available(*, unavailable)
-        required init?(coder: NSCoder) { fatalError() }
-    }
-
     var view: UIView { playerView }
 
     var statePublisher: AnyPublisher<VideoState, Never> { stateSubject.eraseToAnyPublisher() }
@@ -46,7 +26,9 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     var tvRoutePublisher: AnyPublisher<Bool, Never> { tvRouteSubject.removeDuplicates().eraseToAnyPublisher() }
     var routesToTV: Bool { tvRouteSubject.value }
 
-    private(set) var availableQualities: [StreamQuality] = []
+    var availableQualities: [StreamQuality] = [] {
+        didSet { rewind.deck.learn(availableQualities) }
+    }
     private(set) var currentQuality: StreamQuality? {
         didSet { currentItem?.preferredMaximumResolution = maximumResolution }
     }
@@ -70,8 +52,9 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     /// Twitch's playlists cannot be read. Set before `load(_:)`.
     var readsTwitchDirectly = false
 
+    let rewind = RewindState()
     private let playerView = PlayerView()
-    private let player = AVPlayer()
+    let player = AVPlayer()
     private let stateSubject = CurrentValueSubject<VideoState, Never>(.idle)
     private let latencySubject = CurrentValueSubject<TimeInterval?, Never>(nil)
     private let adBreakSubject = CurrentValueSubject<TimeInterval?, Never>(nil)
@@ -85,8 +68,8 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     private var adRanges: [AdRange] = []
     private var adTimeObserver: Any?
 
-    private var currentItem: AVPlayerItem?
-    private var resolution: PlaybackResolution?
+    private(set) var currentItem: AVPlayerItem?
+    var resolution: PlaybackResolution?
     private var observers: [NSKeyValueObservation] = []
     private var notificationObservers: [NSObjectProtocol] = []
     private var latencyTimer: Timer?
@@ -95,23 +78,25 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     private var isMuted = false
     private var preferredQualityName: String?
     private var pendingResume: PendingResume?
-    private var playbackIntended = false
+    private(set) var playbackIntended = false {
+        didSet { rewind.pausedAt = playbackIntended ? nil : rewind.pausedAt ?? Date() }
+    }
     private var liveLatencyConfigured = false
     private var playlistLoader: TwitchPlaylistLoader?
     /// Whether the loading or playing standard stream reads Twitch's playlists on the device.
-    private var playsDirect = false
+    var playsDirect = false
     /// Twitch's master and its text while a standard stream plays it on the device, so coming back from audio only
     /// plays the same session's variants instead of reading usher again.
-    private var directMaster: (url: URL, text: String)?
+    var directMaster: (url: URL, text: String)?
     /// Direct standard streams that failed in a row before they were ready to play.
     private var directFailures = 0
     /// After this many direct failures in a row the page reads the worker's proxy, for a network that reaches Twitch's
     /// segments but not its playlists.
     private static let directFailureLimit = 2
     /// The variant Hyper plays, for starting it again when the viewer goes back to live.
-    private var pinnedQuality: StreamQuality?
+    var pinnedQuality: StreamQuality?
     private var latencySamples = 0
-    private var loadGeneration = 0
+    var loadGeneration = 0
     private var appliedAudioOptions: AVAudioSession.CategoryOptions?
     private(set) var isAudioOnly = false
     private var audioOnlyRequested = false
@@ -232,6 +217,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     /// 3 seconds behind the streamer, while AVPlayer's seekable end sits about 6 behind and a seek to its live offset
     /// about 4.5.
     func seekToLive() {
+        guard !isBehind else { return goLive() }
         guard adBreakSubject.value == nil else { return }
         if pinsVariant, let pinned = pinnedQuality {
             swapVariant(to: pinned)
@@ -261,6 +247,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     /// Loads a stream, and starts it only when `playing`: a latency switch made while the viewer has the stream paused
     /// or the page stopped keeps it that way.
     func load(_ resolution: PlaybackResolution, playing: Bool) {
+        guard !isBehind else { return renew(with: resolution) }
         loadGeneration += 1
         self.resolution = resolution
         availableQualities = resolution.qualities
@@ -291,14 +278,19 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     }
 
     private func start(_ url: URL, playing: Bool, seed: String? = nil) {
-        let item = makeItem(url, seed: seed)
+        change(to: makeItem(url, seed: seed), playing: playing)
+        MidgarLog.info("HLS load url=\(url.absoluteString) qualities=\(availableQualities.count) playlists=\(playlistLoader == nil ? "as linked" : "on device")", category: .playback)
+    }
+
+    /// Puts `item` on in place of what plays.
+    func change(to item: AVPlayerItem, playing: Bool = true) {
         applyMutePreference()
         attach(item)
+        playerView.holdPicture()
         player.replaceCurrentItem(with: item)
         playbackIntended = playing
         if playing { player.play() } else { player.pause() }
         startLatencySampling()
-        MidgarLog.info("HLS load url=\(url.absoluteString) qualities=\(availableQualities.count) playlists=\(playlistLoader == nil ? "as linked" : "on device")", category: .playback)
     }
 
     /// Twitch's own master for a standard live stream that reads its playlists on the device, or nil when the worker's
@@ -336,6 +328,8 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         guard !pinsVariant, readsTwitchDirectly, player.currentItem != nil, let resolution,
               (directMasterURL(for: resolution) != nil) != playsDirect else { return }
         MidgarLog.info("HLS route \(routesToTV ? "to a TV, playlists through the worker" : "back, playlists on device")", category: .playback)
+        rewind.leave()
+        rewind.changes.send()
         load(resolution, playing: playbackIntended)
     }
 
@@ -363,12 +357,12 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     /// A player item for `url`: a Twitch playlist in Hyper or in a direct standard stream plays through a new
     /// `TwitchPlaylistLoader`, kept for as long as its item plays, answering its first request with `seed` when given;
     /// anything else as AVPlayer loads it.
-    private func makeItem(_ url: URL, seed: String? = nil) -> AVPlayerItem {
+    func makeItem(_ url: URL, seed: String? = nil) -> AVPlayerItem {
         guard pinsVariant || playsDirect, Self.isTwitchPlaylist(url) else {
             playlistLoader = nil
             return AVPlayerItem(url: url)
         }
-        let (item, loader) = TwitchPlaylistLoader.item(playing: url, latency: pinsVariant ? .hyper : .standard, seed: seed)
+        let (item, loader) = TwitchPlaylistLoader.item(playing: url, reading: .live(pinsVariant ? .hyper : .standard), deck: rewind.deck, seed: seed)
         playlistLoader = loader
         return item
     }
@@ -393,6 +387,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         preferredQualityName = isAutoQuality(quality) ? nil : quality.name
         currentQuality = isAutoQuality(quality) ? nil : quality
 
+        if isBehind, !pinsVariant { return followPicked(currentQuality) }
         if pinsVariant {
             pin(isAutoQuality(quality) ? nil : quality)
             return
@@ -425,6 +420,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         latencyTimer?.invalidate()
         latencyTimer = nil
         pendingResume = nil
+        rewind.leave()
         playbackIntended = false
         detachObservers()
         player.pause()
@@ -513,17 +509,10 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             swapVariant(to: pinned)
             return
         }
-        guard let url = resolution?.masterPlaylistURL else { return }
+        guard !isBehind, let url = resolution?.masterPlaylistURL else { return }
         let progress = progressSubject.value
-        let resumeTime = player.currentTime()
-        let item = directMaster.map { makeItem($0.url, seed: $0.text) } ?? makeItem(url)
-        attach(item)
-        pendingResume = progress.current > 0 ? (progress.isLive ? .liveEdge : .time(resumeTime)) : nil
-        player.replaceCurrentItem(with: item)
-        applyMutePreference()
-        playbackIntended = true
-        player.play()
-        startLatencySampling()
+        pendingResume = progress.current > 0 ? (progress.isLive ? .liveEdge : .time(player.currentTime())) : nil
+        change(to: directMaster.map { makeItem($0.url, seed: $0.text) } ?? makeItem(url))
         MidgarLog.info("HLS restore master after audio-only", category: .playback)
     }
 
@@ -566,21 +555,15 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     }
 
     private func swapVariant(to quality: StreamQuality) {
-        let progress = progressSubject.value
-        let resumeTime = player.currentTime()
-        let item = makeItem(quality.url)
-        attach(item)
         if pinsVariant { pinnedQuality = quality }
+        guard !isBehind else { return followPicked(quality) }
+        let progress = progressSubject.value
         if progress.current > 0, !(pinsVariant && progress.isLive) {
-            pendingResume = progress.isLive ? .liveEdge : .time(resumeTime)
+            pendingResume = progress.isLive ? .liveEdge : .time(player.currentTime())
         } else {
             pendingResume = nil
         }
-        player.replaceCurrentItem(with: item)
-        applyMutePreference()
-        playbackIntended = true
-        player.play()
-        startLatencySampling()
+        change(to: makeItem(quality.url))
         MidgarLog.info("HLS quality swap variant -> \(quality.name) url=\(quality.url.absoluteString)", category: .playback)
     }
 
@@ -647,6 +630,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             }
             configureLiveLatencyIfNeeded(item)
             applyPendingResume()
+            followRewind()
             reflectTimeControlStatus()
         case .failed:
             let message = item.error?.localizedDescription ?? "Playback failed"
@@ -660,7 +644,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         }
     }
 
-    private func reflectTimeControlStatus() {
+    func reflectTimeControlStatus() {
         switch player.timeControlStatus {
         case .paused:
             if stateSubject.value != .ended { stateSubject.send(.paused) }
@@ -688,7 +672,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     /// Counts a direct standard stream that failed before it was ready again; at `directFailureLimit` the page's later
     /// loads read the worker's proxy.
     private func noteDirectFailure() {
-        guard playsDirect else { return }
+        guard playsDirect, !isBehind else { return }
         directFailures += 1
         if directFailures == Self.directFailureLimit {
             MidgarLog.notice("HLS playlists on device failed \(directFailures) times in a row, the worker serves this page", category: .playback)
@@ -732,13 +716,15 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     /// How far behind the broadcast the picture is: now minus the program date Twitch stamps on the playing segment.
     /// Nil off a live stream, without a date, and for the nonsense an ad segment's date gives around a discontinuity.
     private func sampleLatency() {
-        guard let item = currentItem, item.duration.isIndefinite, let date = item.currentDate() else {
+        followRewind()
+        guard !isBehind, let item = currentItem, item.duration.isIndefinite, let date = item.currentDate() else {
             latencySubject.send(nil)
             return
         }
         let latency = Date().timeIntervalSince(date)
         let plausible = Self.plausibleLatency.contains(latency)
         latencySubject.send(plausible ? latency : nil)
+        if plausible, latency < Self.liveLatencyLimit, player.timeControlStatus == .playing { rewind.liveLatency = latency }
         latencySamples += 1
         if plausible, latencySamples % Self.latencyLogEvery == 0, player.timeControlStatus == .playing {
             MidgarLog.info("HLS latency \(String(format: "%.1f", latency))s \(pinsVariant ? "hyper" : "standard")", category: .playback)
@@ -746,6 +732,8 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     }
 
     private static let plausibleLatency: ClosedRange<TimeInterval> = 0.1...900
+    /// A live picture further behind than this has been left behind, so it does not say where live is.
+    private static let liveLatencyLimit: TimeInterval = 25
     /// Every 15th two-second sample, so the log shows how far behind a stream plays about twice a minute.
     private static let latencyLogEvery = 15
 
@@ -776,6 +764,12 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         case .liveEdge:
             seekToLive()
         }
+    }
+
+    /// Keeps AVPlayer from catching up with live by itself while the viewer is back in the stream.
+    func holdAwayFromLive(_ item: AVPlayerItem) {
+        liveLatencyConfigured = true
+        item.automaticallyPreservesTimeOffsetFromLive = false
     }
 
     private func configureLiveLatencyIfNeeded(_ item: AVPlayerItem) {
@@ -836,6 +830,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         adTimeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
             MainActor.assumeIsolated {
                 self?.evaluateAdBreak()
+                self?.followRewind()
                 self?.emitProgress(time)
             }
         }
@@ -913,28 +908,6 @@ extension HLSVideoPlayer: AVPlayerItemMetadataCollectorPushDelegate {
             }
             self.adRanges = ranges
             self.evaluateAdBreak()
-        }
-    }
-}
-
-/// Orders the players' audio session changes on one serial queue. Deactivation runs there
-/// asynchronously so it never blocks the main thread, and an activation made after it was asked for
-/// cancels it: a late `setActive(false)` would otherwise stop the audio of a player opened right
-/// after the last one closed. An activation waits for a deactivation already under way, then runs.
-enum HLSAudioSessionGate {
-    private static let queue = DispatchQueue(label: "com.midgar.embr.hls-audio-session", qos: .userInitiated)
-    private static let activations = OSAllocatedUnfairLock(initialState: 0)
-
-    static func activate(_ change: () throws -> Void) throws {
-        activations.withLock { $0 &+= 1 }
-        try queue.sync(execute: change)
-    }
-
-    static func deactivate() {
-        let asked = activations.withLock { $0 }
-        queue.async {
-            guard activations.withLock({ $0 }) == asked else { return }
-            try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         }
     }
 }

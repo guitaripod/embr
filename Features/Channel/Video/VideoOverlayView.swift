@@ -16,6 +16,14 @@ protocol VideoOverlayViewDelegate: AnyObject {
     func videoOverlayDidBeginScrubbing(_ overlay: VideoOverlayView)
     func videoOverlay(_ overlay: VideoOverlayView, didCommitScrubTo seconds: TimeInterval)
     func videoOverlay(_ overlay: VideoOverlayView, didDoubleTapForward forward: Bool)
+    func videoOverlay(_ overlay: VideoOverlayView, didSkipForward forward: Bool)
+    /// A live stream's scrub bar was let go `behind` seconds behind live, 0 at its end.
+    func videoOverlay(_ overlay: VideoOverlayView, didScrubBehind behind: Double)
+    /// What was being said `behind` seconds behind live, when it was heard.
+    func videoOverlay(_ overlay: VideoOverlayView, lineBehind behind: Double) -> String?
+    func videoOverlayRewindChoices(_ overlay: VideoOverlayView) -> [UIMenuElement]
+    func videoOverlayDidTapLive(_ overlay: VideoOverlayView)
+    func videoOverlayDidTapMissed(_ overlay: VideoOverlayView)
 }
 
 @MainActor
@@ -44,8 +52,8 @@ final class VideoOverlayView: UIView {
     let captionButton = VideoOverlayView.makeCaptionButton()
     private let muteButton = VideoOverlayView.makeButton(symbol: "speaker.wave.2.fill")
     private let fullscreenButton = VideoOverlayView.makeButton(symbol: "arrow.up.left.and.arrow.down.right")
-    private let speedButton = VideoOverlayView.makeButton(symbol: "speedometer")
-    private let playPauseButton = VideoOverlayView.makeButton(symbol: "pause.fill", pointSize: 34)
+    let speedButton = VideoOverlayView.makeButton(symbol: "speedometer")
+    let playPauseButton = VideoOverlayView.makeButton(symbol: "pause.fill", pointSize: 34)
 
     private let routeSlot = UIView()
     private var hasRoutePicker = false
@@ -59,14 +67,16 @@ final class VideoOverlayView: UIView {
     }()
 
     let scrubRow = UIStackView()
-    private let scrubber = UISlider()
-    private let currentTimeLabel = VideoOverlayView.makeTimeLabel()
-    private let durationLabel = VideoOverlayView.makeTimeLabel()
-    private let seekFlashLabel = VideoOverlayView.makeFlashLabel()
-    private var isScrubbing = false
-    private var isSeekable = false
-    private var knownDuration: TimeInterval = 0
-    private var seekFlashCenterX: NSLayoutConstraint?
+    let scrubber = ScrubSlider()
+    let currentTimeLabel = VideoOverlayView.makeTimeLabel()
+    let durationLabel = VideoOverlayView.makeTimeLabel()
+    let seekFlashLabel = VideoOverlayView.makeFlashLabel()
+    /// Going back in the picture: the skips beside play, a live stream's way back to live and what its scrub bar shows.
+    let rewind = RewindControls()
+    var isScrubbing = false
+    var isSeekable = false
+    var knownDuration: TimeInterval = 0
+    var seekFlashCenterX: NSLayoutConstraint?
 
     private let bufferingIndicator = UIActivityIndicatorView(style: .large)
     private var bufferingWork: DispatchWorkItem?
@@ -88,6 +98,8 @@ final class VideoOverlayView: UIView {
     private let errorLabel = UILabel()
     private let retryButton = UIButton(type: .system)
     private var errorActive = false
+    /// Whether a notice with its own button stands in the middle of the picture.
+    var isShowingNotice: Bool { errorActive }
     private var noticeGeneration = 0
 
     private let externalRow = UIStackView()
@@ -101,7 +113,7 @@ final class VideoOverlayView: UIView {
     private let adBottomStack = UIStackView()
     private lazy var adGameView = AdBreakGameView()
 
-    private let latencyLabel: UILabel = {
+    let latencyLabel: UILabel = {
         let label = UILabel()
         label.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
         label.textColor = .white
@@ -110,7 +122,7 @@ final class VideoOverlayView: UIView {
         return label
     }()
 
-    private let liveBadge: UIImageView = {
+    let liveBadge: UIImageView = {
         let config = UIImage.SymbolConfiguration(pointSize: 16, weight: .bold)
         let imageView = UIImageView(image: UIImage(systemName: "dot.radiowaves.left.and.right", withConfiguration: config))
         imageView.tintColor = .systemRed
@@ -125,7 +137,8 @@ final class VideoOverlayView: UIView {
         return badge
     }()
 
-    private var isLive = false
+    private(set) var isLive = false
+    private(set) var isShownPlaying = false
     private var hyperLatency = false
 
     override init(frame: CGRect) {
@@ -147,18 +160,19 @@ final class VideoOverlayView: UIView {
         let symbol = playing ? "pause.fill" : "play.fill"
         let config = UIImage.SymbolConfiguration(pointSize: 34, weight: .semibold)
         playPauseButton.setImage(UIImage(systemName: symbol, withConfiguration: config), for: .normal)
-        playPauseButton.accessibilityLabel = playing ? String(localized: "Pause") : (isLive ? String(localized: "Go to live") : String(localized: "Play"))
-        applyLiveBadge(playing: playing)
+        isShownPlaying = playing
+        playPauseButton.accessibilityLabel = playing ? String(localized: "Pause") : (isLive && !isBehind ? String(localized: "Go to live") : String(localized: "Play"))
+        applyLiveBadge()
     }
 
-    private func applyLiveBadge(playing: Bool) {
+    func applyLiveBadge() {
         guard isLive else {
             liveBadge.isHidden = true
             liveBadge.removeAllSymbolEffects()
             return
         }
         liveBadge.isHidden = false
-        if playing {
+        if isShownPlaying, !isBehind {
             liveBadge.tintColor = .systemRed
             liveBadge.accessibilityLabel = String(localized: "Live")
             if !Motion.reduced {
@@ -169,7 +183,7 @@ final class VideoOverlayView: UIView {
         } else {
             liveBadge.removeAllSymbolEffects()
             liveBadge.tintColor = UIColor.white.withAlphaComponent(0.5)
-            liveBadge.accessibilityLabel = String(localized: "Paused — tap play to return to live")
+            liveBadge.accessibilityLabel = isBehind ? rewind.spokenPosition : String(localized: "Paused — tap play to return to live")
         }
     }
 
@@ -180,17 +194,21 @@ final class VideoOverlayView: UIView {
             liveBadge.removeAllSymbolEffects()
             latencyLabel.text = nil
         }
-        applyHyperBadge()
+        applyLatencyBadges()
     }
 
     /// Shows the Hyper badge beside the latency while a live stream plays in Hyper Low Latency.
     func setHyperLatency(_ on: Bool) {
         hyperLatency = on
-        applyHyperBadge()
+        applyLatencyBadges()
     }
 
-    private func applyHyperBadge() {
-        hyperBadge.isHidden = !(hyperLatency && isLive)
+    /// The Hyper badge and the latency say how close to live the picture plays, so they go while it is back in the
+    /// stream, and on a narrow player while the offer of a missed part needs their row.
+    func applyLatencyBadges() {
+        let isAway = isBehind || (rewind.missed.content != nil && room.layoutFrame.width < 520)
+        hyperBadge.isHidden = isAway || !(hyperLatency && isLive)
+        latencyLabel.isHidden = isAway
     }
 
     func setBuffering(_ buffering: Bool) {
@@ -238,10 +256,11 @@ final class VideoOverlayView: UIView {
 
     /// The button waits for the player's first word: a stream still on its way has nothing to play or pause, and a Play
     /// button would flash over its picture as the page opens.
-    private func applyCenterButtonVisibility() {
-        let visible = controlsVisible && !isBuffering && !errorActive && hasReportedPlayback
+    func applyCenterButtonVisibility() {
+        let visible = controlsVisible && !isBuffering && !errorActive && hasReportedPlayback && !isScrubbing
         playPauseButton.alpha = visible ? 1.0 : 0.0
         playPauseButton.isUserInteractionEnabled = visible
+        applySkips()
     }
 
     func showError(_ message: String, symbol: String, canRetry: Bool, actionTitle: String = String(localized: "Try Again"), tint: UIColor = .systemOrange) {
@@ -438,7 +457,7 @@ final class VideoOverlayView: UIView {
             self.dimmingView.alpha = target
             self.topBar.alpha = target
             self.bottomBar.alpha = target
-            self.scrubRow.alpha = self.isSeekable ? target : 0
+            self.scrubRow.alpha = target
             self.applyCenterButtonVisibility()
         }
         if animated {
@@ -449,7 +468,7 @@ final class VideoOverlayView: UIView {
         onControlsVisibilityChanged?(visible)
     }
 
-    private func scheduleAutoHide() {
+    func scheduleAutoHide() {
         cancelAutoHide()
         let timer = Timer(timeInterval: autoHideInterval, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.hideControls() }
@@ -458,7 +477,7 @@ final class VideoOverlayView: UIView {
         hideTimer = timer
     }
 
-    private func cancelAutoHide() {
+    func cancelAutoHide() {
         hideTimer?.invalidate()
         hideTimer = nil
     }
@@ -518,6 +537,7 @@ final class VideoOverlayView: UIView {
 
         playPauseButton.translatesAutoresizingMaskIntoConstraints = false
         addSubview(playPauseButton)
+        installRewindControls()
 
         seekFlashLabel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(seekFlashLabel)
@@ -561,6 +581,7 @@ final class VideoOverlayView: UIView {
 
         NSLayoutConstraint.activate([
             reconnectTop,
+            rewind.missed.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
             reconnectPill.centerXAnchor.constraint(equalTo: room.centerXAnchor),
             reconnectStack.topAnchor.constraint(equalTo: reconnectPill.topAnchor),
             reconnectStack.bottomAnchor.constraint(equalTo: reconnectPill.bottomAnchor),
@@ -612,13 +633,6 @@ final class VideoOverlayView: UIView {
         let flashCenter = seekFlashLabel.centerXAnchor.constraint(equalTo: room.centerXAnchor)
         flashCenter.isActive = true
         seekFlashCenterX = flashCenter
-    }
-
-    private static func thumbImage(diameter: CGFloat) -> UIImage {
-        UIGraphicsImageRenderer(size: CGSize(width: diameter, height: diameter)).image { _ in
-            UIColor.white.setFill()
-            UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: diameter, height: diameter)).fill()
-        }
     }
 
     private func buildExternalRow() {
@@ -852,51 +866,11 @@ final class VideoOverlayView: UIView {
         delegate?.videoOverlayDidTapHyperLatency(self)
     }
 
-    @objc private func scrubBegan() {
-        isScrubbing = true
-        cancelAutoHide()
-        delegate?.videoOverlayDidBeginScrubbing(self)
-    }
-
-    @objc private func scrubChanged() {
-        currentTimeLabel.text = Self.formatTime(TimeInterval(scrubber.value) * knownDuration)
-    }
-
-    @objc private func scrubEnded() {
-        isScrubbing = false
-        if knownDuration > 0 {
-            delegate?.videoOverlay(self, didCommitScrubTo: TimeInterval(scrubber.value) * knownDuration)
-        }
-        scheduleAutoHide()
-    }
-
-    func isScrubberTouch(_ touch: UITouch) -> Bool {
-        guard !scrubRow.isHidden, let touched = touch.view else { return false }
-        return touched === scrubber || touched.isDescendant(of: scrubRow)
-    }
-
-    func setSeekable(_ seekable: Bool) {
-        isSeekable = seekable
-        scrubRow.isHidden = !seekable
-        speedButton.isHidden = !seekable
-    }
-
     func acceptsBackgroundTouch(_ touch: UITouch) -> Bool {
         if touch.isOnControl { return false }
         if let view = touch.view, view.isDescendant(of: routeSlot) { return false }
         guard hasAdCover, !adCover.isHidden else { return true }
         return !adCover.bounds.contains(touch.location(in: adCover))
-    }
-
-    func setProgress(_ progress: PlaybackProgress) {
-        guard isSeekable, !isScrubbing else { return }
-        knownDuration = progress.duration
-        scrubber.isEnabled = progress.duration > 0
-        durationLabel.text = Self.formatTime(progress.duration)
-        currentTimeLabel.text = Self.formatTime(progress.current)
-        if progress.duration > 0 {
-            scrubber.value = Float(min(1, max(0, progress.current / progress.duration)))
-        }
     }
 
     func setFullscreen(_ fullscreen: Bool) {
@@ -907,35 +881,6 @@ final class VideoOverlayView: UIView {
         )
     }
 
-    func setSpeed(_ text: String?) {
-        var config = speedButton.configuration ?? .plain()
-        config.title = text
-        config.attributedTitle = text.map {
-            var attr = AttributedString($0)
-            attr.font = .monospacedDigitSystemFont(ofSize: 12, weight: .bold)
-            return attr
-        }
-        config.imagePadding = 3
-        speedButton.configuration = config
-    }
-
-    func flashSeek(seconds: Int, forward: Bool) {
-        seekFlashLabel.text = (forward ? "+" : "−") + String(localized: "\(seconds)s")
-        seekFlashCenterX?.constant = (forward ? 1 : -1) * room.layoutFrame.width * 0.28
-        seekFlashLabel.layer.removeAllAnimations()
-        seekFlashLabel.alpha = 1
-        UIView.animate(withDuration: 0.45, delay: 0.2, options: [.curveEaseOut]) {
-            self.seekFlashLabel.alpha = 0
-        }
-    }
-
-    private static func formatTime(_ seconds: TimeInterval) -> String {
-        guard seconds.isFinite, seconds >= 0 else { return "0:00" }
-        let total = Int(seconds.rounded())
-        let h = total / 3600, m = (total % 3600) / 60, s = total % 60
-        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
-    }
-
     func setMuted(_ muted: Bool) {
         let symbol = muted ? "speaker.slash.fill" : "speaker.wave.2.fill"
         muteButton.setImage(
@@ -943,41 +888,6 @@ final class VideoOverlayView: UIView {
             for: .normal
         )
         muteButton.accessibilityLabel = muted ? String(localized: "Unmute") : String(localized: "Mute")
-    }
-
-    private static func makeTimeLabel() -> UILabel {
-        let label = UILabel()
-        label.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
-        label.textColor = .white
-        label.text = "0:00"
-        label.setContentHuggingPriority(.required, for: .horizontal)
-        label.setContentCompressionResistancePriority(.required, for: .horizontal)
-        return label
-    }
-
-    private static func makeFlashLabel() -> UILabel {
-        let label = UILabel()
-        label.font = .monospacedDigitSystemFont(ofSize: 16, weight: .bold)
-        label.textColor = .white
-        label.textAlignment = .center
-        label.backgroundColor = UIColor.black.withAlphaComponent(0.55)
-        label.layer.cornerRadius = 22
-        label.layer.masksToBounds = true
-        label.alpha = 0
-        return label
-    }
-
-    private static func makeButton(symbol: String, pointSize: CGFloat = 18) -> UIButton {
-        var configuration = UIButton.Configuration.plain()
-        configuration.image = UIImage(
-            systemName: symbol,
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: pointSize, weight: .semibold)
-        )
-        configuration.baseForegroundColor = .white
-        let button = UIButton(configuration: configuration)
-        button.translatesAutoresizingMaskIntoConstraints = false
-        button.isPointerInteractionEnabled = true
-        return button
     }
 
     isolated deinit {

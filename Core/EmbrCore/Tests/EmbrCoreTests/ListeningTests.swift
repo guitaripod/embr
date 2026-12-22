@@ -165,6 +165,16 @@ struct ListeningTimeTests {
         #expect(ledger.covers(11) && ledger.covers(3) && !ledger.covers(7) && !ledger.covers(1))
     }
 
+    @Test("Going back to a line that came late shows it with its first word")
+    func wentBack() {
+        var ledger = SpokenLedger()
+        ledger.add(from: 10, to: 12, spoken: "That one came late", translation: nil, ready: 14)
+        #expect(ledger.lines[0].shownFrom == 14 && ledger.shown(at: 14.5).count == 1)
+        ledger.forgetArrivals()
+        #expect(ledger.lines[0].shownFrom == 10 && ledger.shown(at: 11).count == 1 && ledger.shown(at: 14.5).isEmpty)
+        #expect(ledger.lines.map(\.id) == [0])
+    }
+
     @Test("A line comes with its first word, stays until it is read, and at most two are up at once")
     func onScreen() {
         var ledger = SpokenLedger()

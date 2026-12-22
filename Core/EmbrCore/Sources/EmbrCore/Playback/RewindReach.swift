@@ -25,6 +25,9 @@ public nonisolated struct RewindReach: Sendable, Equatable {
     static let recordingHold: Double = 30
     /// The tape's oldest piece is about to leave it, so nothing opens this close to its beginning.
     static let tapeMargin: Double = 4
+    /// A piece read this long before its span was up is still served, so a tape nobody read for a while is not trusted
+    /// beyond it.
+    static let tapeGrace: Double = 12
     /// Twitch adds a piece to a recording at most this long after it was made.
     static let recordingLag: Double = 13
 
@@ -40,7 +43,9 @@ public nonisolated struct RewindReach: Sendable, Equatable {
     ///   - recording: when the running recording begins, nil without one.
     public init(now: Double, latency: Double, tape: ClosedRange<Double>?, recording: Double?) {
         live = now - latency
-        self.tape = tape.flatMap { Self.range($0.lowerBound + Self.tapeMargin, $0.upperBound - Self.tapeHold) }
+        self.tape = tape.flatMap {
+            Self.range(max($0.lowerBound, now - LiveTape.span - Self.tapeGrace) + Self.tapeMargin, $0.upperBound - Self.tapeHold)
+        }
         self.recording = recording.flatMap { Self.range($0, now - Self.recordingLag - Self.recordingHold) }
     }
 

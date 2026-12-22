@@ -42,6 +42,9 @@ final class VideoViewController: UIViewController {
     let openedAt = CACurrentMediaTime()
     private var cancellables = Set<AnyCancellable>()
     private var playerCancellables = Set<AnyCancellable>()
+    var pausedPart: PausedPart?
+    /// Where the picture goes when the viewer takes the offer to watch what a pause made them miss.
+    var missedMoment: Double?
     private var triedWebFallback = false
     private(set) var viewerGateUp = false
     private(set) var listening: ListeningController?
@@ -161,6 +164,7 @@ final class VideoViewController: UIViewController {
         #if DEBUG
         applyScreenshotExternalRoute()
         listening?.beginCheckIfAsked()
+        poseRewindIfAsked()
         #endif
     }
 
@@ -247,7 +251,7 @@ final class VideoViewController: UIViewController {
             recoveryAttempts = 0
             reload(preservingPosition: true)
         case .buffering:
-            if case .live = source { player.seekToLive() }
+            catchUpWithLive()
             player.play()
         case .playing:
             player.play()
@@ -433,8 +437,6 @@ final class VideoViewController: UIViewController {
 
     var isPlaying: Bool { currentState == .playing }
 
-    var isSeekable: Bool { isSeekableSource }
-
     private func installPlayerView() {
         let playerView = player.view
         playerView.frame = view.bounds
@@ -470,7 +472,7 @@ final class VideoViewController: UIViewController {
     }
 
     private func bindPlayer() {
-        playerCancellables.removeAll()
+        playerCancellables = Set(bindRewind())
         player.statePublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] state in
@@ -629,13 +631,14 @@ final class VideoViewController: UIViewController {
         overlay.updateAdCountdown(nil)
         applyMute()
         MidgarLog.info("ad break ended", category: .playback)
-        if case .live = source { player.seekToLive() }
+        catchUpWithLive()
     }
 
     private func apply(_ state: VideoState) {
         guard !didTeardownPlayer else { return }
         currentState = state
         if state != .playing { stableWork?.cancel(); stableWork = nil }
+        notePause(state)
         switch state {
         case .loading, .buffering:
             overlay.setBuffering(true)
@@ -766,7 +769,7 @@ final class VideoViewController: UIViewController {
         }
         if seekLiveOnReady {
             seekLiveOnReady = false
-            if case .live = source { player.seekToLive() }
+            catchUpWithLive()
         }
     }
 
@@ -840,7 +843,7 @@ final class VideoViewController: UIViewController {
         if preservingPosition, isSeekableSource, lastProgress.current > 0 {
             resumeTarget = lastProgress.current
         }
-        if case .live = source { seekLiveOnReady = true }
+        seekLiveOnReady = source.isLive && !isBehind
         resolveAndLoad()
     }
 

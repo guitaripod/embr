@@ -1,8 +1,8 @@
 import UIKit
 
-/// One line in a capsule where the subtitles will stand: what they wait for, and a tap that gives it.
+/// One line in a capsule over the picture that says what is going on, and what a tap on it does about it.
 @MainActor
-final class SubtitlePillView: UIButton {
+final class PlayerPill: UIButton {
     struct Content: Equatable {
         var text: String
         var symbol: String

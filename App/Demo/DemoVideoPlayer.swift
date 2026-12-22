@@ -6,7 +6,7 @@ import EmbrCore
 /// Stands in for the video player in invented channels: the simulator cannot decode a live stream
 /// and there is none to decode, so the picture is a procedural frame and playback is always on.
 @MainActor
-final class DemoVideoPlayer: VideoPlaying {
+final class DemoVideoPlayer: VideoPlaying, Rewinding {
     var view: UIView { imageView }
     var statePublisher: AnyPublisher<VideoState, Never> { stateSubject.eraseToAnyPublisher() }
     var latencyPublisher: AnyPublisher<TimeInterval?, Never> { Just(2.4).eraseToAnyPublisher() }
@@ -22,6 +22,11 @@ final class DemoVideoPlayer: VideoPlaying {
 
     private let readySubject = CurrentValueSubject<Bool, Never>(false)
     private let progressSubject = CurrentValueSubject<PlaybackProgress, Never>(.empty)
+    private let rewindSubject = PassthroughSubject<Void, Never>()
+    /// How far the picture is behind the wall clock, which is the invented stream's own.
+    private var behindNow: TimeInterval = 0
+    private var pausedAt: Date?
+    private(set) var isBehind = false
 
     init() {
         imageView.backgroundColor = .black
@@ -61,10 +66,45 @@ final class DemoVideoPlayer: VideoPlaying {
         return last
     }
 
-    func play() { stateSubject.send(.playing) }
-    func pause() { stateSubject.send(.paused) }
+    func play() {
+        if let pausedAt { behindNow += Date().timeIntervalSince(pausedAt) }
+        pausedAt = nil
+        stateSubject.send(.playing)
+    }
+
+    func pause() {
+        pausedAt = pausedAt ?? Date()
+        stateSubject.send(.paused)
+    }
+
     func seek(to seconds: TimeInterval) {}
-    func seekToLive() {}
+    func seekToLive() { goLive() }
+    var rewindPublisher: AnyPublisher<Void, Never> { rewindSubject.eraseToAnyPublisher() }
+    var moment: Double? { (pausedAt ?? Date()).timeIntervalSince1970 - behindNow }
+
+    /// Every invented stream keeps recordings and began two and a half hours ago.
+    var reach: RewindReach? {
+        let now = Date().timeIntervalSince1970
+        return RewindReach(now: now, latency: 0, tape: now - 270 ... now - 1, recording: now - 9000)
+    }
+
+    func go(to moment: Double) {
+        guard let stop = reach?.stop(at: moment, from: .tape), stop.place != .live else { return goLive() }
+        isBehind = true
+        behindNow = (pausedAt ?? Date()).timeIntervalSince1970 - stop.moment
+        rewindSubject.send()
+    }
+
+    func goLive() {
+        isBehind = false
+        behindNow = 0
+        rewindSubject.send()
+    }
+
+    func findRecording(of login: String) {}
+    var isOnItsWay: Bool { false }
+    var placeName: String { isBehind ? "demo" : "live" }
+
     func setQuality(_ quality: StreamQuality) { currentQuality = quality }
     func setRate(_ rate: Float) {}
     func setMuted(_ muted: Bool) {}

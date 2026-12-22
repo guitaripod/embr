@@ -160,6 +160,11 @@ final class ListeningController {
         status.send(.off)
     }
 
+    /// The viewer goes to another part of the stream: what was heard there is there before it is said.
+    func pictureMoves() {
+        listener.forgetArrivals()
+    }
+
     /// Whether Twitch has said which language this is, or the viewer has.
     var knowsLanguage: Bool { chosenLanguage != nil || twitchLanguage != nil }
     var twitchsLanguage: String? { SpokenLanguage.identifier(forTwitch: twitchLanguage) }
@@ -294,7 +299,7 @@ final class ListeningController {
     }
 
     private func lineArrived(_ line: SpokenLine) {
-        guard let picture = line.ready, let lead = line.lead else { return }
+        guard page?.isBehind != true, let picture = line.ready, let lead = line.lead else { return }
         beganAt = beganAt ?? picture
         guard let beganAt, line.from > beganAt + Self.warmUp else { return }
         tally.add(lead: lead)
@@ -326,10 +331,10 @@ extension VideoViewController {
     /// position in the video for a recording. Nil until the player knows.
     var pictureTime: Double? {
         #if DEBUG
-        if player is DemoVideoPlayer { return source.isLive ? Date().timeIntervalSince1970 : lastProgress.current }
+        if player is DemoVideoPlayer, !source.isLive { return lastProgress.current }
         #endif
+        if source.isLive { return rewinding?.moment }
         guard let item = (player as? HLSVideoPlayer)?.avPlayer.currentItem else { return nil }
-        if source.isLive { return item.currentDate()?.timeIntervalSince1970 }
         let position = item.currentTime().seconds
         return position.isFinite ? position : nil
     }

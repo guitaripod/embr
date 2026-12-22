@@ -21,9 +21,9 @@ final class SubtitleController {
     private(set) var choice = SubtitleChoice.off
 
     private let view = SubtitleView()
-    private let pill = SubtitlePillView()
+    private let pill = PlayerPill()
     /// One line of news at the end of the picture the subtitles are not at, and the moment of the stream it goes.
-    private let news = SubtitlePillView()
+    private let news = PlayerPill()
     private var newsUntil: Double?
     private var stage = SubtitleStage()
     private var setting: Setting?
@@ -139,11 +139,18 @@ final class SubtitleController {
     /// Says something over the picture until the picture gets to `moment`. False when there is no picture to say it on.
     func announce(_ text: String, symbol: String, until moment: Double) -> Bool {
         guard page?.subtitlePicture != nil else { return false }
-        news.show(SubtitlePillView.Content(text: text, symbol: symbol, isAction: false))
+        news.show(PlayerPill.Content(text: text, symbol: symbol, isAction: false))
         newsUntil = moment
         startClock()
         tick()
         return true
+    }
+
+    /// The picture is on its way to another part of the stream, where lines turn their pages by the words alone.
+    func pictureMoved() {
+        stage.removeAll()
+        newsUntil = nil
+        news.show(nil)
     }
 
     func stop() {
@@ -313,14 +320,14 @@ final class SubtitleController {
         view.show(painter)
     }
 
-    private func place(_ pill: SubtitlePillView, in room: CGRect, onTop: Bool) {
+    private func place(_ pill: PlayerPill, in room: CGRect, onTop: Bool) {
         let fitting = pill.sizeThatFits(CGSize(width: room.width - 24, height: 60))
         let size = CGSize(width: min(fitting.width, room.width - 24), height: fitting.height)
         let y = onTop ? room.minY + 10 : room.maxY - 10 - size.height
         move(pill, to: CGRect(x: (room.midX - size.width / 2).rounded(), y: y.rounded(), width: size.width, height: size.height), gently: true)
     }
 
-    private var pillContent: SubtitlePillView.Content? {
+    private var pillContent: PlayerPill.Content? {
         let status = listening.status.value
         if status == .listening, wasJustAsked, !hasShownLine { return SubtitleCopy.pill(for: .starting, asked: true) }
         guard let content = SubtitleCopy.pill(for: status, asked: wasJustAsked) else { return nil }

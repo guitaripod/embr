@@ -30,8 +30,8 @@ private struct FakeStream {
 }
 
 extension LiveTape {
-    fileprivate mutating func watch(_ stream: FakeStream, at now: Double, quality: String = "480p") {
-        note(stream.list(at: now, quality: quality), quality: quality, now: now)
+    fileprivate mutating func watch(_ stream: FakeStream, at now: Double, quality: String = "480p", replacing: Bool = false) {
+        note(stream.list(at: now, quality: quality), quality: quality, now: now, replacing: replacing)
     }
 }
 
@@ -119,6 +119,28 @@ private func listed(_ playlist: String) -> (sequence: Int, pieces: [(uri: String
         let text = tape.playlist()
         #expect(text.components(separatedBy: "#EXT-X-MAP").count == 3)
         #expect(text.contains("#EXT-X-DISCONTINUITY\n#EXT-X-MAP:URI=\"https://video.example/live/480p/init-720p60.mp4\""))
+    }
+
+    @Test("A tape nobody plays takes the pieces both qualities have from the better one")
+    func replaces() throws {
+        let stream = FakeStream(isFragmented: true)
+        var kept = LiveTape(), replaced = LiveTape()
+        for step in 0..<3 {
+            let now = stream.start + 40 + Double(step) * 2
+            kept.watch(stream, at: now)
+            replaced.watch(stream, at: now)
+        }
+        let now = stream.start + 46
+        kept.watch(stream, at: now, quality: "720p60")
+        replaced.watch(stream, at: now, quality: "720p60", replacing: true)
+        #expect(kept.quality == "480p")
+        #expect(replaced.quality == "720p60")
+        #expect(replaced.pieces.first?.quality == "480p")
+        #expect(replaced.pieces.filter { $0.quality == "720p60" }.count == 14)
+        #expect(replaced.pieces.filter(\.isSeam).count == 1)
+        for (before, after) in zip(replaced.pieces, replaced.pieces.dropFirst()) {
+            #expect(abs(after.segment.start - before.segment.end) < 0.01)
+        }
     }
 
     @Test("Goes over to a picked quality at once")
@@ -251,6 +273,14 @@ private func listed(_ playlist: String) -> (sequence: Int, pieces: [(uri: String
         #expect(reach(tape: 8).furthest == 0)
         #expect(reach(tape: nil, recording: 7200).furthest == 7190)
         #expect(reach(tape: nil, recording: 20).furthest == 0)
+    }
+
+    @Test("A tape nobody read for minutes reaches only as far as Twitch still serves")
+    func staleTape() {
+        let stale = RewindReach(now: now, latency: 10, tape: now - 470 ... now - 204, recording: nil)
+        #expect(stale.oldest == now - 278)
+        #expect(stale.stop(at: now - 400, from: .tape) == .init(place: .tape, moment: now - 278))
+        #expect(RewindReach(now: now, latency: 10, tape: now - 900 ... now - 634, recording: nil).furthest == 0)
     }
 
     @Test("Plays a moment from the tape while it holds it, else from the recording")

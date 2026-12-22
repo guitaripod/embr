@@ -48,7 +48,7 @@ enum SubtitleCopy {
 
     /// What the page says at the subtitles' place. `asked` is whether the viewer just chose something, so an answer they
     /// would not expect by itself is given only then.
-    static func pill(for status: ListeningController.Status, asked: Bool) -> SubtitlePillView.Content? {
+    static func pill(for status: ListeningController.Status, asked: Bool) -> PlayerPill.Content? {
         switch status {
         case .off, .listening:
             return nil

@@ -3,14 +3,18 @@ import UIKit
 import EmbrCore
 
 extension VideoViewController {
-    /// Jumps a past broadcast or clip by `seconds`, clamped to its length.
-    func skip(by seconds: TimeInterval) {
-        guard isSeekableSource else { return }
+    /// Jumps by `seconds`: a past broadcast or clip within its length, a live stream as far back as it goes and forward to
+    /// live.
+    func skip(by seconds: TimeInterval, flashes: Bool = true) {
+        guard isSeekableSource else {
+            if skipLive(by: seconds), flashes { overlay.flashSeek(seconds: Int(abs(seconds)), forward: seconds > 0) }
+            return
+        }
         resumeTarget = nil
         let end = lastProgress.duration > 0 ? lastProgress.duration : .greatestFiniteMagnitude
         let target = max(0, min(lastProgress.current + seconds, end))
         player.seek(to: target)
-        overlay.flashSeek(seconds: Int(abs(seconds)), forward: seconds > 0)
+        if flashes { overlay.flashSeek(seconds: Int(abs(seconds)), forward: seconds > 0) }
         lastProgress = PlaybackProgress(current: target, duration: lastProgress.duration, isLive: lastProgress.isLive)
         updateNowPlaying()
     }
@@ -47,7 +51,7 @@ extension VideoViewController {
         present(sheet, animated: true)
     }
 
-    private func applyRate(_ rate: Float) {
+    func applyRate(_ rate: Float) {
         currentRate = rate
         player.setRate(rate)
         overlay.setSpeed(rate == 1.0 ? nil : Self.rateText(rate))

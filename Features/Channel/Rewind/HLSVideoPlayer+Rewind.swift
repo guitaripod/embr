@@ -1,0 +1,190 @@
+import AVFoundation
+import Combine
+import EmbrCore
+import MidgarCore
+
+/// Going back in a live stream. One player shows one of three items: the live playlist, the tape of the last minutes, or
+/// the recording Twitch is writing where the streamer keeps recordings. All three carry the stream's program dates, so
+/// everything else on the page goes on telling time as it did.
+extension HLSVideoPlayer: Rewinding {
+    /// The tape is read on for a paused viewer for as long as it reaches back.
+    private static let pausePatience: TimeInterval = LiveTape.span
+    /// Twitch lists 28 seconds, so reading this often misses nothing.
+    private static let readEvery: TimeInterval = 9
+
+    var rewindPublisher: AnyPublisher<Void, Never> { rewind.changes.eraseToAnyPublisher() }
+    var isBehind: Bool { rewind.place != .live }
+    #if DEBUG
+    var isOnItsWay: Bool { rewind.target != nil }
+    var placeName: String {
+        let held = rewind.deck.stretch.map { $0.upperBound - $0.lowerBound } ?? 0
+        return "\(rewind.place.rawValue), tape \(Int(held)) s in \(rewind.deck.quality ?? "nothing") read \(String(format: "%.1f", rewind.deck.age)) s ago"
+    }
+    #endif
+    var moment: Double? { rewind.target ?? currentItem?.currentDate()?.timeIntervalSince1970 }
+
+    var reach: RewindReach? {
+        guard playsDirect || pinsVariant, !routesToTV else { return nil }
+        return RewindReach(
+            now: Date().timeIntervalSince1970,
+            latency: rewind.liveLatency,
+            tape: rewind.deck.stretch,
+            recording: rewind.recording.map { rewind.deck.recordingStart ?? $0.recording.zero }
+        )
+    }
+
+    func go(to moment: Double) {
+        guard let stop = reach?.stop(at: moment, from: rewind.place) else { return }
+        open(stop)
+    }
+
+    func goLive() {
+        guard isBehind else { return seekToLive() }
+        rewind.leave()
+        setRate(1)
+        MidgarLog.info("rewind: back to live", category: .playback)
+        if pinsVariant, let pinnedQuality {
+            change(to: makeItem(pinnedQuality.url))
+        } else if let audio = currentQuality, audio.isAudioOnly {
+            change(to: makeItem(audio.url))
+        } else if let directMaster {
+            change(to: makeItem(directMaster.url, seed: directMaster.text))
+        } else if let resolution {
+            load(resolution)
+        }
+        rewind.changes.send()
+    }
+
+    func findRecording(of login: String) {
+        guard rewind.recording == nil, !rewind.isFinding else { return }
+        rewind.isFinding = true
+        Task { [weak self] in
+            let found = await RecordingFinder().recording(of: login)
+            guard let self else { return }
+            self.rewind.isFinding = false
+            self.rewind.recording = found
+            MidgarLog.info("rewind: \(found == nil ? "no recording" : "recorded since \(Int(found?.recording.zero ?? 0))")", category: .playback)
+            self.rewind.changes.send()
+        }
+    }
+
+    private func open(_ stop: RewindReach.Stop) {
+        guard stop.place != .live else { return goLive() }
+        rewind.target = stop.moment
+        if stop.place == rewind.place {
+            if currentItem?.status == .readyToPlay { seekItem(to: stop.moment) }
+        } else {
+            put(on: stop)
+        }
+        rewind.changes.send()
+    }
+
+    /// Plays `stop` from the tape or the recording in place of what plays now.
+    private func put(on stop: RewindReach.Stop) {
+        MidgarLog.info("rewind: \(rewind.place.rawValue) -> \(stop.place.rawValue), \(Int(Date().timeIntervalSince1970 - stop.moment)) s behind now", category: .playback)
+        rewind.place = stop.place
+        rewind.isSeeking = false
+        let item: AVPlayerItem
+        if stop.place == .recording, let open = rewind.recording {
+            let made = TwitchPlaylistLoader.item(playing: open.master, reading: .recording(open.recording, opensAt: stop.moment), deck: rewind.deck, seed: open.text)
+            (item, rewind.loader) = (made.item, made.loader)
+        } else {
+            let made = TapeLoader.item(playing: rewind.deck, from: stop.moment)
+            (item, rewind.loader) = (made.item, made.loader)
+        }
+        change(to: item, playing: playbackIntended)
+        holdAwayFromLive(item)
+        if stop.place == .recording { item.preferredPeakBitRate = recordingBitRate }
+    }
+
+    private func seekItem(to moment: Double) {
+        guard let item = currentItem else { return }
+        rewind.isSeeking = true
+        item.cancelPendingSeeks()
+        item.seek(to: Date(timeIntervalSince1970: moment)) { [weak self] finished in
+            Task { @MainActor in
+                guard let self, item === self.currentItem, self.rewind.target == moment else { return }
+                self.rewind.isSeeking = false
+                if finished { self.rewind.target = nil }
+            }
+        }
+    }
+
+    /// The peak bit rate that keeps the recording at the quality the viewer picked for the stream, 0 to let it choose.
+    private var recordingBitRate: Double {
+        guard let name = currentQuality?.name, let match = rewind.recording?.qualities.first(where: { $0.name == name }) else { return 0 }
+        return Double(match.bandwidth ?? 0)
+    }
+
+    /// A quality picked while back in the stream: a recording changes over by itself, the tape takes its next pieces from
+    /// it, and live starts with it.
+    func followPicked(_ quality: StreamQuality?) {
+        switch rewind.place {
+        case .recording: currentItem?.preferredPeakBitRate = recordingBitRate
+        case .tape: if let quality, !quality.isAudioOnly { rewind.deck.follow(quality) }
+        case .live: break
+        }
+    }
+
+    /// Takes over a new session's addresses while the viewer is back in the stream. What plays goes on; the tape reads on
+    /// and live will start at the new ones. A picture that had failed is put on again where it was.
+    func renew(with resolution: PlaybackResolution) {
+        self.resolution = resolution
+        loadGeneration += 1
+        let generation = loadGeneration
+        let isBroken = currentItem?.status != .readyToPlay || player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+        Task { [weak self] in
+            var text: String?
+            if let upstream = resolution.upstreamMasterURL { text = await HLSPlaylistClient().playlist(at: upstream) }
+            guard let self, self.loadGeneration == generation, self.isBehind else { return }
+            let parsed = text.map(HLSPlaylistParser.qualities) ?? []
+            guard let upstream = resolution.upstreamMasterURL, let text, !parsed.isEmpty else {
+                self.rewind.leave()
+                self.rewind.changes.send()
+                return self.load(resolution)
+            }
+            self.availableQualities = parsed
+            self.directMaster = (upstream, text)
+            self.playsDirect = !self.pinsVariant
+            self.pinnedQuality = self.pinsVariant ? LiveLatency.hyperQuality(from: parsed, preferredName: self.currentQuality?.name) : nil
+            MidgarLog.info("rewind: new session taken over\(isBroken ? ", picture put on again" : "")", category: .playback)
+            await self.readTape()
+            guard self.loadGeneration == generation, self.isBehind else { return }
+            guard isBroken, let moment = self.rewind.target ?? self.rewind.lastMoment, let stop = self.reach?.stop(at: moment, from: .live) else {
+                return self.reflectTimeControlStatus()
+            }
+            guard stop.place != .live else { return self.goLive() }
+            self.rewind.target = stop.moment
+            self.put(on: stop)
+        }
+    }
+
+    /// Runs twice a second while the picture moves and every two seconds in any case: notes where the picture is, takes it
+    /// on where what plays has no more, and keeps the tape read.
+    func followRewind() {
+        if rewind.place != .tape { keepTape() }
+        guard isBehind, let item = currentItem, item.status == .readyToPlay, let date = item.currentDate()?.timeIntervalSince1970 else { return }
+        if let target = rewind.target {
+            guard !rewind.isSeeking else { return }
+            guard abs(date - target) <= 1 else { return seekItem(to: target) }
+            rewind.target = nil
+        }
+        rewind.lastMoment = date
+        guard playbackIntended, let next = reach?.next(after: .init(place: rewind.place, moment: date)) else { return }
+        MidgarLog.info("rewind: \(rewind.place.rawValue) ran out", category: .playback)
+        open(next)
+    }
+
+    private func readTape() async {
+        await withCheckedContinuation { continuation in rewind.deck.read { _ in continuation.resume() } }
+    }
+
+    private func keepTape() {
+        guard playsDirect || pinsVariant, !routesToTV, !rewind.isReading, rewind.deck.age > Self.readEvery else { return }
+        if let pausedAt = rewind.pausedAt, Date().timeIntervalSince(pausedAt) > Self.pausePatience { return }
+        rewind.isReading = true
+        rewind.deck.read { [weak self] _ in
+            Task { @MainActor in self?.rewind.isReading = false }
+        }
+    }
+}

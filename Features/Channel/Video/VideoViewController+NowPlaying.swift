@@ -65,7 +65,7 @@ extension VideoViewController {
     }
 
     private func remotePlay() {
-        if case .live = source { player.seekToLive() }
+        catchUpWithLive()
         player.play()
     }
 

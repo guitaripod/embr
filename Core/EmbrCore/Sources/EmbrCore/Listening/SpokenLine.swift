@@ -89,6 +89,11 @@ public struct SpokenLedger: Sendable, Equatable {
         return place > 0 ? lines[place - 1] : nil
     }
 
+    /// Forgets when each line came, for a viewer who goes back to where they are all there already.
+    public mutating func forgetArrivals() {
+        lines = lines.map { SpokenLine(id: $0.id, from: $0.from, to: $0.to, spoken: $0.spoken, translation: $0.translation) }
+    }
+
     public mutating func removeAll() {
         lines = []
     }

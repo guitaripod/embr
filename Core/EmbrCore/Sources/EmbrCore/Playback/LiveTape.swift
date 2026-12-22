@@ -64,11 +64,18 @@ public nonisolated struct LiveTape: Sendable, Equatable {
 
     /// Takes in what `playlist`, a reload of the live playlist of `quality` without its ads and without the segments
     /// Twitch is still writing, lists beyond what the tape already holds at `now` by the device's clock.
-    public mutating func note(_ playlist: DatedPlaylist, quality: String, now: Double) {
+    ///
+    /// A tape nobody plays can go over to a better quality at once and take the pieces they both have from it
+    /// (`replacing`): a stream starts in a low quality for a few seconds, and going back to its first half minute would
+    /// show just that. A tape that plays keeps every piece at its address, or AVPlayer stops.
+    public mutating func note(_ playlist: DatedPlaylist, quality: String, now: Double, replacing: Bool = false) {
         defer { if let lag { forget(before: now - lag - Self.span) } }
         guard let newest = playlist.segments.last else { return }
         if let end = pieces.last?.segment.end, newest.end < end - Self.setback { startOver() }
-        if let last = pieces.last, last.quality != quality, quality != picked, newest.end - last.segment.end < Self.patience { return }
+        if let last = pieces.last, last.quality != quality {
+            guard replacing || quality == picked || newest.end - last.segment.end >= Self.patience else { return }
+            if replacing, let oldest = playlist.segments.first { pieces.removeAll { $0.segment.start >= oldest.start - Self.tolerance } }
+        }
         for segment in playlist.segments {
             let last = pieces.last
             if let last, segment.start <= last.segment.end - Self.tolerance { continue }

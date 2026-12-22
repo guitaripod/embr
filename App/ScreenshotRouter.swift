@@ -624,7 +624,7 @@ enum ScreenshotRouter {
         }
     }
 
-    private static func after(_ seconds: Double, _ work: @escaping @MainActor () -> Void) {
+    static func after(_ seconds: Double, _ work: @escaping @MainActor () -> Void) {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { MainActor.assumeIsolated(work) }
     }
 

@@ -1,0 +1,61 @@
+import Combine
+import EmbrCore
+import Foundation
+
+/// A player that can go back in a live stream. Moments are seconds on the stream's own clock.
+@MainActor
+protocol Rewinding: VideoPlaying {
+    /// How far the stream can be gone back in; nil where it cannot, which is on a TV and through the worker.
+    var reach: RewindReach? { get }
+    /// The moment on the picture, or the one it is on its way to.
+    var moment: Double? { get }
+    /// Whether the picture is back in the stream instead of at its end.
+    var isBehind: Bool { get }
+    /// Sends when the picture goes back, moves within what was and comes back to live.
+    var rewindPublisher: AnyPublisher<Void, Never> { get }
+
+    func go(to moment: Double)
+    func goLive()
+    /// Looks once for the recording Twitch is writing of `login`'s stream.
+    func findRecording(of login: String)
+
+    #if DEBUG
+    /// Whether the picture has not reached the moment it was last sent to.
+    var isOnItsWay: Bool { get }
+    /// What the picture plays from, for the log.
+    var placeName: String { get }
+    #endif
+}
+
+/// What `HLSVideoPlayer` keeps for going back.
+@MainActor
+final class RewindState {
+    let deck = TapeDeck()
+    let changes = PassthroughSubject<Void, Never>()
+    var place: RewindReach.Place = .live {
+        didSet { deck.setPlaying(place == .tape) }
+    }
+    /// The moment the viewer asked for, until the picture is there.
+    var target: Double?
+    /// Whether the item is on its way to `target` by a seek of its own.
+    var isSeeking = false
+    /// The last moment that was on the picture while it was back.
+    var lastMoment: Double?
+    /// How far behind the broadcast the live picture plays, as last measured.
+    var liveLatency = 10.0
+    var recording: OpenRecording?
+    var isFinding = false
+    var isReading = false
+    /// When the viewer paused, for how long the tape is read on without a picture.
+    var pausedAt: Date?
+    /// The loader behind the item that plays, which AVFoundation does not hold on to.
+    var loader: AnyObject?
+
+    func leave() {
+        place = .live
+        target = nil
+        isSeeking = false
+        lastMoment = nil
+        loader = nil
+    }
+}
