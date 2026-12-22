@@ -45,6 +45,8 @@ final class ListeningController {
     private(set) weak var page: VideoViewController?
     /// Whether what is written down can be read at the moment. A page nobody can read stops listening after a while.
     var isRead: () -> Bool = { true }
+    /// How many seconds before the picture gets to them words have to be there to be read, where the player draws them.
+    var readAhead = 0.0
 
     private let languages: ListeningLanguages
     private let store: SettingsStore
@@ -93,7 +95,7 @@ final class ListeningController {
         self.languages = languages
         self.store = store
         self.network = network
-        listener.pictureTime = { [weak page] in page?.pictureTime }
+        listener.pictureTime = { [weak self, weak page] in page?.pictureTime.map { $0 + (self?.readAhead ?? 0) } }
         listener.tape = { [weak page] in page?.rewinding?.sounds }
         listener.onTranslated = { [weak self] seconds in self?.tally.add(translation: seconds) }
         listener.phase.dropFirst().sink { [weak self] phase in self?.phaseChanged(to: phase) }.store(in: &cancellables)

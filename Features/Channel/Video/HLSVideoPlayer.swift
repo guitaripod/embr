@@ -53,6 +53,8 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     var readsTwitchDirectly = false
 
     let rewind = RewindState()
+    /// Where the page writes the subtitles the player draws by itself, on a device that can write them.
+    let captions = ListeningLanguages.isOffered ? CaptionFeed() : nil
     private let playerView = PlayerView()
     let player = AVPlayer()
     private let stateSubject = CurrentValueSubject<VideoState, Never>(.idle)
@@ -82,7 +84,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         didSet { rewind.pausedAt = playbackIntended ? nil : rewind.pausedAt ?? Date() }
     }
     private var liveLatencyConfigured = false
-    private var playlistLoader: TwitchPlaylistLoader?
+    private(set) var playlistLoader: TwitchPlaylistLoader?
     /// Whether the loading or playing standard stream reads Twitch's playlists on the device.
     var playsDirect = false
     /// Twitch's master and its text while a standard stream plays it on the device, so coming back from audio only
@@ -362,7 +364,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             playlistLoader = nil
             return AVPlayerItem(url: url)
         }
-        let (item, loader) = TwitchPlaylistLoader.item(playing: url, reading: .live(pinsVariant ? .hyper : .standard), deck: rewind.deck, seed: seed)
+        let (item, loader) = TwitchPlaylistLoader.item(playing: url, reading: .live(pinsVariant ? .hyper : .standard), deck: rewind.deck, captions: captions, seed: seed)
         playlistLoader = loader
         return item
     }

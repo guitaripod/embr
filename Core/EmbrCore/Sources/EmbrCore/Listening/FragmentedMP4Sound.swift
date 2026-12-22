@@ -12,8 +12,8 @@ public struct FragmentedMP4Sound: Sendable {
     public init(initializationSegment: Data) {
         let bytes = [UInt8](initializationSegment)
         format = Self.format(in: bytes[...])
-        defaultSize = Self.box("trex", in: Self.box("mvex", in: Self.box("moov", in: bytes[...])))
-            .flatMap { $0.count >= 20 ? Self.number($0.dropFirst(16).prefix(4)) : nil } ?? 0
+        defaultSize = MP4Boxes.first("trex", in: MP4Boxes.first("mvex", in: MP4Boxes.first("moov", in: bytes[...])))
+            .flatMap { $0.count >= 20 ? MP4Boxes.number($0.dropFirst(16).prefix(4)) : nil } ?? 0
     }
 
     mutating func startSegment() {
@@ -25,7 +25,7 @@ public struct FragmentedMP4Sound: Sendable {
         pending.append(contentsOf: bytes)
         var frames: [Data] = []
         var at = 0
-        while let (kind, body, end) = Self.nextBox(in: pending[at...]) {
+        while let (kind, body, end) = MP4Boxes.next(in: pending[at...]) {
             if kind == "moof" {
                 sizes = frameSizes(in: body)
             } else if kind == "mdat" {
@@ -50,34 +50,34 @@ public struct FragmentedMP4Sound: Sendable {
     /// The byte count of every frame a `moof` announces, from its `trun`, or the defaults its `tfhd` or the
     /// initialization segment states.
     private func frameSizes(in moof: ArraySlice<UInt8>) -> [Int] {
-        guard let track = Self.box("traf", in: moof), let run = Self.box("trun", in: track), run.count >= 8 else { return [] }
+        guard let track = MP4Boxes.first("traf", in: moof), let run = MP4Boxes.first("trun", in: track), run.count >= 8 else { return [] }
         let start = run.startIndex
-        let flags = Self.number(run[(start + 1) ..< (start + 4)])
-        let count = Self.number(run[(start + 4) ..< (start + 8)])
+        let flags = MP4Boxes.number(run[(start + 1) ..< (start + 4)])
+        let count = MP4Boxes.number(run[(start + 4) ..< (start + 8)])
         var at = start + 8 + (flags & 0x1 != 0 ? 4 : 0) + (flags & 0x4 != 0 ? 4 : 0)
         guard flags & 0x200 != 0 else { return Array(repeating: trackDefault(in: track), count: min(count, 4096)) }
         let before = flags & 0x100 != 0 ? 4 : 0
         let row = before + 4 + (flags & 0x400 != 0 ? 4 : 0) + (flags & 0x800 != 0 ? 4 : 0)
         var sizes: [Int] = []
         while sizes.count < count, at + row <= run.endIndex {
-            sizes.append(Self.number(run[(at + before) ..< (at + before + 4)]))
+            sizes.append(MP4Boxes.number(run[(at + before) ..< (at + before + 4)]))
             at += row
         }
         return sizes
     }
 
     private func trackDefault(in track: ArraySlice<UInt8>) -> Int {
-        guard let header = Self.box("tfhd", in: track), header.count >= 8 else { return defaultSize }
-        let flags = Self.number(header.dropFirst().prefix(3))
+        guard let header = MP4Boxes.first("tfhd", in: track), header.count >= 8 else { return defaultSize }
+        let flags = MP4Boxes.number(header.dropFirst().prefix(3))
         guard flags & 0x10 != 0 else { return defaultSize }
         let skip = 8 + (flags & 0x1 != 0 ? 8 : 0) + (flags & 0x2 != 0 ? 4 : 0) + (flags & 0x8 != 0 ? 4 : 0)
         guard header.count >= skip + 4 else { return defaultSize }
-        return Self.number(header.dropFirst(skip).prefix(4))
+        return MP4Boxes.number(header.dropFirst(skip).prefix(4))
     }
 
     private static func format(in bytes: ArraySlice<UInt8>) -> AACFormat? {
-        let table = ["trak", "mdia", "minf", "stbl", "stsd"].reduce(box("moov", in: bytes)) { box($1, in: $0) }
-        guard let entry = box("mp4a", in: table?.dropFirst(8)), let descriptor = box("esds", in: entry.dropFirst(28)) else { return nil }
+        let table = ["trak", "mdia", "minf", "stbl", "stsd"].reduce(MP4Boxes.first("moov", in: bytes)) { MP4Boxes.first($1, in: $0) }
+        guard let entry = MP4Boxes.first("mp4a", in: table?.dropFirst(8)), let descriptor = MP4Boxes.first("esds", in: entry.dropFirst(28)) else { return nil }
         return decoderConfig(in: descriptor.dropFirst(4)).flatMap(AACFormat.init(audioSpecificConfig:))
     }
 
@@ -102,32 +102,5 @@ public struct FragmentedMP4Sound: Sendable {
             }
         }
         return nil
-    }
-
-    /// The first box at the front of `bytes` once all of it has arrived: its kind, its body and where it ends.
-    private static func nextBox(in bytes: ArraySlice<UInt8>) -> (kind: String, body: ArraySlice<UInt8>, end: Int)? {
-        let start = bytes.startIndex
-        guard bytes.count >= 8 else { return nil }
-        var size = number(bytes[start ..< start + 4]), header = 8
-        if size == 1 {
-            guard bytes.count >= 16 else { return nil }
-            size = number(bytes[(start + 8) ..< (start + 16)])
-            header = 16
-        }
-        guard size >= header, bytes.count >= size else { return nil }
-        return (String(decoding: bytes[(start + 4) ..< (start + 8)], as: UTF8.self), bytes[(start + header) ..< (start + size)], start + size)
-    }
-
-    private static func box(_ kind: String, in bytes: ArraySlice<UInt8>?) -> ArraySlice<UInt8>? {
-        guard var rest = bytes else { return nil }
-        while let next = nextBox(in: rest) {
-            if next.kind == kind { return next.body }
-            rest = rest[next.end...]
-        }
-        return nil
-    }
-
-    private static func number(_ bytes: ArraySlice<UInt8>) -> Int {
-        bytes.reduce(0) { $0 << 8 | Int($1) }
     }
 }

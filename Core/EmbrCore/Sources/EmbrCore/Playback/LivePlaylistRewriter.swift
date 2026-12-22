@@ -39,19 +39,36 @@ public nonisolated struct LivePlaylistRewriter: Sendable {
     }
 
     /// A master playlist with every variant and rendition made absolute against `playlistURL` and passed through `route`,
-    /// which sends the player's later requests for them back through the device's own rewriting.
-    public static func master(_ playlist: String, playlistURL: URL, route: (URL) -> URL) -> String {
+    /// which sends the player's later requests for them back through the device's own rewriting. With `captions` every
+    /// variant also offers the captions at that address, which the player shows only when the app chooses them.
+    public static func master(_ playlist: String, playlistURL: URL, captions: URL? = nil, route: (URL) -> URL) -> String {
         func routed(_ uri: String) -> String {
             guard let url = URL(string: uri, relativeTo: playlistURL)?.absoluteURL else { return uri }
             return route(url).absoluteString
         }
-        return lines(playlist).map { line in
+        let out = lines(playlist).map { line in
             if line.hasPrefix("#") {
                 return line.contains("URI=\"") ? rewriteAttributes(line, transform: routed) : line
             }
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             return trimmed.isEmpty ? line : routed(trimmed)
-        }.joined(separator: "\n")
+        }
+        return (captions.map { offering($0, in: out) } ?? out).joined(separator: "\n")
+    }
+
+    /// Adds a caption rendition to every variant of a master. A master with a caption group of its own no longer has the
+    /// player find captions inside the picture by itself, so those are named too where Twitch does not name them.
+    private static func offering(_ captions: URL, in master: [String]) -> [String] {
+        let namesOwn = master.contains { $0.contains("CLOSED-CAPTIONS=") }
+        var renditions = [
+            "#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"embr\",NAME=\"\(CaptionTrack.name)\",AUTOSELECT=NO,DEFAULT=NO,FORCED=NO,URI=\"\(captions.absoluteString)\""
+        ]
+        if !namesOwn { renditions.append("#EXT-X-MEDIA:TYPE=CLOSED-CAPTIONS,GROUP-ID=\"cc\",NAME=\"CC\",INSTREAM-ID=\"CC1\",AUTOSELECT=YES,DEFAULT=NO") }
+        guard let first = master.firstIndex(where: { $0.hasPrefix("#EXT-X-STREAM-INF:") }) else { return master }
+        return master[..<first] + renditions + master[first...].map { line in
+            guard line.hasPrefix("#EXT-X-STREAM-INF:") else { return line }
+            return line + ",SUBTITLES=\"embr\"" + (namesOwn ? "" : ",CLOSED-CAPTIONS=\"cc\"")
+        }
     }
 
     private static func lines(_ playlist: String) -> [String] {

@@ -9,10 +9,14 @@ extension SubtitleController {
     /// starting|failed` shows what the page says while something is missing. `SHOT_ANSWERS=1` has the demo viewer and
     /// another chatter ask something the streamer then reads aloud. `SHOT_SAIDLIST=<seconds>` opens what was said, which
     /// then reaches back a minute and a half (`SHOT_SAIDSINCE=<seconds>`). `SHOT_SUBTITLELOOK=<preset>` dresses the
-    /// subtitles, and `SHOT_LOOKSHEET=<seconds>` opens the sheet with it on. The choice is saved as the viewer's, so this
-    /// works in the demo only, which starts from nothing.
+    /// subtitles, `SHOT_SUBTITLETOP=1` puts them at the head of the picture, and `SHOT_LOOKSHEET=<seconds>` opens the sheet
+    /// with it on. The choice is saved as the viewer's, so this works in the demo only, which starts from nothing, or with
+    /// `SHOT_SUBTITLESPOSED=1` over a real stream in a simulator. `SHOT_PIPAT=<seconds>` starts picture in picture there.
     func poseForScreenshotIfAsked() {
-        guard page?.player is DemoVideoPlayer, let pose = ScreenshotRouter.option("Subtitles") else { return }
+        if let at = ScreenshotRouter.option("PipAt").flatMap(Double.init) {
+            ScreenshotRouter.after(at) { [weak self] in (self?.page?.player as? HLSVideoPlayer)?.startPictureInPicture() }
+        }
+        guard page?.player is DemoVideoPlayer || ScreenshotRouter.option("SubtitlesPosed") != nil, let pose = ScreenshotRouter.option("Subtitles") else { return }
         listening.isPosed = true
         let choice: SubtitleChoice = pose == "off" ? .off : pose == "spoken" ? .asSpoken : .translated(pose)
         let asks = ScreenshotRouter.option("Answers") != nil
@@ -29,6 +33,7 @@ extension SubtitleController {
             var preferences = settings.subtitlePreferences
             preferences.own = choice.stored
             preferences.foreign = choice.stored
+            preferences.atTop = ScreenshotRouter.option("SubtitleTop") == nil ? nil : true
             settings.subtitles = preferences
         }
         if let state = ScreenshotRouter.option("SubtitleState").flatMap(Self.state(named:)) { listening.pose(state) }

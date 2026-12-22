@@ -11,9 +11,9 @@ extension VideoViewController {
     }
 
     /// Where the picture is in this view while there is one large enough to read on: none during an ad, on sound alone,
-    /// in the floating bar's thumbnail or in Twitch's own web player.
+    /// in picture in picture, in the floating bar's thumbnail or in Twitch's own web player.
     var subtitlePicture: CGRect? {
-        guard isViewLoaded, view.window != nil, !isAudioOnly, !adActive, !showingError, !(player is WebViewPlayer) else { return nil }
+        guard isViewLoaded, view.window != nil, !isAudioOnly, !isPiPActive, !adActive, !showingError, !(player is WebViewPlayer) else { return nil }
         let picture: CGRect
         if let face = player.view as? HLSVideoPlayer.PlayerView, !face.playerLayer.videoRect.isEmpty {
             picture = face.playerLayer.videoRect

@@ -193,4 +193,23 @@ struct LivePlaylistRewriterTests {
         #expect(out.contains("#EXT-X-TWITCH-INFO:NODE=\"video-edge-1\",SERVER-TIME=\"1765480000.00\""))
         #expect(out.last == "")
     }
+
+    @Test("A master offers the app's captions on every variant, and names the ones inside the picture once it does")
+    func masterOffersCaptions() {
+        let base = URL(string: "https://usher.ttvnw.net/a.m3u8")!, captions = URL(string: "embr-hls://captions")!
+        let variant = "#EXT-X-STREAM-INF:BANDWIDTH=1,VIDEO=\"chunked\""
+        let plain = ["#EXTM3U", "#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID=\"chunked\",NAME=\"source\"", variant, "https://a.ttvnw.net/1", variant, "https://a.ttvnw.net/2"]
+        let subtitles = "#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"embr\",NAME=\"Embr\",AUTOSELECT=NO,DEFAULT=NO,FORCED=NO,URI=\"embr-hls://captions\""
+        let out = lines(LivePlaylistRewriter.master(plain.joined(separator: "\n"), playlistURL: base, captions: captions) { $0 })
+        #expect(out.filter { $0 == subtitles }.count == 1)
+        #expect(out.filter { $0.hasPrefix("#EXT-X-MEDIA:TYPE=CLOSED-CAPTIONS,GROUP-ID=\"cc\"") }.count == 1)
+        #expect(out.filter { $0 == variant + ",SUBTITLES=\"embr\",CLOSED-CAPTIONS=\"cc\"" }.count == 2)
+        #expect(out.firstIndex(of: subtitles)! < out.firstIndex { $0.hasPrefix("#EXT-X-STREAM-INF") }!)
+
+        let named = plain.map { $0 == variant ? variant + ",CLOSED-CAPTIONS=\"own\"" : $0 }
+        let kept = lines(LivePlaylistRewriter.master(named.joined(separator: "\n"), playlistURL: base, captions: captions) { $0 })
+        #expect(kept.filter { $0 == variant + ",CLOSED-CAPTIONS=\"own\",SUBTITLES=\"embr\"" }.count == 2)
+        #expect(!kept.contains { $0.contains("TYPE=CLOSED-CAPTIONS") })
+        #expect(lines(LivePlaylistRewriter.master(plain.joined(separator: "\n"), playlistURL: base) { $0 }) == plain)
+    }
 }

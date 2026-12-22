@@ -1,3 +1,4 @@
+import AVFoundation
 import Combine
 import EmbrCore
 import MediaAccessibility
@@ -43,7 +44,7 @@ final class SubtitleController {
     private var newsUntil: Double?
     private var stage = SubtitleStage()
     private var setting: Setting?
-    private var style = SubtitleStyle.system()
+    private(set) var style = SubtitleStyle.system()
     private var filter = ContentFilter(includeDefaultList: false)
     /// The same for the words as they were spoken, under a translation.
     private var spokenFilter = ContentFilter(includeDefaultList: false)
@@ -51,7 +52,11 @@ final class SubtitleController {
     private var askedAt: Date?
     private var pillSince: Date?
     private var hasShownLine = false
-    private var isSeen = true
+    var isSeen = true
+    /// The words on their way to the player while the picture floats.
+    var floating: FloatingSubtitles?
+    /// What the player played when captions were got ready for it.
+    weak var readiedItem: AVPlayerItem?
     private var isBringingTranslation = false
     private var cancellables = Set<AnyCancellable>()
 
@@ -130,6 +135,7 @@ final class SubtitleController {
 
     private func dress() {
         style = .dressed(in: looks.look(for: page))
+        landFloatingPicture()
     }
 
     /// Writes what the viewer picked on this stream, and on every one of its kind.
@@ -318,6 +324,7 @@ final class SubtitleController {
     }
 
     private func stopClock() {
+        landFloatingPicture()
         clock?.invalidate()
         clock = nil
         view.isHidden = true
@@ -326,11 +333,13 @@ final class SubtitleController {
 
     private func tick() {
         guard clock != nil, let page else { return }
+        if !page.isPiPActive { landFloatingPicture() }
         guard let picture = page.subtitlePicture else {
             isSeen = false
             view.isHidden = true
             pill.show(nil)
             news.show(nil)
+            if page.isPiPActive { followFloatingPicture(on: page) }
             return
         }
         isSeen = true
@@ -347,6 +356,7 @@ final class SubtitleController {
         }
         pill.show(content)
         if content != nil { place(pill, in: room, onTop: onTop) }
+        getReadyToFloat(from: page)
     }
 
     /// Takes the news away once the picture is past it.
