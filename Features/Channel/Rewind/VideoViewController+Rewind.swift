@@ -49,7 +49,14 @@ extension VideoViewController {
         return [AnyCancellable(moves), AnyCancellable(find)]
     }
 
+    /// Where the picture is while it is back in the stream; nil while it is live.
+    var pastPlace: PastPlace? {
+        guard let rewinding, rewinding.isBehind, let moment = rewinding.moment, let reach = rewinding.reach else { return nil }
+        return PastPlace(moment: moment, behind: reach.behind(at: moment), recording: rewinding.recording)
+    }
+
     private func showRewind() {
+        defer { onRewind?() }
         guard let rewinding, let reach = rewinding.reach else { return overlay.setRewind(nil) }
         let behind = rewinding.isBehind ? rewinding.moment.map(reach.behind) ?? overlay.rewind.display?.behind ?? 0 : nil
         overlay.setRewind(RewindDisplay(furthest: reach.furthest, behind: behind))

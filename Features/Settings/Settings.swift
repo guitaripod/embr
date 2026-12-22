@@ -79,6 +79,8 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     var notifications: NotificationPreferences?
     var gestures: FullscreenGestures?
     var subtitles: SubtitlePreferences?
+    /// Whether chat stays live while the picture is back in the stream, as last chosen on the chat's own pill.
+    var pastChatStaysLive: Bool?
 
     enum ChatPlacement: String, Codable, Sendable, Equatable, CaseIterable {
         case right

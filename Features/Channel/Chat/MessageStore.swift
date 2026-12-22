@@ -2,10 +2,13 @@ import EmbrCore
 import UIKit
 
 /// The messages of one chat, newest last, with their layouts: what arrived, what was removed and what the list shows
-/// while it follows the chat, is read back or searched.
+/// while it follows the chat, is read back, searched or taken back with the picture.
 actor MessageStore {
-    private var rows: [ChatRow] = []
-    private var index: [String: Int] = [:]
+    /// What the list shows from: the live chat, or the chat as it was while the viewer is back in the stream.
+    private var timeline = ChatTimeline()
+    /// The live chat while the list shows the past.
+    private var live: ChatTimeline?
+    private var past: PastChat?
     private var paused = false
     private var pausedNewCount = 0
     private var frozenRows: [ChatRow] = []
@@ -13,7 +16,6 @@ actor MessageStore {
     private var searchMatchIDs: [String] = []
     private var searchScannedThrough: String?
     private var searchLayouts: [String: LaidOutMessage] = [:]
-    private var layoutFloor = 0
 
     private var catalog = EmoteCatalog()
     private var badges = BadgeCatalog()
@@ -27,15 +29,10 @@ actor MessageStore {
     private var blockedUserIDs: Set<String> = []
     private var filter: ContentFilter
 
-    private let capacity = 5000
-    private let trimFraction = 0.2
     /// How many of the newest messages the live chat hands the list each batch, enough to fill a tall iPad several times
     /// over; reading back pauses the chat with a deeper window to scroll through.
     private let liveWindow = 200
-    private let pausedWindow = 1000
-    /// Only this many of the newest messages keep their layout; older ones are laid out again if a search or a
-    /// user's history brings them back, so a long session does not hold thousands of attributed strings.
-    private var layoutWindow: Int { pausedWindow }
+    private let pausedWindow = ChatTimeline.layoutWindow
     private let opened = Date().addingTimeInterval(-5)
 
     init(settings: Settings, currentUserLogin: String?, filter: ContentFilter) {
@@ -64,13 +61,14 @@ actor MessageStore {
         guard filter != self.filter else { return nil }
         self.filter = filter
         guard !filter.isEmpty else { return nil }
-        let before = rows.count
-        rows.removeAll { filter.shouldHide($0.message.plainText) }
-        frozenRows.removeAll { filter.shouldHide($0.message.plainText) }
-        guard rows.count != before else { return nil }
-        rebuildIndex()
-        layOutWindow()
-        return currentSnapshot()
+        return remove { filter.shouldHide($0.plainText) }
+    }
+
+    /// Takes messages out of everything the chat keeps; nil when the list did not change.
+    private func remove(where matches: (ChatMessage) -> Bool) -> ChatSnapshot? {
+        live?.remove(where: matches, layout: nil)
+        frozenRows.removeAll { matches($0.message) }
+        return timeline.remove(where: matches, layout: layout) ? currentSnapshot() : nil
     }
 
     func updateWidth(_ width: CGFloat) -> ChatSnapshot? {
@@ -88,42 +86,35 @@ actor MessageStore {
 
     func setPaused(_ paused: Bool) -> ChatSnapshot? {
         guard paused != self.paused else { return nil }
-        self.paused = paused
-        if !paused {
-            pausedNewCount = 0
-            frozenRows = []
-            searchQuery = ""
-            searchLayouts = [:]
+        guard paused else {
+            follow()
             return liveSnapshot()
         }
-        frozenRows = Array(rows.suffix(pausedWindow))
+        self.paused = true
+        frozenRows = Array(timeline.rows.suffix(pausedWindow))
         return frozenSnapshot()
+    }
+
+    /// Goes back to the newest message of what the list shows, out of reading back and out of a search.
+    private func follow() {
+        paused = false
+        pausedNewCount = 0
+        frozenRows = []
+        searchQuery = ""
+        searchLayouts = [:]
     }
 
     func setBlocked(_ ids: Set<String>) -> ChatSnapshot? {
         let ids = ids.filter { !$0.isEmpty }
         blockedUserIDs = ids
         guard !ids.isEmpty else { return nil }
-        let before = rows.count
-        rows.removeAll { ids.contains($0.message.author.id) }
-        frozenRows.removeAll { ids.contains($0.message.author.id) }
-        guard rows.count != before else { return nil }
-        rebuildIndex()
-        layOutWindow()
-        return currentSnapshot()
+        return remove { ids.contains($0.author.id) }
     }
 
     func block(_ userID: String) -> ChatSnapshot? {
         guard !userID.isEmpty else { return nil }
         blockedUserIDs.insert(userID)
-        let before = rows.count
-        rows.removeAll { $0.message.author.id == userID }
-        frozenRows.removeAll { $0.message.author.id == userID }
-        if rows.count != before {
-            rebuildIndex()
-            layOutWindow()
-        }
-        return currentSnapshot()
+        return remove { $0.author.id == userID } ?? currentSnapshot()
     }
 
     private func isSuppressed(_ message: ChatMessage) -> Bool {
@@ -131,27 +122,24 @@ actor MessageStore {
         return filter.shouldHide(message.plainText)
     }
 
+    /// Takes in what just arrived. While the list shows the past it is kept for later and nothing changes.
     func append(_ messages: [ChatMessage]) -> (ChatSnapshot, ChatActivity)? {
         guard !messages.isEmpty else { return nil }
+        guard live == nil else {
+            for message in messages where !isSuppressed(message) { live?.put(makeRow(message)) }
+            live?.tidy()
+            return nil
+        }
         var added = 0
         var highlights: [ChatRow] = []
-        for message in messages {
-            if isSuppressed(message) { continue }
+        for message in messages where !isSuppressed(message) {
             let row = makeRow(message)
-            if let existing = index[message.id] {
-                rows[existing] = row
-            } else {
-                index[message.id] = rows.count
-                rows.append(row)
-                if message.timestamp >= opened {
-                    added += 1
-                    let reason = row.laidOut.map(\.highlight) ?? highlighter.reason(for: message)
-                    if reason != nil { highlights.append(row) }
-                }
-            }
+            guard timeline.put(row), message.timestamp >= opened else { continue }
+            added += 1
+            let reason = row.laidOut.map(\.highlight) ?? highlighter.reason(for: message)
+            if reason != nil { highlights.append(row) }
         }
-        trimIfNeeded()
-        releaseOldLayouts()
+        timeline.tidy()
         let snapshot: ChatSnapshot
         if paused {
             pausedNewCount += added
@@ -170,7 +158,7 @@ actor MessageStore {
 
     /// The chat as it stands, for a screen that starts showing it; nil until anything arrived.
     func replaySnapshot() -> ChatSnapshot? {
-        guard !rows.isEmpty else { return nil }
+        guard !timeline.rows.isEmpty else { return nil }
         let current = currentSnapshot()
         return ChatSnapshot(rows: current.rows, isPaused: current.isPaused, newCount: current.newCount, relayout: true)
     }
@@ -179,14 +167,19 @@ actor MessageStore {
     /// older than the newest buffered row (so trimmed history is never resurrected), then splices
     /// the remainder into the tail in timestamp order without disturbing existing rows.
     func merge(_ messages: [ChatMessage]) -> ChatSnapshot? {
-        let cutoff = rows.last?.message.timestamp ?? .distantPast
+        let chat = live ?? timeline
+        let cutoff = chat.rows.last?.message.timestamp ?? .distantPast
         let missed = messages
-            .filter { $0.timestamp >= cutoff && index[$0.id] == nil && !isSuppressed($0) }
+            .filter { $0.timestamp >= cutoff && chat.position(of: $0.id) == nil && !isSuppressed($0) }
             .sorted { $0.timestamp < $1.timestamp }
         guard !missed.isEmpty else { return nil }
-        spliceAtTail(missed)
-        trimIfNeeded()
-        rebuildIndex()
+        guard live == nil else {
+            live?.splice(missed.map(makeRow))
+            live?.tidy()
+            return nil
+        }
+        timeline.splice(missed.map(makeRow))
+        timeline.tidy()
         if paused {
             pausedNewCount += missed.count
             return frozenSnapshot()
@@ -194,29 +187,9 @@ actor MessageStore {
         return liveSnapshot()
     }
 
-    /// Merge-appends timestamp-sorted backfill rows at the buffer tail, keeping existing
-    /// equal-timestamp rows in place ahead of the inserted ones.
-    private func spliceAtTail(_ missed: [ChatMessage]) {
-        var splice = rows.count
-        while splice > 0, rows[splice - 1].message.timestamp > missed[0].timestamp {
-            splice -= 1
-        }
-        let tail = Array(rows[splice...])
-        rows.removeSubrange(splice...)
-        var pending = missed[...]
-        for row in tail {
-            while let next = pending.first, next.timestamp < row.message.timestamp {
-                rows.append(makeRow(next))
-                pending.removeFirst()
-            }
-            rows.append(row)
-        }
-        rows.append(contentsOf: pending.map(makeRow))
-    }
-
     func applyModeration(_ state: ModerationState, messageID: String) -> ChatSnapshot? {
-        guard let position = index[messageID] else { return nil }
-        rows[position] = rows[position].withModeration(state)
+        live?.update(messageID) { $0.withModeration(state) }
+        guard timeline.update(messageID, { $0.withModeration(state) }) else { return nil }
         if paused, let i = frozenRows.firstIndex(where: { $0.message.id == messageID }) {
             frozenRows[i] = frozenRows[i].withModeration(state)
         }
@@ -239,11 +212,15 @@ actor MessageStore {
     private func change<Value>(_ values: [String: Value], _ apply: (inout ChatMessage, Value) -> Void) -> ChatSnapshot? {
         var changed = false
         for (messageID, value) in values {
-            guard let position = index[messageID] else { continue }
-            var message = rows[position].message
+            if var message = live?.row(messageID)?.message {
+                apply(&message, value)
+                live?.update(messageID) { redrawn($0, as: message) }
+            }
+            guard let row = timeline.row(messageID) else { continue }
+            var message = row.message
             apply(&message, value)
-            guard message != rows[position].message else { continue }
-            rows[position] = redrawn(rows[position], as: message)
+            guard message != row.message else { continue }
+            timeline.update(messageID) { redrawn($0, as: message) }
             if let i = frozenRows.firstIndex(where: { $0.message.id == messageID }) {
                 frozenRows[i] = redrawn(frozenRows[i], as: message)
             }
@@ -258,11 +235,8 @@ actor MessageStore {
     }
 
     func clearUser(_ userID: String) -> ChatSnapshot? {
-        var changed = false
-        for position in rows.indices where rows[position].message.author.id == userID {
-            rows[position] = rows[position].withModeration(.timedOut)
-            changed = true
-        }
+        live?.update(where: { $0.author.id == userID }) { $0.withModeration(.timedOut) }
+        let changed = timeline.update(where: { $0.author.id == userID }) { $0.withModeration(.timedOut) }
         if paused {
             for i in frozenRows.indices where frozenRows[i].message.author.id == userID {
                 frozenRows[i] = frozenRows[i].withModeration(.timedOut)
@@ -271,10 +245,13 @@ actor MessageStore {
         return changed ? currentSnapshot() : nil
     }
 
+    /// A moderator cleared the chat as it is now, so a chat shown as it was stays.
     func clearChat() -> ChatSnapshot? {
-        for position in rows.indices {
-            rows[position] = rows[position].withModeration(.deleted)
+        guard live == nil else {
+            live?.update(where: { _ in true }) { $0.withModeration(.deleted) }
+            return nil
         }
+        timeline.update(where: { _ in true }) { $0.withModeration(.deleted) }
         if paused {
             for i in frozenRows.indices {
                 frozenRows[i] = frozenRows[i].withModeration(.deleted)
@@ -284,7 +261,7 @@ actor MessageStore {
     }
 
     func thread(_ rootID: String, rootWidth: CGFloat, replyWidth: CGFloat) -> ChatThreadRows? {
-        guard rootWidth > 0, let thread = ChatThread(rootID: rootID, in: rows.map(\.message).filter { !isSuppressed($0) }) else { return nil }
+        guard rootWidth > 0, let thread = ChatThread(rootID: rootID, in: timeline.messages.filter { !isSuppressed($0) }) else { return nil }
         let rootLayout = MessageLayout(width: rootWidth, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin, style: style)
         let replyLayout = MessageLayout(width: replyWidth, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin, style: style)
         return ChatThreadRows(thread: thread, rootLayout: rootLayout, replyLayout: replyLayout)
@@ -294,7 +271,7 @@ actor MessageStore {
         guard width > 0 else { return [] }
         let layout = MessageLayout(width: width, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin, style: style)
         let login = user.login.lowercased()
-        let session = rows
+        let session = timeline.rows
             .filter { user.id.isEmpty ? $0.message.author.login.lowercased() == login : $0.message.author.id == user.id }
             .map(\.message)
         let seen = Set(session.map(\.id))
@@ -318,18 +295,18 @@ actor MessageStore {
     /// and drop matches that were trimmed or blocked away.
     private func searchMatches() -> [ChatRow] {
         let start: Int
-        if let last = searchScannedThrough, let position = index[last] {
+        if let last = searchScannedThrough, let position = timeline.position(of: last) {
             start = position + 1
         } else {
             start = 0
             searchMatchIDs = []
         }
-        if start < rows.count {
-            for row in rows[start...] where matchesSearch(row) { searchMatchIDs.append(row.id) }
+        if start < timeline.rows.count {
+            for row in timeline.rows[start...] where matchesSearch(row) { searchMatchIDs.append(row.id) }
         }
-        searchScannedThrough = rows.last?.id
-        searchMatchIDs.removeAll { index[$0] == nil }
-        return searchMatchIDs.compactMap { id in index[id].map { withLayout(rows[$0]) } }
+        searchScannedThrough = timeline.rows.last?.id
+        searchMatchIDs.removeAll { timeline.position(of: $0) == nil }
+        return searchMatchIDs.compactMap { timeline.row($0).map(withLayout) }
     }
 
     private func matchesSearch(_ row: ChatRow) -> Bool {
@@ -348,25 +325,6 @@ actor MessageStore {
         return ChatRow(message: row.message, laidOut: laidOut)
     }
 
-    /// Frees the layouts of messages that slid out of the window the chat can show without a search.
-    private func releaseOldLayouts() {
-        let target = max(0, rows.count - layoutWindow)
-        guard target > layoutFloor else { return }
-        for position in layoutFloor..<target { rows[position].laidOut = nil }
-        layoutFloor = target
-    }
-
-    /// Lays out any message inside the window that has no layout, as after blocked messages were removed and older
-    /// ones moved into it.
-    private func layOutWindow() {
-        guard let layout else { return }
-        let start = max(0, rows.count - layoutWindow)
-        layoutFloor = start
-        for position in start..<rows.count where rows[position].laidOut == nil {
-            rows[position].laidOut = layout.layout(rows[position].message)
-        }
-    }
-
     private func makeRow(_ message: ChatMessage) -> ChatRow {
         guard let layout else { return ChatRow(message: message) }
         return ChatRow(message: message, laidOut: layout.layout(message))
@@ -376,28 +334,11 @@ actor MessageStore {
         guard width > 0 else { return }
         layout = MessageLayout(width: width, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin, style: style)
         searchLayouts = [:]
-        let start = max(0, rows.count - layoutWindow)
-        for position in rows.indices {
-            rows[position].laidOut = position >= start ? layout?.layout(rows[position].message) : nil
-        }
-        layoutFloor = start
+        timeline.dropLayouts()
+        timeline.layOutMissing(with: layout)
+        live?.dropLayouts()
         for position in frozenRows.indices {
             frozenRows[position] = ChatRow(message: frozenRows[position].message, laidOut: layout?.layout(frozenRows[position].message))
-        }
-    }
-
-    private func trimIfNeeded() {
-        guard rows.count > capacity else { return }
-        let drop = Int(Double(capacity) * trimFraction)
-        rows.removeFirst(drop)
-        layoutFloor = max(0, layoutFloor - drop)
-        rebuildIndex()
-    }
-
-    private func rebuildIndex() {
-        index.removeAll(keepingCapacity: true)
-        for (position, row) in rows.enumerated() {
-            index[row.message.id] = position
         }
     }
 
@@ -409,12 +350,91 @@ actor MessageStore {
     }
 
     private func liveSnapshot() -> ChatSnapshot {
-        let window = rows.suffix(liveWindow)
-        return ChatSnapshot(rows: Array(window), isPaused: false, newCount: 0)
+        ChatSnapshot(rows: Array(timeline.rows.suffix(liveWindow)), isPaused: false, newCount: 0)
     }
 
     private func frozenSnapshot() -> ChatSnapshot {
         guard searchQuery.isEmpty else { return ChatSnapshot(rows: searchMatches(), isPaused: true, newCount: pausedNewCount) }
         return ChatSnapshot(rows: frozenRows, isPaused: true, newCount: pausedNewCount)
+    }
+
+    /// The chat as it was, a step further.
+    struct PastStep: Sendable {
+        /// Nil while the list stays as it is.
+        var snapshot: ChatSnapshot?
+        /// A page of the recording's chat to read for the next one.
+        var ask: PastChat.Ask?
+    }
+
+    /// Shows the chat as it was once everything written by `moment` was in it. What arrives from here on is kept for
+    /// `showLive`.
+    func showPast(at moment: Double, recording: RunningRecording?) -> PastStep {
+        if live == nil {
+            live = timeline
+            past = PastChat()
+        }
+        past?.move(to: moment, recording: recording)
+        return stepBack()
+    }
+
+    /// Takes in the page that was asked for, or that it could not be read.
+    func take(_ page: RecordedChatPage?, for ask: PastChat.Ask) -> PastStep {
+        guard past != nil else { return PastStep() }
+        if let page {
+            past?.take(page, for: ask, now: Date().timeIntervalSince1970)
+        } else {
+            past?.goWithout()
+        }
+        return stepBack()
+    }
+
+    /// The viewer reads the past back and comes near its oldest message.
+    func showOlder() -> PastStep {
+        guard past != nil else { return PastStep() }
+        past?.wantOlder()
+        return stepBack()
+    }
+
+    func showLive() -> ChatSnapshot? {
+        guard let live else { return nil }
+        timeline = live
+        self.live = nil
+        past = nil
+        follow()
+        timeline.layOutMissing(with: layout)
+        return ChatSnapshot(rows: liveSnapshot().rows, isPaused: false, newCount: 0, relayout: true)
+    }
+
+    private func stepBack() -> PastStep {
+        guard let live else { return PastStep() }
+        let change = past?.change(memory: live.messages)
+        let ask = past?.missing(memoryFrom: live.rows.first?.message.timestamp.timeIntervalSince1970)
+        guard let change else { return PastStep(ask: ask) }
+        if change.restarts {
+            timeline = ChatTimeline()
+            follow()
+        }
+        let older = change.older.filter { !isSuppressed($0) }.map(recalled)
+        let newer = change.newer.filter { !isSuppressed($0) }.map(recalled)
+        timeline.prepend(older)
+        for row in newer { timeline.put(row) }
+        timeline.tidy()
+        if paused {
+            frozenRows = older + frozenRows
+            pausedNewCount += newer.count
+            if !older.isEmpty { searchScannedThrough = nil }
+        }
+        let current = currentSnapshot()
+        let snapshot = ChatSnapshot(
+            rows: current.rows, isPaused: current.isPaused, newCount: current.newCount, relayout: change.restarts,
+            emptiness: ask == nil ? .nothingWritten : .loading
+        )
+        return PastStep(snapshot: snapshot, ask: ask)
+    }
+
+    /// The row of a message shown again, as the live chat has it when it does.
+    private func recalled(_ message: ChatMessage) -> ChatRow {
+        guard let row = live?.row(message.id), row.laidOut != nil else { return makeRow(message) }
+        return row
     }
 }

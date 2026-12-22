@@ -149,9 +149,11 @@ extension ChatViewController {
         }
     }
 
-    /// The room under the newest line while the composer rests at the foot.
+    /// The room under the newest line while the composer rests at the foot: down to the screen's edge but for a little,
+    /// or everything below the moderation bar's top when the bar, or a pill standing on it, is there.
     private var footResting: CGFloat {
-        moderationBar.frame.height > 0 ? max(0, view.bounds.maxY - moderationBar.frame.minY) : ChatMetrics.footRoom
+        guard moderationBar.frame.height > 0 || pillRoom > 0 else { return ChatMetrics.footRoom }
+        return max(ChatMetrics.footRoom, view.bounds.maxY - moderationBar.frame.minY)
     }
 
     @objc func voiceOverChanged() {
@@ -159,15 +161,7 @@ extension ChatViewController {
         applyComposerPlacement(animated: false)
     }
 
-    /// Keeps the newest line clear of the look pill and of a card over the chat's foot.
-    func applyPillRoom() {
-        let pill = lookTastePill.reservesRoom ? lookTastePill.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height : 0
-        let tallest = max(pill, footCard?.bounds.height ?? 0)
-        pillRoom = tallest > 0 ? tallest + ChatMetrics.edge : 0
-        applyListInsets()
-    }
-
-    /// The list runs upside down, so its top inset is the chat's foot: room under the newest line for the look pill
+    /// The list runs upside down, so its top inset is the chat's foot: room under the newest line for a pill that stays
     /// and, while the composer rests at the foot, everything from the moderation bar's top down when it shows, else a
     /// little room over the screen's bottom edge, where the beam glows. Its bottom inset keeps the oldest lines clear of the
     /// safe area over the chat's top. A list at its newest line stays there as the foot moves; one being read back

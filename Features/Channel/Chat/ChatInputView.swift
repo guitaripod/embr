@@ -84,6 +84,7 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
     private var inFlight: String?
     private var dropReason: String?
     private var slowModeSeconds: Int?
+    private var roomState = RoomState()
     private var cooldownEnds: Date?
     private var cooldownTimer: Timer?
 
@@ -144,23 +145,31 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
         updateSendState()
     }
 
+    /// Whether what is written goes to a chat ahead of the one shown, which went back with the picture.
+    var writesAhead = false {
+        didSet { if writesAhead != oldValue { textView.placeholder = placeholder } }
+    }
+
     func setRoomState(_ state: RoomState) {
-        textView.placeholder = Self.placeholder(for: state)
+        roomState = state
+        textView.placeholder = placeholder
         slowModeSeconds = state.slowMode
         if state.slowMode == nil { endCooldown() }
     }
 
-    private static func placeholder(for state: RoomState) -> String {
+    private var placeholder: String {
+        let state = roomState
         var parts: [String] = []
         if state.emoteOnly { parts.append(String(localized: "emote-only")) }
         if state.subscribersOnly { parts.append(String(localized: "subs-only")) }
         if let minutes = state.followersOnly {
-            parts.append(minutes == 0 ? String(localized: "followers-only") : String(localized: "followers \(followingAge(minutes: minutes))"))
+            parts.append(minutes == 0 ? String(localized: "followers-only") : String(localized: "followers \(Self.followingAge(minutes: minutes))"))
         }
         if let slow = state.slowMode { parts.append(String(localized: "slow \(slow)s")) }
         if state.uniqueChat { parts.append(String(localized: "unique")) }
-        guard !parts.isEmpty else { return String(localized: "Send a message") }
-        return String(localized: "Send a message · \(parts.joined(separator: ", "))")
+        guard !parts.isEmpty else { return writesAhead ? String(localized: "Write in live chat") : String(localized: "Send a message") }
+        let modes = parts.joined(separator: ", ")
+        return writesAhead ? String(localized: "Write in live chat · \(modes)") : String(localized: "Send a message · \(modes)")
     }
 
     /// How long someone must have followed to chat, in its largest unit ("1d", "3w"), as Twitch keeps it in minutes.

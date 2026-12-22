@@ -29,6 +29,7 @@ extension ChatViewController: ChatInputViewDelegate {
                 let result = try await self.viewModel.send(text)
                 if result.isSent {
                     input.sendSucceeded()
+                    self.confirmSentAhead()
                     if self.viewModel.currentReplyParentID == nil { input.hideReply() }
                 } else {
                     Haptics.notify(.error)

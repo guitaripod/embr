@@ -69,12 +69,19 @@ struct ChatSnapshot: Sendable {
     /// How many of the messages that just arrived stand out for this viewer (a mention, a chosen word or user), for
     /// the sound and haptic. History loaded on opening never counts.
     let alerts: Int
+    /// Why a chat shown as it was has no rows; nil for the live chat.
+    let emptiness: Emptiness?
 
-    init(rows: [ChatRow], isPaused: Bool, newCount: Int, relayout: Bool = false, alerts: Int = 0) {
+    enum Emptiness: Sendable {
+        case loading, nothingWritten
+    }
+
+    init(rows: [ChatRow], isPaused: Bool, newCount: Int, relayout: Bool = false, alerts: Int = 0, emptiness: Emptiness? = nil) {
         self.rows = rows
         self.isPaused = isPaused
         self.newCount = newCount
         self.relayout = relayout
         self.alerts = alerts
+        self.emptiness = emptiness
     }
 }

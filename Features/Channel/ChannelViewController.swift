@@ -445,6 +445,7 @@ final class ChannelViewController: UIViewController {
         super.viewDidDisappear(animated)
         guard navigationController?.viewControllers.contains(where: { $0 === self }) != true else { return }
         stopWatchingForAnswers()
+        pastChat?.stop()
         if handOffPlayback() { return }
         NowPlaying.shared.clear(channel.id)
     }
@@ -840,6 +841,7 @@ final class ChannelViewController: UIViewController {
     var fullscreenChatHidden = false
     var answerWatch: AnswerWatch?
     var answerOffer: AnswerOffer?
+    var pastChat: PastChatController?
 
     private func loadChildren() {
         let adopted = PlaybackSession.shared.takePlayer(for: channel.id)
@@ -908,6 +910,7 @@ final class ChannelViewController: UIViewController {
         video.setBackButtonHidden(!currentLayout.showsOverlayBackButton)
         video.setTopInset(currentLayout.showsPlayerChrome ? PlayerChromeView.bandHeight : 0)
         wireSubtitles(of: video)
+        wireRewind(of: video)
 
         Task { [weak self] in
             guard let self else { return }
@@ -944,6 +947,7 @@ final class ChannelViewController: UIViewController {
         chat.didMove(toParent: self)
         chatController = chat
         watchForAnswers(in: chat, viewer: user?.login)
+        followPicture(with: chat)
         infoView.follow(viewModel.presence)
         chatLoggedIn = loggedIn
         applyImmersive(currentLayout.arrangement == .immersive)

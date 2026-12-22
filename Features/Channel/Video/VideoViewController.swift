@@ -45,6 +45,7 @@ final class VideoViewController: UIViewController {
     var pausedPart: PausedPart?
     /// Where the picture goes when the viewer takes the offer to watch what a pause made them miss.
     var missedMoment: Double?
+    var onRewind: (() -> Void)?
     private var triedWebFallback = false
     private(set) var viewerGateUp = false
     private(set) var listening: ListeningController?

@@ -9,6 +9,8 @@ protocol Rewinding: VideoPlaying {
     var reach: RewindReach? { get }
     /// The moment on the picture, or the one it is on its way to.
     var moment: Double? { get }
+    /// The recording Twitch is writing of the stream, once found.
+    var recording: RunningRecording? { get }
     /// Whether the picture is back in the stream instead of at its end.
     var isBehind: Bool { get }
     /// Sends when the picture goes back, moves within what was and comes back to live.

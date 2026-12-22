@@ -21,7 +21,8 @@ extension HLSVideoPlayer: Rewinding {
         return "\(rewind.place.rawValue), tape \(Int(held)) s in \(rewind.deck.quality ?? "nothing") read \(String(format: "%.1f", rewind.deck.age)) s ago"
     }
     #endif
-    var moment: Double? { rewind.target ?? currentItem?.currentDate()?.timeIntervalSince1970 }
+    var moment: Double? { rewind.target ?? currentItem?.currentDate()?.timeIntervalSince1970 ?? rewind.lastMoment }
+    var recording: RunningRecording? { rewind.recording?.recording }
 
     var reach: RewindReach? {
         guard playsDirect || pinsVariant, !routesToTV else { return nil }

@@ -81,8 +81,9 @@ final class ChatViewController: UIViewController {
     lazy var composer = ChatInputView(images: images)
     lazy var guestBar = GuestChatBar()
     private let statusBar = ConnectionStatusBar()
-    private let newMessagesPill = NewMessagesPill()
+    let newMessagesPill = NewMessagesPill()
     let lookTastePill = LookTastePill()
+    let pastPill = PastChatPill()
     let moderationBar = ModerationBar()
     var composerKeyboardBottom: NSLayoutConstraint?
     var composerUnderKeyboard: NSLayoutConstraint?
@@ -110,6 +111,8 @@ final class ChatViewController: UIViewController {
 
     /// Goes back to the moment the streamer read a message, on a page that can.
     var onHearAgain: ((ReadAloud) -> Void)?
+    /// Told when the viewer reads a chat shown as it was back to nearly its oldest message.
+    var onReadsPastBack: (() -> Void)?
     /// Told the newest message as it lands, which the one-line ticker of a full-screen stream shows.
     var onNewestMessage: ((ChatMessage) -> Void)?
 
@@ -402,16 +405,7 @@ final class ChatViewController: UIViewController {
         searchField.addTarget(self, action: #selector(searchChanged), for: .editingChanged)
         view.addSubview(searchField)
 
-        newMessagesPill.translatesAutoresizingMaskIntoConstraints = false
-        newMessagesPill.isHidden = true
-        newMessagesPill.onTap = { [weak self] in self?.jumpToLatest() }
-        view.addSubview(newMessagesPill)
-
-        lookTastePill.translatesAutoresizingMaskIntoConstraints = false
-        lookTastePill.onKeep = { [weak self] in self?.presentFittingRoom() }
-        lookTastePill.onShownChange = { [weak self] _ in self?.applyPillRoom() }
-        view.addSubview(lookTastePill)
-        applyPillRoom()
+        setUpPills()
 
         NSLayoutConstraint.activate([
             statusBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
@@ -420,10 +414,7 @@ final class ChatViewController: UIViewController {
 
             searchField.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: ChatMetrics.rowSpacing),
             searchField.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: ChatMetrics.edge),
-            searchField.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -ChatMetrics.edge),
-
-            lookTastePill.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            newMessagesPill.centerXAnchor.constraint(equalTo: view.centerXAnchor)
+            searchField.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -ChatMetrics.edge)
         ])
 
         view.bringSubviewToFront(statusBar)
@@ -500,14 +491,6 @@ final class ChatViewController: UIViewController {
         )
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillMove(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil) // duo-audit:ignore only times the foot composer's move to the keyboard's; the composer follows keyboardLayoutGuide
         applyComposerPlacement(animated: false)
-    }
-
-    /// The pills ride just above wherever the newest line rests.
-    private func pinPills(above anchor: NSLayoutYAxisAnchor) {
-        NSLayoutConstraint.activate([
-            lookTastePill.bottomAnchor.constraint(equalTo: anchor, constant: -ChatMetrics.edge),
-            newMessagesPill.bottomAnchor.constraint(equalTo: anchor, constant: -ChatMetrics.edge)
-        ])
     }
 
     /// Whether the viewer can write here, as opposed to watching a replay or reading signed out.
@@ -656,11 +639,6 @@ final class ChatViewController: UIViewController {
         UIView.animate(withDuration: 0.2) { self.view.layoutIfNeeded() }
     }
 
-    /// The fitting room, from the look being tried on in this chat.
-    private func presentFittingRoom() {
-        present(SupporterViewController.sheet(placement: .feature), animated: true)
-    }
-
     private func presentModerationQueue() {
         Haptics.selection()
         let queue = viewModel.moderation
@@ -677,24 +655,12 @@ final class ChatViewController: UIViewController {
     private func apply(_ snapshot: ChatSnapshot) {
         isPaused = snapshot.isPaused
         emptyLabel.isHidden = !snapshot.rows.isEmpty
-        if snapshot.rows.isEmpty {
-            let query = (searchField.text ?? "").trimmingCharacters(in: .whitespaces)
-            emptyLabel.text = !query.isEmpty
-                ? String(localized: "No messages match “\(query)”")
-                : isReadOnly ? String(localized: "Loading chat replay…") : String(localized: "Waiting for messages…")
-        }
+        if snapshot.rows.isEmpty { emptyLabel.text = emptyText(for: snapshot) }
+        if snapshot.relayout, !snapshot.isPaused { setSearchShown(false) }
         if snapshot.relayout || snapshot.rows != appliedRows {
             applyRows(snapshot)
         }
-
-        if snapshot.isPaused, snapshot.newCount > 0 {
-            newMessagesPill.setCount(snapshot.newCount)
-            newMessagesPill.setShown(true)
-            lookTastePill.givesWay = true
-        } else {
-            newMessagesPill.setShown(false)
-            lookTastePill.givesWay = false
-        }
+        updatePills(for: snapshot)
         if snapshot.alerts > 0 {
             alertHighlight()
             beamView?.surge()
@@ -823,7 +789,7 @@ final class ChatViewController: UIViewController {
         if isMod { canModerate = true }
     }
 
-    private func jumpToLatest() {
+    func jumpToLatest() {
         setSearchShown(false)
         viewModel.setPaused(false)
         scrollToLatest(animated: true)
@@ -895,6 +861,7 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
         let moving = scrollView.isTracking || scrollView.isDecelerating
         let wasFast = fastScroll
         trackPullToWrite()
+        readPastBackIfNeeded()
         fastScroll = moving && delta > 40
         if fastScroll != wasFast {
             animator.isPaused = fastScroll

@@ -123,6 +123,9 @@ public nonisolated enum RewindScale {
 /// Whether chat stays with the live stream or goes back with the picture. Half a minute back chat is still about what is
 /// on the picture and the viewer still takes part in it; from a minute it gives away what they have not seen yet.
 public nonisolated enum RewindChat {
+    /// How long after a picture was made the chat about it is shown with it. Twitch leaves 4.2 seconds in the chat of its
+    /// recordings: nobody can have written about something sooner.
+    public static let lead: Double = 4
     private static let leaves: Double = 60
     private static let returns: Double = 45
 

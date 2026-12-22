@@ -82,6 +82,8 @@ final class DemoVideoPlayer: VideoPlaying, Rewinding {
     var rewindPublisher: AnyPublisher<Void, Never> { rewindSubject.eraseToAnyPublisher() }
     var moment: Double? { (pausedAt ?? Date()).timeIntervalSince1970 - behindNow }
 
+    let recording: RunningRecording? = RunningRecording(id: "demo", createdAt: Date().addingTimeInterval(-9000))
+
     /// Every invented stream keeps recordings and began two and a half hours ago.
     var reach: RewindReach? {
         let now = Date().timeIntervalSince1970

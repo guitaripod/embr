@@ -33,7 +33,9 @@ final class ChannelEventController {
     private var fitsOpen = true
     private var fitsPill = true
     private var shown: EventCardPolicy.Presentation = .hidden
-    private var suppressed = false
+    private var isWriting = false
+    private var isAhead = false
+    private var suppressed: Bool { isWriting || isAhead }
     private var cancellables = Set<AnyCancellable>()
 
     /// Chat columns shorter than these keep the card folded, or go without it: the conversation outranks the poll.
@@ -85,7 +87,19 @@ final class ChannelEventController {
 
     /// Keeps the card out of the way while the viewer writes a message; call inside the page's animation.
     func setSuppressed(_ suppressed: Bool) {
-        self.suppressed = suppressed
+        isWriting = suppressed
+        applySuppression()
+    }
+
+    /// Keeps the card away, and quiet, while the chat shows an earlier moment of the stream: a poll or its result would
+    /// give away what is still to come. Call inside the page's animation.
+    func setAhead(_ ahead: Bool) {
+        guard ahead != isAhead else { return }
+        isAhead = ahead
+        applySuppression()
+    }
+
+    private func applySuppression() {
         guard hasCard else { return }
         card.isUserInteractionEnabled = !suppressed
         guard shown != .hidden else { return }
@@ -145,7 +159,7 @@ final class ChannelEventController {
     /// A light tap when an event arrives, a tick when the lead changes hands while the card is open, and a success
     /// when the result comes in.
     private func feel(_ tally: EventTally, previous: EventTally?, changes: EventTally.Changes?, wasShown: EventCardPolicy.Presentation) {
-        guard isActive, policy.presentation != .hidden else { return }
+        guard isActive, !isAhead, policy.presentation != .hidden else { return }
         if previous?.id != tally.id {
             Haptics.impact(.light)
             MidgarLog.info("\(tally.kind == .poll ? "poll" : "prediction") on \(channelLogin): \(tally.rows.count) choices, \(tally.phase)", category: .chat)
