@@ -17,7 +17,7 @@ nonisolated final class TwitchPlaylistLoader: NSObject, AVAssetResourceLoaderDel
     private let latency: LiveLatency
     private let session: URLSession
     private var rewriters: [URL: LivePlaylistRewriter] = [:]
-    private var seeds: [URL: String]
+    private let seeds: [URL: String]
 
     init(latency: LiveLatency, seeds: [URL: String] = [:], session: URLSession = .shared) {
         self.latency = latency
@@ -25,9 +25,10 @@ nonisolated final class TwitchPlaylistLoader: NSObject, AVAssetResourceLoaderDel
         self.session = session
     }
 
-    /// A player item that plays the Twitch playlist at `playlistURL` through a new loader, answering the first request for
-    /// it with `seed` when the caller has just read it. The resource loader holds its delegate weakly, so the caller keeps
-    /// the loader for as long as the item plays.
+    /// A player item that plays the Twitch playlist at `playlistURL` through a new loader, answering every request for it
+    /// with `seed` when the caller has just read it: AVPlayer asks for a master twice, first for two bytes of it, and a
+    /// second read of Twitch's would open another session with other addresses than the ones the page knows. The resource
+    /// loader holds its delegate weakly, so the caller keeps the loader for as long as the item plays.
     static func item(playing playlistURL: URL, latency: LiveLatency, seed: String? = nil) -> (item: AVPlayerItem, loader: TwitchPlaylistLoader) {
         let loader = TwitchPlaylistLoader(latency: latency, seeds: seed.map { [playlistURL: $0] } ?? [:])
         let asset = AVURLAsset(url: wrapped(playlistURL))
@@ -52,7 +53,7 @@ nonisolated final class TwitchPlaylistLoader: NSObject, AVAssetResourceLoaderDel
 
     func resourceLoader(_ resourceLoader: AVAssetResourceLoader, shouldWaitForLoadingOfRequestedResource loadingRequest: AVAssetResourceLoadingRequest) -> Bool {
         guard let url = loadingRequest.request.url, let upstream = Self.unwrapped(url) else { return false }
-        if let seed = seeds.removeValue(forKey: upstream) {
+        if let seed = seeds[upstream] {
             queue.async { self.answer(loadingRequest, upstream: upstream, data: Data(seed.utf8), status: 200, error: nil) }
             return true
         }
