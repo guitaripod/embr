@@ -1,0 +1,107 @@
+import Foundation
+
+/// One line of what a streamer said, as a viewer reads it. Times are seconds on the stream's own clock: the program
+/// date (seconds since 1970) on a live stream and on its running recording, the position in the video on a past one.
+public struct SpokenLine: Sendable, Equatable, Identifiable {
+    public let id: Int
+    public let from: Double
+    public let to: Double
+    /// The words in the language they were said in.
+    public let spoken: String
+    /// The same in the viewer's language; nil while the viewer reads the words as they were spoken.
+    public let translation: String?
+    /// Where the picture was when the line was ready to be read, or nil when it had not begun.
+    public let ready: Double?
+
+    public init(id: Int, from: Double, to: Double, spoken: String, translation: String?, ready: Double? = nil) {
+        self.id = id
+        self.from = from
+        self.to = to
+        self.spoken = spoken
+        self.translation = translation
+        self.ready = ready
+    }
+
+    public var text: String { translation ?? spoken }
+
+    /// How many seconds before the viewer heard its first word the line was there; negative for a late one.
+    public var lead: Double? { ready.map { from - $0 } }
+
+    /// When the line first came on screen: with its first word, or as soon as it was ready.
+    public var shownFrom: Double { max(from, ready ?? from) }
+
+    /// How long a reader needs for the line.
+    public var readingTime: Double { max(1.3, 0.5 + SpokenLanguage.effort(of: text) / 17) }
+
+    /// The least time a reader needs with the line before another may take its place.
+    var shortestReading: Double { readingTime * 0.7 }
+
+    /// When the line has been up that long.
+    var readUntil: Double { shownFrom + shortestReading }
+
+    /// When the line may go: after it was said and after it was read.
+    public var shownUntil: Double { max(to + Self.afterglow, shownFrom + readingTime) }
+
+    private static let afterglow = 0.6
+}
+
+/// What was said on a stream since the page began to listen, oldest first, held in memory only and bounded.
+public struct SpokenLedger: Sendable, Equatable {
+    /// About three hours of a streamer who never stops talking.
+    public static let limit = 3000
+    public private(set) var lines: [SpokenLine] = []
+    private var nextID = 0
+
+    public init() {}
+
+    @discardableResult
+    public mutating func add(from: Double, to: Double, spoken: String, translation: String?, ready: Double? = nil) -> SpokenLine {
+        let line = SpokenLine(id: nextID, from: from, to: to, spoken: spoken, translation: translation, ready: ready)
+        nextID += 1
+        lines.insert(line, at: place(after: from))
+        if lines.count > Self.limit { lines.removeFirst(lines.count - Self.limit) }
+        return line
+    }
+
+    /// Whether the ledger already holds what was said at `time`, so a stretch listened to twice (the viewer went back,
+    /// or the page began again) is written down once.
+    public func covers(_ time: Double) -> Bool {
+        let place = place(after: time + Self.sameMoment)
+        return place > 0 && time <= lines[place - 1].to + Self.sameMoment
+    }
+
+    /// The lines to read at a moment of the stream, the older one first. A line takes the place of the one before it,
+    /// which stays above it only while a reader cannot have finished it: lines that come late come close together.
+    public func shown(at time: Double) -> ArraySlice<SpokenLine> {
+        let end = place(after: time)
+        guard let newest = lines[..<end].last else { return [] }
+        let older = end > 1 ? lines[end - 2] : nil
+        guard let older, older.readUntil > newest.shownFrom else {
+            return newest.shownUntil > time ? lines[end - 1 ..< end] : []
+        }
+        guard max(newest.shownUntil, older.readUntil + newest.shortestReading) > time else { return [] }
+        return lines[(older.readUntil > time ? end - 2 : end - 1) ..< end]
+    }
+
+    /// The line being said at `time`, or the last one said before it.
+    public func line(at time: Double) -> SpokenLine? {
+        let place = place(after: time)
+        return place > 0 ? lines[place - 1] : nil
+    }
+
+    public mutating func removeAll() {
+        lines = []
+    }
+
+    private static let sameMoment = 0.3
+
+    /// How many lines begin at `time` or before.
+    private func place(after time: Double) -> Int {
+        var low = 0, high = lines.count
+        while low < high {
+            let middle = (low + high) / 2
+            if lines[middle].from <= time { low = middle + 1 } else { high = middle }
+        }
+        return low
+    }
+}

@@ -195,7 +195,7 @@ public nonisolated struct LivePlaylistRewriter: Sendable {
         return String(extinf[extinf.index(after: comma)...])
     }
 
-    private static func date(_ text: String) -> Date? {
+    static func date(_ text: String) -> Date? {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         return fractional.date(from: trimmed) ?? whole.date(from: trimmed)
     }
