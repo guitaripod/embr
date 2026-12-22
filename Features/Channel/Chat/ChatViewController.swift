@@ -577,6 +577,7 @@ final class ChatViewController: UIViewController {
             guestBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
             aboveBar
         ])
+        pinPills(above: collectionView.bottomAnchor)
         applyComposerPlacement(animated: false)
     }
 
