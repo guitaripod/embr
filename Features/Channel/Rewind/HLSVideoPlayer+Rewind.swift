@@ -81,7 +81,7 @@ extension HLSVideoPlayer: Rewinding {
         guard isBehind else { return false }
         guard isBroken else { return true }
         guard let moment = rewind.target ?? rewind.lastMoment, rewind.rescuedAt.map({ moment > $0 + Self.rescueStride }) ?? true,
-              let stop = reach?.stop(at: moment, from: .live), stop.place == .recording else { return false }
+              let stop = reach?.rescue(at: moment) else { return false }
         rewind.rescuedAt = moment
         rewind.target = stop.moment
         put(on: stop)

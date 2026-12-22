@@ -719,7 +719,7 @@ final class VideoViewController: UIViewController {
     }
 
     private func handlePlaybackError(_ message: String) {
-        guard !isResolving else { return }
+        guard !isResolving, !showingError else { return }
         if adActive {
             MidgarLog.info("ad-break reload: \(message)", category: .playback)
             reload(preservingPosition: false)

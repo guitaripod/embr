@@ -300,6 +300,15 @@ private func listed(_ playlist: String) -> (sequence: Int, pieces: [(uri: String
         #expect(both.stop(at: now - 30, from: .recording).place == .tape)
     }
 
+    @Test("A picture that failed once the stream was over goes on in the recording, never on the tape")
+    func rescues() {
+        let both = reach(recording: 7200)
+        #expect(both.rescue(at: now - 100) == .init(place: .recording, moment: now - 100))
+        #expect(both.rescue(at: now - 30) == nil, "the recording has not come that far")
+        #expect(both.rescue(at: now - 12) == nil)
+        #expect(reach().rescue(at: now - 100) == nil)
+    }
+
     @Test("Within three seconds of live is live, and so is everything ahead of it")
     func arrives() {
         let both = reach(recording: 7200)

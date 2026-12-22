@@ -77,6 +77,13 @@ public nonisolated struct RewindReach: Sendable, Equatable {
         return Stop(place: nearest.0, moment: nearest.1)
     }
 
+    /// Where a picture that failed goes on once the stream is over: in the recording, which has what the tape can no longer
+    /// get. Nil when the recording has nothing of that moment.
+    public func rescue(at moment: Double) -> Stop? {
+        let stop = stop(at: moment, from: .recording)
+        return stop.place == .recording ? stop : nil
+    }
+
     /// Where to go on from `stop` when what plays there has no more of it: the picture caught up with live, came to the
     /// end of the tape or the recording, or was left standing until its piece had gone. Nil while it can go on.
     public func next(after stop: Stop) -> Stop? {
