@@ -351,6 +351,7 @@ extension ChannelViewController {
         guard restoring else { return }
         containerStack.isHidden = false
         restoreVideo()
+        videoController?.overlay.room.setCover(PictureCover())
         if let chat = chatController {
             chat.setHidesIdleComposer(false)
             chat.setComposerDock(.foot)

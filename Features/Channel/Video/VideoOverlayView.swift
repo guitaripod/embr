@@ -73,6 +73,8 @@ final class VideoOverlayView: UIView {
     private let bufferingDebounce: TimeInterval = 0.3
 
     private let reconnectPill = UIView()
+    /// Where the controls stand; the picture, its dimming and the ad cover take the whole player.
+    let room = PlayerRoom()
     private var reconnectTopConstraint: NSLayoutConstraint?
     private var topBarTopConstraint: NSLayoutConstraint?
     private var topInset: CGFloat = 0
@@ -462,6 +464,7 @@ final class VideoOverlayView: UIView {
     }
 
     private func buildHierarchy() {
+        room.install(in: self)
         dimmingView.backgroundColor = UIColor.black.withAlphaComponent(0.28)
         dimmingView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(dimmingView)
@@ -558,16 +561,16 @@ final class VideoOverlayView: UIView {
 
         NSLayoutConstraint.activate([
             reconnectTop,
-            reconnectPill.centerXAnchor.constraint(equalTo: centerXAnchor),
+            reconnectPill.centerXAnchor.constraint(equalTo: room.centerXAnchor),
             reconnectStack.topAnchor.constraint(equalTo: reconnectPill.topAnchor),
             reconnectStack.bottomAnchor.constraint(equalTo: reconnectPill.bottomAnchor),
             reconnectStack.leadingAnchor.constraint(equalTo: reconnectPill.leadingAnchor),
             reconnectStack.trailingAnchor.constraint(equalTo: reconnectPill.trailingAnchor),
 
-            errorStack.centerXAnchor.constraint(equalTo: centerXAnchor),
+            errorStack.centerXAnchor.constraint(equalTo: room.centerXAnchor),
             errorStack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            errorStack.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 24),
-            errorStack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -24),
+            errorStack.leadingAnchor.constraint(greaterThanOrEqualTo: room.leadingAnchor, constant: 24),
+            errorStack.trailingAnchor.constraint(lessThanOrEqualTo: room.trailingAnchor, constant: -24),
 
         ])
 
@@ -578,25 +581,25 @@ final class VideoOverlayView: UIView {
             dimmingView.bottomAnchor.constraint(equalTo: bottomAnchor),
 
             topBarTop,
-            topBar.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 12),
-            topBar.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -12),
+            topBar.leadingAnchor.constraint(equalTo: room.leadingAnchor, constant: 12),
+            topBar.trailingAnchor.constraint(equalTo: room.trailingAnchor, constant: -12),
 
             bottomBar.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor, constant: -10),
-            bottomBar.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 12),
-            bottomBar.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -12),
+            bottomBar.leadingAnchor.constraint(equalTo: room.leadingAnchor, constant: 12),
+            bottomBar.trailingAnchor.constraint(equalTo: room.trailingAnchor, constant: -12),
 
-            scrubRow.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 14),
-            scrubRow.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -14),
+            scrubRow.leadingAnchor.constraint(equalTo: room.leadingAnchor, constant: 14),
+            scrubRow.trailingAnchor.constraint(equalTo: room.trailingAnchor, constant: -14),
             scrubRow.bottomAnchor.constraint(equalTo: bottomBar.topAnchor, constant: -2),
 
             seekFlashLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
             seekFlashLabel.widthAnchor.constraint(equalToConstant: 72),
             seekFlashLabel.heightAnchor.constraint(equalToConstant: 44),
 
-            playPauseButton.centerXAnchor.constraint(equalTo: centerXAnchor),
+            playPauseButton.centerXAnchor.constraint(equalTo: room.centerXAnchor),
             playPauseButton.centerYAnchor.constraint(equalTo: centerYAnchor),
 
-            bufferingIndicator.centerXAnchor.constraint(equalTo: centerXAnchor),
+            bufferingIndicator.centerXAnchor.constraint(equalTo: room.centerXAnchor),
             bufferingIndicator.centerYAnchor.constraint(equalTo: centerYAnchor),
 
             liveBadge.widthAnchor.constraint(equalToConstant: 22),
@@ -606,7 +609,7 @@ final class VideoOverlayView: UIView {
             routeSlot.heightAnchor.constraint(equalToConstant: 36)
         ])
 
-        let flashCenter = seekFlashLabel.centerXAnchor.constraint(equalTo: centerXAnchor)
+        let flashCenter = seekFlashLabel.centerXAnchor.constraint(equalTo: room.centerXAnchor)
         flashCenter.isActive = true
         seekFlashCenterX = flashCenter
     }
@@ -918,7 +921,7 @@ final class VideoOverlayView: UIView {
 
     func flashSeek(seconds: Int, forward: Bool) {
         seekFlashLabel.text = (forward ? "+" : "−") + String(localized: "\(seconds)s")
-        seekFlashCenterX?.constant = (forward ? 1 : -1) * bounds.width * 0.28
+        seekFlashCenterX?.constant = (forward ? 1 : -1) * room.layoutFrame.width * 0.28
         seekFlashLabel.layer.removeAllAnimations()
         seekFlashLabel.alpha = 1
         UIView.animate(withDuration: 0.45, delay: 0.2, options: [.curveEaseOut]) {

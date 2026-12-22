@@ -41,6 +41,8 @@ final class FullscreenChatStageView: UIView {
     var onPictureZoomChange: ((Bool) -> Void)?
     /// A two-finger swipe across the picture: 1 steps to the next layout, -1 back.
     var onLayoutSwipe: ((Int) -> Void)?
+    /// Told on every layout how much of the picture the Overlay card lies over, for the player's controls to stand clear.
+    var onPictureCovered: ((PictureCover) -> Void)?
     /// What pressing and holding the Overlay card's handle offers.
     var handleMenuElements: (() -> [UIMenuElement])?
     /// The Overlay card's backdrop as Settings has it, where an up-and-down drag on the handle starts from.
@@ -158,6 +160,15 @@ final class FullscreenChatStageView: UIView {
         videoPane.isHidden = video.isEmpty
         chatPane.isHidden = chat.isEmpty
         layoutOverlayResizeHandle(in: chat.integral)
+        onPictureCovered?(pictureCover(by: chat.integral))
+    }
+
+    private func pictureCover(by card: CGRect) -> PictureCover {
+        guard layout == .glass, !card.isEmpty else { return PictureCover() }
+        let area = bounds.inset(by: safeAreaInsets)
+        return overlayEdge == .leading
+            ? PictureCover(left: max(0, card.maxX - videoPane.frame.minX), free: area.maxX - card.maxX)
+            : PictureCover(right: max(0, videoPane.frame.maxX - card.minX), free: card.minX - area.minX)
     }
 
     /// Fades the Overlay card's handle in or out of sight. It keeps catching a finger while faded, so the card's edge

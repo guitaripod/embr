@@ -31,6 +31,7 @@ extension VODViewController {
             self?.commitOverlayWidth(width)
         }
         overlayStageView.onOverlayResizeActivity = { [weak self] in self?.overlayChromeFader.wake() }
+        overlayStageView.onPictureCovered = { [weak self] in self?.video.overlay.room.setCover($0) }
         overlayChromeFader.wake()
         applyOverlayStageConfiguration(reapplyBackdrop: true)
         video.setImmersiveState(true)
@@ -62,6 +63,7 @@ extension VODViewController {
         view.addSubview(videoContainer)
         view.addSubview(chatContainer)
         overlayStageView.pictureZoomed = false
+        video.overlay.room.setCover(PictureCover())
         video.setPictureFills(false)
         overlayStageView.removeFromSuperview()
         NSLayoutConstraint.deactivate(overlayConstraints)
