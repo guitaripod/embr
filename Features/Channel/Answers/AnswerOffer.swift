@@ -79,7 +79,7 @@ final class AnswerOffer {
         case .needsModel(let locale): card?.show(.getting(locale.identifier, 0))
         case .downloading(let locale, let share): card?.show(.getting(locale.identifier, share))
         case .failed: card?.show(.failed)
-        case .starting, .listening: finish()
+        case .starting, .listening, .unsure: finish()
         case .off, .languageUnknown, .unsupported, .untranslatable, .needsMobileData, .needsTranslation: break
         }
     }

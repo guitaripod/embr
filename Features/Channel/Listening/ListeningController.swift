@@ -33,7 +33,17 @@ final class ListeningController {
         case downloading(Locale, Double)
         case starting
         case listening
+        /// What is said is not in this language, so it cannot be written down.
+        case unsure(Locale)
         case failed
+
+        /// Whether the viewer can help by saying which language this is.
+        var asksForLanguage: Bool {
+            switch self {
+            case .languageUnknown, .unsure: true
+            default: false
+            }
+        }
     }
 
     let listener = StreamListener()
@@ -100,6 +110,7 @@ final class ListeningController {
         listener.onTranslated = { [weak self] seconds in self?.tally.add(translation: seconds) }
         listener.phase.dropFirst().sink { [weak self] phase in self?.phaseChanged(to: phase) }.store(in: &cancellables)
         listener.lines.sink { [weak self] line in self?.lineArrived(line) }.store(in: &cancellables)
+        listener.isLost.dropFirst().removeDuplicates().sink { [weak self] _ in self?.sayWhatIsHeard() }.store(in: &cancellables)
         network.costs.dropFirst().map { _ in () }
             .merge(with: store.changes.map(\.subtitlePreferences.usesMobileData).removeDuplicates().dropFirst().map { _ in () })
             .receive(on: DispatchQueue.main)
@@ -127,6 +138,17 @@ final class ListeningController {
         chosenLanguage = identifier
         languageChanges.send()
         settle()
+    }
+
+    /// Whether the viewer is sure of the language, so words that seem to make no sense in it are shown all the same.
+    func trustLanguage(_ isTrusted: Bool) {
+        listener.isTrusted = isTrusted
+        sayWhatIsHeard()
+    }
+
+    private func sayWhatIsHeard() {
+        guard listener.phase.value == .listening, let spoken = listener.languages?.spoken else { return }
+        status.send(listener.isUnderstood ? .listening : .unsure(spoken))
     }
 
     /// The language to put the words into, or nil to leave them as they are spoken.
@@ -340,6 +362,7 @@ final class ListeningController {
         case .listening:
             beganAt = beganAt ?? page?.pictureTime
             status.send(.listening)
+            sayWhatIsHeard()
         case .failed:
             endTally()
             status.send(.failed)

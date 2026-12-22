@@ -11,6 +11,7 @@ enum SubtitleCopy {
     static let moreLanguages = String(localized: "More Languages")
     static let streamerSpeaks = String(localized: "The Streamer Speaks")
     static let automatic = String(localized: "Automatic")
+    static let chooseLanguage = String(localized: "Choose Language")
     static let whatWasSaid = String(localized: "What Was Said")
     static let listHint = String(localized: "Tap a line to go back to it")
     static let listNote = String(localized: "Embr writes this down on your device and forgets it when you leave the stream.")
@@ -87,6 +88,8 @@ enum SubtitleCopy {
             return .init(text: String(localized: "Get \(name(of: spoken.identifier)) subtitles, about 150 MB"), symbol: "arrow.down.circle", isAction: true)
         case .downloading(let spoken, let share):
             return .init(text: String(localized: "Getting \(name(of: spoken.identifier))"), symbol: "arrow.down.circle", isAction: false, progress: share)
+        case .unsure(let spoken):
+            return .init(text: String(localized: "This doesn't sound like \(name(of: spoken.identifier))"), symbol: "questionmark.bubble", isAction: true)
         case .starting:
             return asked ? .init(text: String(localized: "Subtitles are on their way"), symbol: "captions.bubble", isAction: false) : nil
         case .failed:

@@ -198,6 +198,7 @@ final class SubtitleController {
         Haptics.selection()
         askedAt = Date()
         if let channel { SpokenLanguageStore.shared.set(identifier, for: channel) }
+        listening.trustLanguage(identifier != nil)
         listening.setChosenLanguage(identifier)
         if choice != .off { listening.allowModel() }
     }
@@ -279,7 +280,7 @@ final class SubtitleController {
         pillSince = Date()
         pill.menu = nil
         pill.showsMenuAsPrimaryAction = false
-        if status == .languageUnknown {
+        if status.asksForLanguage {
             pill.showsMenuAsPrimaryAction = true
             pill.menu = spokenLanguageMenu
         }

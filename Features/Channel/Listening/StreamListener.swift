@@ -43,6 +43,11 @@ final class StreamListener {
     let lines = PassthroughSubject<SpokenLine, Never>()
     /// Each piece of speech as soon as it is written down, before it is translated.
     let clauses = PassthroughSubject<SpokenClause, Never>()
+    /// Whether the streamer speaks another language than the one listened for, so what is written down makes no sense.
+    let isLost = CurrentValueSubject<Bool, Never>(false)
+    /// The viewer said that this is the language, so what is written down is read whatever sense it makes.
+    var isTrusted = false
+    private var certainty = SpeechCertainty()
     private(set) var ledger = SpokenLedger()
     private(set) var stretches = ListenedStretches()
     private(set) var languages: Languages?
@@ -152,6 +157,8 @@ final class StreamListener {
         stretches.removeAll()
         unwritten.removeAll()
         moves.removeAll()
+        certainty = SpeechCertainty()
+        isLost.send(false)
     }
 
     /// Leaves what was heard but never written down to be listened to again.
@@ -237,6 +244,7 @@ final class StreamListener {
                         switch written {
                         case .clause(let clause): await self.write(clause, with: translator, run: run)
                         case .move(let move): await self.note(move)
+                        case .certainty(let certainty, let letters, let from): await self.note(certainty, of: letters, from: from, run: run)
                         }
                     }
                 }
@@ -296,7 +304,7 @@ final class StreamListener {
     @available(iOS 26.0, *)
     private func write(_ clause: SpokenClause, with translator: LineTranslator?, run: Int) async {
         guard run == self.run else { return }
-        guard SpokenLanguage.isReadable(clause.text), !ledger.covers((clause.from + clause.to) / 2) else {
+        guard SpokenLanguage.isReadable(clause.text), !ledger.covers((clause.from + clause.to) / 2), isUnderstood else {
             return unwritten.remove(from: -.infinity, to: clause.to)
         }
         clauses.send(clause)
@@ -304,10 +312,21 @@ final class StreamListener {
         let translation = await translator?.translate(clause.text)
         guard run == self.run else { return }
         unwritten.remove(from: -.infinity, to: clause.to)
-        guard translator == nil || translation != nil else { return }
+        guard translator == nil || translation != nil, isUnderstood else { return }
         if translator != nil { onTranslated?(Date().timeIntervalSince(began)) }
         lines.send(ledger.add(from: clause.from, to: clause.to, spoken: clause.text, translation: translation, ready: pictureTime()))
         moveLines()
+    }
+
+    /// Whether what is written down can be read.
+    var isUnderstood: Bool { isTrusted || !isLost.value }
+
+    /// Takes back the lines that make no sense and writes none until they do again.
+    private func note(_ certainty: Double, of letters: Int, from moment: Double, run: Int) {
+        guard run == self.run, self.certainty.note(letters: letters, certainty: certainty, from: moment) else { return }
+        MidgarLog.info("listening: \(self.certainty.isLost ? "this is not \(languages?.spoken.identifier ?? "")" : "understands again")", category: .listening)
+        if let doubted = self.certainty.doubtedFrom, !isTrusted { ledger.removeLines(from: doubted) }
+        isLost.send(self.certainty.isLost)
     }
 
     /// Notes when a line was really said. It is moved there at once, or after it was read when it is on the picture.

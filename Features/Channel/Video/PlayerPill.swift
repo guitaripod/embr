@@ -50,6 +50,7 @@ final class PlayerPill: UIButton {
         if let content {
             configuration?.title = content.text
             configuration?.image = UIImage(systemName: content.symbol)
+            configuration?.indicator = menu == nil ? .none : .popup
             bar.isHidden = content.progress == nil
             bar.backgroundColor = Theme.accent
             setNeedsLayout()

@@ -22,6 +22,13 @@ import Testing
         #expect(SaidList(of: ledger(), picture: nil, until: -.infinity).lines.isEmpty)
     }
 
+    @Test("lines that made no sense are taken back from where they began") func takesBack() {
+        var ledger = ledger()
+        ledger.removeLines(from: 120)
+        #expect(ledger.lines.map(\.from) == [100, 105, 110, 115])
+        #expect(!ledger.covers(122) && ledger.covers(117))
+    }
+
     @Test("back in the stream it reads on up to the live moment") func behind() {
         let list = SaidList(of: ledger(), picture: 107, until: 141)
         #expect(list.lines.last?.from == 140)

@@ -121,14 +121,21 @@ final class SaidListViewController: UIViewController {
             guard let self, let line = self.line(id) else { return }
             cell.configure(self.content(of: line), stand: self.stand(of: line), isReachable: self.isReachable(line))
         }
-        let words = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, _, item in
-            cell.contentConfiguration = item == .note ? Self.note : self?.stateContent
+        let note = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { cell, _, _ in
+            cell.contentConfiguration = Self.note
             cell.backgroundConfiguration = .clear()
-            cell.accessibilityTraits = item == .state && self?.notice?.isAction == true ? .button : .staticText
+        }
+        let state = UICollectionView.CellRegistration<SaidStateCell, Item> { [weak self] cell, _, _ in
+            guard let self, let notice = self.notice else { return }
+            let menu = self.subtitles.listening.status.value.asksForLanguage ? self.subtitles.spokenLanguageMenu : nil
+            cell.configure(notice, menu: menu) { [weak self] in self?.subtitles.answer() }
         }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { list, path, item in
-            if case .line(let id) = item { return list.dequeueConfiguredReusableCell(using: line, for: path, item: id) }
-            return list.dequeueConfiguredReusableCell(using: words, for: path, item: item)
+            switch item {
+            case .line(let id): list.dequeueConfiguredReusableCell(using: line, for: path, item: id)
+            case .note: list.dequeueConfiguredReusableCell(using: note, for: path, item: item)
+            case .state: list.dequeueConfiguredReusableCell(using: state, for: path, item: item)
+            }
         }
     }
 
@@ -138,19 +145,6 @@ final class SaidListViewController: UIViewController {
         content.textProperties.font = .preferredFont(forTextStyle: .footnote)
         content.textProperties.color = Theme.secondaryText
         content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 8, leading: 18, bottom: 10, trailing: 18)
-        return content
-    }
-
-    private var stateContent: UIListContentConfiguration {
-        var content = UIListContentConfiguration.cell()
-        guard let notice else { return content }
-        content.text = notice.text
-        content.image = UIImage(systemName: notice.symbol)
-        content.imageProperties.tintColor = notice.isAction ? Theme.accent : Theme.secondaryText
-        content.textProperties.color = notice.isAction ? Theme.accent : Theme.secondaryText
-        content.textProperties.font = .preferredFont(forTextStyle: .subheadline)
-        content.secondaryText = notice.progress.map { $0.formatted(.percent.precision(.fractionLength(0))) }
-        content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 18, bottom: 10, trailing: 18)
         return content
     }
 
@@ -343,14 +337,20 @@ final class SaidListViewController: UIViewController {
         content.image = UIImage(systemName: notice.isAction ? "text.quote" : notice.symbol)
         content.text = notice.isAction ? SubtitleCopy.whatWasSaid : notice.text
         guard notice.isAction else { return content }
-        let asksForData = subtitles.listening.status.value == .needsMobileData
+        let status = subtitles.listening.status.value, asksForData = status == .needsMobileData
         content.secondaryText = asksForData ? [SubtitleCopy.listAbout, SubtitleCopy.mobileDataCost].joined(separator: "\n") : SubtitleCopy.listAbout
         content.button = .borderedProminent()
         content.button.title = asksForData ? SubtitleCopy.mobileData : notice.text
         content.button.baseBackgroundColor = Theme.accent
         content.button.baseForegroundColor = Theme.onAccent
         content.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.subtitles.answer() }
-        if subtitles.listening.status.value == .languageUnknown { content.buttonProperties.menu = subtitles.spokenLanguageMenu }
+        if status.asksForLanguage { content.buttonProperties.menu = subtitles.spokenLanguageMenu }
+        if case .unsure = status {
+            content.image = UIImage(systemName: notice.symbol)
+            content.text = notice.text
+            content.secondaryText = nil
+            content.button.title = SubtitleCopy.chooseLanguage
+        }
         if subtitles.offersAsSpoken {
             content.secondaryButton = .plain()
             content.secondaryButton.title = SubtitleCopy.asSpoken
@@ -372,18 +372,13 @@ extension SaidListViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
         switch dataSource.itemIdentifier(for: indexPath) {
         case .line(let id): line(id).map(isReachable) ?? false
-        case .state: notice?.isAction ?? false
-        case .note, nil: false
+        case .state, .note, nil: false
         }
     }
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
-        switch dataSource.itemIdentifier(for: indexPath) {
-        case .line(let id): line(id).map(goBack)
-        case .state: subtitles.answer()
-        case .note, nil: break
-        }
+        if case .line(let id)? = dataSource.itemIdentifier(for: indexPath) { line(id).map(goBack) }
     }
 
     private func goBack(to line: SpokenLine) {

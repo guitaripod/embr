@@ -17,6 +17,9 @@ actor SpeechReader {
         case clause(SpokenClause)
         /// When a clause handed on before was really said.
         case move(Settlement.Move)
+        /// How sure the engine was of the words it settled last, from 0 to 1, how many letters they are and when they were
+        /// said.
+        case certainty(Double, letters: Int, from: Double)
     }
 
     /// What is written down, in the order it was said. Ends when the reader is finished and throws when the engine gives
@@ -34,8 +37,6 @@ actor SpeechReader {
     private var results: Task<Void, Never>?
     /// Seconds of sound the engine has worked through.
     private var analyzed = 0.0
-    /// How sure the engine was of what it settled lately, 0 to 1, weighted towards the newest.
-    private(set) var certainty = 1.0
 
     /// More sound than this waiting for the engine means the device cannot keep up from where it is.
     private static let backlogLimit = 45.0
@@ -106,7 +107,7 @@ actor SpeechReader {
             for clause in cutter.grow(String(result.text.characters), to: end) { hand(on: clause) }
             return
         }
-        noteCertainty(of: result.text)
+        note(certaintyOf: result.text, from: result.range.start.seconds)
         let settlement = cutter.settle(timed(result.text, from: result.range.start.seconds, to: end), to: end)
         for move in settlement.moves { output.yield(.move(move.moved { clock.time(at: $0) })) }
         for clause in settlement.rest { hand(on: clause) }
@@ -125,16 +126,15 @@ actor SpeechReader {
         }
     }
 
-    private func noteCertainty(of text: AttributedString) {
-        var sum = 0.0, letters = 0.0
+    private func note(certaintyOf text: AttributedString, from start: Double) {
+        var sum = 0.0, letters = 0
         for run in text.runs {
             guard let confidence = run.transcriptionConfidence else { continue }
-            let count = Double(text[run.range].characters.count)
-            sum += confidence * count
+            let count = text[run.range].characters.count
+            sum += confidence * Double(count)
             letters += count
         }
         guard letters > 0 else { return }
-        let weight = min(1, letters / 200)
-        certainty += (sum / letters - certainty) * weight
+        output.yield(.certainty(sum / Double(letters), letters: letters, from: clock.time(at: start)))
     }
 }

@@ -6,12 +6,13 @@ extension SubtitleController {
     /// `SHOT_SUBTITLES=spoken|<language>|off` turns subtitles on for this launch without a stream to hear, with the
     /// invented streamer's lines from `DemoSpeech`; `SHOT_SUBTITLETEXT="3=First line|2.5=Second line"` (seconds each
     /// takes, then the words) replaces them, and `SHOT_SUBTITLESTATE=model|downloading|translation|data|unknown|
-    /// starting|failed` shows what the page says while something is missing. `SHOT_ANSWERS=1` has the demo viewer and
-    /// another chatter ask something the streamer then reads aloud. `SHOT_SAIDLIST=<seconds>` opens what was said, which
+    /// unsure|starting|failed` shows what the page says while something is missing. `SHOT_ANSWERS=1` has the demo viewer
+    /// and another chatter ask something the streamer then reads aloud. `SHOT_SAIDLIST=<seconds>` opens what was said, which
     /// then reaches back a minute and a half (`SHOT_SAIDSINCE=<seconds>`). `SHOT_SUBTITLELOOK=<preset>` dresses the
     /// subtitles, `SHOT_SUBTITLETOP=1` puts them at the head of the picture, and `SHOT_LOOKSHEET=<seconds>` opens the sheet
-    /// with it on. The choice is saved as the viewer's, so this works in the demo only, which starts from nothing, or with
-    /// `SHOT_SUBTITLESPOSED=1` over a real stream in a simulator. `SHOT_PIPAT=<seconds>` starts picture in picture there.
+    /// with it on. `SHOT_SUBTITLECHOOSE=<seconds>` turns subtitles on as a viewer does in the menu. The choice is saved as the viewer's, so
+    /// this works in the demo only, which starts from nothing, or with `SHOT_SUBTITLESPOSED=1` over a real stream in a
+    /// simulator. `SHOT_PIPAT=<seconds>` starts picture in picture there.
     func poseForScreenshotIfAsked() {
         if let at = ScreenshotRouter.option("PipAt").flatMap(Double.init) {
             ScreenshotRouter.after(at) { [weak self] in (self?.page?.player as? HLSVideoPlayer)?.startPictureInPicture() }
@@ -36,6 +37,7 @@ extension SubtitleController {
             preferences.atTop = ScreenshotRouter.option("SubtitleTop") == nil ? nil : true
             settings.subtitles = preferences
         }
+        if let at = ScreenshotRouter.option("SubtitleChoose").flatMap(Double.init) { ScreenshotRouter.after(at) { [weak self] in self?.choose(.asSpoken) } }
         if let state = ScreenshotRouter.option("SubtitleState").flatMap(Self.state(named:)) { listening.pose(state) }
     }
 
@@ -69,6 +71,7 @@ extension SubtitleController {
         case "translation": return .needsTranslation(japanese, english)
         case "data": return .needsMobileData
         case "unknown": return .languageUnknown
+        case "unsure": return .unsure(japanese)
         case "starting": return .starting
         case "failed": return .failed
         default: return nil

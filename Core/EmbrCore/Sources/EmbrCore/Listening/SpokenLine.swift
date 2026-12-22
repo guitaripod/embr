@@ -108,6 +108,11 @@ public struct SpokenLedger: Sendable, Equatable {
         lines = []
     }
 
+    /// Takes back every line said at `time` or later.
+    public mutating func removeLines(from time: Double) {
+        lines.removeAll { $0.from >= time }
+    }
+
     private static let sameMoment = 0.3
 
     /// How many lines begin at `time` or before.

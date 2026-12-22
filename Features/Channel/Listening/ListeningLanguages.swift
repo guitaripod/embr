@@ -43,8 +43,11 @@ final class ListeningLanguages {
 
     /// The speech engine's own name for a language, or nil when it cannot write that language down.
     func speechLocale(for identifier: String) async -> Locale? {
-        guard #available(iOS 26.0, *), Self.isSupported else { return nil }
         let wanted = Locale(identifier: identifier == "zh" && Self.readsTraditionalChinese ? "zh-TW" : identifier)
+        #if DEBUG
+        if let posed = Self.posed { return posed.first { $0.language.languageCode == wanted.language.languageCode } }
+        #endif
+        guard #available(iOS 26.0, *), Self.isSupported else { return nil }
         guard let match = await SpeechTranscriber.supportedLocale(equivalentTo: wanted),
               match.language.languageCode == wanted.language.languageCode else { return nil }
         return match
@@ -57,6 +60,9 @@ final class ListeningLanguages {
 
     /// Every language Apple translates into, one for each way of writing it.
     @concurrent nonisolated func translationTargets() async -> [Locale.Language] {
+        #if DEBUG
+        if await Self.posed != nil { return Self.posedTargets }
+        #endif
         var seen = Set<String>()
         return await LanguageAvailability().supportedLanguages
             .sorted { $0.minimalIdentifier < $1.minimalIdentifier }
@@ -65,6 +71,9 @@ final class ListeningLanguages {
 
     /// Every language the engine writes down, one locale for each.
     func spokenLanguages() async -> [Locale] {
+        #if DEBUG
+        if let posed = Self.posed { return posed }
+        #endif
         guard #available(iOS 26.0, *), Self.isSupported else { return [] }
         var seen = Set<String>()
         return await SpeechTranscriber.supportedLocales
@@ -73,6 +82,9 @@ final class ListeningLanguages {
     }
 
     func speechReadiness(of locale: Locale) async -> Readiness {
+        #if DEBUG
+        if Self.posed != nil { return Self.posedReadiness(of: locale) }
+        #endif
         guard #available(iOS 26.0, *), Self.isSupported else { return .unsupported }
         switch await AssetInventory.status(forModules: [SpeechReader.transcriber(for: locale)]) {
         case .installed: return .ready
@@ -82,6 +94,9 @@ final class ListeningLanguages {
     }
 
     func translationReadiness(from spoken: Locale, to read: Locale.Language) async -> Readiness {
+        #if DEBUG
+        if Self.posed != nil { return .ready }
+        #endif
         switch await LanguageAvailability().status(from: spoken.language, to: read) {
         case .installed: return .ready
         case .supported: return .needsDownload
