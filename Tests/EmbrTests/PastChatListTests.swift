@@ -68,6 +68,36 @@ struct PastChatListTests {
         #expect(on.snapshot?.relayout == false)
     }
 
+    /// The live chat would give away what the picture has not come to.
+    @Test func theLiveChatGivesWayWhenThePageOfTheRecordingIsLate() async throws {
+        let store = await store()
+        await live(store)
+        let first = await store.showPast(at: zero + 600, recording: recording)
+        let ask = try #require(first.ask)
+        #expect(first.snapshot == nil)
+        let second = await store.showPast(at: zero + 600.25, recording: recording)
+        #expect(second.snapshot?.rows.isEmpty == true)
+        #expect(second.snapshot?.emptiness == .loading && second.snapshot?.relayout == true)
+        #expect(await store.showPast(at: zero + 600.5, recording: recording).snapshot == nil)
+        let page = RecordedChatPage(messages: [message(1, at: 590), message(2, at: 604)], hasEarlier: false, hasLater: true)
+        #expect(await store.take(page, for: ask).snapshot?.rows.map(\.id) == ["m1"])
+        #expect(await store.showLive()?.rows.last?.id == "m1119")
+    }
+
+    @Test func readingFurtherAndFurtherBackEndsSomewhere() async throws {
+        let store = await store()
+        _ = await store.append((0..<4500).map { message($0, at: Double($0)) })
+        _ = await store.showPast(at: zero + 4400, recording: nil)
+        var shown = try #require(await store.setPaused(true)).rows.count
+        for _ in 0..<50 {
+            guard let snapshot = await store.showOlder().snapshot else { break }
+            #expect(snapshot.rows.count > shown)
+            shown = snapshot.rows.count
+        }
+        #expect(shown == 3 * ChatTimeline.layoutWindow)
+        #expect(await store.showOlder().snapshot == nil)
+    }
+
     @Test func saysWhetherAnEmptyListIsStillLoading() async throws {
         let store = await store()
         await live(store)

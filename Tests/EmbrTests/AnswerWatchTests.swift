@@ -99,6 +99,28 @@ struct AnswerWatchTests {
         watch.stop()
     }
 
+    /// The messages that came before anybody knew the language are compared once it is known.
+    @Test func aReplayWaitsForTheLanguageWithoutPilingUp() async throws {
+        let page = try await page(.vod(id: "1"))
+        page.listening.listener.pose([], in: .init(spoken: Locale(identifier: "en-US"), read: nil))
+        page.video.lastProgress = PlaybackProgress(current: 100, duration: 7200, isLive: false)
+        let watch = PastAnswerWatch(chat: page.chat, listening: page.listening, streamer: "lumenfox", store: page.store, looks: page.looks) {
+            $0.timestamp.timeIntervalSince1970
+        }
+        let sent = message("first", at: 98, "which shield would you take for a first run")
+        _ = await page.chat.store.append([sent])
+        watch.take([sent])
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(watch.waiting == 0)
+        page.listening.listener.pose(
+            [SpokenLine(id: 0, from: 102, to: 105, spoken: "Which shield would you take for a first run?", translation: nil)],
+            in: .init(spoken: Locale(identifier: "en-US"), read: nil)
+        )
+        page.video.lastProgress = PlaybackProgress(current: 104, duration: 7200, isLive: false)
+        #expect(await waitForMarks(["first"], in: page) == ["first"])
+        watch.stop()
+    }
+
     @Test func aReplayIsMarkedAsThePictureComesToIt() async throws {
         let page = try await page(.vod(id: "1"))
         page.listening.listener.pose([

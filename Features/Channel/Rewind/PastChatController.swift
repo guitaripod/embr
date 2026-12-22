@@ -63,8 +63,10 @@ final class PastChatController {
         reading?.cancel()
         following = nil
         reading = nil
+        isPast = false
         chat.showPast(nil)
         onPast?(false)
+        Task { [store] in _ = await store.showLive() }
     }
 
     /// The picture moved. While it is back in the stream the chat follows it by itself.
@@ -74,7 +76,7 @@ final class PastChatController {
             while let self, !Task.isCancelled, await self.follow() {
                 try? await Task.sleep(for: .seconds(Self.pace))
             }
-            self?.following = nil
+            if !Task.isCancelled { self?.following = nil }
         }
     }
 

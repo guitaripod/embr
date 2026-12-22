@@ -9,6 +9,8 @@ actor MessageStore {
     /// The live chat while the list shows the past.
     private var live: ChatTimeline?
     private var past: PastChat?
+    /// How many looks at the past found nothing to begin with yet.
+    private var looksInVain = 0
     private var paused = false
     private var pausedNewCount = 0
     private var frozenRows: [ChatRow] = []
@@ -33,6 +35,10 @@ actor MessageStore {
     /// over; reading back pauses the chat with a deeper window to scroll through.
     private let liveWindow = 200
     private let pausedWindow = ChatTimeline.layoutWindow
+    /// How many messages of the past are laid out at most for a viewer who reads back further and further.
+    private let readBackLimit = 3 * ChatTimeline.layoutWindow
+    /// How many looks, four a second, the list stays as it is while the page it begins the past with is on its way.
+    private let patience = 2
     private let opened = Date().addingTimeInterval(-5)
 
     init(settings: Settings, currentUserLogin: String?, filter: ContentFilter) {
@@ -398,7 +404,7 @@ actor MessageStore {
 
     /// The viewer reads the past back and comes near its oldest message.
     func showOlder() -> PastStep {
-        guard past != nil else { return PastStep() }
+        guard past != nil, frozenRows.count < readBackLimit else { return PastStep() }
         past?.wantOlder()
         return stepBack()
     }
@@ -417,7 +423,8 @@ actor MessageStore {
         guard let live else { return PastStep() }
         let change = past?.change(memory: live.messages)
         let ask = past?.missing(memoryFrom: live.rows.first?.message.timestamp.timeIntervalSince1970)
-        guard let change else { return PastStep(ask: ask) }
+        guard let change else { return PastStep(snapshot: waiting(), ask: ask) }
+        looksInVain = 0
         if change.restarts {
             timeline = ChatTimeline()
             follow()
@@ -438,6 +445,17 @@ actor MessageStore {
             emptiness: ask == nil ? .nothingWritten : .loading
         )
         return PastStep(snapshot: snapshot, ask: ask, arrived: newer.map(\.message))
+    }
+
+    /// An empty list once the page the past begins with is late: what the list showed until then is from another moment
+    /// than the picture, and may give away what is still to come.
+    private func waiting() -> ChatSnapshot? {
+        guard past?.hasBegun == false else { return nil }
+        looksInVain += 1
+        guard looksInVain == patience else { return nil }
+        timeline = ChatTimeline()
+        follow()
+        return ChatSnapshot(rows: [], isPaused: false, newCount: 0, relayout: true, emptiness: .loading)
     }
 
     /// The row of a message shown again, as the live chat has it when it does.

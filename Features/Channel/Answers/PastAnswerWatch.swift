@@ -20,6 +20,7 @@ final class PastAnswerWatch {
     private var following: Task<Void, Never>?
     /// Messages the finder has not been told about.
     private var fresh: [AnswerFinder.Sent] = []
+    var waiting: Int { fresh.count }
     /// Up to where the last look came.
     private var looked: Double?
     /// Lines before this were passed over, as the viewer jumped here.
@@ -71,10 +72,10 @@ final class PastAnswerWatch {
     /// Compares the lines the picture came to and marks the messages it has reached. False once nobody listens any more.
     private func follow() async -> Bool {
         guard listening.isNeeded, let page = listening.page else { return false }
-        guard let picture = page.pictureTime, let language = listening.listener.languages?.spoken.identifier else { return true }
         let sent = fresh
         fresh = []
         await finder.note(sent, catalog: chat.catalog)
+        guard let picture = page.pictureTime, let language = listening.listener.languages?.spoken.identifier else { return true }
         for line in lines(at: picture) {
             compared.insert(line.id)
             for match in await finder.hear(SpokenClause(text: line.spoken, from: line.from, to: line.to), in: language) {

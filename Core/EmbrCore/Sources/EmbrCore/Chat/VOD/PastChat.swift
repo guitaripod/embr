@@ -62,6 +62,9 @@ public nonisolated struct PastChat: Sendable {
 
     public init() {}
 
+    /// Whether the list has begun to show the chat as it was, rather than wait for the page it begins with.
+    public var hasBegun: Bool { shown != nil }
+
     /// Takes the chat to what was written by `moment`, going on from where it was or beginning anew after a jump.
     public mutating func move(to moment: Double, recording: RunningRecording?) {
         if recorded?.recording != recording { recorded = recording.map(RecordedChat.init) }
