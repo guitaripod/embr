@@ -2,7 +2,7 @@
 /// it was told to listen for: then it writes nonsense, or next to nothing, and is hardly sure of a word.
 ///
 /// Doubt adds up over the words it is less than fairly sure of and is taken back by the ones it is. In eight hours of
-/// English, Spanish, French, Japanese and Portuguese streams, five minutes of each of 103, it never called the right
+/// English, Spanish, French, Japanese and Portuguese streams, five minutes of each of 101, it never called the right
 /// language wrong, though English mumbled over gunfire came close. Of 44 streams in the other four languages heard as
 /// English it named 27, half of them within 80 seconds; most it missed had next to nothing written down (December 2026).
 /// Songs score like clear speech.
