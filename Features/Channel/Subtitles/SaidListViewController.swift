@@ -195,7 +195,10 @@ final class SaidListViewController: UIViewController {
         start = subtitles.start
         liveItem.isHidden = !page.isBehind
         let fillsGap = changes && !shown.starts(with: lines, by: { $0.id == $1.id })
-        if changes { fillsGap ? keepingPlace { show(shown, notice: notice, isRetold: isRetold) } : show(shown, notice: notice, isRetold: isRetold) }
+        if changes {
+            let change = { self.show(shown, notice: notice, isRetold: isRetold) }
+            fillsGap || !follows ? keepingPlace(change) : change()
+        }
         followStand()
         noteEmptiness(of: page)
         if moves || changes { follow(animated: !fillsGap) }
@@ -207,7 +210,7 @@ final class SaidListViewController: UIViewController {
         return list.lines(with: query, in: subtitles.wording.language, text: subtitles.text(of:))
     }
 
-    /// Lets lines come in above what the viewer is reading without moving it.
+    /// Lets lines come in or grow above what the viewer is reading without moving it.
     private func keepingPlace(_ change: () -> Void) {
         let first = follows ? nil : collectionView.indexPathsForVisibleItems.sorted().first { dataSource.itemIdentifier(for: $0) != .note }
         let anchor = first.flatMap { path in
