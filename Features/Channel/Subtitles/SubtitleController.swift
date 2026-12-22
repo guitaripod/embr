@@ -39,9 +39,11 @@ final class SubtitleController {
 
     private let view = SubtitleView()
     private let pill = PlayerPill()
-    /// One line of news at the end of the picture the subtitles are not at, and the moment of the stream it goes.
+    /// One line of news at the end of the picture the subtitles are not at, the moment of the stream it goes, and what a
+    /// tap on it does.
     private let news = PlayerPill()
     private var newsUntil: Double?
+    private var newsAction: (() -> Void)?
     private var stage = SubtitleStage()
     private var setting: Setting?
     private(set) var style = SubtitleStyle.system()
@@ -58,6 +60,8 @@ final class SubtitleController {
     /// What the player played when captions were got ready for it.
     weak var readiedItem: AVPlayerItem?
     private var isBringingTranslation = false
+    /// The viewer gave up Hyper Low Latency on this stream, so that subtitles come in time.
+    private(set) var waitsForWords = false
     private var cancellables = Set<AnyCancellable>()
 
     /// What the pages' breaks depend on.
@@ -92,6 +96,7 @@ final class SubtitleController {
         for part in [view, pill, news] { page.view.addSubview(part) }
         news.accessibilityIdentifier = "player.news"
         pill.addAction(UIAction { [weak self] _ in self?.answer() }, for: .primaryActionTriggered)
+        news.addAction(UIAction { [weak self] _ in self?.takeUpNews() }, for: .primaryActionTriggered)
         listening.isRead = { [weak self] in self?.isSeen ?? true }
         page.overlay.captionButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] show in
             Task { @MainActor in show(await self?.menuElements() ?? []) }
@@ -211,18 +216,40 @@ final class SubtitleController {
         }
     }
 
+    /// Whether this stream plays in Hyper Low Latency, which gets to the words before the device has written them, or
+    /// would if the viewer did not wait for them.
+    var offersWait: Bool { choice != .off && (waitsForWords || page?.playingLatency == .hyper) }
+
+    /// Leaves Hyper Low Latency on this stream for as long as it is open, or goes back to it.
+    func setWaitsForWords(_ waits: Bool) {
+        guard waits != waitsForWords, let page else { return }
+        Haptics.selection()
+        waitsForWords = waits
+        MidgarLog.info("subtitles: \(waits ? "waits for the words" : "back to Hyper")", category: .listening)
+        page.switchLatency(to: page.requestedLatency)
+    }
+
     /// Says something over the picture until the picture gets to `moment`. False when there is no picture to say it on.
-    func announce(_ text: String, symbol: String, until moment: Double) -> Bool {
+    @discardableResult
+    func announce(_ text: String, symbol: String, until moment: Double, action: (() -> Void)? = nil) -> Bool {
         guard page?.subtitlePicture != nil else { return false }
-        news.show(PlayerPill.Content(text: text, symbol: symbol, isAction: false))
+        news.show(PlayerPill.Content(text: text, symbol: symbol, isAction: action != nil))
+        newsAction = action
         newsUntil = moment
         startClock()
         tick()
         return true
     }
 
+    private func takeUpNews() {
+        let action = newsAction
+        endNews()
+        action?()
+    }
+
     private func endNews() {
         newsUntil = nil
+        newsAction = nil
         news.show(nil)
     }
 
@@ -432,6 +459,7 @@ final class SubtitleController {
         if !blocks.isEmpty, !hasShownLine {
             hasShownLine = true
             looks.visitBegan(page)
+            offerWait(at: time)
         }
         if blocks.isEmpty, isDressing { blocks = [Self.sample(at: time, setting: typesetter)] }
         let painter = SubtitlePainter(blocks: blocks, style: style, points: points)
@@ -442,6 +470,12 @@ final class SubtitleController {
         )
         move(view, to: place, gently: painter == view.painter)
         view.show(painter)
+    }
+
+    /// Tells a viewer who turned subtitles on in Hyper Low Latency why they come late, and what helps.
+    private func offerWait(at time: Double) {
+        guard wasJustAsked, page?.playingLatency == .hyper else { return }
+        announce(SubtitleCopy.wordsLate, symbol: "hourglass", until: time + Self.pillStay) { [weak self] in self?.setWaitsForWords(true) }
     }
 
     /// What stands on the picture while the viewer chooses a look and the streamer says nothing.

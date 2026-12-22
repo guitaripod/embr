@@ -10,7 +10,8 @@ extension SubtitleController {
     /// and another chatter ask something the streamer then reads aloud. `SHOT_SAIDLIST=<seconds>` opens what was said, which
     /// then reaches back a minute and a half (`SHOT_SAIDSINCE=<seconds>`). `SHOT_SUBTITLELOOK=<preset>` dresses the
     /// subtitles, `SHOT_SUBTITLETOP=1` puts them at the head of the picture, and `SHOT_LOOKSHEET=<seconds>` opens the sheet
-    /// with it on. `SHOT_SUBTITLECHOOSE=<seconds>` turns subtitles on as a viewer does in the menu. The choice is saved as the viewer's, so
+    /// with it on. `SHOT_SUBTITLECHOOSE=<seconds>` turns subtitles on as a viewer does in the menu, and in Hyper Low
+    /// Latency `SHOT_SUBTITLEWAIT=<seconds>,<seconds>` waits for them and goes back. The choice is saved as the viewer's, so
     /// this works in the demo only, which starts from nothing, or with `SHOT_SUBTITLESPOSED=1` over a real stream in a
     /// simulator. `SHOT_PIPAT=<seconds>` starts picture in picture there.
     func poseForScreenshotIfAsked() {
@@ -38,6 +39,9 @@ extension SubtitleController {
             settings.subtitles = preferences
         }
         if let at = ScreenshotRouter.option("SubtitleChoose").flatMap(Double.init) { ScreenshotRouter.after(at) { [weak self] in self?.choose(.asSpoken) } }
+        for (index, at) in (ScreenshotRouter.option("SubtitleWait") ?? "").split(separator: ",").compactMap({ Double($0) }).enumerated() {
+            ScreenshotRouter.after(at) { [weak self] in self?.setWaitsForWords(index.isMultiple(of: 2)) }
+        }
         if let state = ScreenshotRouter.option("SubtitleState").flatMap(Self.state(named:)) { listening.pose(state) }
     }
 

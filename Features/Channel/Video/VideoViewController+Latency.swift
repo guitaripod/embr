@@ -4,9 +4,9 @@ import MidgarCore
 
 extension VideoViewController {
     /// The latency mode asked for: Hyper for a Founding Member who turned it on, or on the stream today's taste is
-    /// tried on; every other source plays as it always has.
+    /// tried on, unless they wait for the subtitles on this one; every other source plays as it always has.
     var requestedLatency: LiveLatency {
-        guard case .live(let login) = source else { return .standard }
+        guard case .live(let login) = source, subtitles?.waitsForWords != true else { return .standard }
         #if DEBUG
         if ScreenshotHarness.hyperLatency { return .hyper }
         #endif

@@ -21,6 +21,11 @@ extension SubtitleController {
         if locale != nil {
             sections.append(UIAction(title: SubtitleCopy.whatWasSaid, image: UIImage(systemName: "text.quote")) { [weak self] _ in self?.showList() })
         }
+        if offersWait {
+            sections.append(UIAction(
+                title: SubtitleCopy.waitForWords, subtitle: SubtitleCopy.waitCost, image: UIImage(systemName: "hourglass"), state: waitsForWords ? .on : .off
+            ) { [weak self] _ in self.map { $0.setWaitsForWords(!$0.waitsForWords) } })
+        }
         sections.append(UIAction(title: SubtitleCopy.styleAndSize, image: UIImage(systemName: "textformat.size")) { [weak self] _ in self?.showLook() })
         if NetworkMonitor.shared.costs.value {
             let on = store.current.subtitlePreferences.usesMobileData
