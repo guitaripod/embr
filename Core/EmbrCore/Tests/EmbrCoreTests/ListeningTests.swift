@@ -266,18 +266,30 @@ struct ListeningTimeTests {
         let line = ledger.add(from: 10, to: 11, spoken: "This one was late by quite a bit", translation: nil, ready: 14)
         #expect(line.lead == -4)
         #expect(ledger.shown(at: 14).count == 1)
-        #expect(ledger.shown(at: 14 + line.readingTime - 0.1).count == 1)
-        #expect(ledger.shown(at: 14 + line.readingTime + 0.1).isEmpty)
+        #expect(ledger.shown(at: 14 + line.readingTime(in: nil) - 0.1).count == 1)
+        #expect(ledger.shown(at: 14 + line.readingTime(in: nil) + 0.1).isEmpty)
         #expect(ledger.shown(at: 10.5).count == 1)
         #expect(ledger.line(at: 30)?.id == line.id && ledger.line(at: 3) == nil)
     }
 
     @Test("Japanese gets more time per letter")
     func readingTime() {
-        func time(_ text: String) -> Double { SpokenLine(id: 0, from: 0, to: 0, spoken: text, translation: nil).readingTime }
+        func time(_ text: String) -> Double { SpokenLine(id: 0, from: 0, to: 0, spoken: text, translation: nil).readingTime(in: nil) }
         #expect(time("Hi") == 1.3)
         #expect(time("今日の晩御飯は何を食べましたか") > time("abcdefghijklmno"))
         #expect(time(String(repeating: "word ", count: 17)) > 4.5)
+    }
+
+    @Test("A line stays up for as long as the words that are read take")
+    func readingTimeOfWhatIsRead() {
+        var ledger = SpokenLedger()
+        let long = "and that is why I never went back to that place again in my whole life"
+        let line = ledger.add(from: 10, to: 11, spoken: "nunca", translation: .init(long, in: "en"), ready: 12)
+        #expect(line.readingTime(in: nil) == 1.3 && line.readingTime(in: "de") == 1.3)
+        #expect(line.readingTime(in: "en") > 4)
+        #expect(ledger.shown(at: 15).isEmpty)
+        ledger.language = "en"
+        #expect(ledger.shown(at: 15).count == 1)
     }
 
     @Test("The ledger is bounded")

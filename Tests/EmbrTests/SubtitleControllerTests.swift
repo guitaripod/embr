@@ -140,6 +140,38 @@ struct SubtitleControllerTests {
         listener.stop()
     }
 
+    /// Takes its time, and counts.
+    private final actor SlowTranslator: LineTranslating {
+        private(set) var count = 0
+
+        func translate(_ clause: String) async -> String? {
+            count += 1
+            try? await Task.sleep(for: .milliseconds(30))
+            return clause
+        }
+
+        func breakOff() async {}
+    }
+
+    @Test func nothingIsRetoldOnceItIsForgottenOrThePageHasStopped() async throws {
+        let page = try page(speaking: "es")
+        let listener = page.listening.listener, live = try #require(page.video.pictureTime)
+        let lines = (0 ..< 100).map { SpokenLine(id: $0, from: live - 500 + Double($0) * 5, to: live - 497 + Double($0) * 5, spoken: "línea \($0)", translation: nil) }
+        for end in [listener.forget, listener.stop] {
+            let slow = SlowTranslator()
+            listener.makeTranslator = { _, _ in slow }
+            listener.pose(lines, in: .init(spoken: Locale(identifier: "es-ES"), read: nil))
+            listener.read(in: Locale.Language(identifier: "en"))
+            for _ in 0 ..< 100 where await slow.count == 0 { try await Task.sleep(for: .milliseconds(10)) }
+            end()
+            try await Task.sleep(for: .milliseconds(100))
+            let count = await slow.count
+            #expect(count > 0 && count < 50)
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(await slow.count == count)
+        }
+    }
+
     /// Puts the page's picture on a screen of `size`, with its controls up or not.
     private func onScreen(_ page: Page, size: CGSize, controls: Bool) -> UIWindow {
         let window = UIWindow(frame: CGRect(origin: .zero, size: size))

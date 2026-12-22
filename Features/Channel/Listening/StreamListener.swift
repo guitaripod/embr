@@ -50,7 +50,9 @@ final class StreamListener {
     private var certainty = SpeechCertainty()
     private(set) var ledger = SpokenLedger()
     private(set) var stretches = ListenedStretches()
-    private(set) var languages: Languages?
+    private(set) var languages: Languages? {
+        didSet { ledger.language = languages?.read?.minimalIdentifier }
+    }
     private(set) var source: Source?
     /// The moment the listening has come to, or begins at.
     private(set) var position: Double?
@@ -142,13 +144,18 @@ final class StreamListener {
         languages = Languages(spoken: spoken, read: language)
         renewTranslator()
         MidgarLog.info("listening: read \(language.map { "in " + $0.minimalIdentifier } ?? "as spoken")", category: .listening)
-        retelling?.cancel()
+        stopRetelling()
         guard let language, let translator = makeTranslator(spoken, language) else { return }
         retelling = Task { [weak self] in await self?.retell(in: language.minimalIdentifier, with: translator) }
     }
 
     private func renewTranslator() {
         translator = languages.flatMap { languages in languages.read.flatMap { makeTranslator(languages.spoken, $0) } }
+    }
+
+    private func stopRetelling() {
+        retelling?.cancel()
+        retelling = nil
     }
 
     private func retell(in language: String, with translator: any LineTranslating) async {
@@ -171,12 +178,11 @@ final class StreamListener {
     }
 
     func stop() {
+        stopRetelling()
         guard isListening else { return }
         run += 1
         task?.cancel()
         task = nil
-        retelling?.cancel()
-        retelling = nil
         cameToEnd = false
         takeBackUnwritten()
         phase.send(.idle)
@@ -208,6 +214,7 @@ final class StreamListener {
 
     /// Drops everything that was written down.
     func forget() {
+        stopRetelling()
         ledger.removeAll()
         stretches.removeAll()
         unwritten.removeAll()
@@ -369,7 +376,7 @@ final class StreamListener {
         }
         clauses.send(clause)
         let began = Date()
-        let told = await tell(clause.text)
+        let told = await tell(clause.text, run: run)
         guard run == self.run else { return }
         unwritten.remove(from: -.infinity, to: clause.to)
         guard let told, isUnderstood else { return }
@@ -384,14 +391,15 @@ final class StreamListener {
     }
 
     /// Puts the words into the language that is read once that is done, which the viewer may change meanwhile. Nil when
-    /// it failed.
-    private func tell(_ words: String) async -> Told? {
-        while true {
+    /// it failed, or when the listening went elsewhere: the words are nothing to a translator that follows other ones.
+    private func tell(_ words: String, run: Int) async -> Told? {
+        while run == self.run {
             guard let language = languages?.read?.minimalIdentifier else { return Told(translation: nil) }
             guard let translator else { return nil }
             let text = await translator.translate(words)
             if translator === self.translator { return text.map { Told(translation: SpokenLine.Translation($0, in: language)) } }
         }
+        return nil
     }
 
     /// Whether what is written down can be read.
@@ -416,7 +424,7 @@ final class StreamListener {
         guard !moves.isEmpty else { return }
         let picture = pictureTime() ?? -.infinity
         moves.removeAll { line, from, to in
-            guard picture < min(line.from, from) - Self.stillness || picture > max(line.shownUntil, to) + Self.stillness else { return false }
+            guard picture < min(line.from, from) - Self.stillness || picture > max(line.shownUntil(in: ledger.language), to) + Self.stillness else { return false }
             ledger.move(line, from: from, to: to)
             return true
         }

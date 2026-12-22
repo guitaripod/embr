@@ -27,7 +27,7 @@ import Testing
         let line = ledger.add(from: 10, to: 13, spoken: "we went down to the river and then we saw the biggest fish of my whole life there", translation: nil, ready: 14)
         let first = try #require(blocks(ledger, at: 14).first)
         #expect(first.rows.first?.hasPrefix("we went") == true)
-        let end = try #require(blocks(ledger, at: 14 + line.readingTime - 0.3).first)
+        let end = try #require(blocks(ledger, at: 14 + line.readingTime(in: nil) - 0.3).first)
         #expect(end.rows.last?.hasSuffix("there") == true)
     }
 

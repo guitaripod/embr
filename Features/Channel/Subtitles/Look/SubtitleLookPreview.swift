@@ -92,7 +92,7 @@ final class SubtitleLookPreview: UIView {
             String(localized: "Thank you so much for being here tonight.", comment: "What an invented streamer says, in a preview of subtitles"),
         ]
         for line in lines {
-            let seconds = SpokenLine(id: 0, from: 0, to: 0, spoken: line, translation: nil).readingTime
+            let seconds = SpokenLine(id: 0, from: 0, to: 0, spoken: line, translation: nil).readingTime(in: nil)
             ledger.add(from: at, to: at + seconds, spoken: line, translation: nil)
             at += seconds + 0.5
         }

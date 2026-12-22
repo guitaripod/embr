@@ -47,17 +47,17 @@ public struct SpokenLine: Sendable, Equatable, Identifiable {
     /// When the line first came on screen: with its first word, or as soon as it was ready.
     public var shownFrom: Double { max(from, ready ?? from) }
 
-    /// How long a reader needs for the line.
-    public var readingTime: Double { max(1.3, 0.5 + SpokenLanguage.effort(of: translation?.text ?? spoken) / 17) }
+    /// How long someone who reads `language` needs for the line, nil being the words as they were spoken.
+    public func readingTime(in language: String?) -> Double { max(1.3, 0.5 + SpokenLanguage.effort(of: text(in: language)) / 17) }
 
-    /// The least time a reader needs with the line before another may take its place.
-    var shortestReading: Double { readingTime * 0.7 }
+    /// The least time they need with the line before another may take its place.
+    func shortestReading(in language: String?) -> Double { readingTime(in: language) * 0.7 }
 
     /// When the line has been up that long.
-    var readUntil: Double { shownFrom + shortestReading }
+    func readUntil(in language: String?) -> Double { shownFrom + shortestReading(in: language) }
 
     /// When the line may go: after it was said and after it was read.
-    public var shownUntil: Double { max(to + Self.afterglow, shownFrom + readingTime) }
+    public func shownUntil(in language: String?) -> Double { max(to + Self.afterglow, shownFrom + readingTime(in: language)) }
 
     private static let afterglow = 0.6
 }
@@ -67,6 +67,9 @@ public struct SpokenLedger: Sendable, Equatable {
     /// About three hours of a streamer who never stops talking.
     public static let limit = 3000
     public private(set) var lines: [SpokenLine] = []
+    /// The language the viewer reads the lines in, nil for the words as they were spoken. A line stays up for as long as
+    /// that takes.
+    public var language: String?
     private var nextID = 0
 
     public init() {}
@@ -107,11 +110,12 @@ public struct SpokenLedger: Sendable, Equatable {
         let end = place(after: time)
         guard let newest = lines[..<end].last else { return [] }
         let older = end > 1 ? lines[end - 2] : nil
-        guard let older, older.readUntil > newest.shownFrom else {
-            return newest.shownUntil > time ? lines[end - 1 ..< end] : []
+        guard let older, older.readUntil(in: language) > newest.shownFrom else {
+            return newest.shownUntil(in: language) > time ? lines[end - 1 ..< end] : []
         }
-        guard max(newest.shownUntil, older.readUntil + newest.shortestReading) > time else { return [] }
-        return lines[(older.readUntil > time ? end - 2 : end - 1) ..< end]
+        let isRead = older.readUntil(in: language)
+        guard max(newest.shownUntil(in: language), isRead + newest.shortestReading(in: language)) > time else { return [] }
+        return lines[(isRead > time ? end - 2 : end - 1) ..< end]
     }
 
     /// The line being said at `time`, or the last one said before it.
