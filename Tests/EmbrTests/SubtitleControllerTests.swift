@@ -1,0 +1,133 @@
+import EmbrCore
+import Foundation
+import Testing
+import UIKit
+
+@testable import Embr
+
+/// The subtitles of a page and the list of what was said on it, without a stream to listen to.
+@MainActor
+struct SubtitleControllerTests {
+    private struct Page {
+        let video: VideoViewController
+        let listening: ListeningController
+        let subtitles: SubtitleController
+        let store: SettingsStore
+    }
+
+    private static let start = Date().timeIntervalSince1970 - 3725
+
+    private func page(speaking language: String?, source: VideoSource = .live(login: "lumenfox")) throws -> Page {
+        let name = "SubtitleControllerTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        let store = SettingsStore(defaults: defaults)
+        let video = VideoViewController(source: source, player: DemoVideoPlayer(), store: store, active: false)
+        video.loadViewIfNeeded()
+        let listening = ListeningController(page: video, store: store)
+        listening.isPosed = true
+        let subtitles = SubtitleController(page: video, listening: listening, store: store)
+        listening.setTwitchLanguage(language)
+        subtitles.setListOpen(false)
+        return Page(video: video, listening: listening, subtitles: subtitles, store: store)
+    }
+
+    private func settled(_ page: Page) async {
+        for _ in 0 ..< 5 {
+            await Task.yield()
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    @Test func aChoiceIsKeptForStreamsOfItsKind() async throws {
+        let page = try page(speaking: "ja")
+        await settled(page)
+        #expect(page.subtitles.choice == .off)
+        page.subtitles.choose(.translated("en"))
+        await settled(page)
+        #expect(page.subtitles.choice == .translated("en"))
+        #expect(page.listening.needs(.subtitles))
+        #expect(page.store.current.subtitlePreferences.foreign == "to:en")
+        #expect(page.store.current.subtitlePreferences.own == nil)
+    }
+
+    @Test func theShortcutBringsBackWhatWasOn() async throws {
+        let page = try page(speaking: "ja")
+        await settled(page)
+        page.subtitles.choose(.asSpoken)
+        page.subtitles.toggle()
+        await settled(page)
+        #expect(page.subtitles.choice == .off)
+        #expect(!page.listening.needs(.subtitles))
+        page.subtitles.toggle()
+        await settled(page)
+        #expect(page.subtitles.choice == .asSpoken)
+    }
+
+    @Test func theListListensByItselfAndStopsWithIt() async throws {
+        let page = try page(speaking: "ja")
+        await settled(page)
+        page.subtitles.setListOpen(true)
+        #expect(page.listening.needs(.list) && !page.listening.needs(.subtitles))
+        #expect(page.listening.listener.lookBack > 0)
+        page.subtitles.choose(.translated("en"))
+        await settled(page)
+        #expect(page.listening.listener.lookBack == 0)
+        page.subtitles.choose(.off)
+        await settled(page)
+        #expect(page.listening.isNeeded)
+        page.subtitles.setListOpen(false)
+        #expect(!page.listening.isNeeded)
+    }
+
+    @Test func bothLanguagesOfALineAreMasked() async throws {
+        let page = try page(speaking: "es")
+        page.store.update { $0.mutedKeywords = ["secret"] }
+        await settled(page)
+        page.subtitles.choose(.translated("en"))
+        await settled(page)
+        let line = SpokenLine(id: 0, from: 0, to: 1, spoken: "eres un maricón secret", translation: "you are a faggot, secret")
+        #expect(page.subtitles.text(of: line) == "you are a •••, •••")
+        #expect(page.subtitles.spokenText(of: line) == "eres un ••• •••")
+    }
+
+    @Test func timesAreToldFromTheStartOfTheRecordingOrTheStream() async throws {
+        let live = try page(speaking: "en")
+        let zero = try #require(live.video.rewinding?.recordingStart)
+        #expect(live.subtitles.time(of: zero + 65.9) == "1:05")
+        #expect(live.subtitles.time(of: zero + 3725) == "1:02:05")
+        #expect(live.subtitles.time(of: zero - 10) == "0:00")
+    }
+
+    @Test func aLineCanBeGoneBackToWhileTheStreamReachesIt() async throws {
+        let page = try page(speaking: "en")
+        let live = try #require(page.video.pictureTime)
+        #expect(page.video.reaches(live - 60))
+        #expect(!page.video.reaches(live - 20_000))
+        #expect(!page.video.isBehind)
+        page.video.go(to: live - 60)
+        #expect(page.video.isBehind)
+        #expect(abs((page.video.pictureTime ?? 0) - (live - 60)) < 1)
+        #expect((page.video.lastSeen ?? 0) > live - 1)
+        page.video.goLive()
+        #expect(!page.video.isBehind)
+    }
+
+    @Test func theListFollowsThePictureBackAndForth() async throws {
+        let page = try page(speaking: "en")
+        let live = try #require(page.video.pictureTime)
+        let script = (0 ..< 30).map { SpokenLine(id: $0, from: live - 100 + Double($0) * 5, to: live - 97 + Double($0) * 5, spoken: "line \($0)", translation: nil) }
+        page.listening.listener.pose(script, in: .init(spoken: Locale(identifier: "en-US"), read: nil))
+        let list = SaidListViewController(subtitles: page.subtitles)
+        list.loadViewIfNeeded()
+        list.view.frame = CGRect(x: 0, y: 0, width: 380, height: 560)
+        let table = try #require(list.view.subviews.compactMap { $0 as? UICollectionView }.first)
+        #expect(table.numberOfItems(inSection: 0) == 1 + 21)
+        #expect(list.contentUnavailableConfiguration == nil)
+        page.video.goBack(to: live - 50)
+        list.updateSearchResults(for: { let search = UISearchController(); search.searchBar.text = "line 1"; return search }())
+        #expect(table.numberOfItems(inSection: 0) == 11)
+        list.updateSearchResults(for: { let search = UISearchController(); search.searchBar.text = "nobody said this"; return search }())
+        #expect(table.numberOfItems(inSection: 0) == 0)
+    }
+}

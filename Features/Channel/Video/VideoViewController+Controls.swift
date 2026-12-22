@@ -10,12 +10,18 @@ extension VideoViewController {
             if skipLive(by: seconds), flashes { overlay.flashSeek(seconds: Int(abs(seconds)), forward: seconds > 0) }
             return
         }
-        resumeTarget = nil
         let end = lastProgress.duration > 0 ? lastProgress.duration : .greatestFiniteMagnitude
-        let target = max(0, min(lastProgress.current + seconds, end))
-        player.seek(to: target)
+        move(to: max(0, min(lastProgress.current + seconds, end)))
         if flashes { overlay.flashSeek(seconds: Int(abs(seconds)), forward: seconds > 0) }
-        lastProgress = PlaybackProgress(current: target, duration: lastProgress.duration, isLive: lastProgress.isLive)
+    }
+
+    /// Takes a past broadcast or a clip to `seconds`, and what is written down of it along.
+    func move(to seconds: TimeInterval) {
+        resumeTarget = nil
+        player.seek(to: seconds)
+        lastProgress = PlaybackProgress(current: seconds, duration: lastProgress.duration, isLive: lastProgress.isLive)
+        subtitles?.pictureMoved()
+        listening?.pictureMoves()
         updateNowPlaying()
     }
 

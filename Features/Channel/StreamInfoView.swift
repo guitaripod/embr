@@ -45,7 +45,7 @@ final class StreamInfoView: UIView {
 
     private var state: State = .loading
     private var channelName = ""
-    private var startedAt: Date?
+    private(set) var startedAt: Date?
     private var viewerCount = 0
     private var uptimeTimer: Timer?
     private var pulseActive = false

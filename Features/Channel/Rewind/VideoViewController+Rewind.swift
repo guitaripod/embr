@@ -74,6 +74,21 @@ extension VideoViewController {
         showRewind()
     }
 
+    /// Goes to `moment` of what the page plays: on the stream's own clock while it is live, the position in a past
+    /// broadcast.
+    func go(to moment: Double) {
+        guard isSeekableSource else { return goBack(to: moment) }
+        move(to: max(0, moment))
+    }
+
+    /// Whether the picture can be taken to `moment`.
+    func reaches(_ moment: Double) -> Bool {
+        isSeekableSource || rewinding?.reach?.oldest.map { moment >= $0 - 1 } == true
+    }
+
+    /// The newest moment of a live stream its viewer can have seen, whether the picture is there or back in the stream.
+    var lastSeen: Double? { isBehind ? rewinding?.reach?.live : pictureTime }
+
     func goLive() {
         guard isBehind else { return }
         subtitles?.pictureMoved()
@@ -155,6 +170,9 @@ extension VideoViewController {
             choices.append(UIAction(title: String(localized: "Start of the Stream"), image: UIImage(systemName: "backward.end")) { [weak self] _ in
                 self?.goBack(to: start)
             })
+        }
+        if let subtitles {
+            choices.append(UIAction(title: SubtitleCopy.whatWasSaid, image: UIImage(systemName: "text.quote")) { [weak subtitles] _ in subtitles?.showList() })
         }
         return choices
     }

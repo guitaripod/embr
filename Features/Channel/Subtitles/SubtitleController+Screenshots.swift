@@ -7,14 +7,18 @@ extension SubtitleController {
     /// invented streamer's lines from `DemoSpeech`; `SHOT_SUBTITLETEXT="3=First line|2.5=Second line"` (seconds each
     /// takes, then the words) replaces them, and `SHOT_SUBTITLESTATE=model|downloading|translation|data|unknown|
     /// starting|failed` shows what the page says while something is missing. `SHOT_ANSWERS=1` has the demo viewer and
-    /// another chatter ask something the streamer then reads aloud. The choice is saved as the viewer's, so this works in
-    /// the demo only, which starts from nothing.
+    /// another chatter ask something the streamer then reads aloud. `SHOT_SAIDLIST=<seconds>` opens what was said, which
+    /// then reaches back a minute and a half (`SHOT_SAIDSINCE=<seconds>`). The choice is saved as the viewer's, so this
+    /// works in the demo only, which starts from nothing.
     func poseForScreenshotIfAsked() {
         guard page?.player is DemoVideoPlayer, let pose = ScreenshotRouter.option("Subtitles") else { return }
         listening.isPosed = true
         let choice: SubtitleChoice = pose == "off" ? .off : pose == "spoken" ? .asSpoken : .translated(pose)
         let asks = ScreenshotRouter.option("Answers") != nil
-        let start = (page?.pictureTime ?? Date().timeIntervalSince1970) + (asks ? 7 : 1)
+        let opensList = ScreenshotRouter.option("SaidList").flatMap(Double.init)
+        let since = ScreenshotRouter.option("SaidSince").flatMap(Double.init) ?? 90
+        let start = (page?.pictureTime ?? Date().timeIntervalSince1970) + (asks ? 7 : opensList == nil ? 1 : -since)
+        if let opensList { ScreenshotRouter.after(opensList) { [weak self] in self?.showList() } }
         let spoken = Locale(identifier: Self.posedLanguage(of: channel))
         listening.listener.pose(script(from: start, translated: choice != .asSpoken), in: .init(spoken: spoken, read: nil))
         store.update { settings in

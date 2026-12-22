@@ -4,6 +4,7 @@ extension ChannelViewController {
     /// Tells the player's subtitles what this page lays over the picture, and which language Twitch says the stream is in.
     func wireSubtitles(of video: VideoViewController) {
         video.subtitles?.obstacles = { [weak self] in self?.subtitleObstacles ?? [] }
+        video.subtitles?.streamStart = { [weak self] in self?.infoView.startedAt?.timeIntervalSince1970 }
         noteSpokenLanguage(spokenLanguageLabel)
     }
 

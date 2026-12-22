@@ -81,6 +81,10 @@ final class ListeningController {
     private static let warmUp = 6.0
     /// How long a paused or unread page goes on listening, so a short break loses nothing.
     private static let patience: TimeInterval = 45
+    /// A list opened without subtitles begins with the last words, which are what its viewer asks for, and then goes back
+    /// for what was said before them.
+    private static let lastWords = 40.0
+    private static let lookBack = 120.0
     /// How long the picture has to stay where the viewer put it, who may skip several times in a row.
     private static let settleTime: TimeInterval = 0.4
 
@@ -132,6 +136,7 @@ final class ListeningController {
 
     func need(_ reason: Reason, _ needed: Bool) {
         guard needed ? reasons.insert(reason).inserted : reasons.remove(reason) != nil else { return }
+        listener.lookBack = needs(.list) && !needs(.subtitles) ? max(listener.lookBack, Self.lastWords) : 0
         followPage()
         settle()
     }
@@ -184,8 +189,9 @@ final class ListeningController {
     /// they are back there.
     private func followPicture() {
         guard listener.isListening, let page, let stream, let picture = page.pictureTime else { return }
+        if listener.lookBack == Self.lastWords, let position = listener.position, position > picture { listener.lookBack = Self.lookBack }
         let rewinding = page.rewinding
-        let known = listener.stretches.knownUntil(from: picture, passingHoles: rewinding?.playsRecording != true)
+        let known = listener.stretches.knownUntil(from: picture - listener.lookBack, passingHoles: rewinding?.playsRecording != true)
         let next = ListeningPlan.change(
             from: stream.isLive ? place : .recording, at: listener.position, isAtEnd: listener.isAtEnd,
             picture: stream.isLive && !page.isBehind ? nil : picture, known: known,
@@ -229,7 +235,9 @@ final class ListeningController {
         guard let name = spokenLanguage else { return wait(.languageUnknown) }
         guard let spoken = await languages.speechLocale(for: name) else { return wait(.unsupported(name)) }
         var read: Locale.Language?
-        if let target, target.languageCode != spoken.language.languageCode {
+        if !needs(.subtitles), !needs(.list) {
+            read = listener.languages?.spoken == spoken ? listener.languages?.read : nil
+        } else if let target, target.languageCode != spoken.language.languageCode {
             switch await languages.translationReadiness(from: spoken, to: target) {
             case .ready: read = target
             case .needsDownload: return wait(.needsTranslation(spoken, target))

@@ -92,7 +92,17 @@ enum DemoSpeech {
         Line(seconds: 4.2, spoken: "Honestly? Only if you can parry, because the first boss hits through everything else."),
         Line(seconds: 2.2, spoken: "Watch this jump, watch this jump."),
         Line(seconds: 1.4, spoken: "Oh my god!"),
-        Line(seconds: 3.6, spoken: "Did you see that? I was one pixel away from losing the whole run.")
+        Line(seconds: 3.6, spoken: "Did you see that? I was one pixel away from losing the whole run."),
+        Line(seconds: 2.8, spoken: "Alright, deep breath, the glass hall is next."),
+        Line(seconds: 4.0, spoken: "The trick here is that the floor breaks in the same order every time."),
+        Line(seconds: 3.2, spoken: "Left, left, right, wait for the crack, and go."),
+        Line(seconds: 2.6, spoken: "Chat, stop saying it, you're going to jinx me."),
+        Line(seconds: 3.8, spoken: "I found this skip by accident at two in the morning, by the way."),
+        Line(seconds: 2.4, spoken: "Second phase, no damage so far."),
+        Line(seconds: 3.6, spoken: "If he raises the left arm it's a feint, and if he raises both, you run."),
+        Line(seconds: 1.6, spoken: "Both arms, both arms!"),
+        Line(seconds: 3.0, spoken: "We live. I don't know how, but we live."),
+        Line(seconds: 3.4, spoken: "After this one I'm making tea, remind me.")
     ]
 
     private static let spanish: [Line] = [
@@ -100,14 +110,24 @@ enum DemoSpeech {
         Line(seconds: 3.2, spoken: "Mi abuela me mataba si lo removía, en serio.", english: "My grandmother would have killed me for stirring it, seriously."),
         Line(seconds: 4.4, spoken: "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.", english: "People ask if you can put chorizo in it. Look, you can, nobody will stop you."),
         Line(seconds: 2.6, spoken: "Pero no se lo digan a nadie de Valencia.", english: "Just don't tell anyone from Valencia."),
-        Line(seconds: 1.6, spoken: "¡Miren ese color!", english: "Look at that color!")
+        Line(seconds: 1.6, spoken: "¡Miren ese color!", english: "Look at that color!"),
+        Line(seconds: 3.6, spoken: "El azafrán lo tosté un minuto antes, por eso huele así.", english: "I toasted the saffron a minute before, that's why it smells like this."),
+        Line(seconds: 3.0, spoken: "Ahora viene la parte difícil: no hacer nada.", english: "Now comes the hard part: doing nothing."),
+        Line(seconds: 3.4, spoken: "Doce minutos, y mientras tanto les cuento lo del mercado.", english: "Twelve minutes, and meanwhile I'll tell you what happened at the market."),
+        Line(seconds: 4.2, spoken: "El señor de las gambas ya me conoce, me guarda las buenas y me regaña si llego tarde.", english: "The shrimp man knows me by now, he saves me the good ones and scolds me when I'm late."),
+        Line(seconds: 2.6, spoken: "¿Escuchan eso? Ese ruidito es el socarrat.", english: "Do you hear that? That little sound is the crust forming.")
     ]
 
     private static let japanese: [Line] = [
         Line(seconds: 3.4, spoken: "今日ね、駅でずっと探してたお茶を見つけたんですよ。", english: "So today, at the station, I found the tea I've been looking for."),
         Line(seconds: 2.8, spoken: "もう二年くらい探してたやつです。", english: "I'd been hunting for that one for about two years."),
         Line(seconds: 4.0, spoken: "で、うれしくて三つも買ったら、家に着く前に一つ落としました。", english: "I was so happy I bought three, and then I dropped one before I even got home."),
-        Line(seconds: 2.2, spoken: "笑わないでくださいよ、本当に。", english: "Don't laugh, I mean it.")
+        Line(seconds: 2.2, spoken: "笑わないでくださいよ、本当に。", english: "Don't laugh, I mean it."),
+        Line(seconds: 3.4, spoken: "でも缶はちょっとへこんだだけで、中身は無事でした。", english: "The tin only got a small dent, though, and the tea is fine."),
+        Line(seconds: 2.6, spoken: "じゃあ、一緒に開けてみましょう。", english: "So let's open it together."),
+        Line(seconds: 3.0, spoken: "わあ、香りがもう全然違う。", english: "Wow, the smell is on another level."),
+        Line(seconds: 3.6, spoken: "お湯は少し冷ましてから、ゆっくり入れますね。", english: "I'll let the water cool a little, then pour it slowly."),
+        Line(seconds: 2.8, spoken: "雨の音とお茶って、最高じゃないですか。", english: "Rain and tea, isn't that the best?")
     ]
 }
 #endif

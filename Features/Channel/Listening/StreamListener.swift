@@ -58,6 +58,14 @@ final class StreamListener {
     var tape: () -> SoundTape? = { nil }
     /// Told how long each line took to translate.
     var onTranslated: ((TimeInterval) -> Void)?
+    /// How long before the picture the listening begins, for a viewer who asks what was just said.
+    var lookBack = 0.0 {
+        didSet {
+            guard lookBack > oldValue, task != nil, let picture = pictureTime(),
+                  stretches.knownUntil(from: picture - lookBack, passingHoles: true) < picture else { return }
+            begin()
+        }
+    }
 
     private var task: Task<Void, Never>?
     private var run = 0
@@ -194,7 +202,7 @@ final class StreamListener {
 
     private func name(of source: Source) -> String {
         guard let picture = pictureTime(), !source.isLive || source.recording == nil else { return source.isLive ? "live" : "recording" }
-        let start = stretches.knownUntil(from: picture)
+        let start = stretches.knownUntil(from: picture - lookBack)
         let kind = source.recording != nil ? "running recording" : source.isLive ? "live" : "recording"
         return String(format: "%@ from %.0f s after the picture", kind, start - picture)
     }
@@ -250,8 +258,8 @@ final class StreamListener {
     }
 
     private func start(in source: Source) -> StreamEar.Start {
-        guard let picture = pictureTime() else { return .behindEnd(source.isLive ? Self.liveStart : .infinity) }
-        return .at(stretches.knownUntil(from: picture))
+        guard let picture = pictureTime() else { return .behindEnd(source.isLive ? Self.liveStart + lookBack : .infinity) }
+        return .at(stretches.knownUntil(from: picture - lookBack))
     }
 
     private func origin(of source: Source) -> StreamEar.Origin {

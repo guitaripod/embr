@@ -18,7 +18,18 @@ final class SubtitleController {
     var obstacles: () -> [CGRect] = { [] }
     /// The name the viewer's correction of the spoken language is kept under.
     var channel: String?
+    /// When the page's live stream began, on the stream's clock, as far as the hosting page knows.
+    var streamStart: () -> Double? = { nil }
     private(set) var choice = SubtitleChoice.off
+    /// What the words are written in: the subtitles' choice, or the list's own while they are off.
+    private var written = SubtitleChoice.off
+    /// The choice subtitles had on this page before they were turned off.
+    private var previous: SubtitleChoice?
+    /// Whether the list of what was said is open, for which the page listens as it does for subtitles.
+    private(set) var isListOpen = false
+    /// The viewer reads the list in the streamer's own words, since the translation is not on the device.
+    private var listsAsSpoken = false
+    weak var list: UIViewController?
 
     private let view = SubtitleView()
     private let pill = PlayerPill()
@@ -29,6 +40,8 @@ final class SubtitleController {
     private var setting: Setting?
     private var style = SubtitleStyle.system()
     private var filter = ContentFilter(includeDefaultList: false)
+    /// The same for the words as they were spoken, under a translation.
+    private var spokenFilter = ContentFilter(includeDefaultList: false)
     private var clock: Timer?
     private var askedAt: Date?
     private var pillSince: Date?
@@ -62,7 +75,7 @@ final class SubtitleController {
         if case .live(let login) = page.source { channel = login }
         for part in [view, pill, news] { page.view.addSubview(part) }
         news.accessibilityIdentifier = "player.news"
-        pill.addAction(UIAction { [weak self] _ in self?.answerPill() }, for: .primaryActionTriggered)
+        pill.addAction(UIAction { [weak self] _ in self?.answer() }, for: .primaryActionTriggered)
         listening.isRead = { [weak self] in self?.isSeen ?? true }
         page.overlay.captionButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] show in
             Task { @MainActor in show(await self?.menuElements() ?? []) }
@@ -101,6 +114,7 @@ final class SubtitleController {
     /// Writes what the viewer picked on this stream, and on every one of its kind.
     func choose(_ choice: SubtitleChoice) {
         Haptics.selection()
+        if choice == .off, self.choice != .off { previous = self.choice }
         askedAt = choice == .off ? nil : Date()
         hasShownLine = false
         var preferences = store.current.subtitlePreferences
@@ -111,12 +125,35 @@ final class SubtitleController {
         if choice != .off { listening.allowModel() }
     }
 
-    /// Turns subtitles off, or back on as they last were for this kind of stream: the viewer's language on a foreign
-    /// stream, the words as spoken on one they understand.
+    /// Turns subtitles off, or back on as they were on this page before.
     func toggle() {
-        guard choice == .off else { return choose(.off) }
-        let understood = SubtitlePreferences.isRead(listening.spokenLanguage, by: Self.viewerLanguages)
-        choose(understood ? .asSpoken : Self.viewerLanguages.first.map(SubtitleChoice.translated) ?? .asSpoken)
+        choose(choice == .off ? previous ?? usualChoice : .off)
+    }
+
+    /// The viewer's language on a foreign stream, the words as spoken on one they understand.
+    private var usualChoice: SubtitleChoice {
+        guard !SubtitlePreferences.isRead(listening.spokenLanguage, by: Self.viewerLanguages), let own = Self.viewerLanguages.first else { return .asSpoken }
+        return .translated(own)
+    }
+
+    /// The list opens or closes. Without subtitles it is written in the viewer's language.
+    func setListOpen(_ open: Bool) {
+        guard open != isListOpen else { return }
+        isListOpen = open
+        settle()
+    }
+
+    /// The viewer reads the list in the streamer's own words rather than download a translation.
+    func listAsSpoken() {
+        Haptics.selection()
+        listsAsSpoken = true
+        settle()
+    }
+
+    /// Whether the list can be read as spoken while its translation is not on the device.
+    var offersAsSpoken: Bool {
+        guard case .needsTranslation = listening.status.value else { return false }
+        return choice == .off && isListOpen
     }
 
     /// The viewer says which language the streamer speaks, or nil to go by Twitch again.
@@ -162,29 +199,41 @@ final class SubtitleController {
     private func settle() {
         guard listening.knowsLanguage else { return }
         let preferences = store.current.subtitlePreferences
-        filter = ContentFilter(userTerms: hiddenWords(preferences), includeDefaultList: false)
         let next = preferences.choice(for: listening.spokenLanguage, reading: Self.viewerLanguages)
         if next != choice {
             choice = next
             stage.removeAll()
         }
-        if case .translated(let language) = next { listening.setTarget(Locale.Language(identifier: language)) } else { listening.setTarget(nil) }
+        written = next != .off || !isListOpen ? next : listsAsSpoken ? .asSpoken : previous ?? usualChoice
+        let spoken = listening.spokenLanguage ?? "en"
+        spokenFilter = contentFilter(for: spoken, preferences)
+        if case .translated(let language) = written {
+            filter = contentFilter(for: language, preferences)
+            listening.setTarget(Locale.Language(identifier: language))
+        } else {
+            filter = spokenFilter
+            listening.setTarget(nil)
+        }
         listening.need(.subtitles, next != .off)
+        listening.need(.list, isListOpen)
         page?.overlay.setCaptions(on: next != .off)
         next == .off ? stopClock() : startClock()
         if newsUntil != nil { startClock() }
     }
 
-    private func hiddenWords(_ preferences: SubtitlePreferences) -> [String] {
-        guard preferences.hidesSlurs else { return store.current.mutedKeywordList }
-        let written: String
-        if case .translated(let language) = choice { written = language } else { written = listening.spokenLanguage ?? "en" }
-        return SpokenSlurs.terms(for: written) + store.current.mutedKeywordList
+    private func contentFilter(for language: String, _ preferences: SubtitlePreferences) -> ContentFilter {
+        let slurs = preferences.hidesSlurs ? SpokenSlurs.terms(for: language) : []
+        return ContentFilter(userTerms: slurs + store.current.mutedKeywordList, includeDefaultList: false)
     }
 
     /// The words of a line as the viewer reads them, with what they do not want to read as dots.
     func text(of line: SpokenLine) -> String {
         filter.masking(line.text)
+    }
+
+    /// The same for the words as they were spoken.
+    func spokenText(of line: SpokenLine) -> String {
+        spokenFilter.masking(line.spoken)
     }
 
     private func statusChanged(to status: ListeningController.Status) {
@@ -193,9 +242,11 @@ final class SubtitleController {
         pill.showsMenuAsPrimaryAction = false
         if status == .languageUnknown {
             pill.showsMenuAsPrimaryAction = true
-            pill.menu = UIMenu(title: SubtitleCopy.streamerSpeaks, children: [UIDeferredMenuElement.uncached { [weak self] show in
-                Task { @MainActor in show(await self?.spokenLanguageActions() ?? []) }
-            }])
+            pill.menu = spokenLanguageMenu
+        }
+        if case .untranslatable = status, isListOpen, choice == .off, !listsAsSpoken {
+            listsAsSpoken = true
+            settle()
         }
         if case .needsTranslation(let spoken, let target) = status, wasJustAsked { bringTranslation(from: spoken, to: target) }
         tick()
@@ -205,7 +256,8 @@ final class SubtitleController {
         askedAt.map { Date().timeIntervalSince($0) < Self.answerTime } ?? false
     }
 
-    private func answerPill() {
+    /// Does what the page's note about something missing offers.
+    func answer() {
         Haptics.selection()
         askedAt = Date()
         switch listening.status.value {
@@ -221,7 +273,7 @@ final class SubtitleController {
         guard !isBringingTranslation, let page, page.view.window != nil else { return }
         isBringingTranslation = true
         Task { [weak self] in
-            let brought = await TranslationDownloader.shared.download(from: spoken.language, to: target, over: page)
+            let brought = await TranslationDownloader.shared.download(from: spoken.language, to: target, over: self?.list ?? page)
             guard let self else { return }
             self.isBringingTranslation = false
             self.askedAt = brought ? Date() : nil
@@ -295,6 +347,7 @@ final class SubtitleController {
         let window = page.view.window
         var taken = obstacles().map { page.view.convert($0, from: window) }
         taken += page.overlay.controlFrames.map { page.view.convert($0, from: page.overlay) }
+        if let list, list.view.window != nil { taken.append(page.view.convert(list.view.bounds, from: list.view)) }
         return SubtitleRoom.room(in: foot, clearOf: taken)
     }
 

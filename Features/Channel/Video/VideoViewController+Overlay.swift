@@ -70,10 +70,7 @@ extension VideoViewController: VideoOverlayViewDelegate {
 
     func videoOverlay(_ overlay: VideoOverlayView, didCommitScrubTo seconds: TimeInterval) {
         Haptics.impact(.light)
-        resumeTarget = nil
-        player.seek(to: seconds)
-        lastProgress = PlaybackProgress(current: seconds, duration: lastProgress.duration, isLive: lastProgress.isLive)
-        updateNowPlaying()
+        move(to: seconds)
     }
 
     func videoOverlay(_ overlay: VideoOverlayView, didDoubleTapForward forward: Bool) {

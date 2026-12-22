@@ -16,10 +16,11 @@ extension SubtitleController {
             title: SubtitleCopy.streamerSpeaks,
             subtitle: spoken.map(SubtitleCopy.name(of:)) ?? SubtitleCopy.twitchSays(nil),
             image: UIImage(systemName: "person.wave.2"),
-            children: [UIDeferredMenuElement.uncached { [weak self] show in
-                Task { @MainActor in show(await self?.spokenLanguageActions() ?? []) }
-            }]
+            children: spokenLanguageMenu.children
         ))
+        if locale != nil {
+            sections.append(UIAction(title: SubtitleCopy.whatWasSaid, image: UIImage(systemName: "text.quote")) { [weak self] _ in self?.showList() })
+        }
         if NetworkMonitor.shared.costs.value {
             let on = store.current.subtitlePreferences.usesMobileData
             sections.append(UIAction(
@@ -92,7 +93,13 @@ extension SubtitleController {
     }
 
     /// Every language Embr can write down, to correct what Twitch says about this channel.
-    func spokenLanguageActions() async -> [UIMenuElement] {
+    var spokenLanguageMenu: UIMenu {
+        UIMenu(title: SubtitleCopy.streamerSpeaks, children: [UIDeferredMenuElement.uncached { [weak self] show in
+            Task { @MainActor in show(await self?.spokenLanguageActions() ?? []) }
+        }])
+    }
+
+    private func spokenLanguageActions() async -> [UIMenuElement] {
         let current = listening.viewersLanguage.map(SpokenLanguage.code(of:))
         let automatic = UIAction(
             title: SubtitleCopy.automatic, subtitle: SubtitleCopy.twitchSays(listening.twitchsLanguage), state: current == nil ? .on : .off

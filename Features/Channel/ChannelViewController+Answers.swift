@@ -10,7 +10,17 @@ extension ChannelViewController {
         watch.onOwn = { [weak self] moment in self?.tellViewer(moment) }
         answerWatch = watch
         answerOffer = AnswerOffer(watch: watch, listening: listening, chat: chat, streamer: streamerName)
+        chat.hearAgain = { [weak video] reading in
+            guard let video, video.reaches(reading.from) else { return nil }
+            return { [weak video] in
+                Haptics.impact(.light)
+                video?.go(to: reading.from - Self.runUp)
+            }
+        }
     }
+
+    /// A reading is gone back to a moment before its first word.
+    private static let runUp = 1.0
 
     func stopWatchingForAnswers() {
         answerOffer?.stop()
