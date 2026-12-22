@@ -6,15 +6,22 @@ import MidgarUI
 
 extension ChannelViewController {
     /// `SHOT_CHATBACK=<points>` reads the chat back that far at `SHOT_CHATBACKAT` seconds, to see the lines fade past
-    /// the foot; `SHOT_FOOTCYCLES=<n>` taps the chat open and shut n times from `SHOT_FOOTAT` seconds, a tap every
-    /// `SHOT_FOOTSTEP` seconds, logging `Chat foot tap:` each time, for a frame watch over the composer's comings and
-    /// goings.
+    /// the foot, and `SHOT_CHATSEARCH=<text>` looks for that a second and a half later; `SHOT_SENTAHEAD=<seconds>` says
+    /// that a message went to the live chat while the list shows the past; `SHOT_FOOTCYCLES=<n>` taps the chat open and
+    /// shut n times from `SHOT_FOOTAT` seconds, a tap every `SHOT_FOOTSTEP` seconds, logging `Chat foot tap:` each time,
+    /// for a frame watch over the composer's comings and goings.
     private func poseChatFootForScreenshot() {
         if let points = ScreenshotRouter.option("ChatBack").flatMap(Double.init) {
             let at = ScreenshotRouter.option("ChatBackAt").flatMap(Double.init) ?? 4
             DispatchQueue.main.asyncAfter(deadline: .now() + at) { [weak self] in
                 self?.chatController?.readBackForScreenshot(points: points)
             }
+            if let text = ScreenshotRouter.option("ChatSearch") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + at + 1.5) { [weak self] in self?.chatController?.searchForScreenshot(text) }
+            }
+        }
+        if let at = ScreenshotRouter.option("SentAhead").flatMap(Double.init) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + at) { [weak self] in self?.chatController?.confirmSentAhead() }
         }
         guard let cycles = ScreenshotRouter.option("FootCycles").flatMap(Int.init) else { return }
         let start = ScreenshotRouter.option("FootAt").flatMap(Double.init) ?? 5

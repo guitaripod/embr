@@ -338,5 +338,11 @@ extension ChatViewController {
         viewModel.setPaused(true)
         collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.contentInset.top + points), animated: false)
     }
+
+    /// Types into the search field of a chat that is read back.
+    func searchForScreenshot(_ text: String) {
+        searchField.text = text
+        searchField.sendActions(for: .editingChanged)
+    }
     #endif
 }

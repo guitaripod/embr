@@ -231,9 +231,12 @@ extension VODViewController {
 #if DEBUG
 extension VODViewController {
     /// Poses the VOD's Overlay choices (`-screenshotOverlayOpacity`, `-screenshotOverlaySide`,
-    /// `-screenshotOverlayWidth`, `-screenshotOverlayWidthPoints`) and the player's controls
-    /// (`-screenshotVODControls 1`) for a capture.
+    /// `-screenshotOverlayWidth`, `-screenshotOverlayWidthPoints`), its full screen (`-screenshotVODFull 1`) and the
+    /// player's controls (`-screenshotVODControls 1`) for a capture.
     func poseVODForScreenshot() {
+        if ScreenshotRouter.option("VODFull") == "1" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.video.toggleFullscreen() }
+        }
         let opacity = ScreenshotRouter.option("OverlayOpacity").flatMap(Double.init).flatMap(OverlayChatBackdrop.init(rawValue:))
         let edge = ScreenshotRouter.option("OverlaySide").flatMap(OverlayChatEdge.init(rawValue:))
         let size = ScreenshotRouter.option("OverlayWidth").flatMap(OverlayChatSize.init(rawValue:))
