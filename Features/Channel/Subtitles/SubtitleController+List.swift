@@ -3,12 +3,25 @@ import UIKit
 
 /// The list of what was said, as the page opens it and as the list asks about it.
 extension SubtitleController {
-    /// Opens the list beside the player, or puts it away.
-    func showList() {
-        if let list { return list.dismiss(animated: true) }
+    /// Opens the list beside the picture, or puts it away.
+    func showList() { showCard { SaidListViewController(subtitles: $0) } }
+
+    /// The same for the look of the subtitles, which the ones on the picture wear while it is open.
+    func showLook() { showCard { SubtitleLookViewController(subtitles: $0) } }
+
+    /// One card at a time: another takes its place, and the one that is open goes when it is asked for again.
+    private func showCard<Content: UIViewController>(_ content: @escaping (SubtitleController) -> Content) {
+        if let open = card {
+            card = nil
+            let goes = open.viewControllers.first is Content
+            open.dismiss(animated: true) { [weak self] in
+                if !goes { self?.showCard(content) }
+            }
+            return
+        }
         guard let page, page.view.window != nil, page.presentedViewController == nil else { return }
-        let card = SaidListViewController(subtitles: self).inCard(beside: page.overlay.captionButton, over: page)
-        list = card
+        let card = PictureCard(content(self), beside: page.overlay.captionButton, over: page)
+        self.card = card
         page.present(card, animated: true)
     }
 

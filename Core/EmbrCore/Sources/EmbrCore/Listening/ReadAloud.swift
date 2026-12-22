@@ -4,10 +4,17 @@ import Foundation
 public struct ReadAloud: Sendable, Hashable {
     public let from: Double
     public let to: Double
+    /// The sign the message carries for it.
+    public var mark: SubtitleLook.Mark
 
-    public init(from: Double, to: Double) {
+    public init(from: Double, to: Double, mark: SubtitleLook.Mark = .tick) {
         self.from = from
         self.to = to
+        self.mark = mark
+    }
+
+    public func marked(with mark: SubtitleLook.Mark) -> ReadAloud {
+        ReadAloud(from: from, to: to, mark: mark)
     }
 }
 

@@ -12,6 +12,7 @@ final class SubtitleController {
     let listening: ListeningController
     let languages: ListeningLanguages
     let store: SettingsStore
+    let looks: SubtitleLookStore
     private(set) weak var page: VideoViewController?
 
     /// What the hosting page lays over the picture, in the window's coordinates, for the subtitles to stay clear of.
@@ -29,7 +30,11 @@ final class SubtitleController {
     private(set) var isListOpen = false
     /// The viewer reads the list in the streamer's own words, since the translation is not on the device.
     private var listsAsSpoken = false
-    weak var list: UIViewController?
+    /// The page open beside the picture: the list, or the look of the subtitles.
+    weak var card: PictureCard?
+
+    /// Whether the viewer is choosing how subtitles look, for which a sample stands in while nobody says anything.
+    private var isDressing = false
 
     private let view = SubtitleView()
     private let pill = PlayerPill()
@@ -67,11 +72,15 @@ final class SubtitleController {
     /// How long an answer to the viewer's own choice may take to be one.
     private static let answerTime: TimeInterval = 14
 
-    init(page: VideoViewController, listening: ListeningController, languages: ListeningLanguages = .shared, store: SettingsStore = .shared) {
+    init(
+        page: VideoViewController, listening: ListeningController, languages: ListeningLanguages = .shared, store: SettingsStore = .shared,
+        looks: SubtitleLookStore = .shared
+    ) {
         self.page = page
         self.listening = listening
         self.languages = languages
         self.store = store
+        self.looks = looks
         if case .live(let login) = page.source { channel = login }
         for part in [view, pill, news] { page.view.addSubview(part) }
         news.accessibilityIdentifier = "player.news"
@@ -85,6 +94,7 @@ final class SubtitleController {
         #if DEBUG
         poseForScreenshotIfAsked()
         #endif
+        dress()
         settle()
         page.overlay.setCaptions(available: true)
     }
@@ -106,9 +116,15 @@ final class SubtitleController {
             .sink { [weak self] status in self?.statusChanged(to: status) }
             .store(in: &cancellables)
         NotificationCenter.default.publisher(for: Notification.Name(kMACaptionAppearanceSettingsChangedNotification as String))
+            .map { _ in () }
+            .merge(with: looks.changes)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.style = .system() }
+            .sink { [weak self] in self?.dress() }
             .store(in: &cancellables)
+    }
+
+    private func dress() {
+        style = .dressed(in: looks.look(for: page))
     }
 
     /// Writes what the viewer picked on this stream, and on every one of its kind.
@@ -140,6 +156,13 @@ final class SubtitleController {
     func setListOpen(_ open: Bool) {
         guard open != isListOpen else { return }
         isListOpen = open
+        settle()
+    }
+
+    /// The sheet for the subtitles' look opens or closes over the picture.
+    func setDressing(_ dressing: Bool) {
+        guard dressing != isDressing else { return }
+        isDressing = dressing
         settle()
     }
 
@@ -217,8 +240,7 @@ final class SubtitleController {
         listening.need(.subtitles, next != .off)
         listening.need(.list, isListOpen)
         page?.overlay.setCaptions(on: next != .off)
-        next == .off ? stopClock() : startClock()
-        if newsUntil != nil { startClock() }
+        next == .off && newsUntil == nil && !isDressing ? stopClock() : startClock()
     }
 
     private func contentFilter(for language: String, _ preferences: SubtitlePreferences) -> ContentFilter {
@@ -273,7 +295,7 @@ final class SubtitleController {
         guard !isBringingTranslation, let page, page.view.window != nil else { return }
         isBringingTranslation = true
         Task { [weak self] in
-            let brought = await TranslationDownloader.shared.download(from: spoken.language, to: target, over: self?.list ?? page)
+            let brought = await TranslationDownloader.shared.download(from: spoken.language, to: target, over: self?.card ?? page)
             guard let self else { return }
             self.isBringingTranslation = false
             self.askedAt = brought ? Date() : nil
@@ -311,12 +333,12 @@ final class SubtitleController {
         let onTop = preferences.atTop == true
         let room = room(on: picture, in: page)
         followNews(at: page.pictureTime, in: room, onTop: !onTop)
-        guard choice != .off else { return }
-        let content = pillContent
+        guard choice != .off || isDressing else { return view.isHidden = true }
+        let content = isDressing ? nil : pillContent
         view.isHidden = content != nil
         if content == nil {
             let points = Self.typeSize(on: picture.height, style: style) * preferences.textScale
-            drawLines(at: page.pictureTime, points: points, in: room, onTop: onTop, picture: picture)
+            drawLines(at: page.pictureTime, points: points, in: room, onTop: onTop, picture: picture, page: page)
         }
         pill.show(content)
         if content != nil { place(pill, in: room, onTop: onTop) }
@@ -328,7 +350,7 @@ final class SubtitleController {
         if let time, time > newsUntil {
             self.newsUntil = nil
             news.show(nil)
-            if choice == .off { stopClock() }
+            if choice == .off, !isDressing { stopClock() }
         } else {
             place(news, in: room, onTop: onTop)
         }
@@ -347,11 +369,11 @@ final class SubtitleController {
         let window = page.view.window
         var taken = obstacles().map { page.view.convert($0, from: window) }
         taken += page.overlay.controlFrames.map { page.view.convert($0, from: page.overlay) }
-        if let list, list.view.window != nil { taken.append(page.view.convert(list.view.bounds, from: list.view)) }
+        if let card, card.view.window != nil { taken.append(page.view.convert(card.view.bounds, from: card.view)) }
         return SubtitleRoom.room(in: foot, clearOf: taken)
     }
 
-    private func drawLines(at time: Double?, points: CGFloat, in room: CGRect, onTop: Bool, picture: CGRect) {
+    private func drawLines(at time: Double?, points: CGFloat, in room: CGRect, onTop: Bool, picture: CGRect, page: VideoViewController) {
         guard let time else { return view.show(SubtitlePainter(blocks: [], style: style, points: points)) }
         let width = min(room.width - points * 2, points * 24).rounded(.down)
         let next = Setting(width: width, points: points, style: style, filter: filter)
@@ -361,8 +383,12 @@ final class SubtitleController {
         }
         let font = style.font(of: points)
         let typesetter = SubtitleTypesetter(width: width, rows: Self.rows) { ($0 as NSString).size(withAttributes: [.font: font]).width }
-        let blocks = stage.blocks(of: listening.listener.ledger, at: time, setting: typesetter, rowLimit: picture.height < 260 ? 3 : 4) { [self] in text(of: $0) }
-        if !blocks.isEmpty { hasShownLine = true }
+        var blocks = choice == .off ? [] : stage.blocks(of: listening.listener.ledger, at: time, setting: typesetter, rowLimit: picture.height < 260 ? 3 : 4) { [self] in text(of: $0) }
+        if !blocks.isEmpty, !hasShownLine {
+            hasShownLine = true
+            looks.visitBegan(page)
+        }
+        if blocks.isEmpty, isDressing { blocks = [Self.sample(at: time, setting: typesetter)] }
         let painter = SubtitlePainter(blocks: blocks, style: style, points: points)
         let size = painter.size, inset = max(6, picture.height * 0.035) - painter.bleed
         let place = CGRect(
@@ -371,6 +397,12 @@ final class SubtitleController {
         )
         move(view, to: place, gently: painter == view.painter)
         view.show(painter)
+    }
+
+    /// What stands on the picture while the viewer chooses a look and the streamer says nothing.
+    private static func sample(at time: Double, setting typesetter: SubtitleTypesetter) -> SubtitleStage.Block {
+        let rows = typesetter.pages(of: SubtitleCopy.sample, from: 0, to: 1).first?.rows ?? []
+        return SubtitleStage.Block(line: -1, rows: rows, said: time.truncatingRemainder(dividingBy: 3) / 2.4)
     }
 
     private func place(_ pill: PlayerPill, in room: CGRect, onTop: Bool) {

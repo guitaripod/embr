@@ -8,6 +8,34 @@ public nonisolated struct SubtitleStage: Sendable {
         public let rows: [String]
         /// How much of the page has been said, 0 to 1.
         public let said: Double
+
+        public init(line: Int, rows: [String], said: Double) {
+            self.line = line
+            self.rows = rows
+            self.said = said
+        }
+
+        /// The page for a reader who sees it whole from its first word on.
+        public var whole: Block { Block(line: line, rows: rows, said: 1) }
+
+        /// The page with `said` at the end of the word being said, or of the letter where words have no spaces between
+        /// them, so it changes only when another one lights up.
+        public var byWord: Block {
+            let letters = rows.reduce(0) { $0 + $1.count }
+            guard letters > 0 else { return self }
+            var left = Int((said * Double(letters)).rounded(.up)), lit = 0
+            for row in rows where left > 0 {
+                lit += Self.litLetters(of: row, said: left)
+                left -= row.count
+            }
+            return Block(line: line, rows: rows, said: Double(lit) / Double(letters))
+        }
+
+        private static func litLetters(of row: String, said: Int) -> Int {
+            guard said < row.count, !row.contains(where: SpokenLanguage.isUnspaced) else { return min(said, row.count) }
+            let reached = row.index(row.startIndex, offsetBy: said)
+            return row.distance(from: row.startIndex, to: row[reached...].firstIndex(where: \.isWhitespace) ?? row.endIndex)
+        }
     }
 
     private static let leadIn = 0.15

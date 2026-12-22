@@ -25,6 +25,7 @@ final class AnswerWatch {
     private let chat: ChatViewModel
     private let listening: ListeningController
     private let store: SettingsStore
+    private let looks: SubtitleLookStore
     private let viewer: String?
     private let streamer: String
     /// Where a message lies on the stream's own clock.
@@ -46,11 +47,12 @@ final class AnswerWatch {
 
     init(
         chat: ChatViewModel, listening: ListeningController, viewer: String?, streamer: String, store: SettingsStore = .shared,
-        clock: @escaping (ChatMessage) -> Double = { $0.timestamp.timeIntervalSince1970 }
+        looks: SubtitleLookStore = .shared, clock: @escaping (ChatMessage) -> Double = { $0.timestamp.timeIntervalSince1970 }
     ) {
         self.chat = chat
         self.listening = listening
         self.store = store
+        self.looks = looks
         self.viewer = viewer?.lowercased()
         self.streamer = streamer.lowercased()
         self.clock = clock
@@ -64,7 +66,15 @@ final class AnswerWatch {
             .removeDuplicates()
             .sink { [weak self] status in self?.statusChanged(to: status) }
             .store(in: &cancellables)
+        looks.changes
+            .compactMap { [weak self] in self?.sign }
+            .removeDuplicates()
+            .sink { [weak self] sign in self?.chat.setReadAloudMark(sign) }
+            .store(in: &cancellables)
     }
+
+    /// The sign messages read aloud carry, which goes with the look of the subtitles.
+    private var sign: SubtitleLook.Mark { looks.look(for: listening.page).mark }
 
     func stop() {
         cancellables = []
@@ -186,7 +196,8 @@ final class AnswerWatch {
 
     private func mark(_ answers: [AnswerQueue.Answer]) {
         guard !answers.isEmpty else { return }
-        chat.markReadAloud(Dictionary(answers.map { ($0.messageID, $0.moment) }, uniquingKeysWith: { first, _ in first }))
+        let sign = sign
+        chat.markReadAloud(Dictionary(answers.map { ($0.messageID, $0.moment.marked(with: sign)) }, uniquingKeysWith: { first, _ in first }))
         for answer in answers where answer.isOwn {
             if answer.moment != announced { buzz() }
             onOwn?(.read(answer.moment))

@@ -59,6 +59,12 @@ enum KeyCommands {
             input: "c",
             modifierFlags: []
         )
+        let subtitles = UIKeyCommand(
+            title: SubtitleCopy.show,
+            action: #selector(AppDelegate.toggleSubtitlesCommand(_:)),
+            input: "t",
+            modifierFlags: []
+        )
         let exit = UIKeyCommand(
             title: String(localized: "Back"),
             action: #selector(AppDelegate.escape(_:)),
@@ -105,7 +111,7 @@ enum KeyCommands {
             identifier: playbackMenu,
             children: [
                 UIMenu(options: .displayInline, children: [playPause, mute, skipBack, skipForward, previousClip, nextClip]),
-                UIMenu(options: .displayInline, children: [fullscreen, chat, exit]),
+                UIMenu(options: .displayInline, children: [fullscreen, chat, subtitles, exit]),
                 UIMenu(options: .displayInline, children: [favorite])
             ]
         )
@@ -184,6 +190,7 @@ enum KeyCommands {
         #selector(AppDelegate.toggleMuteCommand(_:)),
         #selector(AppDelegate.toggleVideoFullscreen(_:)),
         #selector(AppDelegate.toggleFullscreenChatCommand(_:)),
+        #selector(AppDelegate.toggleSubtitlesCommand(_:)),
         #selector(AppDelegate.escape(_:)),
         #selector(AppDelegate.toggleFavoriteCommand(_:)),
         #selector(AppDelegate.skipBackCommand(_:)),
@@ -226,6 +233,8 @@ enum KeyCommands {
                 return playback.channel != nil
             case #selector(AppDelegate.toggleFullscreenChatCommand(_:)):
                 return playback.channel?.isFullscreen == true
+            case #selector(AppDelegate.toggleSubtitlesCommand(_:)):
+                return playback.player.subtitles != nil
             case #selector(AppDelegate.skipBackCommand(_:)), #selector(AppDelegate.skipForwardCommand(_:)):
                 return playback.player.isSeekable
             default:
@@ -268,6 +277,9 @@ enum KeyCommands {
         case #selector(AppDelegate.toggleFullscreenChatCommand(_:)):
             let visible = playback.channel?.isFullscreenChatVisible == true
             command.title = visible ? String(localized: "Hide Chat") : String(localized: "Show Chat")
+        case #selector(AppDelegate.toggleSubtitlesCommand(_:)):
+            let isOn = playback.player.subtitles.map { $0.choice != .off } ?? false
+            command.title = isOn ? SubtitleCopy.hide : SubtitleCopy.show
         case #selector(AppDelegate.toggleFavoriteCommand(_:)):
             let favorite = playback.channel.map { FavoritesStore.shared.isFavorite($0.broadcasterID) } ?? false
             command.title = favorite ? String(localized: "Remove from Favorites") : String(localized: "Add to Favorites")
@@ -388,6 +400,10 @@ extension AppDelegate {
 
     @objc func toggleFullscreenChatCommand(_ sender: Any?) {
         KeyCommands.visiblePlayback?.channel?.toggleFullscreenChat()
+    }
+
+    @objc func toggleSubtitlesCommand(_ sender: Any?) {
+        KeyCommands.visiblePlayback?.player.subtitles?.toggle()
     }
 
     @objc func escape(_ sender: Any?) {

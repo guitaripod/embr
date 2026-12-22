@@ -21,6 +21,7 @@ extension SubtitleController {
         if locale != nil {
             sections.append(UIAction(title: SubtitleCopy.whatWasSaid, image: UIImage(systemName: "text.quote")) { [weak self] _ in self?.showList() })
         }
+        sections.append(UIAction(title: SubtitleCopy.styleAndSize, image: UIImage(systemName: "textformat.size")) { [weak self] _ in self?.showLook() })
         if NetworkMonitor.shared.costs.value {
             let on = store.current.subtitlePreferences.usesMobileData
             sections.append(UIAction(

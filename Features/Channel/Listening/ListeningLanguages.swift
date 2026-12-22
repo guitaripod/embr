@@ -33,6 +33,14 @@ final class ListeningLanguages {
         return SpeechTranscriber.isAvailable
     }
 
+    /// Whether the app offers subtitles: where they can be written, and in a demo that only poses them.
+    static var isOffered: Bool {
+        #if DEBUG
+        if ScreenshotRouter.option("Subtitles") != nil { return true }
+        #endif
+        return isSupported
+    }
+
     /// The speech engine's own name for a language, or nil when it cannot write that language down.
     func speechLocale(for identifier: String) async -> Locale? {
         guard #available(iOS 26.0, *), Self.isSupported else { return nil }

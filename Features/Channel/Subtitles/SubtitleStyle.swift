@@ -1,3 +1,4 @@
+import EmbrCore
 import MediaAccessibility
 import UIKit
 
@@ -14,7 +15,7 @@ struct SubtitleStyle: Equatable {
     enum Pace: Equatable {
         /// The page stands whole from its first word on.
         case whole
-        /// Words not said yet are dimmed.
+        /// Words light up as they are said.
         case words
     }
 
@@ -22,10 +23,14 @@ struct SubtitleStyle: Equatable {
     var face: UIFontDescriptor?
     var weight: UIFont.Weight = .semibold
     var text: UIColor = .white
+    /// The words already said, at the pace of words; nil dims the ones to come instead.
+    var said: UIColor?
     /// Behind the words.
     var back: UIColor = UIColor.black.withAlphaComponent(0.6)
     /// How round the back's corners are, in type sizes.
     var corner: CGFloat = 0.36
+    /// Whether the newest page is a speech bubble, with a tail under it.
+    var hasTail = false
     var edge = Edge.none
     var edgeColor: UIColor = .black
     var glow: UIColor?
@@ -39,6 +44,33 @@ struct SubtitleStyle: Equatable {
 }
 
 extension SubtitleStyle {
+    /// A look the viewer keeps or tries on, at the size they gave every caption in iOS.
+    static func dressed(in look: SubtitleLook) -> SubtitleStyle {
+        let system = SubtitleStyle.system()
+        guard !look.hasStandardWords else { return system }
+        var style = SubtitleStyle()
+        style.size = system.size
+        if let font = SupporterChatFont(rawValue: look.typeface.rawValue), font != .standard {
+            style.face = font.font(ofSize: 17, weight: .semibold).fontDescriptor
+        }
+        style.text = look.readableText.uiColor
+        style.said = look.readableSaid?.uiColor
+        style.back = look.backing == .none ? .clear : look.back.uiColor.withAlphaComponent(look.strength)
+        if look.backing == .bubble {
+            style.corner = 0.95
+            style.hasTail = true
+        }
+        style.edge = switch look.edge {
+        case .none: .none
+        case .outline: .outline
+        case .shadow: .shadow
+        }
+        style.edgeColor = look.edgeInk.uiColor
+        style.glow = look.glow?.uiColor
+        style.pace = look.followsWords ? .words : .whole
+        return style
+    }
+
     /// Embr's own look, with every part the viewer has changed for captions everywhere in iOS (Settings › Accessibility
     /// › Subtitles & Captioning) in its place.
     static func system() -> SubtitleStyle {

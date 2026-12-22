@@ -113,3 +113,34 @@ import Testing
         #expect(ContentFilter(userTerms: [], includeDefaultList: false).masking("anything at all") == "anything at all")
     }
 }
+
+@Suite("A page that lights up word by word")
+struct SubtitleBlockTests {
+    private func lit(_ rows: [String], _ said: Double) -> Int {
+        let block = SubtitleStage.Block(line: 0, rows: rows, said: said).byWord
+        return Int((block.said * Double(rows.reduce(0) { $0 + $1.count })).rounded())
+    }
+
+    @Test("a word is lit whole as its first letter is said") func words() {
+        #expect(lit(["one two three"], 0) == 0)
+        #expect(lit(["one two three"], 0.05) == 3)
+        #expect(lit(["one two three"], 0.2) == 3)
+        #expect(lit(["one two three"], 0.36) == 7)
+        #expect(lit(["one two three"], 0.99) == 13)
+        #expect(lit(["one two three"], 1.4) == 13)
+    }
+
+    @Test("the second row waits for the first") func rows() {
+        #expect(lit(["one two", "three"], 0.5) == 7)
+        #expect(lit(["one two", "three"], 0.7) == 12)
+    }
+
+    @Test("Japanese lights up letter by letter") func unspaced() {
+        #expect(lit(["うれしくて三つも買った"], 0.3) == 4)
+        #expect(lit(["うれしくて三つも買った"], 0.4) == 5)
+    }
+
+    @Test("a page without letters is left alone") func empty() {
+        #expect(SubtitleStage.Block(line: 0, rows: [], said: 0.4).byWord.said == 0.4)
+    }
+}

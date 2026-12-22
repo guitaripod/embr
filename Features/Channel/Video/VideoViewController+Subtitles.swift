@@ -6,15 +6,8 @@ extension VideoViewController {
     /// own to listen to.
     func makeSubtitles() -> SubtitleController? {
         if case .clip = source { return nil }
-        guard let listening, canWriteSubtitles else { return nil }
+        guard let listening, ListeningLanguages.isOffered else { return nil }
         return SubtitleController(page: self, listening: listening)
-    }
-
-    private var canWriteSubtitles: Bool {
-        #if DEBUG
-        if ScreenshotRouter.option("Subtitles") != nil { return true }
-        #endif
-        return ListeningLanguages.isSupported
     }
 
     /// Where the picture is in this view while there is one large enough to read on: none during an ad, on sound alone,

@@ -4,6 +4,8 @@ import Foundation
 /// Every word people read about subtitles.
 enum SubtitleCopy {
     static let title = String(localized: "Subtitles")
+    static let show = String(localized: "Show Subtitles", comment: "Playback menu")
+    static let hide = String(localized: "Hide Subtitles", comment: "Playback menu")
     static let off = String(localized: "Off")
     static let asSpoken = String(localized: "As Spoken")
     static let moreLanguages = String(localized: "More Languages")
@@ -20,6 +22,7 @@ enum SubtitleCopy {
     static let goBackHere = String(localized: "Go Back Here")
     static let copyLine = String(localized: "Copy")
     static let styleAndSize = String(localized: "Style and Size")
+    static let sample = String(localized: "This is what subtitles look like.", comment: "A sample on the picture while the viewer chooses a look")
     static let mobileData = String(localized: "Use Mobile Data")
     static let mobileDataCost = String(localized: "About 72 MB an hour")
     static let modelSize = String(localized: "Downloads about 150 MB once")
@@ -36,6 +39,15 @@ enum SubtitleCopy {
 
     static func untranslatable(from spoken: Locale, to target: Locale.Language) -> String {
         String(localized: "There is no translation from \(name(of: spoken.identifier)) to \(name(of: target.minimalIdentifier)) yet")
+    }
+
+    /// A choice as it stands in Settings.
+    static func title(of choice: SubtitleChoice) -> String {
+        switch choice {
+        case .off: off
+        case .asSpoken: asSpoken
+        case .translated(let language): targetName(of: Locale.Language(identifier: language))
+        }
     }
 
     /// A language in the viewer's own words, as it stands alone in a menu: "Spanish", "Espanja".

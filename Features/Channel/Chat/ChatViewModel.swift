@@ -407,6 +407,14 @@ final class ChatViewModel {
         }
     }
 
+    /// Gives every message read aloud so far another sign, as the viewer picks one.
+    func setReadAloudMark(_ mark: SubtitleLook.Mark) {
+        Task { [weak self] in
+            guard let self, let snapshot = await self.store.setReadAloudMark(mark) else { return }
+            self.snapshotSubject.send(snapshot)
+        }
+    }
+
     func setReply(parentID: String?) {
         replyParentID = parentID
     }

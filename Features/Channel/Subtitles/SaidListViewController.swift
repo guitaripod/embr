@@ -2,9 +2,7 @@ import EmbrCore
 import UIKit
 
 /// What the streamer said, line by line. The list follows the picture, a tap on a line takes the picture and the chat
-/// back to it, and everything heard so far can be searched. It is a sheet under the picture on a phone held upright and
-/// a card beside the subtitle button everywhere else, so the stream stays in sight, and the page listens while it is
-/// open.
+/// back to it, and everything heard so far can be searched. The page listens while it is open.
 @MainActor
 final class SaidListViewController: UIViewController {
     private enum Section {
@@ -37,8 +35,6 @@ final class SaidListViewController: UIViewController {
     private var clock: Timer?
 
     private static let tick: TimeInterval = 0.25
-    private static let cardSize = CGSize(width: 380, height: 560)
-    private static let underPicture = UISheetPresentationController.Detent.Identifier("said.underPicture")
     /// A line is gone back to with a moment to spare, so its first word is heard whole.
     private static let runUp = 0.4
     /// How far behind the picture the listening is while it still catches up.
@@ -51,42 +47,6 @@ final class SaidListViewController: UIViewController {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
-
-    /// The list as the window has room for it.
-    func inCard(beside button: UIView, over page: VideoViewController) -> UIViewController {
-        let navigation = UINavigationController(rootViewController: self)
-        navigation.modalPresentationStyle = .popover
-        navigation.preferredContentSize = Self.cardSize
-        guard let popover = navigation.popoverPresentationController else { return navigation }
-        let side = Self.side(of: button)
-        if side == .any { navigation.overrideUserInterfaceStyle = .dark }
-        popover.sourceItem = button
-        popover.permittedArrowDirections = side
-        popover.delegate = self
-        if page.traitCollection.verticalSizeClass == .regular { popover.passthroughViews = [page.view] }
-        let sheet = popover.adaptiveSheetPresentationController
-        sheet.detents = [.custom(identifier: Self.underPicture) { [weak page] context in
-            guard let page, let window = page.view.window else { return context.maximumDetentValue * 0.6 }
-            let left = window.bounds.height - page.view.convert(page.view.bounds, to: nil).maxY - window.safeAreaInsets.bottom
-            return min(max(left, context.maximumDetentValue * 0.45), context.maximumDetentValue)
-        }, .large()]
-        sheet.largestUndimmedDetentIdentifier = Self.underPicture
-        sheet.prefersGrabberVisible = true
-        sheet.prefersScrollingExpandsWhenScrolledToEdge = false
-        return navigation
-    }
-
-    /// Where the card leaves the picture alone when the window has room there: under the button, or beside it over the
-    /// chat. Over the picture it is dark like everything else there.
-    private static func side(of button: UIView) -> UIPopoverArrowDirection {
-        guard let window = button.window else { return .any }
-        let place = button.convert(button.bounds, to: nil), room = window.bounds.inset(by: window.safeAreaInsets)
-        if room.maxY - place.maxY > cardSize.height * 0.75 { return .up }
-        let isLeftToRight = window.effectiveUserInterfaceLayoutDirection == .leftToRight
-        let beside = isLeftToRight ? room.maxX - place.maxX : place.minX - room.minX
-        guard beside > cardSize.width * 0.9 else { return .any }
-        return isLeftToRight ? .left : .right
-    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -475,12 +435,5 @@ extension SaidListViewController: UISearchResultsUpdating {
         query = text
         refresh()
         if text.isEmpty { follow(animated: false) }
-    }
-}
-
-extension SaidListViewController: UIPopoverPresentationControllerDelegate {
-    /// A phone on its side keeps the card, since a sheet would cover the picture.
-    func adaptivePresentationStyle(for controller: UIPresentationController, traitCollection: UITraitCollection) -> UIModalPresentationStyle {
-        traitCollection.verticalSizeClass == .compact ? .none : .pageSheet
     }
 }

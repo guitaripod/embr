@@ -165,8 +165,8 @@ struct MessageLayout {
         }
 
         var readAloudRange: NSRange?
-        if message.readAloud != nil {
-            let mark = readAloudMark(after: attributed)
+        if let reading = message.readAloud {
+            let mark = readAloudMark(reading.mark, after: attributed)
             readAloudRange = NSRange(location: attributed.length, length: mark.length)
             attributed.append(mark)
         }
@@ -235,11 +235,12 @@ struct MessageLayout {
         return line
     }
 
-    /// The tick at the end of a message the streamer read aloud, in the accent and smaller than the message, so it reads
-    /// as the app's word and not the chatter's. Plain text, for the reason the translation is.
-    private func readAloudMark(after text: NSAttributedString) -> NSAttributedString {
+    /// The tick at the end of a message the streamer read aloud, or the sign the viewer picked for it, in the accent and
+    /// smaller than the message, so it reads as the app's word and not the chatter's. Plain text, for the reason the
+    /// translation is.
+    private func readAloudMark(_ mark: SubtitleLook.Mark, after text: NSAttributedString) -> NSAttributedString {
         let gap = text.string.hasSuffix(" ") ? " " : "  "
-        return NSAttributedString(string: gap + "✓\u{00A0}" + Self.readAloud.replacingOccurrences(of: " ", with: "\u{00A0}"), attributes: [
+        return NSAttributedString(string: gap + mark.text + "\u{00A0}" + Self.readAloud.replacingOccurrences(of: " ", with: "\u{00A0}"), attributes: [
             .font: usernameFont.withSize(max(11, font.pointSize - 2)),
             .foregroundColor: ink.accent ?? Theme.accent,
         ])

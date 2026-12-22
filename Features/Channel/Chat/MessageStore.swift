@@ -208,6 +208,12 @@ actor MessageStore {
         }
     }
 
+    /// Gives every message read aloud so far another sign.
+    func setReadAloudMark(_ mark: SubtitleLook.Mark) -> ChatSnapshot? {
+        let marked = (Array(timeline.messages) + (live.map { Array($0.messages) } ?? [])).filter { $0.readAloud.map { $0.mark != mark } ?? false }
+        return change(Dictionary(marked.map { ($0.id, mark) }, uniquingKeysWith: { first, _ in first })) { $0.readAloud?.mark = $1 }
+    }
+
     /// Changes messages by their ids and lays each out again where it is shown; nil when nothing changed.
     private func change<Value>(_ values: [String: Value], _ apply: (inout ChatMessage, Value) -> Void) -> ChatSnapshot? {
         var changed = false

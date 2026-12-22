@@ -19,6 +19,8 @@ final class SettingsViewController: SettingsPageViewController {
     private var avatarUserID: String?
     private var enablingModeratorTools = false
     weak var gestureDemo: GestureDemoView?
+    /// The languages subtitles can be translated into, once they are known.
+    var subtitleTargets: [Locale.Language] = []
     private var observers = Set<AnyCancellable>()
 
     init(store: SettingsStore = .shared, auth: AuthService = .shared) {
@@ -27,7 +29,7 @@ final class SettingsViewController: SettingsPageViewController {
         let refresh = PassthroughSubject<Void, Never>()
         self.refresh = refresh
         let changes = store.changes.map { _ in () }
-            .merge(with: refresh, SupporterStore.shared.changes, LiveAlertCenter.shared.changes)
+            .merge(with: refresh, SupporterStore.shared.changes, LiveAlertCenter.shared.changes, SubtitleLookStore.shared.changes)
             .eraseToAnyPublisher()
         self.pageChanges = changes
         super.init(title: String(localized: "Settings"), changes: changes) { page in
@@ -67,6 +69,12 @@ final class SettingsViewController: SettingsPageViewController {
         super.viewWillAppear(animated)
         loadAvatar()
         readNotificationStatus()
+        loadSubtitleTargets()
+    }
+
+    /// Has every page draw what changed outside the settings themselves.
+    func redrawPages() {
+        refresh.send()
     }
 
     #if DEBUG
@@ -102,7 +110,7 @@ final class SettingsViewController: SettingsPageViewController {
 
     /// The areas with a page of their own, in the order they appear.
     private enum Page: CaseIterable {
-        case general, home, chat, video, fullscreen, gestures, notifications, safety, help, about, account
+        case general, home, chat, video, subtitles, fullscreen, gestures, notifications, safety, help, about, account
 
         var title: String {
             switch self {
@@ -110,6 +118,7 @@ final class SettingsViewController: SettingsPageViewController {
             case .home: String(localized: "Home")
             case .chat: String(localized: "Chat")
             case .video: String(localized: "Video")
+            case .subtitles: SubtitleCopy.title
             case .fullscreen: String(localized: "Full Screen")
             case .gestures: String(localized: "Gestures")
             case .notifications: String(localized: "Notifications")
@@ -126,6 +135,7 @@ final class SettingsViewController: SettingsPageViewController {
             case .home: SettingsIcon(symbol: "house.fill", color: .systemBlue)
             case .chat: SettingsIcon(symbol: "bubble.left.and.bubble.right.fill", color: .systemPurple)
             case .video: SettingsIcon(symbol: "play.rectangle.fill", color: .systemRed)
+            case .subtitles: SettingsIcon(symbol: "captions.bubble.fill", color: .systemGreen)
             case .fullscreen: SettingsIcon(symbol: "arrow.up.left.and.arrow.down.right", color: .systemOrange)
             case .gestures: SettingsIcon(symbol: "hand.draw.fill", color: .systemPink)
             case .notifications: SettingsIcon(symbol: "bell.badge.fill", color: .systemRed)
@@ -143,6 +153,7 @@ final class SettingsViewController: SettingsPageViewController {
         case .home: homeSections()
         case .chat: chatSections()
         case .video: videoSections()
+        case .subtitles: ListeningLanguages.isOffered ? subtitleSections() : []
         case .fullscreen: fullscreenSections()
         case .gestures: gestureSections()
         case .notifications: notificationSections()
@@ -177,7 +188,7 @@ final class SettingsViewController: SettingsPageViewController {
             SettingsSection(id: "root.account", items: [accountCard()]),
             SettingsSection(id: "root.more", items: [moreAppsCard()]),
             SettingsSection(id: "root.supporter", items: [supporterItem(), studioItem()]),
-            SettingsSection(id: "root.app", items: [pageLink(.general), pageLink(.home), pageLink(.chat), pageLink(.video), pageLink(.fullscreen), pageLink(.notifications)]),
+            SettingsSection(id: "root.app", items: [pageLink(.general), pageLink(.home), pageLink(.chat), pageLink(.video)] + (ListeningLanguages.isOffered ? [pageLink(.subtitles)] : []) + [pageLink(.fullscreen), pageLink(.notifications)]),
             SettingsSection(id: "root.safety", items: [pageLink(.safety)]),
             SettingsSection(id: "root.embr", items: [pageLink(.help), pageLink(.about)]),
         ]

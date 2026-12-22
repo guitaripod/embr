@@ -14,6 +14,14 @@ struct SubtitlePainter: Equatable {
     private var gap: CGFloat { (points * 0.24).rounded() }
     /// Room around the backs for light that reaches past them.
     private var margin: CGFloat { style.glow == nil ? 3 : (points * 0.9).rounded(.up) }
+    /// The tail under a speech bubble.
+    private var tailSize: CGSize { style.hasTail ? CGSize(width: (points * 0.8).rounded(), height: (points * 0.42).rounded()) : .zero }
+
+    init(blocks: [SubtitleStage.Block], style: SubtitleStyle, points: CGFloat) {
+        self.blocks = style.pace == .words ? blocks.map(\.byWord) : blocks.map(\.whole)
+        self.style = style
+        self.points = points
+    }
 
     /// The room everything needs, light included.
     var size: CGSize {
@@ -21,7 +29,7 @@ struct SubtitlePainter: Equatable {
         let sizes = blocks.map(size(of:))
         return CGSize(
             width: (sizes.map(\.width).max() ?? 0) + 2 * margin,
-            height: sizes.reduce(0) { $0 + $1.height } + gap * CGFloat(sizes.count - 1) + 2 * margin
+            height: sizes.reduce(0) { $0 + $1.height } + gap * CGFloat(sizes.count - 1) + tailSize.height + 2 * margin
         )
     }
 
@@ -30,10 +38,10 @@ struct SubtitlePainter: Equatable {
 
     func draw(in bounds: CGRect) {
         var top = bounds.minY + margin
-        for block in blocks {
+        for (index, block) in blocks.enumerated() {
             let size = size(of: block)
             let frame = CGRect(x: bounds.midX - size.width / 2, y: top, width: size.width, height: size.height)
-            drawBack(in: frame)
+            drawBack(in: frame, speaks: style.hasTail && index == blocks.count - 1)
             drawRows(of: block, in: frame)
             top = frame.maxY + gap
         }
@@ -48,22 +56,38 @@ struct SubtitlePainter: Equatable {
         (row as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
     }
 
-    private func drawBack(in frame: CGRect) {
+    private func drawBack(in frame: CGRect, speaks: Bool) {
         guard style.back.cgColor.alpha > 0 else { return }
         style.back.setFill()
-        UIBezierPath(roundedRect: frame, cornerRadius: min(points * style.corner, frame.height / 2)).fill()
+        let back = UIBezierPath(roundedRect: frame, cornerRadius: min(points * style.corner, frame.height / 2))
+        if speaks { back.append(tail(under: frame)) }
+        back.fill()
+    }
+
+    /// The tail of a speech bubble, bent a little to one side.
+    private func tail(under frame: CGRect) -> UIBezierPath {
+        let tail = tailSize
+        let left = CGPoint(x: frame.midX - tail.width * 0.9, y: frame.maxY - 1)
+        let tip = CGPoint(x: left.x - tail.width * 0.25, y: frame.maxY + tail.height)
+        let path = UIBezierPath()
+        path.move(to: left)
+        path.addLine(to: CGPoint(x: left.x + tail.width, y: left.y))
+        path.addQuadCurve(to: tip, controlPoint: CGPoint(x: left.x + tail.width * 0.55, y: tip.y - 1))
+        path.addQuadCurve(to: left, controlPoint: CGPoint(x: left.x + tail.width * 0.1, y: frame.maxY + tail.height * 0.5))
+        path.close()
+        return path
     }
 
     private func drawRows(of block: SubtitleStage.Block, in frame: CGRect) {
-        var said = style.pace == .words ? Int((block.said * Double(block.rows.reduce(0) { $0 + $1.count })).rounded(.up)) : .max
+        var said = Int((block.said * Double(block.rows.reduce(0) { $0 + $1.count })).rounded())
         for (index, row) in block.rows.enumerated() {
             let origin = CGPoint(
                 x: frame.midX - width(of: row) / 2,
                 y: frame.minY + padding.height + rowHeight * CGFloat(index) + (rowHeight - font.lineHeight) / 2
             )
             drawUnder(row, at: origin)
-            text(row, said: said).draw(at: origin)
-            if said != .max { said = max(0, said - row.count) }
+            text(row, said: min(said, row.count)).draw(at: origin)
+            said = max(0, said - row.count)
         }
     }
 
@@ -96,13 +120,16 @@ struct SubtitlePainter: Equatable {
         return NSAttributedString(string: row, attributes: [.font: font, .foregroundColor: style.text, .shadow: shadow])
     }
 
-    /// The row with the words from letter `said` on dimmed; a word lights up whole as its first letter is said.
+    /// The row with its first `said` letters lit.
     private func text(_ row: String, said: Int) -> NSAttributedString {
         let text = NSMutableAttributedString(string: row, attributes: [.font: font, .foregroundColor: style.text])
-        guard said < row.count else { return text }
-        let start = row.index(row.startIndex, offsetBy: max(0, said))
-        let lit = said > 0 ? row[start...].firstIndex(of: " ") ?? row.endIndex : start
-        text.addAttribute(.foregroundColor, value: style.text.withAlphaComponent(style.text.cgColor.alpha * 0.42), range: NSRange(lit..., in: row))
+        guard style.pace == .words else { return text }
+        let lit = row.index(row.startIndex, offsetBy: said)
+        if let color = style.said {
+            text.addAttribute(.foregroundColor, value: color, range: NSRange(..<lit, in: row))
+        } else {
+            text.addAttribute(.foregroundColor, value: style.text.withAlphaComponent(style.text.cgColor.alpha * 0.42), range: NSRange(lit..., in: row))
+        }
         return text
     }
 }
