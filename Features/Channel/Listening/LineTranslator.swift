@@ -25,6 +25,7 @@ actor LineTranslator {
             return try await translated(clause)
         } catch {
             running.reset()
+            if Task.isCancelled { return nil }
             MidgarLog.info("listening: a line was not translated: \(error.localizedDescription)", category: .listening)
             return nil
         }

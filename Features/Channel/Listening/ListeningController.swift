@@ -50,7 +50,10 @@ final class ListeningController {
     private let store: SettingsStore
     private let network: NetworkMonitor
     private var reasons = Set<Reason>()
-    private var source: StreamListener.Source?
+    /// The stream the page plays, and whether the recording Twitch is writing of it is listened to meanwhile.
+    private var stream: StreamListener.Source?
+    private var place = ListeningPlan.Place.stream
+    private var following: Task<Void, Never>?
     private var twitchLanguage: String?
     private var chosenLanguage: String?
     private var target: Locale.Language?
@@ -78,6 +81,8 @@ final class ListeningController {
     private static let warmUp = 6.0
     /// How long a paused or unread page goes on listening, so a short break loses nothing.
     private static let patience: TimeInterval = 45
+    /// How long the picture has to stay where the viewer put it, who may skip several times in a row.
+    private static let settleTime: TimeInterval = 0.4
 
     init(page: VideoViewController, languages: ListeningLanguages = .shared, store: SettingsStore = .shared, network: NetworkMonitor = .shared) {
         self.page = page
@@ -85,6 +90,7 @@ final class ListeningController {
         self.store = store
         self.network = network
         listener.pictureTime = { [weak page] in page?.pictureTime }
+        listener.tape = { [weak page] in page?.rewinding?.sounds }
         listener.onTranslated = { [weak self] seconds in self?.tally.add(translation: seconds) }
         listener.phase.dropFirst().sink { [weak self] phase in self?.phaseChanged(to: phase) }.store(in: &cancellables)
         listener.lines.sink { [weak self] line in self?.lineArrived(line) }.store(in: &cancellables)
@@ -97,7 +103,7 @@ final class ListeningController {
 
     /// The page loaded a session of its stream: the first one, or a new one after its token ran out.
     func streamLoaded(_ resolution: PlaybackResolution, isLive: Bool) {
-        source = (resolution.upstreamMasterURL ?? directMaster(of: resolution)).map { StreamListener.Source(master: $0, isLive: isLive) }
+        stream = (resolution.upstreamMasterURL ?? directMaster(of: resolution)).map { StreamListener.Source(master: $0, isLive: isLive) }
         settle()
     }
 
@@ -152,6 +158,8 @@ final class ListeningController {
     func stop() {
         settling?.cancel()
         settling = nil
+        following?.cancel()
+        following = nil
         reasons = []
         heartbeat?.invalidate()
         heartbeat = nil
@@ -160,9 +168,39 @@ final class ListeningController {
         status.send(.off)
     }
 
-    /// The viewer goes to another part of the stream: what was heard there is there before it is said.
+    /// The viewer goes to another part of the stream: what was heard there is there before it is said, and what was not
+    /// is listened to once they stop going further.
     func pictureMoves() {
         listener.forgetArrivals()
+        following?.cancel()
+        following = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.settleTime))
+            guard !Task.isCancelled else { return }
+            self?.followPicture()
+        }
+    }
+
+    /// Listens where the viewer is about to be when nobody has listened there yet, and at the stream's end again once
+    /// they are back there.
+    private func followPicture() {
+        guard listener.isListening, let page, let stream, let picture = page.pictureTime else { return }
+        let rewinding = page.rewinding
+        let known = listener.stretches.knownUntil(from: picture, passingHoles: rewinding?.playsRecording != true)
+        let next = ListeningPlan.change(
+            from: stream.isLive ? place : .recording, at: listener.position, isAtEnd: listener.isAtEnd,
+            picture: stream.isLive && !page.isBehind ? nil : picture, known: known,
+            tapeHolds: rewinding?.sounds?.holds(known) ?? false,
+            recording: stream.isLive ? rewinding?.recordingStart : 0
+        )
+        guard let next else { return }
+        if stream.isLive { place = next }
+        if let source { listener.goOn(with: source) }
+    }
+
+    /// What is listened to: the page's stream, or its recording while the viewer is far back in it.
+    private var source: StreamListener.Source? {
+        guard place == .recording, let open = page?.rewinding?.openRecording else { return stream }
+        return StreamListener.Source(master: open.master, track: open.qualities.first { $0.isAudioOnly }?.url, isLive: false, recording: open.recording)
     }
 
     /// Whether Twitch has said which language this is, or the viewer has.
@@ -248,7 +286,7 @@ final class ListeningController {
     }
 
     /// Once a second: a page that is paused, in the background or not read rests after a while and wakes at once, and a
-    /// recording that was moved is listened to from where it is now.
+    /// part nobody listened to yet is found before the picture gets there.
     private func beat() {
         guard let page else { return stop() }
         if isIdle(page) {
@@ -266,7 +304,7 @@ final class ListeningController {
                 settle()
             }
         }
-        if source?.isLive == false { listener.followPicture() }
+        followPicture()
     }
 
     private func isIdle(_ page: VideoViewController) -> Bool {

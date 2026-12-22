@@ -23,6 +23,10 @@ extension HLSVideoPlayer: Rewinding {
     #endif
     var moment: Double? { rewind.target ?? currentItem?.currentDate()?.timeIntervalSince1970 ?? rewind.lastMoment }
     var recording: RunningRecording? { rewind.recording?.recording }
+    var openRecording: OpenRecording? { rewind.recording }
+    var recordingStart: Double? { rewind.recording.map { rewind.deck.recordingStart ?? $0.recording.zero } }
+    var playsRecording: Bool { rewind.place == .recording }
+    var sounds: SoundTape? { rewind.deck.sounds }
 
     var reach: RewindReach? {
         guard playsDirect || pinsVariant, !routesToTV else { return nil }
@@ -30,7 +34,7 @@ extension HLSVideoPlayer: Rewinding {
             now: Date().timeIntervalSince1970,
             latency: rewind.liveLatency,
             tape: rewind.deck.stretch,
-            recording: rewind.recording.map { rewind.deck.recordingStart ?? $0.recording.zero }
+            recording: recordingStart
         )
     }
 
@@ -131,6 +135,7 @@ extension HLSVideoPlayer: Rewinding {
     /// and live will start at the new ones. A picture that had failed is put on again where it was.
     func renew(with resolution: PlaybackResolution) {
         self.resolution = resolution
+        rewind.deck.sounds.follow(nil)
         loadGeneration += 1
         let generation = loadGeneration
         let isBroken = currentItem?.status != .readyToPlay || player.timeControlStatus == .waitingToPlayAtSpecifiedRate
@@ -164,6 +169,7 @@ extension HLSVideoPlayer: Rewinding {
     /// on where what plays has no more, and keeps the tape read.
     func followRewind() {
         if rewind.place != .tape { keepTape() }
+        if keepsTape, ListeningLanguages.isSupported { rewind.deck.sounds.keep() }
         guard isBehind, let item = currentItem, item.status == .readyToPlay, let date = item.currentDate()?.timeIntervalSince1970 else { return }
         if let target = rewind.target {
             guard !rewind.isSeeking else { return }
@@ -180,9 +186,14 @@ extension HLSVideoPlayer: Rewinding {
         await withCheckedContinuation { continuation in rewind.deck.read { _ in continuation.resume() } }
     }
 
+    /// Whether the last minutes are worth holding on to: not on a TV, and not for a viewer who paused and stayed away.
+    private var keepsTape: Bool {
+        guard playsDirect || pinsVariant, !routesToTV else { return false }
+        return rewind.pausedAt.map { Date().timeIntervalSince($0) <= Self.pausePatience } ?? true
+    }
+
     private func keepTape() {
-        guard playsDirect || pinsVariant, !routesToTV, !rewind.isReading, rewind.deck.age > Self.readEvery else { return }
-        if let pausedAt = rewind.pausedAt, Date().timeIntervalSince(pausedAt) > Self.pausePatience { return }
+        guard keepsTape, !rewind.isReading, rewind.deck.age > Self.readEvery else { return }
         rewind.isReading = true
         rewind.deck.read { [weak self] _ in
             Task { @MainActor in self?.rewind.isReading = false }

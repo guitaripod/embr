@@ -63,6 +63,13 @@ public struct SpokenLedger: Sendable, Equatable {
         return line
     }
 
+    /// Moves a line to when it was really said, which is known a little after the line itself.
+    public mutating func move(_ line: SpokenLine, from: Double, to: Double) {
+        guard let place = lines.firstIndex(where: { $0.id == line.id }) else { return }
+        let old = lines.remove(at: place)
+        lines.insert(SpokenLine(id: old.id, from: from, to: to, spoken: old.spoken, translation: old.translation, ready: old.ready), at: self.place(after: from))
+    }
+
     /// Whether the ledger already holds what was said at `time`, so a stretch listened to twice (the viewer went back,
     /// or the page began again) is written down once.
     public func covers(_ time: Double) -> Bool {

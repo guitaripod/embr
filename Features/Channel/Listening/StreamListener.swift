@@ -17,11 +17,14 @@ final class StreamListener {
 
     /// Where the sound is read from.
     struct Source: Equatable {
-        /// Twitch's own master playlist for the page's session, whose sound-only variant is read.
+        /// Twitch's own master playlist, whose sound-only variant is read.
         let master: URL
-        /// Whether the playlist is still being written at its end, as a live stream's is. A recording is read a little
-        /// ahead of the picture instead of at its end.
+        /// The address of that variant where it is known, so the master need not be read again.
+        var track: URL?
+        /// Whether this is a live stream, listened to at its end. Anything else is read a little ahead of the picture.
         let isLive: Bool
+        /// The recording Twitch is writing of the page's live stream, when that is what is read.
+        var recording: RunningRecording?
     }
 
     enum Phase: Equatable {
@@ -44,21 +47,37 @@ final class StreamListener {
     private(set) var stretches = ListenedStretches()
     private(set) var languages: Languages?
     private(set) var source: Source?
+    /// The moment the listening has come to, or begins at.
+    private(set) var position: Double?
+    /// Whether it has come to the newest there is.
+    private(set) var isAtEnd = false
 
     /// Where the page's picture is on the stream's clock; nil until it knows.
     var pictureTime: () -> Double? = { nil }
+    /// The tape of the live stream's sound, which also knows the track of the session the page plays.
+    var tape: () -> SoundTape? = { nil }
     /// Told how long each line took to translate.
     var onTranslated: ((TimeInterval) -> Void)?
 
     private var task: Task<Void, Never>?
     private var run = 0
+    /// What the engine has been given and has not written down yet. It is lost when the listening goes elsewhere.
+    private var unwritten = ListenedStretches()
+    /// Lines that were said at another time than the engine first told.
+    private var moves: [(line: SpokenLine, from: Double, to: Double)] = []
     private let session: URLSession
 
     /// The picture of a live stream starts about ten seconds behind the newest sound.
     private static let liveStart = 12.0
     /// How far ahead of the picture a recording is read.
     private static let recordingLead = 45.0
+    /// Sound said long ago comes faster than the engine works through it, so no more is fetched while this much waits.
+    private static let backlogGoal = 15.0
+    /// How many tenths of a second to wait for the player to read its session's master.
+    private static let trackLooks = 40
     private static let retryLimit = 6
+    /// A line this close to the picture stays where it is.
+    private static let stillness = 1.0
     /// A run that lasted this long was a good one, so the next failure starts counting again.
     private static let goodRun: TimeInterval = 90
 
@@ -91,6 +110,7 @@ final class StreamListener {
         run += 1
         task?.cancel()
         task = nil
+        takeBackUnwritten()
         phase.send(.idle)
         MidgarLog.info("listening: stopped after \(ledger.lines.count) lines", category: .listening)
     }
@@ -122,12 +142,20 @@ final class StreamListener {
     func forget() {
         ledger.removeAll()
         stretches.removeAll()
+        unwritten.removeAll()
+        moves.removeAll()
     }
 
-    /// Starts again from the picture, after it jumped to a part that was not listened to.
-    func followPicture() {
-        guard task != nil, let picture = pictureTime(), let source, !source.isLive,
-              stretches.knownUntil(from: picture) <= picture else { return }
+    /// Leaves what was heard but never written down to be listened to again.
+    private func takeBackUnwritten() {
+        for part in unwritten.stretches { stretches.remove(from: part.lowerBound, to: part.upperBound) }
+        unwritten.removeAll()
+    }
+
+    /// Goes over to `source`, from the first moment after the picture nobody listened to yet.
+    func goOn(with source: Source) {
+        guard task != nil else { return }
+        self.source = source
         begin()
     }
 
@@ -136,8 +164,11 @@ final class StreamListener {
         task?.cancel()
         run += 1
         let run = run
+        takeBackUnwritten()
         phase.send(.starting)
-        MidgarLog.info("listening: \(languages.spoken.identifier) to \(languages.read?.minimalIdentifier ?? "as spoken"), \(source.isLive ? "live" : "recording")", category: .listening)
+        position = nil
+        isAtEnd = false
+        MidgarLog.info("listening: \(languages.spoken.identifier) to \(languages.read?.minimalIdentifier ?? "as spoken"), \(name(of: source))", category: .listening)
         task = Task { [weak self] in
             var failures = 0
             while !Task.isCancelled {
@@ -147,6 +178,7 @@ final class StreamListener {
                     break
                 } catch {
                     guard !Task.isCancelled else { return }
+                    self?.takeBackUnwritten()
                     failures = Date().timeIntervalSince(began) > Self.goodRun ? 1 : failures + 1
                     MidgarLog.notice("listening: broke off (\(failures)): \(error)", category: .listening)
                     guard failures < Self.retryLimit, !(error is Failure) else {
@@ -160,6 +192,13 @@ final class StreamListener {
         }
     }
 
+    private func name(of source: Source) -> String {
+        guard let picture = pictureTime(), !source.isLive || source.recording == nil else { return source.isLive ? "live" : "recording" }
+        let start = stretches.knownUntil(from: picture)
+        let kind = source.recording != nil ? "running recording" : source.isLive ? "live" : "recording"
+        return String(format: "%@ from %.0f s after the picture", kind, start - picture)
+    }
+
     private func finish(_ run: Int, as phase: Phase) {
         guard run == self.run else { return }
         task = nil
@@ -168,20 +207,30 @@ final class StreamListener {
 
     @available(iOS 26.0, *)
     private func listen(to source: Source, in languages: Languages, run: Int) async throws {
-        guard let playlist = await Self.soundPlaylist(of: source.master) else { throw Failure.noSoundTrack }
+        guard let playlist = await soundPlaylist(of: source) else { throw Failure.noSoundTrack }
         let reader = try await SpeechReader(locale: languages.spoken)
-        let ear = StreamEar(playlist: playlist, start: start(in: source), horizon: horizon(of: source), session: session)
+        try Task.checkCancellation()
+        let start = start(in: source)
+        if case .at(let moment) = start, run == self.run { position = moment }
+        let ear = StreamEar(playlist: playlist, origin: origin(of: source), start: start, turn: { [weak self] piece in
+            await reader.backlog < Self.backlogGoal ? await self?.turn(of: piece, in: source) ?? .pass : .wait
+        }, session: session)
         let translator = translator(for: languages)
         do {
             try await withThrowingTaskGroup(of: Void.self) { group in
                 group.addTask {
-                    for try await sound in ear.sound() {
-                        try await reader.hear(sound)
-                        await self.noteHeard(sound, run: run)
+                    for try await heard in ear.sound() {
+                        if case .sound(let sound) = heard { try await reader.hear(sound) }
+                        await self.note(heard, in: source, run: run)
                     }
                 }
                 group.addTask {
-                    for try await clause in reader.clauses { await self.write(clause, with: translator, run: run) }
+                    for try await written in reader.written {
+                        switch written {
+                        case .clause(let clause): await self.write(clause, with: translator, run: run)
+                        case .move(let move): await self.note(move)
+                        }
+                    }
                 }
                 try await group.next()
                 group.cancelAll()
@@ -205,30 +254,82 @@ final class StreamListener {
         return .at(stretches.knownUntil(from: picture))
     }
 
-    private func horizon(of source: Source) -> (@Sendable () async -> Double)? {
-        guard !source.isLive else { return nil }
-        return { @MainActor [weak self] in (self?.pictureTime() ?? 0) + Self.recordingLead }
+    private func origin(of source: Source) -> StreamEar.Origin {
+        if let recording = source.recording { return .running(recording) }
+        return source.isLive ? .live(tape()) : .past
     }
 
-    private func noteHeard(_ sound: StreamEar.Sound, run: Int) {
+    /// Whether a piece is to be listened to now: not when it was already, and in a recording not long before the picture
+    /// gets there.
+    private func turn(of piece: DatedPlaylist.Segment, in source: Source) -> StreamEar.Turn {
+        if stretches.knownUntil(from: piece.start) >= piece.end - ListenedStretches.seam { return .pass }
+        guard !source.isLive, let picture = pictureTime() else { return .hear }
+        return piece.start > picture + Self.recordingLead ? .wait : .hear
+    }
+
+    private func note(_ heard: StreamEar.Heard, in source: Source, run: Int) {
         guard run == self.run else { return }
-        if phase.value == .starting { phase.send(.listening) }
-        stretches.add(from: sound.at, to: sound.at + sound.seconds)
+        switch heard {
+        case .sound(let sound):
+            if phase.value == .starting { phase.send(.listening) }
+            stretches.add(from: sound.at, to: sound.at + sound.seconds)
+            unwritten.add(from: sound.at, to: sound.at + sound.seconds)
+            position = sound.at + sound.seconds
+            isAtEnd = false
+        case .nothing(let from, let to):
+            if source.isLive { stretches.addHole(from: from, to: to) } else { stretches.add(from: from, to: to) }
+            position = to
+            isAtEnd = false
+        case .end:
+            isAtEnd = true
+        }
     }
 
     @available(iOS 26.0, *)
     private func write(_ clause: SpokenClause, with translator: LineTranslator?, run: Int) async {
-        guard run == self.run, SpokenLanguage.isReadable(clause.text), !ledger.covers((clause.from + clause.to) / 2) else { return }
+        guard run == self.run else { return }
+        guard SpokenLanguage.isReadable(clause.text), !ledger.covers((clause.from + clause.to) / 2) else {
+            return unwritten.remove(from: -.infinity, to: clause.to)
+        }
         clauses.send(clause)
         let began = Date()
         let translation = await translator?.translate(clause.text)
-        guard run == self.run, translator == nil || translation != nil else { return }
+        guard run == self.run else { return }
+        unwritten.remove(from: -.infinity, to: clause.to)
+        guard translator == nil || translation != nil else { return }
         if translator != nil { onTranslated?(Date().timeIntervalSince(began)) }
         lines.send(ledger.add(from: clause.from, to: clause.to, spoken: clause.text, translation: translation, ready: pictureTime()))
+        moveLines()
     }
 
-    private static func soundPlaylist(of master: URL) async -> URL? {
-        guard let text = await HLSPlaylistClient().playlist(at: master) else { return nil }
+    /// Notes when a line was really said. It is moved there at once, or after it was read when it is on the picture.
+    private func note(_ move: Settlement.Move) {
+        guard let line = ledger.lines.last(where: { $0.from == move.clause.from && $0.to == move.clause.to }) else { return }
+        moves.append((line, move.from, move.to))
+        moveLines()
+    }
+
+    private func moveLines() {
+        guard !moves.isEmpty else { return }
+        let picture = pictureTime() ?? -.infinity
+        moves.removeAll { line, from, to in
+            guard picture < min(line.from, from) - Self.stillness || picture > max(line.shownUntil, to) + Self.stillness else { return false }
+            ledger.move(line, from: from, to: to)
+            return true
+        }
+    }
+
+    /// The sound-only track. A live page's is the one of the session its player has opened, or is about to: another
+    /// session would have its ads at other times than the picture.
+    private func soundPlaylist(of source: Source) async -> URL? {
+        if let track = source.track { return track }
+        if source.isLive, let tape = tape() {
+            for _ in 0 ..< Self.trackLooks {
+                if let track = tape.url { return track }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        guard let text = await HLSPlaylistClient().playlist(at: source.master) else { return nil }
         return HLSPlaylistParser.qualities(text).first { $0.isAudioOnly }?.url
     }
 }

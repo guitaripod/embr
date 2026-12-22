@@ -79,6 +79,7 @@ extension VideoViewController {
         guard isBehind else { return }
         subtitles?.pictureMoved()
         rewinding?.goLive()
+        listening?.pictureMoves()
         showRewind()
     }
 

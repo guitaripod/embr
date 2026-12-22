@@ -14,7 +14,7 @@ public nonisolated struct SubtitleStage: Sendable {
     /// Pages are kept for the lines a viewer can still see or come back to in a moment.
     private static let pageLimit = 60
 
-    private var pages: [Int: [SubtitlePage]] = [:]
+    private var pages: [Int: (line: SpokenLine, set: [SubtitlePage])] = [:]
     private var order: [Int] = []
 
     public init() {}
@@ -40,7 +40,8 @@ public nonisolated struct SubtitleStage: Sendable {
     }
 
     private mutating func page(of line: SpokenLine, at time: Double, setting typesetter: SubtitleTypesetter, writing text: (SpokenLine) -> String) -> SubtitlePage? {
-        let set = pages[line.id] ?? typeset(line, with: typesetter, writing: text)
+        let kept = pages[line.id].flatMap { $0.line == line ? $0.set : nil }
+        let set = kept ?? typeset(line, with: typesetter, writing: text)
         return set.last { $0.from <= time } ?? set.first
     }
 
@@ -49,8 +50,7 @@ public nonisolated struct SubtitleStage: Sendable {
         let from = line.shownFrom
         let to = from > line.from ? max(line.to, from + line.readingTime) : line.to
         let set = typesetter.pages(of: text(line), from: from, to: to)
-        pages[line.id] = set
-        order.append(line.id)
+        if pages.updateValue((line, set), forKey: line.id) == nil { order.append(line.id) }
         if order.count > Self.pageLimit { pages[order.removeFirst()] = nil }
         return set
     }

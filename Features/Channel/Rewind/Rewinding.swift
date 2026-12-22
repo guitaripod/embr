@@ -11,6 +11,14 @@ protocol Rewinding: VideoPlaying {
     var moment: Double? { get }
     /// The recording Twitch is writing of the stream, once found.
     var recording: RunningRecording? { get }
+    /// The same with its playlists, for whoever reads it beside the picture.
+    var openRecording: OpenRecording? { get }
+    /// The moment the recording begins at.
+    var recordingStart: Double? { get }
+    /// Whether the picture comes from the recording, which has what was said under the live stream's ads.
+    var playsRecording: Bool { get }
+    /// The last minutes of the stream's sound.
+    var sounds: SoundTape? { get }
     /// Whether the picture is back in the stream instead of at its end.
     var isBehind: Bool { get }
     /// Sends when the picture goes back, moves within what was and comes back to live.
@@ -27,6 +35,13 @@ protocol Rewinding: VideoPlaying {
     /// What the picture plays from, for the log.
     var placeName: String { get }
     #endif
+}
+
+extension Rewinding {
+    var openRecording: OpenRecording? { nil }
+    var recordingStart: Double? { recording?.zero }
+    var playsRecording: Bool { false }
+    var sounds: SoundTape? { nil }
 }
 
 /// What `HLSVideoPlayer` keeps for going back.

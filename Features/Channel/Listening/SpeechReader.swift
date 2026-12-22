@@ -12,15 +12,22 @@ actor SpeechReader {
         case fellBehind
     }
 
-    /// The clauses in the order they were said, each with the stream's own time of its first and last word. Ends when the
-    /// reader is finished and throws when the engine gives up.
-    nonisolated let clauses: AsyncThrowingStream<SpokenClause, Error>
+    enum Written: Sendable {
+        /// The next clause, with the stream's own time of its first and last word.
+        case clause(SpokenClause)
+        /// When a clause handed on before was really said.
+        case move(Settlement.Move)
+    }
+
+    /// What is written down, in the order it was said. Ends when the reader is finished and throws when the engine gives
+    /// up.
+    nonisolated let written: AsyncThrowingStream<Written, Error>
 
     private let transcriber: SpeechTranscriber
     private let analyzer: SpeechAnalyzer
     private let format: AVAudioFormat
     private let input: AsyncStream<AnalyzerInput>.Continuation
-    private let output: AsyncThrowingStream<SpokenClause, Error>.Continuation
+    private let output: AsyncThrowingStream<Written, Error>.Continuation
     private var decoder: SoundDecoder?
     private var clock = SoundClock()
     private var cutter: SteadyCutter
@@ -37,7 +44,7 @@ actor SpeechReader {
     static func transcriber(for locale: Locale) -> SpeechTranscriber {
         SpeechTranscriber(
             locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults],
-            attributeOptions: [.transcriptionConfidence]
+            attributeOptions: [.transcriptionConfidence, .audioTimeRange]
         )
     }
 
@@ -48,7 +55,7 @@ actor SpeechReader {
         }
         self.format = format
         cutter = SteadyCutter(joiner: SpokenLanguage.joiner(for: locale.identifier))
-        (clauses, output) = AsyncThrowingStream.makeStream()
+        (written, output) = AsyncThrowingStream.makeStream()
         let (sound, input) = AsyncStream.makeStream(of: AnalyzerInput.self)
         self.input = input
         analyzer = SpeechAnalyzer(modules: [transcriber], options: .init(priority: .userInitiated, modelRetention: .lingering))
@@ -93,19 +100,29 @@ actor SpeechReader {
     }
 
     private func read(_ result: SpeechTranscriber.Result) {
-        let text = String(result.text.characters).trimmingCharacters(in: .whitespaces)
         let end = result.range.end.seconds
         analyzed = max(analyzed, end)
-        if result.isFinal {
-            noteCertainty(of: result.text)
-            if let clause = cutter.settle(text, from: result.range.start.seconds, to: end) { hand(on: clause) }
-        } else {
-            for clause in cutter.grow(text, to: end) { hand(on: clause) }
+        guard result.isFinal else {
+            for clause in cutter.grow(String(result.text.characters), to: end) { hand(on: clause) }
+            return
         }
+        noteCertainty(of: result.text)
+        let settlement = cutter.settle(timed(result.text, from: result.range.start.seconds, to: end), to: end)
+        for move in settlement.moves { output.yield(.move(move.moved { clock.time(at: $0) })) }
+        for clause in settlement.rest { hand(on: clause) }
     }
 
     private func hand(on clause: SpokenClause) {
-        output.yield(clause.moved { clock.time(at: $0) })
+        output.yield(.clause(clause.moved { clock.time(at: $0) }))
+    }
+
+    /// The settled words with the time of each, which the engine tells to a sixteenth of a second.
+    private func timed(_ text: AttributedString, from: Double, to: Double) -> [TimedText] {
+        text.runs.map { run in
+            let words = String(text[run.range].characters)
+            guard let range = run.audioTimeRange else { return TimedText(words, from: from, to: to) }
+            return TimedText(words, from: range.start.seconds, to: range.end.seconds)
+        }
     }
 
     private func noteCertainty(of text: AttributedString) {

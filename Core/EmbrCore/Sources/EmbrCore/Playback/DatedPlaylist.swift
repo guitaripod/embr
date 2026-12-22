@@ -23,7 +23,9 @@ public struct DatedPlaylist: Sendable, Equatable {
     public let isGrowing: Bool
 
     /// Nil for a text that is no media playlist. A playlist that holds nothing but an ad has no segments.
-    public init?(_ text: String, url: URL) {
+    /// - Parameter dated: false for a past broadcast, which the page tells time in by the position in the video, whatever
+    ///   dates its playlist states.
+    public init?(_ text: String, url: URL, dated: Bool = true) {
         guard text.hasPrefix("#EXTM3U"), !LivePlaylistRewriter.isMaster(text) else { return nil }
         let lines = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
         var segments: [Segment] = []
@@ -32,7 +34,7 @@ public struct DatedPlaylist: Sendable, Equatable {
         var pending: Double?
         var initialization: URL?
         for line in lines {
-            if line.hasPrefix("#EXT-X-PROGRAM-DATE-TIME:") {
+            if dated, line.hasPrefix("#EXT-X-PROGRAM-DATE-TIME:") {
                 position = LivePlaylistRewriter.date(String(line.dropFirst("#EXT-X-PROGRAM-DATE-TIME:".count)))?.timeIntervalSince1970 ?? position
             } else if line.hasPrefix("#EXT-X-MAP:") {
                 initialization = Self.quoted("URI", in: line).flatMap { URL(string: $0, relativeTo: url)?.absoluteURL }

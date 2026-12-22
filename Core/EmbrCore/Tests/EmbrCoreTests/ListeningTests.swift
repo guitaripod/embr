@@ -153,6 +153,33 @@ struct ListeningTimeTests {
         }
     }
 
+    @Test("A part the live stream had nothing in is passed over, unless the recording can be asked for it")
+    func holes() {
+        var heard = ListenedStretches()
+        heard.add(from: 10, to: 20)
+        heard.addHole(from: 20, to: 50)
+        heard.add(from: 50.2, to: 60)
+        #expect(heard.knownUntil(from: 12) == 20)
+        #expect(heard.knownUntil(from: 12, passingHoles: true) == 60)
+        #expect(heard.knownUntil(from: 25) == 25)
+        #expect(heard.knownUntil(from: 25, passingHoles: true) == 60)
+        heard.add(from: 19, to: 51)
+        #expect(heard.knownUntil(from: 12) == 60)
+    }
+
+    @Test("What was heard but never written down is listened to again")
+    func takesBack() {
+        var heard = ListenedStretches()
+        heard.add(from: 10, to: 60)
+        heard.add(from: 80, to: 90)
+        heard.remove(from: 50, to: 60)
+        #expect(heard.stretches == [10 ... 50, 80 ... 90])
+        heard.remove(from: 20, to: 85)
+        #expect(heard.stretches == [10 ... 20, 85 ... 90])
+        heard.remove(from: 0, to: 100)
+        #expect(heard.stretches.isEmpty)
+    }
+
     @Test("The ledger keeps lines in the order they were said and knows what it holds")
     func ledger() {
         var ledger = SpokenLedger()
@@ -163,6 +190,19 @@ struct ListeningTimeTests {
         #expect(ledger.lines.map(\.text) == ["A", "b", "c"])
         #expect(last.id == 2)
         #expect(ledger.covers(11) && ledger.covers(3) && !ledger.covers(7) && !ledger.covers(1))
+    }
+
+    @Test("A line moves to when it was really said and keeps its place among the others")
+    func movesLines() {
+        var ledger = SpokenLedger()
+        let first = ledger.add(from: 10, to: 12, spoken: "one", translation: nil)
+        ledger.add(from: 14, to: 15, spoken: "two", translation: nil)
+        ledger.move(first, from: 20, to: 21)
+        #expect(ledger.lines.map(\.spoken) == ["two", "one"])
+        #expect(ledger.line(at: 20.5)?.id == first.id)
+        ledger.removeAll()
+        ledger.move(first, from: 1, to: 2)
+        #expect(ledger.lines.isEmpty)
     }
 
     @Test("Going back to a line that came late shows it with its first word")
@@ -286,14 +326,42 @@ struct SteadyCutterTests {
         var cutter = SteadyCutter(joiner: " ")
         _ = cutter.grow("One. Two", to: 1)
         #expect(cutter.grow("One. Two three", to: 2).map(\.text) == ["One."])
-        #expect(cutter.settle("One. Two three four.", from: 0, to: 4) == SpokenClause(text: "Two three four.", from: 1, to: 4, isSettled: true))
-        #expect(cutter.settle("", from: 4, to: 5) == nil)
+        #expect(cutter.settle([TimedText("One.", from: 0, to: 1), TimedText(" Two", from: 1.2, to: 2), TimedText(" three four.", from: 2, to: 4)], to: 4.5).rest
+            == [SpokenClause(text: "Two three four.", from: 1.2, to: 4, isSettled: true)])
+        #expect(cutter.settle([], to: 5) == Settlement(rest: [], moves: []))
+    }
+
+    @Test("Settled text tells when the clauses sent before were really said")
+    func settledTimes() {
+        var cutter = SteadyCutter(joiner: " ")
+        _ = cutter.grow("Well then. That's it. And", to: 9)
+        let early = cutter.grow("Well then. That's it. And now", to: 10)
+        #expect(early.map(\.text) == ["Well then. That's it."])
+        let settled = cutter.settle([
+            TimedText("Well", from: 7.1, to: 7.4), TimedText(" then.", from: 7.4, to: 8), TimedText(" That", from: 8.1, to: 8.3),
+            TimedText("'s", from: 8.3, to: 8.4), TimedText(" it.", from: 8.4, to: 8.7), TimedText(" And", from: 9.2, to: 9.4), TimedText(" now.", from: 9.4, to: 9.8)
+        ], to: 12)
+        #expect(settled.moves == early.map { Settlement.Move(clause: $0, from: 7.1, to: 8.7) })
+        #expect(settled.rest == [SpokenClause(text: "And now.", from: 9.2, to: 9.8, isSettled: true)])
+    }
+
+    @Test("Much text settled at once is cut at silences and sentence ends")
+    func settledCuts() {
+        var cutter = SteadyCutter(joiner: " ")
+        let words = "Oh. Yes. So we went down there and it was a mess, a real mess I tell you with no end to it at all".split(separator: " ")
+        let times = words.indices.map { Double($0) * 0.4 + ($0 >= 2 ? 20 : 0) }
+        let settled = cutter.settle(zip(words, times).map { TimedText(" " + $0, from: $1, to: $1 + 0.4) }, to: 40)
+        #expect(settled.rest.map(\.text) == ["Oh. Yes.", "So we went down there and it was a mess, a real mess I tell you with no end to it at all"])
+        #expect(settled.rest.map(\.from).first == 0 && abs(settled.rest[1].from - 20.8) < 0.001)
+        let endless = cutter.settle((0 ..< 100).map { TimedText(" w\($0)", from: 40 + Double($0) * 0.4, to: 40.4 + Double($0) * 0.4) }, to: 90)
+        #expect(endless.rest.count == 5 && endless.rest.allSatisfy { $0.to - $0.from < 9.5 })
+        #expect(endless.rest.map(\.text).joined(separator: " ") == (0 ..< 100).map { "w\($0)" }.joined(separator: " "))
     }
 
     @Test("Words after a silence were said just now, not somewhere in the silence")
     func afterSilence() {
         var cutter = SteadyCutter(joiner: " ")
-        #expect(cutter.settle("How are you doing today?", from: 1.3, to: 3)?.from == 1.3)
+        #expect(cutter.settle([TimedText("How are you doing today?", from: 1.3, to: 3)], to: 22).rest.first?.from == 1.3)
         _ = cutter.grow("Where", to: 24.2)
         _ = cutter.grow("Where is the big cat", to: 24.2)
         _ = cutter.grow("Where is the big cat?", to: 25.1)
@@ -308,7 +376,9 @@ struct SteadyCutterTests {
         var cutter = SteadyCutter(joiner: "")
         _ = cutter.grow("これはテストです。", to: 1)
         #expect(cutter.grow("これはテストです。次", to: 2).map(\.text) == ["これはテストです。"])
-        #expect(cutter.settle("これはテストです。次の行", from: 0, to: 3)?.text == "次の行")
+        let settled = cutter.settle([TimedText("これは", from: 0, to: 0.6), TimedText("テストです。", from: 0.6, to: 1.8), TimedText("次の行", from: 2, to: 2.6)], to: 3)
+        #expect(settled.rest == [SpokenClause(text: "次の行", from: 2, to: 2.6, isSettled: true)])
+        #expect(settled.moves.map(\.to) == [1.8])
     }
 
     @Test("However the guess grows, every word comes out once and in order")
@@ -326,7 +396,7 @@ struct SteadyCutterTests {
                 time += Double.random(in: 0.2 ... 1.5, using: &random)
                 out += cutter.grow(words.prefix(known).joined(separator: " "), to: time).map(\.text)
             }
-            if let rest = cutter.settle(words.joined(separator: " "), from: 0, to: time + 1) { out.append(rest.text) }
+            out += cutter.settle(words.map { TimedText(" " + $0, from: 0, to: time) }, to: time + 1).rest.map(\.text)
             #expect(out.joined(separator: " ") == words.joined(separator: " "))
         }
     }
@@ -339,7 +409,7 @@ struct SteadyCutterTests {
         for round in 0 ..< 400 {
             time += Double.random(in: 0.2 ... 1.2, using: &random)
             let text = (0 ..< round % 25).map { "w\($0)" + ($0 % 6 == 5 ? "." : "") }.joined(separator: " ")
-            let clauses = round % 25 == 24 ? [cutter.settle(text, from: settled, to: time)].compactMap { $0 } : cutter.grow(text, to: time)
+            let clauses = round % 25 == 24 ? cutter.settle([TimedText(text, from: settled, to: time)], to: time).rest : cutter.grow(text, to: time)
             for clause in clauses {
                 #expect(clause.from <= clause.to)
                 #expect(clause.from >= last - (clause.isSettled ? 2 : 0.001))
@@ -500,5 +570,72 @@ struct SpokenLanguageTests {
         #expect(!SpokenLanguage.isReadable(". a"))
         #expect(SpokenLanguage.isReadable("よな"))
         #expect(SpokenLanguage.isReadable("No."))
+    }
+}
+
+@Suite("Listening: where to listen while the picture is back in the stream")
+struct ListeningPlanTests {
+    @Test("Going back over what was heard changes nothing, and neither does being live")
+    func staysAtTheEnd() {
+        #expect(ListeningPlan.change(from: .stream, at: 1000, isAtEnd: false, picture: nil, known: 1000, tapeHolds: true, recording: 0) == nil)
+        #expect(ListeningPlan.change(from: .stream, at: 1000, isAtEnd: false, picture: 700, known: 1000, tapeHolds: false, recording: 0) == nil)
+        #expect(ListeningPlan.change(from: .stream, at: 1000, isAtEnd: false, picture: 990, known: 1000, tapeHolds: false, recording: 0) == nil)
+    }
+
+    @Test("A part nobody heard is listened to from the tape, else from the recording, else not at all")
+    func catchesUp() {
+        #expect(ListeningPlan.change(from: .stream, at: 1000, isAtEnd: false, picture: 800, known: 800, tapeHolds: true, recording: 0) == .stream)
+        #expect(ListeningPlan.change(from: .stream, at: 1000, isAtEnd: false, picture: 100, known: 110, tapeHolds: false, recording: 0) == .recording)
+        #expect(ListeningPlan.change(from: .stream, at: 1000, isAtEnd: false, picture: 100, known: 100, tapeHolds: false, recording: 200) == nil)
+        #expect(ListeningPlan.change(from: .stream, at: 1000, isAtEnd: false, picture: 100, known: 100, tapeHolds: false, recording: nil) == nil)
+    }
+
+    @Test("What is on its way is left alone, and a jump away from it is followed")
+    func followsJumps() {
+        #expect(ListeningPlan.change(from: .recording, at: nil, isAtEnd: false, picture: 103, known: 103, tapeHolds: false, recording: 0) == nil)
+        #expect(ListeningPlan.change(from: .recording, at: 100, isAtEnd: false, picture: 103, known: 103, tapeHolds: false, recording: 0) == nil)
+        #expect(ListeningPlan.change(from: .recording, at: 145, isAtEnd: false, picture: 400, known: 400, tapeHolds: false, recording: 0) == .recording)
+        #expect(ListeningPlan.change(from: .recording, at: 145, isAtEnd: false, picture: 60, known: 60, tapeHolds: false, recording: 0) == .recording)
+        #expect(ListeningPlan.change(from: .recording, at: 985, isAtEnd: true, picture: 970, known: 985, tapeHolds: true, recording: 0) == .stream)
+        #expect(ListeningPlan.change(from: .recording, at: 978, isAtEnd: false, picture: 970, known: 978, tapeHolds: true, recording: 0) == nil)
+        #expect(ListeningPlan.change(from: .recording, at: 500, isAtEnd: false, picture: nil, known: 0, tapeHolds: false, recording: 0) == .stream)
+    }
+
+    /// Plays a page through an hour: the picture jumps about, and what listens moves at its own speed.
+    @Test("Wherever the viewer goes, what they come to was listened to before they get there, within a few seconds of a jump")
+    func hearsAheadOfThePicture() {
+        var random = SeededGenerator(seed: 21)
+        for _ in 0 ..< 40 {
+            var heard = ListenedStretches()
+            var now = 10_000.0, behind = 0.0, late = 0.0, restarts = 0, jumps = 0
+            var place = ListeningPlan.Place.stream, position = now - 12, startsIn = 0.0
+            let openedAt = now - 28, recordingStart: Double? = Bool.random(using: &random) ? 2000 : nil
+            func holds(_ moment: Double) -> Bool { moment >= max(openedAt, now - 270) && moment < now - 2 }
+            for step in 0 ..< 3600 {
+                now += 1
+                if step % 60 == 30 {
+                    jumps += 1
+                    let furthest = recordingStart.map { now - 40 - $0 } ?? min(260, now - openedAt - 12)
+                    behind = Double.random(in: 0 ..< 1, using: &random) < 0.3 ? 0 : Double.random(in: 5 ... max(6, min(furthest, 2500)), using: &random)
+                }
+                let picture = now - 10 - behind
+                let known = heard.knownUntil(from: picture)
+                if let next = ListeningPlan.change(from: place, at: position, isAtEnd: position >= (place == .stream ? now - 2 : now - 14), picture: behind > 0 ? picture : nil, known: known, tapeHolds: holds(known), recording: recordingStart) {
+                    (place, position, startsIn) = (next, behind > 0 ? known : picture, 3)
+                    restarts += 1
+                }
+                if startsIn > 0 { startsIn -= 1; continue }
+                let end = place == .stream ? now - 1 : min(picture + 45, now - 13)
+                var budget = 12.0
+                while position < end, budget > 0 {
+                    let to = min(position + 2, end)
+                    if heard.knownUntil(from: position) < to { heard.add(from: position, to: to); budget -= 2 }
+                    position = to
+                }
+                if step % 60 > 40 || step % 60 < 30, heard.knownUntil(from: picture) < picture + 3 { late += 1 }
+            }
+            #expect(late == 0)
+            #expect(restarts <= jumps * 2)
+        }
     }
 }

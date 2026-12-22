@@ -4,7 +4,7 @@ import os
 
 /// Holds the tape of the page's live stream. Whatever reads the stream's playlist writes to it: the loader that feeds the
 /// live picture, the one that feeds the picture further back, or the deck itself while neither plays. They run on queues
-/// of their own, so one lock guards everything here.
+/// of their own, so one lock guards everything here. The stream's sound-only track has a tape of its own beside it.
 nonisolated final class TapeDeck: Sendable {
     private struct Followed {
         var url: URL
@@ -22,11 +22,13 @@ nonisolated final class TapeDeck: Sendable {
         var recordingStart: Double?
     }
 
+    let sounds: SoundTape
     private let state = OSAllocatedUnfairLock(initialState: State())
     private let session: URLSession
 
     init(session: URLSession = .shared) {
         self.session = session
+        sounds = SoundTape(session: session)
     }
 
     var stretch: ClosedRange<Double>? { state.withLock { $0.tape.stretch } }
@@ -48,6 +50,7 @@ nonisolated final class TapeDeck: Sendable {
     /// The addresses the stream's qualities have in this session. The ones of the session before still count, for reloads
     /// that are under way.
     func learn(_ qualities: [StreamQuality]) {
+        sounds.follow(qualities.first { $0.isAudioOnly && $0.url.host?.hasSuffix(".ttvnw.net") == true }?.url)
         guard !qualities.isEmpty else { return }
         state.withLock { state in
             let names = Dictionary(qualities.map { ($0.url, $0.name) }) { first, _ in first }

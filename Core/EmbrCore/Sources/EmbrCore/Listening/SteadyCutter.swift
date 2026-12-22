@@ -22,6 +22,44 @@ public struct SpokenClause: Sendable, Equatable {
     }
 }
 
+/// A stretch of settled text, usually one word, and the seconds of sound it was said at.
+public struct TimedText: Sendable, Equatable {
+    public let text: String
+    public let from: Double
+    public let to: Double
+
+    public init(_ text: String, from: Double, to: Double) {
+        self.text = text
+        self.from = from
+        self.to = to
+    }
+}
+
+/// What settled text brings.
+public struct Settlement: Sendable, Equatable {
+    /// A clause handed on from the guess, and when it was really said.
+    public struct Move: Sendable, Equatable {
+        public let clause: SpokenClause
+        public let from: Double
+        public let to: Double
+
+        public init(clause: SpokenClause, from: Double, to: Double) {
+            self.clause = clause
+            self.from = from
+            self.to = to
+        }
+
+        /// The same on another clock.
+        public func moved(_ time: (Double) -> Double) -> Move {
+            Move(clause: clause.moved(time), from: time(from), to: time(to))
+        }
+    }
+
+    /// The words that were not handed on yet, cut where the streamer paused or ended a sentence.
+    public let rest: [SpokenClause]
+    public let moves: [Move]
+}
+
 /// Cuts a speech engine's changing guess into clauses early enough to be read as they are said.
 ///
 /// The engine rewrites its guess about once a second and settles it many seconds later, so waiting for settled text
@@ -41,6 +79,12 @@ public struct SteadyCutter: Sendable {
     public static let steadiness = 0.9
     public static let sentenceEnds: Set<Character> = [".", "?", "!", "…", "。", "？", "！", "।"]
     private static let pauses: Set<Character> = [",", ";", ":", "、", "，"]
+    /// A pause between two words that ends a clause wherever it falls.
+    private static let silence = 1.2
+    /// Sentences shorter than this share a clause.
+    private static let shortest = 2.0
+    /// A clause without any mark ends at this many times `span`.
+    private static let stretch = 1.6
 
     /// What stands between two words: nothing in Japanese and Chinese, a space elsewhere.
     public let joiner: String
@@ -49,6 +93,8 @@ public struct SteadyCutter: Sendable {
     private let pace: Double
     private var words: [Word] = []
     private var sent = 0
+    /// The clauses handed on from this guess, each with how many words it took.
+    private var early: [(clause: SpokenClause, count: Int)] = []
     private var from = 0.0
 
     public init(joiner: String, span: Double = 5) {
@@ -66,25 +112,80 @@ public struct SteadyCutter: Sendable {
         sent = min(sent, words.count)
         var clauses: [SpokenClause] = []
         while let count = nextCut(at: end) {
-            clauses.append(SpokenClause(
+            let clause = SpokenClause(
                 text: words[sent ..< sent + count].map(\.text).joined(separator: joiner),
                 from: said(sent), to: min(said(sent + count - 1) + pace, end), isSettled: false
-            ))
+            )
+            clauses.append(clause)
+            early.append((clause, count))
             sent += count
         }
         return clauses
     }
 
-    /// Reads the text the engine has settled for the sound between `start` and `end`, which it knows exactly, and
-    /// returns what of it has not been sent yet.
-    public mutating func settle(_ text: String, from start: Double, to end: Double) -> SpokenClause? {
-        let all = split(text), rest = all.dropFirst(sent)
-        let share = all.isEmpty ? 0 : Double(all.count - rest.count) / Double(all.count)
+    /// Reads the text the engine has settled for the sound up to `end`, with the time of each word, and returns what of
+    /// it has not been handed on yet and when the rest was said.
+    public mutating func settle(_ text: [TimedText], to end: Double) -> Settlement {
+        let all = timedWords(text), rest = all.dropFirst(sent)
+        var moves: [Settlement.Move] = [], start = 0
+        for (clause, count) in early {
+            let part = all.dropFirst(start).prefix(count)
+            if let first = part.first, let last = part.last { moves.append(Settlement.Move(clause: clause, from: first.from, to: last.to)) }
+            start += count
+        }
         words = []
+        early = []
         sent = 0
         from = end
-        guard !rest.isEmpty else { return nil }
-        return SpokenClause(text: rest.joined(separator: joiner), from: start + (end - start) * share, to: end, isSettled: true)
+        return Settlement(rest: clauses(of: Array(rest)), moves: moves)
+    }
+
+    /// Cuts words whose times are known. The engine settles as much as a minute at once, silences and all.
+    private func clauses(of words: [TimedText]) -> [SpokenClause] {
+        var clauses: [SpokenClause] = [], start = 0
+        for (index, word) in words.enumerated() {
+            let length = word.to - words[start].from
+            let isLast = index == words.count - 1
+            let isCut = isLast || words[index + 1].from - word.to > Self.silence
+                || (length >= Self.shortest && Self.ends(word.text, in: Self.sentenceEnds))
+                || (length >= span && Self.ends(word.text, in: Self.pauses))
+                || (length >= span * Self.stretch && !endsSoon(words[(index + 1)...]))
+            guard isCut else { continue }
+            clauses.append(SpokenClause(text: words[start ... index].map(\.text).joined(separator: joiner), from: words[start].from, to: word.to, isSettled: true))
+            start = index + 1
+        }
+        return clauses
+    }
+
+    /// Whether so few words are left of a sentence that they had better stay with the rest of it.
+    private func endsSoon(_ words: ArraySlice<TimedText>) -> Bool {
+        let few = joiner.isEmpty ? 8 : 3
+        return words.count <= few || words.prefix(few).contains { Self.ends($0.text, in: Self.sentenceEnds) }
+    }
+
+    /// The settled words as `split` counts them. A stretch of text shares its time among its letters.
+    private func timedWords(_ text: [TimedText]) -> [TimedText] {
+        var words: [TimedText] = [], isOpen = false
+        for stretch in text {
+            let count = Double(stretch.text.count { !$0.isWhitespace }), length = stretch.to - stretch.from
+            var reached = 0.0
+            for letter in stretch.text {
+                guard !letter.isWhitespace else {
+                    isOpen = false
+                    continue
+                }
+                let from = stretch.from + length * (reached / count)
+                reached += 1
+                let to = reached < count ? stretch.from + length * (reached / count) : stretch.to
+                if isOpen, !joiner.isEmpty, let word = words.popLast() {
+                    words.append(TimedText(word.text + String(letter), from: word.from, to: to))
+                } else {
+                    words.append(TimedText(String(letter), from: from, to: to))
+                }
+                isOpen = true
+            }
+        }
+        return words
     }
 
     /// Roughly when a word of the guess was said. The engine tells only how far the sound went when a word arrived, about

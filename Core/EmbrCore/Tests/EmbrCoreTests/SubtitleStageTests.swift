@@ -31,6 +31,16 @@ import Testing
         #expect(end.rows.last?.hasSuffix("there") == true)
     }
 
+    @Test("a line that turns out to be said later turns its pages then") func moved() throws {
+        var ledger = SpokenLedger(), stage = SubtitleStage()
+        let line = ledger.add(from: 10, to: 16, spoken: "we went down to the river and then we saw the biggest fish of my whole life there", translation: nil, ready: 4)
+        _ = stage.blocks(of: ledger, at: 10, setting: typesetter, rowLimit: 4) { $0.text }
+        ledger.move(line, from: 15, to: 21)
+        #expect(stage.blocks(of: ledger, at: 12, setting: typesetter, rowLimit: 4) { $0.text }.isEmpty)
+        let first = try #require(stage.blocks(of: ledger, at: 15, setting: typesetter, rowLimit: 4) { $0.text }.first)
+        #expect(first.rows.first?.hasPrefix("we went") == true)
+    }
+
     @Test("two late lines share the picture while they fit") func together() {
         var ledger = SpokenLedger()
         ledger.add(from: 10, to: 12, spoken: "this is the first of them", translation: nil, ready: 15)
