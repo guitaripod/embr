@@ -164,6 +164,13 @@ struct MessageLayout {
             }
         }
 
+        var readAloudRange: NSRange?
+        if message.readAloud != nil {
+            let mark = readAloudMark(after: attributed)
+            readAloudRange = NSRange(location: attributed.length, length: mark.length)
+            attributed.append(mark)
+        }
+
         if let translation = message.translation {
             attributed.append(translationLine(translation))
         }
@@ -209,6 +216,7 @@ struct MessageLayout {
             highlight: highlighter.reason(for: message),
             isAnnouncement: message.notice?.kind == .announcement,
             isCheer: cheerBits > 0,
+            readAloudRange: readAloudRange,
             notice: message.notice.map(\.kind).flatMap { $0 == .moderation ? nil : $0 },
             bubble: ink.bubble,
             rowInset: verticalInset
@@ -226,6 +234,18 @@ struct MessageLayout {
         ]))
         return line
     }
+
+    /// The tick at the end of a message the streamer read aloud, in the accent and smaller than the message, so it reads
+    /// as the app's word and not the chatter's. Plain text, for the reason the translation is.
+    private func readAloudMark(after text: NSAttributedString) -> NSAttributedString {
+        let gap = text.string.hasSuffix(" ") ? " " : "  "
+        return NSAttributedString(string: gap + "✓\u{00A0}" + Self.readAloud.replacingOccurrences(of: " ", with: "\u{00A0}"), attributes: [
+            .font: usernameFont.withSize(max(11, font.pointSize - 2)),
+            .foregroundColor: ink.accent ?? Theme.accent,
+        ])
+    }
+
+    private static let readAloud = String(localized: "Read aloud", comment: "The mark after a chat message the streamer read out loud on the stream")
 
     private var translationFont: UIFont {
         font.withSize(max(11, font.pointSize - 1))

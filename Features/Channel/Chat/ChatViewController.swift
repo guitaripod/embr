@@ -67,6 +67,7 @@ final class ChatViewController: UIViewController {
     var writeDragEndedAt: CFTimeInterval = 0
     var settlesAtNewest = false
     var pillRoom: CGFloat = 0
+    var footCard: UIView?
     var lastListBottom: CGFloat?
     private let animator = EmoteAnimator.shared
     var messageLift: MessageMenuLift?
@@ -107,6 +108,8 @@ final class ChatViewController: UIViewController {
     private var lastHighlightAlert = Date.distantPast
     private var lastMomentTap = Date.distantPast
 
+    /// Goes back to the moment the streamer read a message, on a page that can.
+    var onHearAgain: ((ReadAloud) -> Void)?
     /// Told the newest message as it lands, which the one-line ticker of a full-screen stream shows.
     var onNewestMessage: ((ChatMessage) -> Void)?
 
@@ -351,6 +354,7 @@ final class ChatViewController: UIViewController {
                 guard let self else { return }
                 self.delegate?.chatViewController(self, didRequestReplyTo: row.message)
             }
+            cell.onTapReadAloud = self.onHearAgain.map { hear in { row.message.readAloud.map(hear) } }
             cell.onTapReplyLine = { [weak self, weak cell] in self?.presentThread(for: row.message, from: cell) }
             cell.onShowActions = { [weak self, weak cell] in
                 guard let self else { return }
@@ -717,12 +721,13 @@ final class ChatViewController: UIViewController {
         if !isFirstApply, !snapshot.relayout { beamView?.note(messages: min(fresh.count, 12)) }
 
         var changed: [String] = []
+        var lights: [String: ReadAloud] = [:]
         var next: [String: ChatRow] = [:]
         next.reserveCapacity(snapshot.rows.count)
         for row in snapshot.rows {
-            if let old = rowsByID[row.id],
-               old.message.moderation != row.message.moderation || old.message.translation != row.message.translation {
+            if let old = rowsByID[row.id], old != row {
                 changed.append(row.id)
+                if old.message.readAloud == nil, let moment = row.message.readAloud { lights[row.id] = moment }
             }
             next[row.id] = row
         }
@@ -746,6 +751,7 @@ final class ChatViewController: UIViewController {
         } else {
             dataSource.apply(diff, animatingDifferences: false, completion: finish)
         }
+        if !lights.isEmpty { light(lights) }
     }
 
     /// The rows after the newest one already shown; all of them when the list was replaced.
@@ -978,6 +984,7 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
             },
             onViewProfile: { [weak self] in self?.presentUserCard(for: message.author, message: message) }
         )
+        if let moment = message.readAloud, let onHearAgain { actions.onHearAgain = { onHearAgain(moment) } }
         if threadID(of: message) != nil {
             actions.onViewThread = { [weak self, weak cell] in self?.presentThread(for: message, from: cell) }
         }

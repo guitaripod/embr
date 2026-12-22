@@ -20,13 +20,14 @@ struct ChatRow: Sendable, Hashable, Identifiable {
 
     static func == (lhs: ChatRow, rhs: ChatRow) -> Bool {
         lhs.message.id == rhs.message.id && lhs.message.moderation == rhs.message.moderation
-            && lhs.message.translation == rhs.message.translation
+            && lhs.message.translation == rhs.message.translation && lhs.message.readAloud == rhs.message.readAloud
     }
 
     func hash(into hasher: inout Hasher) {
         hasher.combine(message.id)
         hasher.combine(message.moderation)
         hasher.combine(message.translation)
+        hasher.combine(message.readAloud)
     }
 }
 

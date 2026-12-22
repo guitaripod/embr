@@ -31,6 +31,8 @@ struct LaidOutMessage: Sendable {
     let highlight: ChatHighlighter.Reason?
     let isAnnouncement: Bool
     let isCheer: Bool
+    /// Where the row says that the streamer read the message aloud, which a tap goes back to; nil when they did not.
+    let readAloudRange: NSRange?
     /// The kind of a subscription, raid, announcement or other channel notice the row carries, drawn as a tinted card.
     let notice: NoticeKind?
     /// The fill of the bubble a chat style draws behind every message, under any card a row has of its own.
@@ -53,6 +55,7 @@ struct LaidOutMessage: Sendable {
         highlight: ChatHighlighter.Reason? = nil,
         isAnnouncement: Bool = false,
         isCheer: Bool = false,
+        readAloudRange: NSRange? = nil,
         notice: NoticeKind? = nil,
         bubble: UIColor? = nil,
         rowInset: CGFloat = ChatMetrics.rowVertical
@@ -71,6 +74,7 @@ struct LaidOutMessage: Sendable {
         self.highlight = highlight
         self.isAnnouncement = isAnnouncement
         self.isCheer = isCheer
+        self.readAloudRange = readAloudRange
         self.notice = notice
         self.bubble = bubble
         self.rowInset = rowInset

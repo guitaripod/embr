@@ -16,6 +16,8 @@ public struct ChatMessage: Sendable, Equatable, Identifiable {
     public var moderation: ModerationState
     /// The message in the viewer's language, translated on the device, drawn under the original.
     public var translation: String?
+    /// When the streamer read the message aloud, once the viewer has heard it.
+    public var readAloud: ReadAloud?
 
     public init(
         id: String,

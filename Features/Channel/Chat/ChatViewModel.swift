@@ -399,6 +399,14 @@ final class ChatViewModel {
         }
     }
 
+    /// Marks messages the streamer read aloud, now that the viewer has heard them.
+    func markReadAloud(_ moments: [String: ReadAloud]) {
+        Task { [weak self] in
+            guard let self, let snapshot = await self.store.setReadAloud(moments) else { return }
+            self.snapshotSubject.send(snapshot)
+        }
+    }
+
     func setReply(parentID: String?) {
         replyParentID = parentID
     }

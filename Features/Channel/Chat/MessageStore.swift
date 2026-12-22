@@ -228,6 +228,13 @@ actor MessageStore {
         change(translations) { $0.translation = $1 }
     }
 
+    /// Marks messages the streamer read aloud. One that was removed meanwhile stays as it is.
+    func setReadAloud(_ moments: [String: ReadAloud]) -> ChatSnapshot? {
+        change(moments) { message, moment in
+            if message.moderation == .visible { message.readAloud = moment }
+        }
+    }
+
     /// Changes messages by their ids and lays each out again where it is shown; nil when nothing changed.
     private func change<Value>(_ values: [String: Value], _ apply: (inout ChatMessage, Value) -> Void) -> ChatSnapshot? {
         var changed = false

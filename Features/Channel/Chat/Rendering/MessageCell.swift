@@ -27,6 +27,7 @@ final class MessageCell: UICollectionViewCell {
     private weak var animator: EmoteAnimator?
     private var laidOut: LaidOutMessage?
     private(set) var message: ChatMessage?
+    private var readingLight: CAGradientLayer?
 
     var onTapUser: ((ChatUser) -> Void)?
     /// Whether the author's name and the reply line open the card and the thread only on a press and hold, leaving a
@@ -38,6 +39,8 @@ final class MessageCell: UICollectionViewCell {
     var onShowActions: (() -> Void)?
     /// Told when the line naming the message a reply answers is tapped, to open the thread.
     var onTapReplyLine: (() -> Void)?
+    /// Told when the tick of a message the streamer read aloud is tapped.
+    var onTapReadAloud: (() -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -214,6 +217,9 @@ final class MessageCell: UICollectionViewCell {
         if let link = laidOut.links.first(where: { NSLocationInRange(charIndex, $0.range) }), let onTapLink {
             return (false, { onTapLink(link.url) })
         }
+        if let range = laidOut.readAloudRange, NSLocationInRange(charIndex, range), let onTapReadAloud {
+            return (false, onTapReadAloud)
+        }
         return nil
     }
 
@@ -255,7 +261,8 @@ final class MessageCell: UICollectionViewCell {
     }
 
     /// A tinted card behind rows that stand out: mentions and highlight words in the accent with its bar, channel
-    /// notices in their own color with a bar of it, cheers and channel-point highlights as a plain tint.
+    /// notices in their own color with a bar of it, cheers, channel-point highlights and messages the streamer read
+    /// aloud as a plain tint.
     private func applyCard(for laidOut: LaidOutMessage) {
         let fill: UIColor?
         let bar: UIColor?
@@ -269,7 +276,7 @@ final class MessageCell: UICollectionViewCell {
         } else if laidOut.isCheer {
             fill = Theme.cheerHighlight
             bar = nil
-        } else if laidOut.isHighlighted || laidOut.isAnnouncement {
+        } else if laidOut.isHighlighted || laidOut.isAnnouncement || laidOut.readAloudRange != nil {
             fill = Theme.highlightedMessage
             bar = nil
         } else if let bubble = laidOut.bubble {
@@ -284,6 +291,27 @@ final class MessageCell: UICollectionViewCell {
         highlightView.layer.cornerRadius = fill != nil && fill === laidOut.bubble ? ChatMetrics.bubbleRadius : ChatMetrics.cardRadius
         highlightBar.isHidden = bar == nil
         highlightBar.backgroundColor = bar
+    }
+
+    /// Lets a light run over the row's card from its first word to its last while the streamer reads the message.
+    func light(for seconds: TimeInterval) {
+        guard laidOut?.readAloudRange != nil, !Motion.reduced, bounds.width > 0 else { return }
+        readingLight?.removeFromSuperlayer()
+        let light = CAGradientLayer()
+        let glow = Theme.accent.withAlphaComponent(0.55).cgColor, none = Theme.accent.withAlphaComponent(0).cgColor
+        light.colors = [none, glow, none]
+        light.startPoint = CGPoint(x: 0, y: 0.5)
+        light.endPoint = CGPoint(x: 1, y: 0.5)
+        light.locations = [-0.6, -0.3, 0]
+        light.frame = CGRect(x: 0, y: 0, width: bounds.width - ChatMetrics.cardInset * 2, height: bounds.height)
+        highlightView.layer.insertSublayer(light, at: 0)
+        readingLight = light
+        let run = CABasicAnimation(keyPath: "locations")
+        run.fromValue = [-0.6, -0.3, 0]
+        run.toValue = [1, 1.3, 1.6]
+        run.duration = min(max(seconds, 1.2), 12)
+        run.timingFunction = CAMediaTimingFunction(name: .linear)
+        light.add(run, forKey: "run")
     }
 
     /// What VoiceOver reads for a message: who wrote it and every word of it, with emotes
@@ -306,6 +334,7 @@ final class MessageCell: UICollectionViewCell {
         case .word, .user: parts.append(String(localized: "Highlighted"))
         case nil: break
         }
+        if message.readAloud != nil { parts.append(String(localized: "The streamer read it aloud")) }
         switch message.moderation {
         case .visible: break
         case .deleted: parts.append(String(localized: "Message deleted"))
@@ -522,6 +551,9 @@ final class MessageCell: UICollectionViewCell {
         onSwipeReply = nil
         onShowActions = nil
         onTapReplyLine = nil
+        onTapReadAloud = nil
+        readingLight?.removeFromSuperlayer()
+        readingLight = nil
         contentView.transform = CGAffineTransform(scaleX: 1, y: -1)
     }
 }

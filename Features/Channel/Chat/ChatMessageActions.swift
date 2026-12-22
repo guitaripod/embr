@@ -17,6 +17,8 @@ struct ChatMessageActions {
     let onViewProfile: () -> Void
     /// Set when the message is part of a thread, which the menu then offers to open.
     var onViewThread: (() -> Void)?
+    /// Set when the streamer read the message aloud on a page that can go back to it.
+    var onHearAgain: (() -> Void)?
 
     func menu(from host: UIViewController) -> UIMenu {
         let sections = grouped(items(host: host))
@@ -42,6 +44,9 @@ struct ChatMessageActions {
         }
         if let onViewThread {
             items.append(Item(String(localized: "View Thread"), symbol: "bubble.left.and.text.bubble.right") { onViewThread() })
+        }
+        if let onHearAgain {
+            items.append(Item(String(localized: "Hear It Read"), symbol: "gobackward") { onHearAgain() })
         }
         items.append(Item(String(localized: "View Profile"), symbol: "person.crop.circle") { onViewProfile() })
         let text = message.plainText

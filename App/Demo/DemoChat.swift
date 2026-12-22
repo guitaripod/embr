@@ -137,19 +137,28 @@ enum DemoChat {
                     badges: DemoChatters.badges(of: line.0)
                 )))
             }
-            guard ProcessInfo.processInfo.environment["SHOT_LOOKTASTE"] != nil, !Task.isCancelled else { return }
-            continuation.yield(.message(ownLine(channel: channel)))
+            guard !Task.isCancelled else { return }
+            if ProcessInfo.processInfo.environment["SHOT_LOOKTASTE"] != nil { continuation.yield(.message(ownLine(channel: channel))) }
+            if let question = DemoSpeech.question(to: channel.broadcasterLogin) {
+                continuation.yield(.message(ownLine(channel: channel, id: "question", text: question.own)))
+                try? await Task.sleep(for: .seconds(0.6))
+                continuation.yield(.message(ownLine(channel: channel, id: "question-other", text: question.other, author: user(chatters[2], index: 2))))
+            }
         }
     }
 
-    /// A line from the signed-in demo viewer, so a look tried on in chat (`SHOT_LOOKTASTE`) has a message to wear.
-    private static func ownLine(channel: ChannelInfo) -> ChatMessage {
+    /// A line that just arrived from the signed-in demo viewer, or from another chatter: something to wear a look tried
+    /// on in chat (`SHOT_LOOKTASTE`), or for the streamer to read aloud (`SHOT_ANSWERS`).
+    private static func ownLine(
+        channel: ChannelInfo, id: String = "own", text: String = "trying the new look, chat feels so cozy now catbop",
+        author: ChatUser = ChatUser(id: DemoWorld.userID, login: DemoWorld.userLogin, displayName: DemoWorld.userLogin, color: ChatColor(hex: "#8E8E93"))
+    ) -> ChatMessage {
         ChatMessage(
-            id: "demo-own-\(channel.broadcasterLogin)",
+            id: "demo-\(id)-\(channel.broadcasterLogin)",
             channelID: channel.id,
             timestamp: Date(),
-            author: ChatUser(id: DemoWorld.userID, login: DemoWorld.userLogin, displayName: DemoWorld.userLogin, color: ChatColor(hex: "#8E8E93")),
-            fragments: [.text("trying the new look, chat feels so cozy now catbop")],
+            author: author,
+            fragments: [.text(text)],
             badges: []
         )
     }

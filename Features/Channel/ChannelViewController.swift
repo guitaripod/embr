@@ -444,6 +444,7 @@ final class ChannelViewController: UIViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         guard navigationController?.viewControllers.contains(where: { $0 === self }) != true else { return }
+        stopWatchingForAnswers()
         if handOffPlayback() { return }
         NowPlaying.shared.clear(channel.id)
     }
@@ -837,6 +838,8 @@ final class ChannelViewController: UIViewController {
     var videoAspectConstraints: [NSLayoutConstraint] = []
 
     var fullscreenChatHidden = false
+    var answerWatch: AnswerWatch?
+    var answerOffer: AnswerOffer?
 
     private func loadChildren() {
         let adopted = PlaybackSession.shared.takePlayer(for: channel.id)
@@ -940,6 +943,7 @@ final class ChannelViewController: UIViewController {
         ])
         chat.didMove(toParent: self)
         chatController = chat
+        watchForAnswers(in: chat, viewer: user?.login)
         infoView.follow(viewModel.presence)
         chatLoggedIn = loggedIn
         applyImmersive(currentLayout.arrangement == .immersive)
@@ -950,6 +954,7 @@ final class ChannelViewController: UIViewController {
         removeFullscreenChatStage()
         isVideoFullscreen = false
         if let existing = chatController {
+            stopWatchingForAnswers()
             existing.endSession()
             existing.willMove(toParent: nil)
             existing.view.removeFromSuperview()

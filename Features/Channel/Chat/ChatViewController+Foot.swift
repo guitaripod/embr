@@ -159,9 +159,11 @@ extension ChatViewController {
         applyComposerPlacement(animated: false)
     }
 
-    /// Keeps the newest line clear of the look pill.
+    /// Keeps the newest line clear of the look pill and of a card over the chat's foot.
     func applyPillRoom() {
-        pillRoom = lookTastePill.reservesRoom ? lookTastePill.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height + ChatMetrics.edge : 0
+        let pill = lookTastePill.reservesRoom ? lookTastePill.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height : 0
+        let tallest = max(pill, footCard?.bounds.height ?? 0)
+        pillRoom = tallest > 0 ? tallest + ChatMetrics.edge : 0
         applyListInsets()
     }
 
