@@ -60,7 +60,7 @@ final class PastChatPill: UIButton {
             ? UIAction(title: String(localized: "Show Live Chat"), image: UIImage(systemName: "bubble.left.and.bubble.right")) { [weak self] _ in self?.onChoose?(.live) }
             : UIAction(title: String(localized: "Show Chat Replay"), image: UIImage(systemName: "clock.arrow.circlepath")) { [weak self] _ in self?.onChoose?(.past) }
         let live = UIAction(title: String(localized: "Back to Live"), image: UIImage(systemName: "forward.end")) { [weak self] _ in self?.onGoLive?() }
-        let title = shown == .past ? String(localized: "These messages were written at the moment you’re watching.") : String(localized: "These messages are ahead of the moment you’re watching.")
+        let title = shown == .past ? String(localized: "These messages were written at the moment you're watching.") : String(localized: "These messages are ahead of the moment you're watching.")
         return UIMenu(title: title, children: [change, live])
     }
 

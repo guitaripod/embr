@@ -2,7 +2,7 @@ import Foundation
 
 enum LegalText {
     static let supportEmail = "marcus@midgarcorp.cc"
-    static let lastUpdated = String(localized: "13 November 2026")
+    static let lastUpdated = String(localized: "22 December 2026")
 
     static let termsURL = URL(string: "https://midgarcorp.cc/legal/embr/terms")!
 
@@ -62,6 +62,7 @@ enum LegalText {
         [
             privacyIntro,
             privacyOnDevice,
+            privacyListening,
             privacyMidgarID,
             privacyPurchases,
             privacySupporter,
@@ -88,6 +89,14 @@ enum LegalText {
     channels you star are also kept in your own iCloud account, so they appear on your other devices \
     signed in to it; the developer never sees them. Diagnostic logs are written to the app's private \
     storage and never leave your device unless you explicitly choose to share them.
+    """)
+
+    private static let privacyListening = String(localized: """
+    Subtitles and messages read aloud
+    When you turn on subtitles, or ask to feel a buzz before a streamer reads your message, Embr listens \
+    to the stream's sound on your device and writes down what is said. The sound and the words are kept \
+    in memory only, never leave your device and are gone when you leave the stream. Embr never uses your \
+    microphone. The speech and translation models are Apple's and run on your device.
     """)
 
     private static let privacyMidgarID = String(localized: """
