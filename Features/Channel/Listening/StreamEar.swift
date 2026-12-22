@@ -75,27 +75,27 @@ nonisolated struct StreamEar: Sendable {
         }
     }
 
-    private func first(in known: SoundPlaylist) -> SoundPlaylist.Segment? {
+    private func first(in known: DatedPlaylist) -> DatedPlaylist.Segment? {
         switch start {
         case .at(let time): return known.segment(at: time)
         case .behindEnd(let seconds): return known.segments.last.flatMap { known.segment(at: $0.end - seconds) }
         }
     }
 
-    private func waitForHorizon(before segment: SoundPlaylist.Segment) async throws {
+    private func waitForHorizon(before segment: DatedPlaylist.Segment) async throws {
         guard let horizon else { return }
         while await horizon() < segment.start { try await Task.sleep(for: .seconds(1)) }
     }
 
     /// Reads the playlist, trying again for a few seconds through a network that comes and goes.
-    private func read(_ rewriter: inout LivePlaylistRewriter) async throws -> SoundPlaylist {
+    private func read(_ rewriter: inout LivePlaylistRewriter) async throws -> DatedPlaylist {
         for attempt in 0 ..< Self.failureLimit {
             try Task.checkCancellation()
             if attempt > 0 { try await Task.sleep(for: .seconds(Double(attempt))) }
             let request = URLRequest(url: playlist, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: Self.segmentTimeout)
             guard let (data, response) = try? await session.data(for: request),
                   (response as? HTTPURLResponse)?.statusCode == 200,
-                  let sounds = SoundPlaylist(rewriter.rewrite(String(decoding: data, as: UTF8.self), playlistURL: playlist), url: playlist) else { continue }
+                  let sounds = DatedPlaylist(rewriter.rewrite(String(decoding: data, as: UTF8.self), playlistURL: playlist), url: playlist) else { continue }
             return sounds
         }
         throw Failure.playlistUnreadable
@@ -113,7 +113,7 @@ nonisolated struct StreamEar: Sendable {
 
         /// Hands on the sound of `segment` as it arrives. A segment that breaks off is left at what came of it: the
         /// next one starts at its own time.
-        mutating func unpack(_ segment: SoundPlaylist.Segment, handOn: (Sound) -> Void) async {
+        mutating func unpack(_ segment: DatedPlaylist.Segment, handOn: (Sound) -> Void) async {
             await prepare(for: segment)
             guard var sound else { return }
             sound.startSegment()
@@ -132,7 +132,7 @@ nonisolated struct StreamEar: Sendable {
             self.sound = sound
         }
 
-        private mutating func prepare(for segment: SoundPlaylist.Segment) async {
+        private mutating func prepare(for segment: DatedPlaylist.Segment) async {
             guard sound == nil || segment.initialization != initialization else { return }
             initialization = segment.initialization
             guard let address = segment.initialization else {

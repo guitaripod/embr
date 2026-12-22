@@ -3,7 +3,7 @@ import Testing
 @testable import EmbrCore
 
 @Suite("Listening: the sound playlist")
-struct SoundPlaylistTests {
+struct DatedPlaylistTests {
     private static let address = URL(string: "https://video-weaver.fra02.hls.ttvnw.net/v1/playlist/abc.m3u8")!
 
     private static let live = """
@@ -22,9 +22,9 @@ struct SoundPlaylistTests {
     #EXT-X-TWITCH-PREFETCH:https://cdn.example/103.ts
     """
 
-    private static func read(_ text: String) throws -> SoundPlaylist {
+    private static func read(_ text: String) throws -> DatedPlaylist {
         var rewriter = LivePlaylistRewriter(latency: .hyper)
-        return try #require(SoundPlaylist(rewriter.rewrite(text, playlistURL: address), url: address))
+        return try #require(DatedPlaylist(rewriter.rewrite(text, playlistURL: address), url: address))
     }
 
     private static let nine = ISO8601DateFormatter().date(from: "2026-12-22T09:00:00Z")!.timeIntervalSince1970
@@ -93,8 +93,8 @@ struct SoundPlaylistTests {
 
     @Test("A master playlist or a page of HTML is not one")
     func notMedia() {
-        #expect(SoundPlaylist("<html></html>", url: Self.address) == nil)
-        #expect(SoundPlaylist("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\na.m3u8", url: Self.address) == nil)
+        #expect(DatedPlaylist("<html></html>", url: Self.address) == nil)
+        #expect(DatedPlaylist("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\na.m3u8", url: Self.address) == nil)
     }
 }
 

@@ -1,18 +1,18 @@
 import Foundation
 
-/// The sound segments a playlist offers, each with the moment its first sound was said. Built from a live playlist that
-/// `LivePlaylistRewriter` has already read in Hyper, so ads are gone, the two segments Twitch is still writing are
-/// listed, and a segment keeps its address when Twitch renames it.
+/// The segments a media playlist offers, each with the moment it begins. Built from a live playlist that
+/// `LivePlaylistRewriter` has already read, so ads are gone; read in Hyper, the two segments Twitch is still writing are
+/// listed too, and a segment keeps its address when Twitch renames it.
 ///
 /// Times are seconds on the stream's own clock: the program date (seconds since 1970) on a live stream and on its
 /// running recording, which share it, and the position in the video where a playlist states no dates.
-public struct SoundPlaylist: Sendable, Equatable {
+public struct DatedPlaylist: Sendable, Equatable {
     public struct Segment: Sendable, Equatable {
         public let sequence: Int
         public let url: URL
         public let start: Double
         public let duration: Double
-        /// The initialization segment of fragmented MP4 sound, nil for a transport stream.
+        /// The initialization segment of fragmented MP4, nil for a transport stream.
         public let initialization: URL?
 
         public var end: Double { start + duration }
@@ -56,8 +56,7 @@ public struct SoundPlaylist: Sendable, Equatable {
         isGrowing = !lines.contains { $0.hasPrefix("#EXT-X-ENDLIST") }
     }
 
-    /// The next segment to listen to: the one after `sequence`, or the first one still listed when Twitch has already
-    /// let that go.
+    /// The segment after `sequence`, or the first one still listed when Twitch has already let that go.
     public func segment(after sequence: Int) -> Segment? {
         segments.first { $0.sequence > sequence }
     }
