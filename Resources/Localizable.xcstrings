@@ -48098,6 +48098,100 @@
         }
       }
     },
+    "Report a Bug\nWhat you write on the Report a Bug page, the pictures you attach and a few facts about the app and your device go to Midgar's own server with your Midgar ID when you send them. The developer reads and answers them. An AI model, Claude by Anthropic, reads them only if you say yes to that. A copy without your Midgar ID is kept at GitHub. Delete Conversation on the same page deletes a report.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meld en fejl\nDet, du skriver på siden Meld en fejl, de billeder, du vedhæfter, og nogle få oplysninger om appen og din enhed sendes til Midgars egen server sammen med dit Midgar-ID, når du sender dem. Udvikleren læser og besvarer dem. En AI-model, Claude fra Anthropic, læser dem kun, hvis du siger ja til det. En kopi uden dit Midgar-ID opbevares hos GitHub. Slet samtale på samme side sletter en fejlmelding."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fehler melden\nWas du auf der Seite „Fehler melden“ schreibst, die Bilder, die du anhängst, und ein paar Angaben zur App und zu deinem Gerät gehen zusammen mit deiner Midgar ID an den eigenen Server von Midgar, wenn du sie sendest. Der Entwickler liest und beantwortet sie. Ein KI-Modell, Claude von Anthropic, liest sie nur, wenn du dem zustimmst. Eine Kopie ohne deine Midgar ID liegt bei GitHub. „Unterhaltung löschen“ auf derselben Seite löscht eine Meldung."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Informar de un error\nLo que escribes en la página Informar de un error, las imágenes que adjuntas y algunos datos sobre la app y tu dispositivo se envían al propio servidor de Midgar junto con tu ID de Midgar cuando los envías. El desarrollador los lee y los responde. Un modelo de IA, Claude de Anthropic, solo los lee si dices que sí. En GitHub se guarda una copia sin tu ID de Midgar. Eliminar conversación, en la misma página, elimina un informe."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ilmoita virheestä\nSe, mitä kirjoitat Ilmoita virheestä -sivulla, liittämäsi kuvat ja muutama tieto sovelluksesta ja laitteestasi lähtevät Midgarin omalle palvelimelle yhdessä Midgar ID:si kanssa, kun lähetät ne. Kehittäjä lukee ne ja vastaa niihin. Tekoälymalli, Anthropicin Claude, lukee ne vain, jos annat siihen luvan. Kopio ilman Midgar ID:täsi säilytetään GitHubissa. Poista keskustelu samalla sivulla poistaa ilmoituksen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signaler un bug\nCe que vous écrivez sur la page Signaler un bug, les images que vous joignez et quelques informations sur l'app et votre appareil sont envoyés au serveur de Midgar avec votre identifiant Midgar lorsque vous les envoyez. Le développeur les lit et y répond. Un modèle d'IA, Claude d'Anthropic, ne les lit que si vous l'acceptez. Une copie sans votre identifiant Midgar est conservée chez GitHub. Supprimer la conversation, sur la même page, supprime un signalement."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilkynna villu\nÞað sem þú skrifar á síðunni Tilkynna villu, myndirnar sem þú hengir við og nokkrar upplýsingar um appið og tækið þitt fara á eigin netþjón Midgar ásamt Midgar-auðkenninu þínu þegar þú sendir þær. Þróunaraðilinn les þær og svarar. Gervigreindarlíkan, Claude frá Anthropic, les þær aðeins ef þú samþykkir það. Afrit án Midgar-auðkennisins þíns er geymt hjá GitHub. Eyða samtali á sömu síðu eyðir tilkynningu."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segnala un bug\nQuello che scrivi nella pagina Segnala un bug, le immagini che alleghi e alcune informazioni sull'app e sul tuo dispositivo vengono inviati al server di Midgar insieme al tuo ID Midgar quando li invii. Lo sviluppatore li legge e risponde. Un modello di IA, Claude di Anthropic, li legge solo se dici di sì. Una copia senza il tuo ID Midgar è conservata su GitHub. Elimina conversazione, nella stessa pagina, elimina una segnalazione."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バグを報告\n「バグを報告」ページに書いた内容、添付した画像、アプリとデバイスに関するいくつかの情報は、送信するとMidgar IDとともにMidgar独自のサーバーに送られます。開発者がそれを読んで返信します。AIモデル（AnthropicのClaude）が読むのは、あなたが同意した場合だけです。Midgar IDを含まないコピーがGitHubに保管されます。同じページの「やりとりを削除」で報告を削除できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버그 신고\n버그 신고 페이지에 작성한 내용, 첨부한 사진, 앱과 기기에 관한 몇 가지 정보는 보낼 때 Midgar ID와 함께 Midgar 자체 서버로 전송됩니다. 개발자가 읽고 답변합니다. AI 모델인 Anthropic의 Claude는 여러분이 동의한 경우에만 읽습니다. Midgar ID가 없는 사본이 GitHub에 보관됩니다. 같은 페이지의 대화 삭제를 누르면 신고가 삭제됩니다."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meld en feil\nDet du skriver på siden Meld en feil, bildene du legger ved, og noen få opplysninger om appen og enheten din går til Midgars egen server sammen med Midgar-ID-en din når du sender dem. Utvikleren leser og besvarer dem. En KI-modell, Claude fra Anthropic, leser dem bare hvis du sier ja til det. En kopi uten Midgar-ID-en din oppbevares hos GitHub. Slett samtale på samme side sletter en feilmelding."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zgłoś błąd\nTo, co napiszesz na stronie Zgłoś błąd, dołączone zdjęcia oraz kilka informacji o aplikacji i Twoim urządzeniu trafiają na własny serwer Midgar razem z Twoim identyfikatorem Midgar, gdy je wyślesz. Deweloper je czyta i na nie odpowiada. Model AI, Claude firmy Anthropic, czyta je tylko wtedy, gdy się na to zgodzisz. Kopia bez Twojego identyfikatora Midgar jest przechowywana w serwisie GitHub. Usuń rozmowę na tej samej stronie usuwa zgłoszenie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reportar um bug\nO que você escreve na página Reportar um bug, as imagens que anexa e alguns dados sobre o app e o seu dispositivo vão para o próprio servidor da Midgar junto com o seu ID Midgar quando você os envia. O desenvolvedor lê e responde. Um modelo de IA, o Claude, da Anthropic, só os lê se você disser que sim. Uma cópia sem o seu ID Midgar fica guardada no GitHub. Apagar conversa, na mesma página, apaga um relato."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rapportera ett fel\nDet du skriver på sidan Rapportera ett fel, bilderna du bifogar och några uppgifter om appen och din enhet skickas till Midgars egen server tillsammans med ditt Midgar-ID när du skickar dem. Utvecklaren läser och besvarar dem. En AI-modell, Claude från Anthropic, läser dem bara om du säger ja till det. En kopia utan ditt Midgar-ID sparas hos GitHub. Radera konversation på samma sida raderar en rapport."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "反馈问题\n您在“反馈问题”页面写下的内容、附上的图片以及关于 App 和您设备的少量信息，会在您发送时连同您的 Midgar ID 一起发送到 Midgar 自己的服务器。开发者会阅读并回复。AI 模型（Anthropic 的 Claude）只有在您同意后才会阅读。一份不含您 Midgar ID 的副本会保存在 GitHub。同一页面上的“删除对话”会删除反馈。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回報問題\n您在「回報問題」頁面寫下的內容、附上的圖片以及關於 App 和您裝置的少量資訊，會在您傳送時連同您的 Midgar ID 一併傳送至 Midgar 自己的伺服器。開發者會閱讀並回覆。AI 模型（Anthropic 的 Claude）只有在您同意後才會閱讀。一份不含您 Midgar ID 的副本會保存在 GitHub。同一頁面上的「刪除對話」會刪除回報。"
+          }
+        }
+      }
+    },
     "Report Message": {
       "localizations": {
         "de": {
@@ -115263,97 +115357,97 @@
         }
       }
     },
-    "13 November 2026": {
+    "22 December 2026": {
       "comment": "Date the legal text was last updated",
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "13. november 2026"
+            "value": "22. december 2026"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "13. November 2026"
+            "value": "22. Dezember 2026"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "13 de noviembre de 2026"
+            "value": "22 de diciembre de 2026"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "13. marraskuuta 2026"
+            "value": "22. joulukuuta 2026"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "13 novembre 2026"
+            "value": "22 décembre 2026"
           }
         },
         "is": {
           "stringUnit": {
             "state": "translated",
-            "value": "13. nóvember 2026"
+            "value": "22. desember 2026"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "13 novembre 2026"
+            "value": "22 dicembre 2026"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "2026年11月13日"
+            "value": "2026年12月22日"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "2026년 11월 13일"
+            "value": "2026년 12월 22일"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "13. november 2026"
+            "value": "22. desember 2026"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "13 listopada 2026"
+            "value": "22 grudnia 2026"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "13 de novembro de 2026"
+            "value": "22 de dezembro de 2026"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "13 november 2026"
+            "value": "22 december 2026"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "2026年11月13日"
+            "value": "2026年12月22日"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "2026年11月13日"
+            "value": "2026年12月22日"
           }
         }
       }

@@ -238,6 +238,8 @@ targets:
       - package: SDWebImageWebPCoder
         product: SDWebImageWebPCoder
       - package: MidgarKit
+        product: MidgarBoardUI
+      - package: MidgarKit
         product: MidgarCore
       - package: MidgarKit
         product: MidgarCommerce

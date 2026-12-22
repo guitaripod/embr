@@ -1,6 +1,7 @@
 import UIKit
 import Combine
 import EmbrCore
+import MidgarBoardUI
 import MidgarCommerce
 import MidgarCore
 import MidgarPortal
@@ -51,6 +52,7 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
         case filter
         case blocked
         case moreApps
+        case bugBoard
         case terms
         case privacy
         case support
@@ -103,6 +105,10 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
             .sink { [weak self] _ in self?.rebuild() }
             .store(in: &cancellables)
         StudioSettingsStore.shared.changes
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.rebuild() }
+            .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: MidgarBugBoard.didChange)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.rebuild() }
             .store(in: &cancellables)
@@ -204,6 +210,7 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
                 rows: [.filter, .blocked]
             ),
             Section(title: nil, detail: nil, picture: .symbol("square.grid.2x2.fill"), rows: [.moreApps]),
+            Section(title: nil, detail: nil, picture: .symbol("ladybug.fill"), rows: [.bugBoard]),
             Section(title: String(localized: "About"), detail: nil, picture: .symbol("info.circle.fill"), rows: [.terms, .privacy, .support, .version]),
         ]
     }
@@ -221,8 +228,16 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
     private func showHero(animated: Bool) {
         guard sections.indices.contains(focusedSection) else { return }
         let section = sections[focusedSection]
-        let title = section.title ?? (section.rows.first == .moreApps ? String(localized: "More Apps from Midgar") : "")
-        hero.show(TVSettingsHeroView.Content(picture: section.picture, title: title, detail: section.detail), animated: animated)
+        hero.show(TVSettingsHeroView.Content(picture: section.picture, title: Self.heroTitle(of: section), detail: section.detail), animated: animated)
+    }
+
+    /// The name beside the list: the section's own, or that of its one row where the list needs no header.
+    private static func heroTitle(of section: Section) -> String {
+        switch section.rows.first {
+        case .moreApps: String(localized: "More Apps from Midgar")
+        case .bugBoard: MidgarBugBoard.title
+        default: section.title ?? ""
+        }
     }
 
     func numberOfSections(in tableView: UITableView) -> Int {
@@ -356,6 +371,11 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
         case .moreApps:
             content.text = String(localized: "More Apps from Midgar")
             content.image = UIImage(systemName: "square.grid.2x2")
+            cell.accessoryType = .disclosureIndicator
+        case .bugBoard:
+            content.text = MidgarBugBoard.title
+            content.secondaryText = MidgarBugBoard.detail
+            content.image = UIImage(systemName: MidgarBugBoard.symbolName)
             cell.accessoryType = .disclosureIndicator
         case .terms:
             content.text = LegalText.termsTitle
@@ -507,6 +527,8 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
             navigationController?.pushViewController(TVBlockedUsersViewController(), animated: true)
         case .moreApps:
             _ = Midgar.present(from: self, config: EmbrMidgar.shared.portalConfig)
+        case .bugBoard:
+            MidgarBugBoard.open(from: self)
         case .terms:
             navigationController?.pushViewController(TVTextViewController(title: LegalText.termsTitle, text: LegalText.terms), animated: true)
         case .privacy:
