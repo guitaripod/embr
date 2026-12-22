@@ -72,6 +72,8 @@ final class ListeningController {
     /// The languages the viewer asked for on this page, whose models may be downloaded.
     private var allowed = Set<String>()
     private var settling: Task<Void, Never>?
+    /// Counts the looks at what is on the device, so an old one's download says nothing over a newer one.
+    private var look = 0
     private var tallyTimer: Timer?
     private var heartbeat: Timer?
     private var idleSince: Date?
@@ -181,6 +183,7 @@ final class ListeningController {
     /// try once more.
     func settle() {
         settling?.cancel()
+        look += 1
         settling = Task { [weak self] in await self?.settleNow() }
     }
 
@@ -246,6 +249,12 @@ final class ListeningController {
         return url.host?.hasSuffix("ttvnw.net") == true ? url : nil
     }
 
+    /// Whether the stream's sound may be read beside its picture where the device is: not on data that costs the viewer
+    /// unless they said yes.
+    static func mayUseData(_ network: NetworkMonitor = .shared, _ store: SettingsStore = .shared) -> Bool {
+        !network.costs.value || store.current.subtitlePreferences.usesMobileData
+    }
+
     private func wait(_ status: Status) {
         listener.stop()
         self.status.send(status)
@@ -255,21 +264,26 @@ final class ListeningController {
         #if DEBUG
         if isPosed { return status.send(reasons.isEmpty ? .off : posedStatus ?? .listening) }
         #endif
-        guard #available(iOS 26.0, *), ListeningLanguages.isSupported, !reasons.isEmpty, !isResting, let source else { return wait(.off) }
+        guard #available(iOS 26.0, *), ListeningLanguages.isSupported, !reasons.isEmpty, !isResting, page?.tellsTime == true, let source else {
+            return wait(.off)
+        }
         guard let name = spokenLanguage else { return wait(.languageUnknown) }
-        guard let spoken = await languages.speechLocale(for: name) else { return wait(.unsupported(name)) }
+        let locale = await languages.speechLocale(for: name)
+        guard !Task.isCancelled else { return }
+        guard let spoken = locale else { return wait(.unsupported(name)) }
         var read: Locale.Language?
         if !needs(.subtitles), !needs(.list) {
             read = listener.languages?.spoken == spoken ? listener.languages?.read : nil
         } else if let target, target.languageCode != spoken.language.languageCode {
-            switch await languages.translationReadiness(from: spoken, to: target) {
+            let readiness = await languages.translationReadiness(from: spoken, to: target)
+            guard !Task.isCancelled else { return }
+            switch readiness {
             case .ready: read = target
             case .needsDownload: return wait(.needsTranslation(spoken, target))
             case .unsupported: return wait(.untranslatable(spoken, target))
             }
         }
-        guard !Task.isCancelled else { return }
-        guard !network.costs.value || store.current.subtitlePreferences.usesMobileData else { return wait(.needsMobileData) }
+        guard Self.mayUseData(network, store) else { return wait(.needsMobileData) }
         guard await bringModel(for: spoken, named: name), !Task.isCancelled else { return }
         listener.listen(to: source, in: StreamListener.Languages(spoken: spoken, read: read))
     }
@@ -277,7 +291,9 @@ final class ListeningController {
     /// Whether the speech model is on the device, downloading it first when the viewer asked for this language.
     @available(iOS 26.0, *)
     private func bringModel(for spoken: Locale, named name: String) async -> Bool {
-        switch await languages.speechReadiness(of: spoken) {
+        let readiness = await languages.speechReadiness(of: spoken), look = look
+        guard !Task.isCancelled else { return false }
+        switch readiness {
         case .ready:
             return true
         case .unsupported:
@@ -290,7 +306,10 @@ final class ListeningController {
             }
             wait(.downloading(spoken, 0))
             do {
-                try await languages.prepare(spoken) { [weak self] fraction in self?.status.send(.downloading(spoken, fraction)) }
+                try await languages.prepare(spoken) { [weak self] fraction in
+                    guard let self, self.look == look else { return }
+                    self.status.send(.downloading(spoken, fraction))
+                }
                 return true
             } catch {
                 MidgarLog.notice("listening: \(spoken.identifier) could not be downloaded: \(error.localizedDescription)", category: .listening)
@@ -398,6 +417,9 @@ final class ListeningController {
 }
 
 extension VideoViewController {
+    /// Whether the player can say where its picture is, which Twitch's own web player cannot.
+    var tellsTime: Bool { !(player is WebViewPlayer) }
+
     /// Where the picture is on the stream's own clock: the program date of the frame on screen for a live stream, the
     /// position in the video for a recording. Nil until the player knows.
     var pictureTime: Double? {

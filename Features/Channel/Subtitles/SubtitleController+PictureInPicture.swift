@@ -20,9 +20,10 @@ extension SubtitleController {
     func followFloatingPicture(on page: VideoViewController) {
         guard choice != .off, let player = page.player as? HLSVideoPlayer, let captions = player.captions else { return isSeen = false }
         let preferences = store.current.subtitlePreferences
-        if floating?.player !== player {
+        let writing = FloatingSubtitles.Writing(style: style, scale: preferences.textScale, wording: wording)
+        if floating?.player !== player || floating?.writing != writing {
             landFloatingPicture()
-            floating = FloatingSubtitles(on: player, style: style, scale: preferences.textScale)
+            floating = FloatingSubtitles(on: player, writing: writing)
         }
         guard let floating else { return isSeen = false }
         let look = looks.look(for: page), size = Self.floatingSize * preferences.textScale

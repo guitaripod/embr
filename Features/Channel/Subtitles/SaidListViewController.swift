@@ -24,6 +24,8 @@ final class SaidListViewController: UIViewController {
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
     private lazy var liveItem = UIBarButtonItem(title: String(localized: "Live"), primaryAction: UIAction(title: String(localized: "Live")) { [weak self] _ in self?.goLive() })
     private var lines: [SpokenLine] = []
+    /// What the last search went through, which is not done again while nothing in it changes.
+    private var searched: (lines: [SpokenLine], query: String, wording: SubtitleController.Wording)?
     private var places: [SpokenLine.ID: Int] = [:]
     private var current: SpokenLine.ID?
     /// Where the times are told from, which can change once the stream's recording is found.
@@ -183,10 +185,11 @@ final class SaidListViewController: UIViewController {
     private func refresh() {
         guard let page = subtitles.page else { return }
         let list = SaidList(of: subtitles.listening.listener.ledger, picture: page.pictureTime, until: page.source.isLive ? page.lastSeen ?? -.infinity : nil)
-        let shown = list.lines(with: query, text: subtitles.text(of:))
+        let isReworded = searched.map { $0.wording != subtitles.wording } ?? false
+        let shown = !isReworded && searched?.query == query && searched?.lines == list.lines ? lines : search(list)
         let notice = subtitles.notice
         let moves = list.current != current
-        let isRetold = subtitles.start != start
+        let isRetold = isReworded || subtitles.start != start
         let changes = shown != lines || notice != self.notice || isRetold
         current = list.current
         start = subtitles.start
@@ -197,6 +200,11 @@ final class SaidListViewController: UIViewController {
         noteEmptiness(of: page)
         if moves || changes { follow(animated: !fillsGap) }
         showJump()
+    }
+
+    private func search(_ list: SaidList) -> [SpokenLine] {
+        searched = (list.lines, query, subtitles.wording)
+        return list.lines(with: query, in: subtitles.wording.language, text: subtitles.text(of:))
     }
 
     /// Lets lines come in above what the viewer is reading without moving it.
@@ -260,11 +268,11 @@ final class SaidListViewController: UIViewController {
     }
 
     private func content(of line: SpokenLine) -> SaidLineCell.Content {
-        let language = subtitles.listening.listener.languages
-        let written = line.translation == nil ? language?.spoken.language : language?.read
+        let isTranslated = subtitles.isTranslated(line)
+        let written = isTranslated ? subtitles.wording.language.map(Locale.Language.init(identifier:)) : subtitles.listening.listener.languages?.spoken.language
         return SaidLineCell.Content(
             time: subtitles.time(of: line.from), spokenTime: subtitles.spokenTime(of: line.from), text: subtitles.text(of: line),
-            original: line.translation == nil ? nil : subtitles.spokenText(of: line), timeWidth: timeWidth,
+            original: isTranslated ? subtitles.spokenText(of: line) : nil, timeWidth: timeWidth,
             isRightToLeft: written?.characterDirection == .rightToLeft
         )
     }

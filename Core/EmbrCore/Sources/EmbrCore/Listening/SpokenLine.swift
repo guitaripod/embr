@@ -3,17 +3,30 @@ import Foundation
 /// One line of what a streamer said, as a viewer reads it. Times are seconds on the stream's own clock: the program
 /// date (seconds since 1970) on a live stream and on its running recording, the position in the video on a past one.
 public struct SpokenLine: Sendable, Equatable, Identifiable {
+    /// What a line says in another language.
+    public struct Translation: Sendable, Equatable {
+        public let text: String
+        /// The language's identifier, such as "en".
+        public let language: String
+
+        public init(_ text: String, in language: String) {
+            self.text = text
+            self.language = language
+        }
+    }
+
     public let id: Int
     public let from: Double
     public let to: Double
     /// The words in the language they were said in.
     public let spoken: String
-    /// The same in the viewer's language; nil while the viewer reads the words as they were spoken.
-    public let translation: String?
+    /// The same in the language the viewer read when they were said, or in the one they went over to since; nil when
+    /// they read the words as they were spoken.
+    public let translation: Translation?
     /// Where the picture was when the line was ready to be read, or nil when it had not begun.
     public let ready: Double?
 
-    public init(id: Int, from: Double, to: Double, spoken: String, translation: String?, ready: Double? = nil) {
+    public init(id: Int, from: Double, to: Double, spoken: String, translation: Translation?, ready: Double? = nil) {
         self.id = id
         self.from = from
         self.to = to
@@ -22,7 +35,11 @@ public struct SpokenLine: Sendable, Equatable, Identifiable {
         self.ready = ready
     }
 
-    public var text: String { translation ?? spoken }
+    /// The words for a viewer who reads `language`: as they were spoken for nil, and while the line has not been put into
+    /// that language.
+    public func text(in language: String?) -> String {
+        translation.flatMap { $0.language == language ? $0.text : nil } ?? spoken
+    }
 
     /// How many seconds before the viewer heard its first word the line was there; negative for a late one.
     public var lead: Double? { ready.map { from - $0 } }
@@ -31,7 +48,7 @@ public struct SpokenLine: Sendable, Equatable, Identifiable {
     public var shownFrom: Double { max(from, ready ?? from) }
 
     /// How long a reader needs for the line.
-    public var readingTime: Double { max(1.3, 0.5 + SpokenLanguage.effort(of: text) / 17) }
+    public var readingTime: Double { max(1.3, 0.5 + SpokenLanguage.effort(of: translation?.text ?? spoken) / 17) }
 
     /// The least time a reader needs with the line before another may take its place.
     var shortestReading: Double { readingTime * 0.7 }
@@ -55,7 +72,7 @@ public struct SpokenLedger: Sendable, Equatable {
     public init() {}
 
     @discardableResult
-    public mutating func add(from: Double, to: Double, spoken: String, translation: String?, ready: Double? = nil) -> SpokenLine {
+    public mutating func add(from: Double, to: Double, spoken: String, translation: SpokenLine.Translation?, ready: Double? = nil) -> SpokenLine {
         let line = SpokenLine(id: nextID, from: from, to: to, spoken: spoken, translation: translation, ready: ready)
         nextID += 1
         lines.insert(line, at: place(after: from))
@@ -68,6 +85,13 @@ public struct SpokenLedger: Sendable, Equatable {
         guard let place = lines.firstIndex(where: { $0.id == line.id }) else { return }
         let old = lines.remove(at: place)
         lines.insert(SpokenLine(id: old.id, from: from, to: to, spoken: old.spoken, translation: old.translation, ready: old.ready), at: self.place(after: from))
+    }
+
+    /// Puts a line into another language than it was read in when it was said.
+    public mutating func retell(_ id: SpokenLine.ID, as translation: SpokenLine.Translation) {
+        guard let place = lines.lastIndex(where: { $0.id == id }) else { return }
+        let line = lines[place]
+        lines[place] = SpokenLine(id: line.id, from: line.from, to: line.to, spoken: line.spoken, translation: translation, ready: line.ready)
     }
 
     /// Whether the ledger already holds what was said at `time`, so a stretch listened to twice (the viewer went back,

@@ -86,9 +86,58 @@ struct SubtitleControllerTests {
         await settled(page)
         page.subtitles.choose(.translated("en"))
         await settled(page)
-        let line = SpokenLine(id: 0, from: 0, to: 1, spoken: "eres un maricón secret", translation: "you are a faggot, secret")
+        let line = SpokenLine(id: 0, from: 0, to: 1, spoken: "eres un maricón secret", translation: .init("you are a faggot, secret", in: "en"))
         #expect(page.subtitles.text(of: line) == "you are a •••, •••")
         #expect(page.subtitles.spokenText(of: line) == "eres un ••• •••")
+    }
+
+    @Test func aLineIsReadInTheLanguageThatWasPicked() async throws {
+        let page = try page(speaking: "es")
+        page.store.update { $0.mutedKeywords = ["secreto"] }
+        await settled(page)
+        let told = SpokenLine(id: 0, from: 0, to: 1, spoken: "es un secreto", translation: .init("it's a secret", in: "en"))
+        let untold = SpokenLine(id: 1, from: 1, to: 2, spoken: "otro secreto", translation: nil)
+        page.subtitles.choose(.translated("en"))
+        await settled(page)
+        #expect(page.subtitles.text(of: told) == "it's a secret" && page.subtitles.isTranslated(told))
+        #expect(page.subtitles.text(of: untold) == "otro •••" && !page.subtitles.isTranslated(untold))
+        page.subtitles.choose(.asSpoken)
+        await settled(page)
+        #expect(page.subtitles.text(of: told) == "es un •••" && !page.subtitles.isTranslated(told))
+        page.subtitles.choose(.translated("de"))
+        await settled(page)
+        #expect(page.subtitles.text(of: told) == "es un •••")
+    }
+
+    /// Says what it was given in capital letters, a word of its own in front of a sentence that begins anew.
+    private final actor Shouter: LineTranslating {
+        private var isNew = true
+
+        func translate(_ clause: String) async -> String? {
+            defer { isNew = false }
+            return (isNew ? "NEW: " : "") + clause.uppercased()
+        }
+
+        func breakOff() async { isNew = true }
+    }
+
+    @Test func whatWasSaidStaysWhenItIsReadInAnotherLanguage() async throws {
+        let page = try page(speaking: "es")
+        let listener = page.listening.listener, live = try #require(page.video.pictureTime)
+        let lines = (0 ..< 300).map { SpokenLine(id: $0, from: live - 1450 + Double($0) * 5, to: live - 1447 + Double($0) * 5, spoken: "línea \($0)", translation: nil) }
+        listener.pose(lines, in: .init(spoken: Locale(identifier: "es-ES"), read: nil))
+        listener.makeTranslator = { _, _ in Shouter() }
+        listener.read(in: Locale.Language(identifier: "en"))
+        for _ in 0 ..< 60 where listener.ledger.lines[96].translation == nil { try await Task.sleep(for: .milliseconds(20)) }
+        let told = listener.ledger.lines
+        #expect(told.map(\.spoken) == lines.map(\.spoken))
+        #expect(told[299].text(in: "en") == "LÍNEA 299")
+        #expect(told.filter { $0.text(in: "en").hasPrefix("NEW: ") }.count == 18)
+        #expect(told[80].translation == nil && told[100].translation != nil)
+        listener.read(in: nil)
+        #expect(listener.languages?.read == nil && listener.ledger.lines.count == 300)
+        #expect(listener.ledger.lines[299].text(in: nil) == "línea 299")
+        listener.stop()
     }
 
     /// Puts the page's picture on a screen of `size`, with its controls up or not.
@@ -172,5 +221,29 @@ struct SubtitleControllerTests {
         #expect(table.numberOfItems(inSection: 0) == 11)
         list.updateSearchResults(for: { let search = UISearchController(); search.searchBar.text = "nobody said this"; return search }())
         #expect(table.numberOfItems(inSection: 0) == 0)
+    }
+
+    @Test func theListIsWrittenAnewInAnotherLanguage() async throws {
+        let page = try page(speaking: "es")
+        await settled(page)
+        page.subtitles.choose(.translated("en"))
+        await settled(page)
+        let live = try #require(page.video.pictureTime)
+        let line = SpokenLine(id: 0, from: live - 20, to: live - 17, spoken: "hola a todos", translation: .init("hello everyone", in: "en"))
+        page.listening.listener.pose([line], in: .init(spoken: Locale(identifier: "es-ES"), read: nil))
+        let list = SaidListViewController(subtitles: page.subtitles)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 380, height: 560))
+        window.rootViewController = list
+        window.isHidden = false
+        window.layoutIfNeeded()
+        func words() -> [String] {
+            let table = list.view.subviews.compactMap { $0 as? UICollectionView }.first
+            return table?.visibleCells.compactMap { ($0 as? SaidLineCell)?.accessibilityLabel } ?? []
+        }
+        #expect(words().contains { $0.contains("hello everyone") })
+        page.subtitles.choose(.asSpoken)
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(words().contains { $0.contains("hola a todos") } && !words().contains { $0.contains("hello everyone") })
+        window.isHidden = true
     }
 }

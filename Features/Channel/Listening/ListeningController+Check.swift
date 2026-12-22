@@ -49,7 +49,7 @@ final class ListeningCheck {
         }
         firstPicture = firstPicture ?? picture
         if let firstPicture, line.from > firstPicture + 6 { total.add(lead: lead) }
-        MidgarLog.info(String(format: "listening check: line lead %.1f, spoken %.1f s, live end %.1f s ahead, %d letters", lead, line.to - line.from, Date().timeIntervalSince1970 - picture, line.text.count), category: .listening)
+        MidgarLog.info(String(format: "listening check: line lead %.1f, spoken %.1f s, live end %.1f s ahead, %d letters", lead, line.to - line.from, Date().timeIntervalSince1970 - picture, line.spoken.count), category: .listening)
     }
 
     private func report() {

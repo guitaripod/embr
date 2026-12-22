@@ -184,10 +184,10 @@ struct ListeningTimeTests {
     func ledger() {
         var ledger = SpokenLedger()
         _ = ledger.add(from: 10, to: 12, spoken: "b", translation: nil)
-        _ = ledger.add(from: 2, to: 4, spoken: "a", translation: "A")
+        _ = ledger.add(from: 2, to: 4, spoken: "a", translation: .init("A", in: "en"))
         let last = ledger.add(from: 20, to: 25, spoken: "c", translation: nil)
         #expect(ledger.lines.map(\.spoken) == ["a", "b", "c"])
-        #expect(ledger.lines.map(\.text) == ["A", "b", "c"])
+        #expect(ledger.lines.map { $0.text(in: "en") } == ["A", "b", "c"])
         #expect(last.id == 2)
         #expect(ledger.covers(11) && ledger.covers(3) && !ledger.covers(7) && !ledger.covers(1))
     }
@@ -203,6 +203,23 @@ struct ListeningTimeTests {
         ledger.removeAll()
         ledger.move(first, from: 1, to: 2)
         #expect(ledger.lines.isEmpty)
+    }
+
+    @Test("A line is read in the language it was put into, and as it was spoken in every other")
+    func retold() {
+        var ledger = SpokenLedger()
+        let first = ledger.add(from: 10, to: 12, spoken: "hola", translation: .init("hello", in: "en"), ready: 4)
+        let second = ledger.add(from: 14, to: 15, spoken: "adiós", translation: nil)
+        #expect(ledger.lines.map { $0.text(in: "en") } == ["hello", "adiós"])
+        #expect(ledger.lines.map { $0.text(in: "fi") } == ["hola", "adiós"])
+        #expect(ledger.lines.map { $0.text(in: nil) } == ["hola", "adiós"])
+        ledger.retell(second.id, as: .init("hei hei", in: "fi"))
+        ledger.retell(first.id, as: .init("hei", in: "fi"))
+        ledger.retell(99, as: .init("nobody", in: "fi"))
+        #expect(ledger.lines.map { $0.text(in: "fi") } == ["hei", "hei hei"])
+        #expect(ledger.lines[0].ready == 4 && ledger.lines[0].from == 10)
+        ledger.move(first, from: 20, to: 21)
+        #expect(ledger.lines.last?.text(in: "fi") == "hei")
     }
 
     @Test("Going back to a line that came late shows it with its first word")

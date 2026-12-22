@@ -36,18 +36,18 @@ enum DemoSpeech {
         }
     }
 
-    /// The channel's lines laid out from `start` on, `count` times over, for a ledger.
-    static func ledger(of login: String, from start: Double, rounds: Int = 12, translated: Bool) -> [SpokenLine] {
+    /// The channel's lines laid out from `start` on, `rounds` times over, for a ledger, with their English for a viewer
+    /// who reads `language`.
+    static func ledger(of login: String, from start: Double, rounds: Int = 12, readIn language: String?) -> [SpokenLine] {
         var at = start, lines: [SpokenLine] = []
-        for line in question(to: login)?.answers ?? [] {
-            lines.append(SpokenLine(id: lines.count, from: at, to: at + line.seconds, spoken: line.spoken, translation: translated ? line.english : nil, ready: at - 4))
+        func say(_ line: Line) {
+            let translation = language.flatMap { language in line.english.map { SpokenLine.Translation($0, in: language) } }
+            lines.append(SpokenLine(id: lines.count, from: at, to: at + line.seconds, spoken: line.spoken, translation: translation, ready: at - 4))
             at += line.seconds + 0.6
         }
+        for line in question(to: login)?.answers ?? [] { say(line) }
         for _ in 0 ..< rounds {
-            for line in Self.lines(of: login) {
-                lines.append(SpokenLine(id: lines.count, from: at, to: at + line.seconds, spoken: line.spoken, translation: translated ? line.english : nil, ready: at - 4))
-                at += line.seconds + 0.6
-            }
+            for line in Self.lines(of: login) { say(line) }
             at += 1.5
         }
         return lines

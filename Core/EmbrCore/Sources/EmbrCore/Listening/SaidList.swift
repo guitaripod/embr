@@ -19,13 +19,16 @@ public struct SaidList: Sendable, Equatable {
         lines = end.map { Array(ledger.lines(until: $0 + Self.nearly)) } ?? ledger.lines
     }
 
-    /// The lines with `query` in them, in the words on screen or in those that were spoken, without regard to case and
-    /// accents.
-    public func lines(with query: String, text: (SpokenLine) -> String) -> [SpokenLine] {
+    /// The lines with `query` in them, in the words a reader of `language` has on screen or in those that were spoken,
+    /// without regard to case and accents. `text` is a line as it stands there, with some of its words masked perhaps,
+    /// which takes longer to find out than whether the query is in it at all.
+    public func lines(with query: String, in language: String?, text: (SpokenLine) -> String) -> [SpokenLine] {
         let wanted = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !wanted.isEmpty else { return lines }
         return lines.filter { line in
-            text(line).localizedStandardContains(wanted) || line.translation != nil && line.spoken.localizedStandardContains(wanted)
+            let isTranslated = language != nil && line.translation?.language == language
+            if isTranslated, line.spoken.localizedStandardContains(wanted) { return true }
+            return line.text(in: language).localizedStandardContains(wanted) && text(line).localizedStandardContains(wanted)
         }
     }
 }

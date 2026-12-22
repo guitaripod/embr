@@ -3,9 +3,18 @@ import Foundation
 import MidgarCore
 import Translation
 
-/// Puts what a streamer says into the viewer's language, clause by clause, on the device.
+/// Puts what a streamer says into another language, clause by clause.
+nonisolated protocol LineTranslating: AnyObject, Sendable {
+    /// The clause in the other language, read as the continuation of the sentence it belongs to; nil when the
+    /// translation failed.
+    func translate(_ clause: String) async -> String?
+    /// The next clause has nothing to do with the last one.
+    func breakOff() async
+}
+
+/// Does it on the device, with Apple's models.
 @available(iOS 26.0, *)
-actor LineTranslator {
+actor LineTranslator: LineTranslating {
     private let session: TranslationSession
     private var running: RunningTranslation
 
@@ -14,8 +23,10 @@ actor LineTranslator {
         running = RunningTranslation(joiner: joiner)
     }
 
-    /// The clause in the viewer's language, read as the continuation of the sentence it belongs to; nil when the
-    /// translation failed.
+    func breakOff() {
+        running.reset()
+    }
+
     func translate(_ clause: String) async -> String? {
         do {
             let whole = try await translated(running.sentence(with: clause))

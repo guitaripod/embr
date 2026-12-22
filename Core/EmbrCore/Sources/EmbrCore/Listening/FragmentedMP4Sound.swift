@@ -81,6 +81,9 @@ public struct FragmentedMP4Sound: Sendable {
         return decoderConfig(in: descriptor.dropFirst(4)).flatMap(AACFormat.init(audioSpecificConfig:))
     }
 
+    /// A descriptor writes its length in four bytes at most.
+    private static let mostLengthBytes = 4
+
     /// Walks an `esds` box's nested descriptors to the DecoderSpecificInfo (tag 5), which holds the AudioSpecificConfig.
     private static func decoderConfig(in descriptors: ArraySlice<UInt8>) -> ArraySlice<UInt8>? {
         var at = descriptors.startIndex
@@ -88,7 +91,7 @@ public struct FragmentedMP4Sound: Sendable {
             let tag = descriptors[at]
             at += 1
             var length = 0
-            while at < descriptors.endIndex {
+            for _ in 0 ..< mostLengthBytes where at < descriptors.endIndex {
                 let byte = descriptors[at]
                 at += 1
                 length = length << 7 | Int(byte & 0x7F)

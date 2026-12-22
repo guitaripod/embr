@@ -8,7 +8,7 @@ import Testing
         var ledger = SpokenLedger()
         for number in 0 ..< count {
             let from = 100 + Double(number) * 5
-            ledger.add(from: from, to: from + 4, spoken: "línea \(number)", translation: translated ? "Line \(number)" : nil, ready: from - 10)
+            ledger.add(from: from, to: from + 4, spoken: "línea \(number)", translation: translated ? .init("Line \(number)", in: "en") : nil, ready: from - 10)
         }
         return ledger
     }
@@ -48,14 +48,19 @@ import Testing
 
     @Test("a search looks in both languages, past case and accents") func search() {
         let list = SaidList(of: ledger(translated: true), picture: 200, until: 200)
-        #expect(list.lines(with: "LINE 3") { $0.text }.map(\.from) == [115])
-        #expect(list.lines(with: "linea 3") { $0.text }.map(\.from) == [115])
-        #expect(list.lines(with: "  ") { $0.text }.count == 12)
-        #expect(list.lines(with: "nothing of the kind") { $0.text }.isEmpty)
+        func found(_ query: String, in language: String? = "en") -> [Double] {
+            list.lines(with: query, in: language) { $0.text(in: language) }.map(\.from)
+        }
+        #expect(found("LINE 3") == [115])
+        #expect(found("linea 3") == [115])
+        #expect(found("  ").count == 12)
+        #expect(found("nothing of the kind").isEmpty)
+        #expect(found("line 3", in: nil).isEmpty)
+        #expect(found("linea 3", in: nil) == [115])
     }
 
     @Test("what is masked on screen is not found under its mask") func masked() {
         let list = SaidList(of: ledger(2), picture: 200, until: 200)
-        #expect(list.lines(with: "línea") { _ in "•••" }.isEmpty)
+        #expect(list.lines(with: "línea", in: nil) { _ in "•••" }.isEmpty)
     }
 }

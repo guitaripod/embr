@@ -8,6 +8,8 @@ import MidgarCore
 /// list, and stays for as long as it is right.
 actor StampReader {
     private static let life = 30.0
+    /// A piece that told no stamp is followed by others like it, so the next look is this many seconds of the stream later.
+    private static let pause = 8.0
     /// The stamp stands well before this many bytes, or the piece is of a kind nobody has seen yet.
     private static let mostBytes = 262_144
     private static let timeout: TimeInterval = 5
@@ -17,6 +19,8 @@ actor StampReader {
     private var isReading = false
     /// The moment of the piece the tie was last found right by.
     private var checkedAt = -Double.infinity
+    /// The moment of the last piece that was looked at.
+    private var triedAt = -Double.infinity
     private var initializations: [URL: Data] = [:]
 
     init(session: URLSession) {
@@ -27,8 +31,9 @@ actor StampReader {
     /// the one there is still fresh.
     func read(in text: String, from url: URL) async {
         guard !isReading, let segment = DatedPlaylist(text, url: url)?.segments.last else { return }
-        guard abs(segment.start - checkedAt) >= Self.life else { return }
+        guard abs(segment.start - checkedAt) >= Self.life, abs(segment.start - triedAt) >= Self.pause else { return }
         isReading = true
+        triedAt = segment.start
         defer { isReading = false }
         guard let stamp = await stamp(of: segment) else { return }
         checkedAt = segment.start

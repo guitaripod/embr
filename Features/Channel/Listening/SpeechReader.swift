@@ -85,6 +85,17 @@ actor SpeechReader {
         if clock.heard - analyzed > Self.backlogLimit { throw Failure.fellBehind }
     }
 
+    /// Writes down what was heard to its last word. No more sound can be given after.
+    func finish() async {
+        input.finish()
+        do {
+            try await analyzer.finalizeAndFinishThroughEndOfInput()
+        } catch {
+            MidgarLog.info("listening: the last words were lost: \(error.localizedDescription)", category: .listening)
+            output.finish()
+        }
+    }
+
     /// Stops at once; what was not written down yet is dropped.
     func stop() async {
         input.finish()

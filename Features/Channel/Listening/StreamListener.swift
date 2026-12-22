@@ -63,16 +63,25 @@ final class StreamListener {
     var tape: () -> SoundTape? = { nil }
     /// Told how long each line took to translate.
     var onTranslated: ((TimeInterval) -> Void)?
+    /// Makes what puts the words into the language that is read.
+    var makeTranslator: (_ spoken: Locale, _ read: Locale.Language) -> (any LineTranslating)? = { spoken, read in
+        guard #available(iOS 26.0, *) else { return nil }
+        return LineTranslator(from: spoken.language, to: read, joiner: SpokenLanguage.joiner(for: spoken.identifier))
+    }
     /// How long before the picture the listening begins, for a viewer who asks what was just said.
     var lookBack = 0.0 {
         didSet {
-            guard lookBack > oldValue, task != nil, let picture = pictureTime(),
+            guard lookBack > oldValue, isListening, let picture = pictureTime(),
                   stretches.knownUntil(from: picture - lookBack, passingHoles: true) < picture else { return }
             begin()
         }
     }
 
     private var task: Task<Void, Never>?
+    private var translator: (any LineTranslating)?
+    private var retelling: Task<Void, Never>?
+    /// Whether a recording was listened to right to its end, so nothing runs until the picture goes somewhere else.
+    private var cameToEnd = false
     private var run = 0
     /// What the engine has been given and has not written down yet. It is lost when the listening goes elsewhere.
     private var unwritten = ListenedStretches()
@@ -93,6 +102,10 @@ final class StreamListener {
     private static let stillness = 1.0
     /// A run that lasted this long was a good one, so the next failure starts counting again.
     private static let goodRun: TimeInterval = 90
+    /// How many of the lines before the picture are put into a language the viewer goes over to: about ten minutes. They
+    /// go in groups, the ones right before the picture first.
+    private static let retold = 200
+    private static let retoldAtOnce = 12
 
     init() {
         let configuration = URLSessionConfiguration.ephemeral
@@ -107,22 +120,64 @@ final class StreamListener {
         session.invalidateAndCancel()
     }
 
-    var isListening: Bool { task != nil }
+    var isListening: Bool { task != nil || cameToEnd }
 
-    /// Starts listening, or goes over to another stream or other languages. The models have to be on the device.
+    /// Starts listening, or goes over to another stream or other languages. The models have to be on the device. What was
+    /// heard stays, unless it was heard as another language than is spoken.
     func listen(to source: Source, in languages: Languages) {
-        guard source != self.source || languages != self.languages || task == nil else { return }
-        if languages != self.languages { forget() }
+        let isSame = isListening && source == self.source && languages.spoken == self.languages?.spoken
+        if languages.spoken != self.languages?.spoken {
+            forget()
+            self.languages = languages
+        }
         self.source = source
-        self.languages = languages
-        begin()
+        read(in: languages.read)
+        if !isSame { begin() }
+    }
+
+    /// Puts the words into another language from now on, or leaves them as they are spoken for nil, and the lines around
+    /// the picture as well: they are what a viewer goes over to it for.
+    func read(in language: Locale.Language?) {
+        guard let spoken = languages?.spoken, language != languages?.read else { return }
+        languages = Languages(spoken: spoken, read: language)
+        renewTranslator()
+        MidgarLog.info("listening: read \(language.map { "in " + $0.minimalIdentifier } ?? "as spoken")", category: .listening)
+        retelling?.cancel()
+        guard let language, let translator = makeTranslator(spoken, language) else { return }
+        retelling = Task { [weak self] in await self?.retell(in: language.minimalIdentifier, with: translator) }
+    }
+
+    private func renewTranslator() {
+        translator = languages.flatMap { languages in languages.read.flatMap { makeTranslator(languages.spoken, $0) } }
+    }
+
+    private func retell(in language: String, with translator: any LineTranslating) async {
+        for group in linesToRetell() {
+            await translator.breakOff()
+            for line in group where line.translation?.language != language {
+                let words = await translator.translate(line.spoken)
+                guard !Task.isCancelled else { return }
+                if let words { ledger.retell(line.id, as: SpokenLine.Translation(words, in: language)) }
+            }
+        }
+    }
+
+    /// The lines from the one on the picture on, which was heard ahead of it, and then those before it, going back.
+    private func linesToRetell() -> [ArraySlice<SpokenLine>] {
+        let lines = ledger.lines
+        let here = max(0, ledger.lines(until: pictureTime() ?? .infinity).count - 2)
+        let first = max(0, here - Self.retold)
+        return [lines[here...]] + stride(from: here, to: first, by: -Self.retoldAtOnce).map { lines[max(first, $0 - Self.retoldAtOnce) ..< $0] }
     }
 
     func stop() {
-        guard task != nil else { return }
+        guard isListening else { return }
         run += 1
         task?.cancel()
         task = nil
+        retelling?.cancel()
+        retelling = nil
+        cameToEnd = false
         takeBackUnwritten()
         phase.send(.idle)
         MidgarLog.info("listening: stopped after \(ledger.lines.count) lines", category: .listening)
@@ -169,7 +224,7 @@ final class StreamListener {
 
     /// Goes over to `source`, from the first moment after the picture nobody listened to yet.
     func goOn(with source: Source) {
-        guard task != nil else { return }
+        guard isListening else { return }
         self.source = source
         begin()
     }
@@ -179,6 +234,8 @@ final class StreamListener {
         task?.cancel()
         run += 1
         let run = run
+        cameToEnd = false
+        renewTranslator()
         takeBackUnwritten()
         phase.send(.starting)
         position = nil
@@ -217,6 +274,7 @@ final class StreamListener {
     private func finish(_ run: Int, as phase: Phase) {
         guard run == self.run else { return }
         task = nil
+        cameToEnd = phase == .idle
         self.phase.send(phase)
     }
 
@@ -224,33 +282,9 @@ final class StreamListener {
     private func listen(to source: Source, in languages: Languages, run: Int) async throws {
         guard let playlist = await soundPlaylist(of: source) else { throw Failure.noSoundTrack }
         let reader = try await SpeechReader(locale: languages.spoken)
-        try Task.checkCancellation()
-        let start = start(in: source)
-        if case .at(let moment) = start, run == self.run { position = moment }
-        let ear = StreamEar(playlist: playlist, origin: origin(of: source), start: start, turn: { [weak self] piece in
-            await reader.backlog < Self.backlogGoal ? await self?.turn(of: piece, in: source) ?? .pass : .wait
-        }, session: session)
-        let translator = translator(for: languages)
         do {
-            try await withThrowingTaskGroup(of: Void.self) { group in
-                group.addTask {
-                    for try await heard in ear.sound() {
-                        if case .sound(let sound) = heard { try await reader.hear(sound) }
-                        await self.note(heard, in: source, run: run)
-                    }
-                }
-                group.addTask {
-                    for try await written in reader.written {
-                        switch written {
-                        case .clause(let clause): await self.write(clause, with: translator, run: run)
-                        case .move(let move): await self.note(move)
-                        case .certainty(let certainty, let letters, let from): await self.note(certainty, of: letters, from: from, run: run)
-                        }
-                    }
-                }
-                try await group.next()
-                group.cancelAll()
-            }
+            try Task.checkCancellation()
+            try await hear(playlist, of: source, in: languages, with: reader, run: run)
         } catch {
             await reader.stop()
             throw error
@@ -258,10 +292,37 @@ final class StreamListener {
         await reader.stop()
     }
 
+    /// Gives `reader` the sound and writes down what it makes of it, until a recording is over or this is cancelled.
     @available(iOS 26.0, *)
-    private func translator(for languages: Languages) -> LineTranslator? {
-        languages.read.map {
-            LineTranslator(from: languages.spoken.language, to: $0, joiner: SpokenLanguage.joiner(for: languages.spoken.identifier))
+    private func hear(_ playlist: URL, of source: Source, in languages: Languages, with reader: SpeechReader, run: Int) async throws {
+        let start = start(in: source)
+        if case .at(let moment) = start, run == self.run { position = moment }
+        let ear = StreamEar(playlist: playlist, origin: origin(of: source), start: start, turn: { [weak self] piece in
+            await reader.backlog < Self.backlogGoal ? await self?.turn(of: piece, in: source) ?? .pass : .wait
+        }, session: session)
+        try await withThrowingTaskGroup(of: Bool.self) { group in
+            group.addTask {
+                for try await heard in ear.sound() {
+                    if case .sound(let sound) = heard { try await reader.hear(sound) }
+                    await self.note(heard, in: source, run: run)
+                }
+                try Task.checkCancellation()
+                await reader.finish()
+                return true
+            }
+            group.addTask {
+                for try await written in reader.written {
+                    switch written {
+                    case .clause(let clause): await self.write(clause, run: run)
+                    case .move(let move): await self.note(move)
+                    case .certainty(let certainty, let letters, let from): await self.note(certainty, of: letters, from: from, run: run)
+                    }
+                }
+                return false
+            }
+            let soundIsOver = try await group.next() == true
+            if soundIsOver { _ = try await group.next() }
+            group.cancelAll()
         }
     }
 
@@ -301,21 +362,36 @@ final class StreamListener {
         }
     }
 
-    @available(iOS 26.0, *)
-    private func write(_ clause: SpokenClause, with translator: LineTranslator?, run: Int) async {
+    private func write(_ clause: SpokenClause, run: Int) async {
         guard run == self.run else { return }
         guard SpokenLanguage.isReadable(clause.text), !ledger.covers((clause.from + clause.to) / 2), isUnderstood else {
             return unwritten.remove(from: -.infinity, to: clause.to)
         }
         clauses.send(clause)
         let began = Date()
-        let translation = await translator?.translate(clause.text)
+        let told = await tell(clause.text)
         guard run == self.run else { return }
         unwritten.remove(from: -.infinity, to: clause.to)
-        guard translator == nil || translation != nil, isUnderstood else { return }
-        if translator != nil { onTranslated?(Date().timeIntervalSince(began)) }
-        lines.send(ledger.add(from: clause.from, to: clause.to, spoken: clause.text, translation: translation, ready: pictureTime()))
+        guard let told, isUnderstood else { return }
+        if told.translation != nil { onTranslated?(Date().timeIntervalSince(began)) }
+        lines.send(ledger.add(from: clause.from, to: clause.to, spoken: clause.text, translation: told.translation, ready: pictureTime()))
         moveLines()
+    }
+
+    private struct Told {
+        /// Nil for words that are read as they are spoken.
+        let translation: SpokenLine.Translation?
+    }
+
+    /// Puts the words into the language that is read once that is done, which the viewer may change meanwhile. Nil when
+    /// it failed.
+    private func tell(_ words: String) async -> Told? {
+        while true {
+            guard let language = languages?.read?.minimalIdentifier else { return Told(translation: nil) }
+            guard let translator else { return nil }
+            let text = await translator.translate(words)
+            if translator === self.translator { return text.map { Told(translation: SpokenLine.Translation($0, in: language)) } }
+        }
     }
 
     /// Whether what is written down can be read.

@@ -72,6 +72,15 @@ struct ListeningSoundTests {
         }
     }
 
+    @Test("A descriptor that claims to go on forever is given up")
+    func endlessDescriptor() throws {
+        var bytes = [UInt8](try Self.fixture("tone-init.mp4"))
+        let name = Array("esds".utf8)
+        let box = try #require(bytes.indices.first { bytes[$0...].starts(with: name) })
+        bytes.replaceSubrange(box + 8 ..< box + 18, with: [0x06] + [UInt8](repeating: 0xFF, count: 8) + [0x7F])
+        #expect(SoundUnpacker(initializationSegment: Data(bytes)).format == nil)
+    }
+
     @Test("Damaged bytes never bring the app down")
     func damage() throws {
         var random = SeededGenerator(seed: 41)

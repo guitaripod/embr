@@ -7,7 +7,7 @@ import Testing
 
     private func blocks(_ ledger: SpokenLedger, at time: Double, rowLimit: Int = 4) -> [SubtitleStage.Block] {
         var stage = SubtitleStage()
-        return stage.blocks(of: ledger, at: time, setting: typesetter, rowLimit: rowLimit) { $0.text }
+        return stage.blocks(of: ledger, at: time, setting: typesetter, rowLimit: rowLimit) { $0.spoken }
     }
 
     @Test("a line in time turns its pages as the words are said") func inTime() throws {
@@ -34,10 +34,10 @@ import Testing
     @Test("a line that turns out to be said later turns its pages then") func moved() throws {
         var ledger = SpokenLedger(), stage = SubtitleStage()
         let line = ledger.add(from: 10, to: 16, spoken: "we went down to the river and then we saw the biggest fish of my whole life there", translation: nil, ready: 4)
-        _ = stage.blocks(of: ledger, at: 10, setting: typesetter, rowLimit: 4) { $0.text }
+        _ = stage.blocks(of: ledger, at: 10, setting: typesetter, rowLimit: 4) { $0.spoken }
         ledger.move(line, from: 15, to: 21)
-        #expect(stage.blocks(of: ledger, at: 12, setting: typesetter, rowLimit: 4) { $0.text }.isEmpty)
-        let first = try #require(stage.blocks(of: ledger, at: 15, setting: typesetter, rowLimit: 4) { $0.text }.first)
+        #expect(stage.blocks(of: ledger, at: 12, setting: typesetter, rowLimit: 4) { $0.spoken }.isEmpty)
+        let first = try #require(stage.blocks(of: ledger, at: 15, setting: typesetter, rowLimit: 4) { $0.spoken }.first)
         #expect(first.rows.first?.hasPrefix("we went") == true)
     }
 

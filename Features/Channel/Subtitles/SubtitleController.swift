@@ -47,9 +47,8 @@ final class SubtitleController {
     private var stage = SubtitleStage()
     private var setting: Setting?
     private(set) var style = SubtitleStyle.system()
-    private var filter = ContentFilter(includeDefaultList: false)
-    /// The same for the words as they were spoken, under a translation.
-    private var spokenFilter = ContentFilter(includeDefaultList: false)
+    /// How the words are written, for what shows them to be written anew when it changes.
+    private(set) var wording = Wording()
     private var clock: Timer?
     private var askedAt: Date?
     private var pillSince: Date?
@@ -64,12 +63,19 @@ final class SubtitleController {
     private(set) var waitsForWords = false
     private var cancellables = Set<AnyCancellable>()
 
+    /// The language a line is read in, nil for the one it was said in, and the words masked in either.
+    struct Wording: Equatable {
+        var language: String?
+        var filter = ContentFilter(includeDefaultList: false)
+        var spokenFilter = ContentFilter(includeDefaultList: false)
+    }
+
     /// What the pages' breaks depend on.
     private struct Setting: Equatable {
         let width: CGFloat
         let points: CGFloat
         let style: SubtitleStyle
-        let filter: ContentFilter
+        let wording: Wording
     }
 
     private static let tick: TimeInterval = 0.1
@@ -105,7 +111,7 @@ final class SubtitleController {
         if case .live(let login) = page.source { setChannel(login) }
         dress()
         settle()
-        page.overlay.setCaptions(available: true)
+        page.overlay.setCaptions(available: page.tellsTime)
     }
 
     /// Whose words these are, for what the viewer said about their language before.
@@ -273,13 +279,13 @@ final class SubtitleController {
             stage.removeAll()
         }
         written = next != .off || !isListOpen ? next : listsAsSpoken ? .asSpoken : previous ?? usualChoice
-        let spoken = listening.spokenLanguage ?? "en"
-        spokenFilter = contentFilter(for: spoken, preferences)
-        if case .translated(let language) = written {
-            filter = contentFilter(for: language, preferences)
-            listening.setTarget(Locale.Language(identifier: language))
+        let spoken = contentFilter(for: listening.spokenLanguage ?? "en", preferences)
+        if case .translated(let identifier) = written {
+            let language = Locale.Language(identifier: identifier)
+            wording = Wording(language: language.minimalIdentifier, filter: contentFilter(for: identifier, preferences), spokenFilter: spoken)
+            listening.setTarget(language)
         } else {
-            filter = spokenFilter
+            wording = Wording(language: nil, filter: spoken, spokenFilter: spoken)
             listening.setTarget(nil)
         }
         listening.need(.subtitles, next != .off)
@@ -293,14 +299,19 @@ final class SubtitleController {
         return ContentFilter(userTerms: slurs + store.current.mutedKeywordList, includeDefaultList: false)
     }
 
+    /// Whether a line is read in another language than it was said in.
+    func isTranslated(_ line: SpokenLine) -> Bool {
+        wording.language != nil && line.translation?.language == wording.language
+    }
+
     /// The words of a line as the viewer reads them, with what they do not want to read as dots.
     func text(of line: SpokenLine) -> String {
-        filter.masking(line.text)
+        isTranslated(line) ? wording.filter.masking(line.text(in: wording.language)) : spokenText(of: line)
     }
 
     /// The same for the words as they were spoken.
     func spokenText(of line: SpokenLine) -> String {
-        spokenFilter.masking(line.spoken)
+        wording.spokenFilter.masking(line.spoken)
     }
 
     private func statusChanged(to status: ListeningController.Status) {
@@ -447,7 +458,7 @@ final class SubtitleController {
     private func drawLines(at time: Double?, points: CGFloat, in room: CGRect, onTop: Bool, picture: CGRect, page: VideoViewController) {
         guard let time else { return view.show(SubtitlePainter(blocks: [], style: style, points: points)) }
         let width = min(room.width - points * 2, points * 24).rounded(.down)
-        let next = Setting(width: width, points: points, style: style, filter: filter)
+        let next = Setting(width: width, points: points, style: style, wording: wording)
         if next != setting {
             setting = next
             stage.removeAll()

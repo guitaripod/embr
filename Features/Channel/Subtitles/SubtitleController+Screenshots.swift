@@ -30,7 +30,7 @@ extension SubtitleController {
         if let look = ScreenshotRouter.option("SubtitleLook").flatMap(SubtitleLook.template(id:)) { looks.poseForScreenshots(look) }
         if let opensLook = ScreenshotRouter.option("LookSheet").flatMap(Double.init) { ScreenshotRouter.after(opensLook) { [weak self] in self?.showLook() } }
         let spoken = Locale(identifier: Self.posedLanguage(of: channel))
-        listening.listener.pose(script(from: start, translated: choice != .asSpoken), in: .init(spoken: spoken, read: nil))
+        listening.listener.pose(script(from: start, readIn: choice), in: .init(spoken: spoken, read: nil))
         store.update { settings in
             var preferences = settings.subtitlePreferences
             preferences.own = choice.stored
@@ -53,9 +53,14 @@ extension SubtitleController {
         }
     }
 
-    private func script(from start: Double, translated: Bool) -> [SpokenLine] {
+    private func script(from start: Double, readIn choice: SubtitleChoice) -> [SpokenLine] {
         guard let text = ScreenshotRouter.option("SubtitleText") else {
-            return DemoSpeech.ledger(of: channel ?? "", from: start, translated: translated)
+            let language: String? = switch choice {
+            case .translated(let identifier): Locale.Language(identifier: identifier).minimalIdentifier
+            case .off: Self.viewerLanguages.first
+            case .asSpoken: nil
+            }
+            return DemoSpeech.ledger(of: channel ?? "", from: start, readIn: language)
         }
         var at = start, lines: [SpokenLine] = []
         for part in text.split(separator: "|") {

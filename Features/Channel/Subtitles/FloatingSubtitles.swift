@@ -19,6 +19,14 @@ final class FloatingSubtitles {
         case on
     }
 
+    /// What the words depend on once they are written. Another one takes a track of its own, since what the player was
+    /// given stays as it is.
+    struct Writing: Equatable {
+        let style: SubtitleStyle
+        let scale: Double
+        let wording: SubtitleController.Wording
+    }
+
     /// How wide a row may be, in type sizes: about thirty letters, which fill the picture at the size they are drawn at.
     private static let rowWidth: CGFloat = 15.5
     private static let rows = 2
@@ -32,6 +40,7 @@ final class FloatingSubtitles {
     private static let past = 1.0
 
     private(set) weak var player: HLSVideoPlayer?
+    let writing: Writing
     private let feed: CaptionFeed
     private let typesetter: SubtitleTypesetter
     private var stage = SubtitleStage()
@@ -43,12 +52,13 @@ final class FloatingSubtitles {
     private var troubles = 0
 
     /// Nil for a player that has no place for captions.
-    init?(on player: HLSVideoPlayer, style: SubtitleStyle, scale: Double) {
+    init?(on player: HLSVideoPlayer, writing: Writing) {
         guard let feed = player.captions else { return nil }
         self.player = player
+        self.writing = writing
         self.feed = feed
-        let font = style.font(of: 20)
-        typesetter = SubtitleTypesetter(width: Self.rowWidth * 20 / scale, rows: Self.rows) { ($0 as NSString).size(withAttributes: [.font: font]).width }
+        let font = writing.style.font(of: 20)
+        typesetter = SubtitleTypesetter(width: Self.rowWidth * 20 / writing.scale, rows: Self.rows) { ($0 as NSString).size(withAttributes: [.font: font]).width }
         if player.avPlayer.timeControlStatus == .playing { movesSince = CaptionFeed.now - Self.settled }
     }
 
@@ -75,6 +85,7 @@ final class FloatingSubtitles {
             write(ledger, at: picture, isMoving: status == .playing, text: text)
         case .on:
             if isHidden || !canDraw || item !== player.currentItem { return stepAside("nothing to draw on") }
+            if let picture, !feed.covers(picture) { return stepAside("the picture went back before them") }
             if let standsSince, now - standsSince > Self.patience, status != .paused || UIApplication.shared.applicationState == .background {
                 if status != .paused, now - onSince < Self.probation { troubles += 1 }
                 return stepAside("the picture stands")

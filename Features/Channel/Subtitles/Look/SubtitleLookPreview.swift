@@ -75,7 +75,7 @@ final class SubtitleLookPreview: UIView {
         let typesetter = SubtitleTypesetter(width: min(bounds.width - points * 2, points * 24).rounded(.down), rows: 2) {
             ($0 as NSString).size(withAttributes: [.font: font]).width
         }
-        let painter = SubtitlePainter(blocks: stage.blocks(of: ledger, at: time, setting: typesetter, rowLimit: 2) { $0.text }, style: style, points: points)
+        let painter = SubtitlePainter(blocks: stage.blocks(of: ledger, at: time, setting: typesetter, rowLimit: 2) { $0.spoken }, style: style, points: points)
         let size = painter.size, inset = 7 - painter.bleed
         subtitles.frame = CGRect(
             x: (bounds.midX - size.width / 2).rounded(), y: (atTop ? inset : Self.picture - inset - size.height).rounded(),
