@@ -45,7 +45,7 @@ final class WhisperThreadViewController: UIViewController {
         super.viewDidAppear(animated)
         center.openPartnerID = partner.id
         center.markRead(partner.id)
-        MidgarSignals.noteScreen("whisper-thread")
+        MidgarSignals.noteScreen("whisper_thread")
     }
 
     override func viewDidDisappear(_ animated: Bool) {

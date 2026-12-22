@@ -78,7 +78,7 @@ final class ActivityViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        MidgarSignals.noteScreen("studio.activity", feature: true)
+        MidgarSignals.noteScreen("studio_activity", feature: true)
         LookTasteStore.shared.visitBegan(self)
         clock?.invalidate()
         clock = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in

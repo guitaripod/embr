@@ -103,7 +103,7 @@ final class LiveAlertsViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        MidgarSignals.noteScreen("live-alerts")
+        MidgarSignals.noteScreen("live_alerts")
         FollowedLiveService.shared.refreshNow()
         Task {
             await radar.refreshStatus()
