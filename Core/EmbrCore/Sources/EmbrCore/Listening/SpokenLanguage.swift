@@ -30,11 +30,13 @@ public enum SpokenLanguage {
             || (0xAC00 ... 0xD7AF).contains(value) || (0x20000 ... 0x2FFFF).contains(value)
     }
 
-    /// Whether a letter belongs to a writing without spaces between words: Japanese, Chinese and Thai.
+    /// Whether a letter belongs to a writing without spaces between words: Japanese, Chinese, Thai, Lao, Burmese and
+    /// Khmer.
     static func isUnspaced(_ letter: Character) -> Bool {
         guard let value = letter.unicodeScalars.first?.value else { return false }
         return (0x3040 ... 0x30FF).contains(value) || (0x3400 ... 0x9FFF).contains(value)
-            || (0x0E00 ... 0x0E7F).contains(value) || (0x20000 ... 0x2FFFF).contains(value)
+            || (0x0E00 ... 0x0EFF).contains(value) || (0x1000 ... 0x109F).contains(value) || (0x1780 ... 0x17FF).contains(value)
+            || (0x20000 ... 0x2FFFF).contains(value)
     }
 
     /// How long a text takes to read, counted in letters: a space takes half of one, and a letter of Japanese, Chinese or

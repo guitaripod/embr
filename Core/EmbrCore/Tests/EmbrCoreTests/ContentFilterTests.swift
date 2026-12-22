@@ -66,6 +66,42 @@ import Testing
         #expect(!custom.shouldHide("just a normal message"))
     }
 
+    @Test(arguments: ["faggot!", "faggot!!!", "!faggot", "f@ggot!", "faggot!you", "@faggot", "shut up faggot|", "kys!"])
+    func aSignBesideASlurDoesNotHideItFromTheFilter(message: String) {
+        #expect(filter.shouldHide(message))
+    }
+
+    @Test(arguments: ["wow!", "gg!!", "@coolguy hi", "c'mon! go", "100$ well spent", "co!on", "what a con!", "fa+gs"])
+    func aSignInAnInnocentMessageHidesNothing(message: String) {
+        #expect(!filter.shouldHide(message))
+    }
+
+    @Test func aMutedWordIsFoundInWritingsWithoutSpaces() {
+        let muted = ContentFilter(userTerms: ["ネタバレ", "剧透", "สปอยล์", "草", "の"], includeDefaultList: false)
+        #expect(muted.shouldHide("これはネタバレですよ"))
+        #expect(muted.shouldHide("ﾈﾀﾊﾞﾚ注意"))
+        #expect(muted.shouldHide("别剧透啊"))
+        #expect(muted.shouldHide("อย่าสปอยล์นะ"))
+        #expect(muted.shouldHide("それは草"))
+        #expect(!muted.shouldHide("今日の配信たのしい"))
+        #expect(!muted.shouldHide("good game everyone"))
+        #expect(muted.masking("これはネタバレですよ、ネタバレ") == "これは•••ですよ、•••")
+        #expect(muted.masking("别剧透啊") == "别•••啊")
+    }
+
+    @Test func aKoreanMutedWordIsFoundWithItsParticles() {
+        let muted = ContentFilter(userTerms: ["스포일러"], includeDefaultList: false)
+        #expect(muted.shouldHide("스포일러는 하지 마세요"))
+        #expect(muted.shouldHide("제발 스포일러 금지"))
+        #expect(!muted.shouldHide("노스포일러 방송"))
+        #expect(muted.masking("오늘 스포일러는 없어요") == "오늘 ••• 없어요")
+    }
+
+    @Test func mutedWordsThatOverlapAreMaskedAsOne() {
+        let muted = ContentFilter(userTerms: ["ネタバレ", "バレ注意", "secret"], includeDefaultList: false)
+        #expect(muted.masking("a secret: ネタバレ注意だよ") == "a •••: •••だよ")
+    }
+
     @Test func emptyFilterHidesNothing() {
         let inert = ContentFilter(userTerms: [], includeDefaultList: false)
         #expect(inert.isEmpty)
