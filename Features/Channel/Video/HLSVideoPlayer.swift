@@ -281,7 +281,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
 
     private func start(_ url: URL, playing: Bool, seed: String? = nil) {
         change(to: makeItem(url, seed: seed), playing: playing)
-        MidgarLog.info("HLS load url=\(url.absoluteString) qualities=\(availableQualities.count) playlists=\(playlistLoader == nil ? "as linked" : "on device")", category: .playback)
+        MidgarLog.info("HLS load qualities=\(availableQualities.count) playlists=\(playlistLoader == nil ? "as linked" : "on device")", category: .playback)
     }
 
     /// Puts `item` on in place of what plays.
@@ -566,7 +566,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             pendingResume = nil
         }
         change(to: makeItem(quality.url))
-        MidgarLog.info("HLS quality swap variant -> \(quality.name) url=\(quality.url.absoluteString)", category: .playback)
+        MidgarLog.info("HLS quality swap variant -> \(quality.name)", category: .playback)
     }
 
     private func attach(_ item: AVPlayerItem) {

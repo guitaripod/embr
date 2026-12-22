@@ -161,7 +161,7 @@ final class WebViewPlayer: NSObject, VideoPlaying {
     private func loadDirect(_ url: URL) {
         let html = directHLSHTML(url: url)
         webView.loadHTMLString(html, baseURL: workerBaseURL)
-        MidgarLog.info("WebView direct HLS url=\(url.absoluteString)", category: .playback)
+        MidgarLog.info("WebView direct HLS", category: .playback)
     }
 
     private func directHLSHTML(url: URL) -> String {
