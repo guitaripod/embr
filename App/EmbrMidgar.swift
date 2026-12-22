@@ -99,12 +99,12 @@ final class EmbrMidgar: Sendable {
         }
     }
 
-    /// False inside an XCTest or Swift Testing host and in a DEBUG demo capture, which must not mint identities or
-    /// send signals to the production services.
+    /// False inside an XCTest or Swift Testing host, in a DEBUG demo capture and in a DEBUG measuring run
+    /// (`EMBR_NO_SERVICES=1`), which must not mint identities or send signals to the production services.
     static var reachesMidgarServices: Bool {
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return false }
         #if DEBUG
-        if DemoWorld.isActive { return false }
+        if DemoWorld.isActive || ProcessInfo.processInfo.environment["EMBR_NO_SERVICES"] == "1" { return false }
         #endif
         return true
     }

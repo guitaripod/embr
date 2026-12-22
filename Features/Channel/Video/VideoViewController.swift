@@ -44,6 +44,7 @@ final class VideoViewController: UIViewController {
     private var playerCancellables = Set<AnyCancellable>()
     private var triedWebFallback = false
     private(set) var viewerGateUp = false
+    private(set) var listening: ListeningController?
     private var resolveTask: Task<Void, Never>?
     var lastResolution: PlaybackResolution?
     var playingLatency: LiveLatency = .standard
@@ -153,9 +154,11 @@ final class VideoViewController: UIViewController {
         bindPlayer()
         observeLifecycle()
         observeLatencySetting()
+        listening = ListeningController(page: self)
         startPlayback()
         #if DEBUG
         applyScreenshotExternalRoute()
+        listening?.beginCheckIfAsked()
         #endif
     }
 
@@ -331,21 +334,6 @@ final class VideoViewController: UIViewController {
         guard isStandalone, !isStandaloneFullscreen, case .horizontal(let minY, _)? = Fold.region(in: view),
               minY > view.bounds.height / 4 else { return view.bounds }
         return CGRect(x: 0, y: 0, width: view.bounds.width, height: minY)
-    }
-
-    func setBackButtonHidden(_ hidden: Bool) {
-        overlay.setBackButtonHidden(hidden)
-    }
-
-    func setTopInset(_ inset: CGFloat) {
-        overlay.setTopInset(inset)
-    }
-
-    /// Told whenever the player's controls come and go, so chrome a page floats over the picture can
-    /// hide with them.
-    var onControlsVisibilityChanged: ((Bool) -> Void)? {
-        get { overlay.onControlsVisibilityChanged }
-        set { overlay.onControlsVisibilityChanged = newValue }
     }
 
     /// An inactive stream also drops a playlist lookup in flight, which would otherwise start the stream when it lands.
@@ -749,6 +737,7 @@ final class VideoViewController: UIViewController {
         guard !didTeardownPlayer else { return }
         didTeardownPlayer = true
         endHyperTaste()
+        listening?.stop()
         cancelRecoveryTimers()
         cancelResolve()
         overlay.setReconnecting(false)
@@ -934,6 +923,7 @@ final class VideoViewController: UIViewController {
                 self.overlay.setHyperLatency(hyper)
                 self.settleHyperTaste(playing: current, offered: resolved.offersHyper)
                 self.player.load(resolution)
+                self.listening?.streamLoaded(resolution, isLive: self.source.isLive)
                 self.scheduleTokenRefresh(resolution.expiresAt)
             } catch {
                 if Task.isCancelled || generation != self.resolveGeneration { return }

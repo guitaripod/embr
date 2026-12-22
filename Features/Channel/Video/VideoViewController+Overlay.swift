@@ -106,3 +106,20 @@ extension VideoViewController: UIGestureRecognizerDelegate {
         return !overlay.isScrubberTouch(touch) && overlay.acceptsBackgroundTouch(touch)
     }
 }
+
+extension VideoViewController {
+    func setBackButtonHidden(_ hidden: Bool) {
+        overlay.setBackButtonHidden(hidden)
+    }
+
+    func setTopInset(_ inset: CGFloat) {
+        overlay.setTopInset(inset)
+    }
+
+    /// Told whenever the player's controls come and go, so chrome a page floats over the picture can
+    /// hide with them.
+    var onControlsVisibilityChanged: ((Bool) -> Void)? {
+        get { overlay.onControlsVisibilityChanged }
+        set { overlay.onControlsVisibilityChanged = newValue }
+    }
+}

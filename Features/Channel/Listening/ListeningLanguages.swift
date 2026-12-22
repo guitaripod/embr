@@ -1,0 +1,114 @@
+import EmbrCore
+import Foundation
+import MidgarCore
+import Speech
+import Translation
+
+/// Which languages this device can write down and translate, and the models for them. Apple keeps the models for every
+/// app on the device, and lets one app hold five speech languages at a time, so the one used longest ago goes first.
+@MainActor
+final class ListeningLanguages {
+    static let shared = ListeningLanguages()
+
+    enum Readiness: Equatable {
+        case ready
+        case needsDownload
+        case unsupported
+    }
+
+    enum Failure: Error {
+        case unsupported
+    }
+
+    private static let recentKey = "embr.listening.languages"
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    /// Whether this device can listen at all: iOS 26 on an iPhone 12 or newer, or an iPad with an A14 or M1.
+    static var isSupported: Bool {
+        guard #available(iOS 26.0, *) else { return false }
+        return SpeechTranscriber.isAvailable
+    }
+
+    /// The speech engine's own name for a language, or nil when it cannot write that language down.
+    func speechLocale(for identifier: String) async -> Locale? {
+        guard #available(iOS 26.0, *), Self.isSupported else { return nil }
+        let wanted = Locale(identifier: identifier)
+        guard let match = await SpeechTranscriber.supportedLocale(equivalentTo: wanted),
+              match.language.languageCode == wanted.language.languageCode else { return nil }
+        return match
+    }
+
+    /// Every language the engine writes down, one locale for each.
+    func spokenLanguages() async -> [Locale] {
+        guard #available(iOS 26.0, *), Self.isSupported else { return [] }
+        var seen = Set<String>()
+        return await SpeechTranscriber.supportedLocales
+            .sorted { $0.identifier < $1.identifier }
+            .filter { seen.insert($0.language.languageCode?.identifier ?? $0.identifier).inserted }
+    }
+
+    func speechReadiness(of locale: Locale) async -> Readiness {
+        guard #available(iOS 26.0, *), Self.isSupported else { return .unsupported }
+        switch await AssetInventory.status(forModules: [SpeechReader.transcriber(for: locale)]) {
+        case .installed: return .ready
+        case .supported, .downloading: return .needsDownload
+        default: return .unsupported
+        }
+    }
+
+    func translationReadiness(from spoken: Locale, to read: Locale.Language) async -> Readiness {
+        switch await LanguageAvailability().status(from: spoken.language, to: read) {
+        case .installed: return .ready
+        case .supported: return .needsDownload
+        default: return .unsupported
+        }
+    }
+
+    /// Puts the speech model for `locale` on the device, telling `progress` how far the download is.
+    @available(iOS 26.0, *)
+    func prepare(_ locale: Locale, progress: @escaping @MainActor (Double) -> Void) async throws {
+        let transcriber = SpeechReader.transcriber(for: locale)
+        await makeRoom(for: locale)
+        guard let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) else {
+            noteUse(of: locale)
+            return
+        }
+        MidgarLog.info("listening: downloading \(locale.identifier)", category: .listening)
+        let watch = request.progress.publisher(for: \.fractionCompleted)
+            .receive(on: DispatchQueue.main)
+            .sink { fraction in MainActor.assumeIsolated { progress(fraction) } }
+        defer { watch.cancel() }
+        try await request.downloadAndInstall()
+        noteUse(of: locale)
+        MidgarLog.info("listening: \(locale.identifier) is on the device", category: .listening)
+    }
+
+    /// Lets go of the language used longest ago when this app already holds as many as Apple allows.
+    @available(iOS 26.0, *)
+    private func makeRoom(for locale: Locale) async {
+        let held = await AssetInventory.reservedLocales
+        let name = locale.identifier(.bcp47)
+        guard held.count >= AssetInventory.maximumReservedLocales,
+              !held.contains(where: { $0.identifier(.bcp47) == name }) else { return }
+        let recent = defaults.stringArray(forKey: Self.recentKey) ?? []
+        let oldest = held.min { age(of: $0, in: recent) > age(of: $1, in: recent) }
+        guard let oldest else { return }
+        await AssetInventory.release(reservedLocale: oldest)
+        MidgarLog.info("listening: let go of \(oldest.identifier) for \(locale.identifier)", category: .listening)
+    }
+
+    /// How long ago a language was used, counted in languages used since.
+    private func age(of locale: Locale, in recent: [String]) -> Int {
+        recent.firstIndex(of: locale.identifier(.bcp47)) ?? recent.count
+    }
+
+    private func noteUse(of locale: Locale) {
+        let name = locale.identifier(.bcp47)
+        let recent = [name] + (defaults.stringArray(forKey: Self.recentKey) ?? []).filter { $0 != name }
+        defaults.set(Array(recent.prefix(12)), forKey: Self.recentKey)
+    }
+}
