@@ -247,9 +247,14 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     }
 
     /// Loads a stream, and starts it only when `playing`: a latency switch made while the viewer has the stream paused
-    /// or the page stopped keeps it that way.
+    /// or the page stopped keeps it that way. A viewer who is back in the stream stays there, except on a TV, which plays
+    /// the stream as it is now.
     func load(_ resolution: PlaybackResolution, playing: Bool) {
-        guard !isBehind else { return renew(with: resolution) }
+        if isBehind {
+            guard routesToTV else { return renew(with: resolution) }
+            rewind.leave()
+            rewind.changes.send()
+        }
         loadGeneration += 1
         self.resolution = resolution
         availableQualities = resolution.qualities

@@ -90,6 +90,10 @@ nonisolated final class TapeDeck: Sendable {
         state.withLock { $0.recordingStart = start }
     }
 
+    func forgetRecording() {
+        state.withLock { $0.recordingStart = nil }
+    }
+
     /// Reads the playlist the tape follows once and says whether Twitch answered.
     func read(timeout: TimeInterval = 5, completion: @escaping @Sendable (Bool) -> Void = { _ in }) {
         guard let url = state.withLock({ $0.followed?.url }) else { return completion(false) }

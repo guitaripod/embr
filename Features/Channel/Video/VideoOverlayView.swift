@@ -278,6 +278,7 @@ final class VideoOverlayView: UIView {
         errorActive = true
         setBuffering(false)
         setReconnecting(false)
+        setRewind(nil)
         errorIcon.tintColor = tint
         errorIcon.image = UIImage(systemName: symbol)
         errorLabel.text = message

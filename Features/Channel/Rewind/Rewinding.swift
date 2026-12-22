@@ -28,6 +28,11 @@ protocol Rewinding: VideoPlaying {
     func goLive()
     /// Looks for the recording Twitch is writing of `login`'s stream, unless it is known or was looked for just now.
     func findRecording(of login: String)
+    /// The stream is over while its viewer is still back in it. What they watch plays on to its end, and a picture that had
+    /// failed is put on again from the recording. False when there is nothing more to play.
+    func outliveStream() -> Bool
+    /// Lets go of the stream that ended: one that starts after it on this page has a recording of its own.
+    func forgetStream()
 
     #if DEBUG
     /// Whether the picture has not reached the moment it was last sent to.
@@ -42,6 +47,8 @@ extension Rewinding {
     var recordingStart: Double? { recording?.zero }
     var playsRecording: Bool { false }
     var sounds: SoundTape? { nil }
+    func outliveStream() -> Bool { false }
+    func forgetStream() {}
 }
 
 /// What `HLSVideoPlayer` keeps for going back.
@@ -62,6 +69,8 @@ final class RewindState {
     var liveLatency = 10.0
     var recording: OpenRecording?
     var askedAt = Date.distantPast
+    /// The moment the recording was put on again at after the stream was over.
+    var rescuedAt: Double?
     var isReading = false
     /// When the viewer paused, for how long the tape is read on without a picture.
     var pausedAt: Date?

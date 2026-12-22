@@ -32,7 +32,7 @@ final class VideoViewController: UIViewController {
 
     let source: VideoSource
     var player: VideoPlaying
-    private let resolver: PlaybackResolving
+    var resolver: PlaybackResolving
     let store: SettingsStore
     let imageLoader: ImageLoading
 
@@ -70,6 +70,8 @@ final class VideoViewController: UIViewController {
     private var stallWork: DispatchWorkItem?
     private var stableWork: DispatchWorkItem?
     private var refreshWork: DispatchWorkItem?
+    /// The session ran out while the viewer had the stream paused, and is renewed when they play on.
+    private var sessionIsOld = false
     var resumeTarget: TimeInterval?
     private var seekLiveOnReady = false
     var showingError = false
@@ -374,68 +376,7 @@ final class VideoViewController: UIViewController {
         })
     }
 
-    private var isLandscape: Bool {
-        view.bounds.width > view.bounds.height
-    }
-
-    /// Judged on the window, not on this view, which may be a small player inside a page.
-    private var usesTabletLayout: Bool {
-        OrientationCoordinator.usesTabletLayout(for: view.window?.bounds.size ?? view.bounds.size)
-    }
-
-    func setImmersiveState(_ immersive: Bool) {
-        guard immersive != isImmersive else { return }
-        isImmersive = immersive
-        overlay.setFullscreen(immersive)
-    }
-
-    /// The phone goes fullscreen by turning to landscape. An iPad window cannot be rotated from
-    /// inside, so there the hosting channel page (or, for a video pushed on its own, this
-    /// controller) hides its chrome instead.
-    func toggleFullscreen() {
-        guard !usesTabletLayout else {
-            if let onToggleFullscreen {
-                onToggleFullscreen()
-            } else {
-                setStandaloneFullscreen(!isStandaloneFullscreen)
-            }
-            return
-        }
-        let goFullscreen = !OrientationCoordinator.isLandscape(view.window?.windowScene)
-        OrientationCoordinator.phoneMask = [.portrait, .landscapeLeft, .landscapeRight]
-        guard let scene = view.window?.windowScene else { return }
-        view.window?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
-        let target: UIInterfaceOrientationMask = goFullscreen ? .landscapeRight : .portrait
-        OrientationCoordinator.rotate(scene, to: target) { error in
-            MidgarLog.notice("fullscreen rotate failed: \(error.localizedDescription)", category: .ui)
-        }
-    }
-
-    private(set) var isStandaloneFullscreen = false
-
-    /// Pushed on its own (a past broadcast or clip) rather than embedded in a channel page.
-    private var isStandalone: Bool {
-        parent is UINavigationController
-    }
-
-    /// Fullscreen for a video pushed on its own on iPad: the navigation bar and status bar go,
-    /// and the video fills the window.
-    func setStandaloneFullscreen(_ fullscreen: Bool) {
-        guard fullscreen != isStandaloneFullscreen else { return }
-        isStandaloneFullscreen = fullscreen
-        navigationController?.setNavigationBarHidden(fullscreen, animated: true)
-        setImmersiveState(fullscreen)
-        UIView.animate(withDuration: 0.25) {
-            self.setNeedsStatusBarAppearanceUpdate()
-            self.setNeedsUpdateOfHomeIndicatorAutoHidden()
-        }
-    }
-
-    var restoredStandaloneImmersiveState: Bool {
-        guard !usesTabletLayout else { return isStandaloneFullscreen }
-        return OrientationCoordinator.isLandscape(view.window?.windowScene)
-    }
-
+    var isStandaloneFullscreen = false
     var isPlaying: Bool { currentState == .playing }
 
     private func installPlayerView() {
@@ -571,6 +512,7 @@ final class VideoViewController: UIViewController {
         let web = WebViewPlayer()
         player = web
         overlay.setHyperLatency(false)
+        overlay.setCaptions(available: false)
         let playerView = web.view
         playerView.frame = view.bounds
         playerView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -679,6 +621,7 @@ final class VideoViewController: UIViewController {
         }
         updateNowPlaying()
         onPlaybackStateChanged?(state == .playing)
+        if sessionIsOld, state == .playing || state == .buffering { renewSession() }
     }
 
     /// A live source reaching `.ended` means the broadcast stopped (went offline),
@@ -692,6 +635,7 @@ final class VideoViewController: UIViewController {
             recoveryAttempts = 0
             showingError = true
             dropPoster(animated: true)
+            rewinding?.forgetStream()
             MidgarLog.info("live source ended — presenting offline notice", category: .playback)
             overlay.showEnded(String(localized: "\(login) is offline."), symbol: "tv.slash")
         case .vod, .clip:
@@ -868,14 +812,23 @@ final class VideoViewController: UIViewController {
         }
     }
 
+    /// Takes a new session before the old one runs out. A stream the viewer paused waits with it until they play on: it
+    /// would start by itself or lose its place.
+    func renewSession() {
+        sessionIsOld = currentState == .paused
+        guard !sessionIsOld else { return }
+        reload(preservingPosition: true)
+    }
+
     private func scheduleTokenRefresh(_ expiresAt: Date?) {
         refreshWork?.cancel()
         refreshWork = nil
+        sessionIsOld = false
         guard !isClipSource else { return }
         let interval: TimeInterval = expiresAt.map { max(60, $0.timeIntervalSinceNow - 120) } ?? (50 * 60)
         let work = DispatchWorkItem { [weak self] in
             MidgarLog.info("playback token nearing expiry, re-resolving", category: .playback)
-            self?.reload(preservingPosition: true)
+            self?.renewSession()
         }
         refreshWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + interval, execute: work)
@@ -945,8 +898,13 @@ final class VideoViewController: UIViewController {
         if apiError == .notFound || apiError == .forbidden {
             recoveryAttempts = 0
             recoveryWork?.cancel(); recoveryWork = nil
-            showingError = true
             overlay.setReconnecting(false)
+            if rewinding?.outliveStream() == true {
+                MidgarLog.info("resolve: channel offline, what was watched plays on", category: .playback)
+                return overlay.setBuffering(currentState == .buffering)
+            }
+            showingError = true
+            rewinding?.forgetStream()
             MidgarLog.info("resolve: channel offline (\(error.localizedDescription))", category: .playback)
             overlay.setPlaying(false)
             overlay.showEnded(offlineMessage, symbol: "tv.slash")

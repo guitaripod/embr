@@ -11,6 +11,8 @@ extension HLSVideoPlayer: Rewinding {
     private static let pausePatience: TimeInterval = LiveTape.span
     /// Twitch lists 28 seconds, so reading this often misses nothing.
     private static let readEvery: TimeInterval = 9
+    /// A recording that stands again this few seconds after it was put on is over, whether it says so or not.
+    private static let rescueStride = 5.0
     /// A stream that has just begun has no recording yet, so a new session asks again.
     private static let askEvery: TimeInterval = 60
 
@@ -74,6 +76,29 @@ extension HLSVideoPlayer: Rewinding {
             self.rewind.changes.send()
         }
     }
+
+    func outliveStream() -> Bool {
+        guard isBehind else { return false }
+        guard isBroken else { return true }
+        guard let moment = rewind.target ?? rewind.lastMoment, rewind.rescuedAt.map({ moment > $0 + Self.rescueStride }) ?? true,
+              let stop = reach?.stop(at: moment, from: .live), stop.place == .recording else { return false }
+        rewind.rescuedAt = moment
+        rewind.target = stop.moment
+        put(on: stop)
+        return true
+    }
+
+    func forgetStream() {
+        rewind.leave()
+        rewind.recording = nil
+        rewind.askedAt = .distantPast
+        rewind.rescuedAt = nil
+        rewind.deck.forgetRecording()
+        rewind.changes.send()
+    }
+
+    /// Whether the item cannot go on by itself.
+    private var isBroken: Bool { currentItem?.status != .readyToPlay || player.timeControlStatus == .waitingToPlayAtSpecifiedRate }
 
     private func open(_ stop: RewindReach.Stop) {
         guard stop.place != .live else { return goLive() }
@@ -140,7 +165,7 @@ extension HLSVideoPlayer: Rewinding {
         rewind.deck.sounds.follow(nil)
         loadGeneration += 1
         let generation = loadGeneration
-        let isBroken = currentItem?.status != .readyToPlay || player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+        let isBroken = isBroken
         Task { [weak self] in
             var text: String?
             if let upstream = resolution.upstreamMasterURL { text = await HLSPlaylistClient().playlist(at: upstream) }
@@ -149,7 +174,7 @@ extension HLSVideoPlayer: Rewinding {
             guard let upstream = resolution.upstreamMasterURL, let text, !parsed.isEmpty else {
                 self.rewind.leave()
                 self.rewind.changes.send()
-                return self.load(resolution)
+                return self.load(resolution, playing: self.playbackIntended)
             }
             self.availableQualities = parsed
             self.directMaster = (upstream, text)
@@ -171,7 +196,7 @@ extension HLSVideoPlayer: Rewinding {
     /// on where what plays has no more, and keeps the tape read.
     func followRewind() {
         if rewind.place != .tape { keepTape() }
-        if keepsTape, ListeningLanguages.isSupported { rewind.deck.sounds.keep() }
+        if keepsTape, ListeningLanguages.isSupported, ListeningController.mayUseData() { rewind.deck.sounds.keep() }
         guard isBehind, let item = currentItem, item.status == .readyToPlay, let date = item.currentDate()?.timeIntervalSince1970 else { return }
         if let target = rewind.target {
             guard !rewind.isSeeking else { return }
