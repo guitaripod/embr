@@ -2,6 +2,7 @@ import UIKit
 import Combine
 import UserNotifications
 import EmbrCore
+import MidgarBoardUI
 import MidgarKit
 import MidgarCore
 
@@ -57,6 +58,9 @@ final class SettingsViewController: SettingsPageViewController {
             .store(in: &observers)
         NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
             .sink { [weak self] _ in self?.readNotificationStatus() }
+            .store(in: &observers)
+        NotificationCenter.default.publisher(for: MidgarBugBoard.didChange)
+            .sink { [weak self] _ in self?.refresh.send() }
             .store(in: &observers)
     }
 
@@ -190,7 +194,7 @@ final class SettingsViewController: SettingsPageViewController {
             SettingsSection(id: "root.supporter", items: [supporterItem(), studioItem()]),
             SettingsSection(id: "root.app", items: [pageLink(.general), pageLink(.home), pageLink(.chat), pageLink(.video)] + (ListeningLanguages.isOffered ? [pageLink(.subtitles)] : []) + [pageLink(.fullscreen), pageLink(.notifications)]),
             SettingsSection(id: "root.safety", items: [pageLink(.safety)]),
-            SettingsSection(id: "root.embr", items: [pageLink(.help), pageLink(.about)]),
+            SettingsSection(id: "root.embr", items: [bugBoardItem(), pageLink(.help), pageLink(.about)]),
         ]
     }
 
@@ -243,6 +247,15 @@ final class SettingsViewController: SettingsPageViewController {
             kind: .link(value: nil) { [weak self] presenter in
                 self?.push(StudioSettingsViewController(), from: presenter)
             }
+        )
+    }
+
+    private func bugBoardItem() -> SettingsItem {
+        SettingsItem(
+            id: "bugBoard", title: MidgarBugBoard.title,
+            icon: SettingsIcon(symbol: "ladybug.fill", color: .systemRed),
+            keywords: [String(localized: "Help"), "Marcus"],
+            kind: .link(value: MidgarBugBoard.detail) { MidgarBugBoard.open(from: $0) }
         )
     }
 

@@ -29,18 +29,14 @@ final class EmbrPhoneSidebar: NSObject {
         sidebar.delegate = self
     }
 
-    /// Starts listening for the swipe, and follows the accent and everything the outline reads.
+    /// Starts listening for the swipe, and follows everything the outline reads.
     func install(changes: AnyPublisher<Void, Never>) {
         sidebar.install()
-        applyTheme()
         changes
             .merge(with: SupporterStore.shared.changes)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
-                MainActor.assumeIsolated {
-                    self?.applyTheme()
-                    self?.listingChanged()
-                }
+                MainActor.assumeIsolated { self?.listingChanged() }
             }
             .store(in: &cancellables)
     }
@@ -117,10 +113,6 @@ final class EmbrPhoneSidebar: NSObject {
             queue.append(contentsOf: next.subviews.filter { !($0 is UICollectionViewCell) })
         }
         return false
-    }
-
-    private func applyTheme() {
-        MidgarTheme.install(MidgarTheme(accent: MidgarColor(Theme.accent)))
     }
 
     /// A launch that drives itself, a screenshot route, a walk or the demo world, never spends the first look.

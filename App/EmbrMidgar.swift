@@ -1,6 +1,7 @@
 import Foundation
 import os
 import EmbrCore
+import MidgarBoardUI
 import MidgarCommerce
 import MidgarCore
 import MidgarPortal
@@ -57,6 +58,7 @@ final class EmbrMidgar: Sendable {
             return
         }
         MidgarCrashReplyBanner.install()
+        MidgarBugBoard.install(client: account) { await EmbrMidgar.shared.commerce.purchaseSummary }
         MidgarSignals.configure(configuration: MidgarHTTPConfiguration(appID: Self.appID))
         let identity = identity
         Task {

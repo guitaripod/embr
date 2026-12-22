@@ -4,6 +4,7 @@ import StoreKit
 import EmbrCore
 import MidgarCommerce
 import MidgarCore
+import MidgarUI
 
 /// Embr's one non-consumable: Founding Supporter. It unlocks only looks and never anything about watching: for the
 /// supporter, the themes, accent colors, chat fonts and alternate iPhone icons; for everyone in Embr, the supporter's
@@ -330,6 +331,7 @@ final class SupporterStore {
     private func applyLook() {
         SupporterLook.setUnlocked(isSupporter)
         SupporterAccent.activate(accent)
+        MidgarTheme.install(.embr)
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
             for window in scene.windows {
                 window.tintColor = accent.color

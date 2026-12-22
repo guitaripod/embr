@@ -21,6 +21,9 @@ This replaces the earlier label, "Data Not Linked to You: User Content only", wh
 | User Content, Other User Content | No | No | App Functionality | The chat message, its author, the channel and the reason of a chat report the person submits (App Store Guideline 1.2), and the same for a block. Sent to Embr's worker without the Midgar ID or any Twitch token. This is unchanged from the earlier label. |
 | Diagnostics, Crash Data | No | No | App Functionality | When the app crashes or freezes, MidgarKit sends one crash card to `api.midgarcorp.cc/v1/signals/diagnostics`: the kind of fault, the code addresses on the stack, the app build, the OS version and the device model, at most five a day. It holds no memory, no message text, no file path, no Midgar ID and no device identifier, and the request carries no `Authorization` header. A TestFlight or development build sends none, and turning Usage Counts off in the app's settings stops it. |
 | Diagnostics, Performance Data | No | No | App Functionality | Daily numbers from MetricKit, sent as anonymous counts through the same signals client: how long the app takes to start, how long it stopped responding, the memory it used and how often the system ended it. Usage Counts turns them off too. |
+| User Content, Customer Support | Yes | No | App Functionality | New with the bug board (MidgarKit 4.28.0, decision D70): what a person writes in Report a Bug, the answers they get, and whether they pressed Me Too on a known problem, sent to `api.midgarcorp.cc/v1/board` with the Midgar ID and only when the person sends it. Kept until the person deletes it, or a year after the last thing that happened in it. A copy goes to a private GitHub repository under an id of its own, without the Midgar ID, and to Anthropic's Claude only after the person said yes to that on the board. Publish it before the first version that has the board goes on sale. |
+| User Content, Photos or Videos | Yes | No | App Functionality | New with the bug board: the pictures a person attaches to a report, up to four at a time, without their metadata, sent and kept like the report above and deleted after 180 days at the latest. The screenshot a person is asked about stays in memory unless they send it. |
+| Diagnostics, Other Diagnostic Data | Yes | No | App Functionality | New with the bug board: the facts that go along with a report, shown to the person before they send it: the app's version and build, how it was installed, the system version, the device model, the language, the text size, the accessibility features in use, the kind of connection, Low Power Mode, what was bought in the app, how the person came to the page and, when they came from a crash's message, that crash's fingerprint. |
 
 Everything else is "Data Not Collected".
 
@@ -40,8 +43,8 @@ Everything else is "Data Not Collected".
 ## Data types answered "not collected", and why
 
 - Contact Info, Contacts, Browsing History, Search History, Sensitive Info, Financial Info, Health & Fitness, Location: none.
-- Other Diagnostic Data: none. Only the crash cards and the daily performance numbers in the table leave the device; MetricKit's full reports never do. The session log stays on the device and is shared only when the person exports it.
-- User Content, Customer Support: nothing beyond the report row above.
+- Other Diagnostic Data beyond what goes along with a report (row above): none. Only that, the crash cards and the daily performance numbers in the table leave the device; MetricKit's full reports never do. The session log stays on the device and is shared only when the person exports it.
+- User Content: nothing beyond the chat reports and the bug board's rows above.
 
 ## Third-party SDK notes
 

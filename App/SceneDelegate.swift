@@ -1,6 +1,7 @@
 import UIKit
 import Combine
 import EmbrCore
+import MidgarBoardUI
 import MidgarCore
 import MidgarUI
 
@@ -44,6 +45,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         if !presentOnboardingIfNeeded(over: tabBar, then: pending) {
             handle(pending)
         }
+        MidgarBugBoard.handle(connectionOptions)
         MidgarLog.info("scene connected", category: .app)
     }
 
@@ -90,6 +92,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         handle(URLContexts)
+    }
+
+    /// The one quick action on the app's Home Screen icon opens the bug board.
+    func windowScene(
+        _ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void
+    ) {
+        completionHandler(MidgarBugBoard.handle(shortcutItem))
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {

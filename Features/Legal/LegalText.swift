@@ -69,6 +69,7 @@ enum LegalText {
             privacyStudio,
             privacyMoreApps,
             privacyCrashReports,
+            privacyBugReports,
             privacyTwitchSignIn,
             privacyReports,
             privacyServices,
@@ -142,6 +143,14 @@ enum LegalText {
     happened, the app version, the system version and the device model. It also sends anonymous counts of \
     how the app is used, such as which parts are opened and whether the install is free or paying. \
     Neither carries an identifier or anything you wrote, and both stop when you turn off Usage Counts in Settings.
+    """)
+
+    private static let privacyBugReports = String(localized: """
+    Report a Bug
+    What you write on the Report a Bug page, the pictures you attach and a few facts about the app and \
+    your device go to Midgar's own server with your Midgar ID when you send them. The developer reads and \
+    answers them. An AI model, Claude by Anthropic, reads them only if you say yes to that. A copy without \
+    your Midgar ID is kept at GitHub. Delete Conversation on the same page deletes a report.
     """)
 
     private static let privacyTwitchSignIn = String(localized: """
