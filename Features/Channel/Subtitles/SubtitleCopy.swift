@@ -1,0 +1,75 @@
+import EmbrCore
+import Foundation
+
+/// Every word people read about subtitles.
+enum SubtitleCopy {
+    static let title = String(localized: "Subtitles")
+    static let off = String(localized: "Off")
+    static let asSpoken = String(localized: "As Spoken")
+    static let moreLanguages = String(localized: "More Languages")
+    static let streamerSpeaks = String(localized: "The Streamer Speaks")
+    static let automatic = String(localized: "Automatic")
+    static let whatWasSaid = String(localized: "What Was Said")
+    static let styleAndSize = String(localized: "Style and Size")
+    static let mobileData = String(localized: "Use Mobile Data")
+    static let mobileDataCost = String(localized: "About 72 MB an hour")
+    static let modelSize = String(localized: "Downloads about 150 MB once")
+    static let needsDownload = String(localized: "Needs a download once")
+
+    static func twitchSays(_ language: String?) -> String {
+        guard let language else { return String(localized: "Twitch doesn't say") }
+        return String(localized: "Twitch says \(name(of: language))")
+    }
+
+    static func unsupported(_ language: String) -> String {
+        String(localized: "Embr can't write down \(name(of: language)) yet")
+    }
+
+    static func untranslatable(from spoken: Locale, to target: Locale.Language) -> String {
+        String(localized: "There is no translation from \(name(of: spoken.identifier)) to \(name(of: target.minimalIdentifier)) yet")
+    }
+
+    /// A language in the viewer's own words, as it stands alone in a menu: "Spanish", "Espanja".
+    static func name(of identifier: String) -> String {
+        let locale = Locale.current
+        let code = SpokenLanguage.code(of: identifier)
+        let plain = locale.localizedString(forLanguageCode: code) ?? identifier
+        return plain.prefix(1).capitalized(with: locale) + plain.dropFirst()
+    }
+
+    /// A language to translate into, with its region or script where that changes how it is written.
+    static func targetName(of language: Locale.Language) -> String {
+        let locale = Locale.current
+        let code = language.languageCode?.identifier ?? language.minimalIdentifier
+        let written = ["zh", "pt", "en", "es", "fr"].contains(code) ? locale.localizedString(forIdentifier: language.minimalIdentifier) : nil
+        let plain = written ?? locale.localizedString(forLanguageCode: code) ?? code
+        return plain.prefix(1).capitalized(with: locale) + plain.dropFirst()
+    }
+
+    /// What the page says at the subtitles' place. `asked` is whether the viewer just chose something, so an answer they
+    /// would not expect by itself is given only then.
+    static func pill(for status: ListeningController.Status, asked: Bool) -> SubtitlePillView.Content? {
+        switch status {
+        case .off, .listening:
+            return nil
+        case .languageUnknown:
+            return .init(text: String(localized: "Which language is this?"), symbol: "questionmark.bubble", isAction: true)
+        case .unsupported(let language):
+            return asked ? .init(text: unsupported(language), symbol: "captions.bubble", isAction: false) : nil
+        case .untranslatable(let spoken, let target):
+            return asked ? .init(text: untranslatable(from: spoken, to: target), symbol: "captions.bubble", isAction: false) : nil
+        case .needsMobileData:
+            return .init(text: String(localized: "Subtitles on mobile data, about 72 MB an hour"), symbol: "antenna.radiowaves.left.and.right", isAction: true)
+        case .needsTranslation(let spoken, let target):
+            return .init(text: String(localized: "Get \(name(of: spoken.identifier)) to \(targetName(of: target))"), symbol: "arrow.down.circle", isAction: true)
+        case .needsModel(let spoken):
+            return .init(text: String(localized: "Get \(name(of: spoken.identifier)) subtitles, about 150 MB"), symbol: "arrow.down.circle", isAction: true)
+        case .downloading(let spoken, let share):
+            return .init(text: String(localized: "Getting \(name(of: spoken.identifier))"), symbol: "arrow.down.circle", isAction: false, progress: share)
+        case .starting:
+            return asked ? .init(text: String(localized: "Subtitles are on their way"), symbol: "captions.bubble", isAction: false) : nil
+        case .failed:
+            return .init(text: String(localized: "Subtitles stopped. Try again"), symbol: "arrow.clockwise", isAction: true)
+        }
+    }
+}

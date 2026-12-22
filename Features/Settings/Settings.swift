@@ -78,6 +78,7 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     var chatBeam: Bool?
     var notifications: NotificationPreferences?
     var gestures: FullscreenGestures?
+    var subtitles: SubtitlePreferences?
 
     enum ChatPlacement: String, Codable, Sendable, Equatable, CaseIterable {
         case right
@@ -148,6 +149,11 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     /// Which full-screen gestures are on and what each tap does.
     var fullscreenGestures: FullscreenGestures {
         gestures ?? .standard
+    }
+
+    /// How a stream is written down on its picture, and what is made of a message the streamer reads aloud.
+    var subtitlePreferences: SubtitlePreferences {
+        subtitles ?? .standard
     }
 
     /// Whether a chatter's card asks IVR's free services for their follow and subscription age and their earlier

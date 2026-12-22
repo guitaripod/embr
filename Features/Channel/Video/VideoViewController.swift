@@ -45,6 +45,7 @@ final class VideoViewController: UIViewController {
     private var triedWebFallback = false
     private(set) var viewerGateUp = false
     private(set) var listening: ListeningController?
+    private(set) var subtitles: SubtitleController?
     private var resolveTask: Task<Void, Never>?
     var lastResolution: PlaybackResolution?
     var playingLatency: LiveLatency = .standard
@@ -57,7 +58,7 @@ final class VideoViewController: UIViewController {
     private var clipSuppressed = false
     var lastProgress: PlaybackProgress = .empty
     var currentRate: Float = 1.0
-    private var adActive = false
+    private(set) var adActive = false
     private var adGraceWork: DispatchWorkItem?
 
     var recoveryAttempts = 0
@@ -155,6 +156,7 @@ final class VideoViewController: UIViewController {
         observeLifecycle()
         observeLatencySetting()
         listening = ListeningController(page: self)
+        subtitles = makeSubtitles()
         startPlayback()
         #if DEBUG
         applyScreenshotExternalRoute()
@@ -737,6 +739,7 @@ final class VideoViewController: UIViewController {
         guard !didTeardownPlayer else { return }
         didTeardownPlayer = true
         endHyperTaste()
+        subtitles?.stop()
         listening?.stop()
         cancelRecoveryTimers()
         cancelResolve()

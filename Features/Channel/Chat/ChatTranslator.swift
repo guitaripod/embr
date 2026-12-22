@@ -1,5 +1,4 @@
 import UIKit
-import SwiftUI
 import NaturalLanguage
 import Translation
 import EmbrCore
@@ -35,7 +34,6 @@ final class ChatTranslator {
     let target: Locale.Language
     private var sessions: [String: AnyObject] = [:]
     private var availabilities: [String: Availability] = [:]
-    private var downloadHost: UIViewController?
 
     init(target: Locale.Language = ChatTranslator.viewerLanguage()) {
         self.target = target
@@ -103,7 +101,7 @@ final class ChatTranslator {
         case .unsupported:
             return .unsupported
         case .needsDownload:
-            guard let presenter, await requestDownload(from: source, presenter: presenter) else { return .needsDownload }
+            guard let presenter, await TranslationDownloader.shared.download(from: source, to: target, over: presenter) else { return .needsDownload }
             availabilities[source.minimalIdentifier] = nil
         case .ready:
             break
@@ -119,54 +117,5 @@ final class ChatTranslator {
         let session = TranslationSession(installedSource: source, target: target)
         sessions[key] = session
         return session
-    }
-
-    /// Shows the system's download sheet for the pair, through the one door Apple opens for it (a SwiftUI translation
-    /// task), hosted invisibly over the page that asked; true once the languages are on the device.
-    private func requestDownload(from source: Locale.Language, presenter: UIViewController) async -> Bool {
-        guard downloadHost == nil else { return false }
-        let configuration = TranslationSession.Configuration(source: source, target: target)
-        return await withCheckedContinuation { continuation in
-            let host = UIHostingController(rootView: TranslationDownloadPrompt(configuration: configuration) { [weak self] ready in
-                self?.dismissDownloadHost()
-                continuation.resume(returning: ready)
-            })
-            host.view.backgroundColor = .clear
-            host.view.isUserInteractionEnabled = false
-            host.view.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
-            presenter.addChild(host)
-            presenter.view.addSubview(host.view)
-            host.didMove(toParent: presenter)
-            downloadHost = host
-            MidgarLog.info("chat translation download asked \(source.minimalIdentifier)", category: .chat)
-        }
-    }
-
-    private func dismissDownloadHost() {
-        guard let host = downloadHost else { return }
-        downloadHost = nil
-        host.willMove(toParent: nil)
-        host.view.removeFromSuperview()
-        host.removeFromParent()
-    }
-}
-
-/// An empty view whose only job is the translation task that brings up the system's language download sheet.
-private struct TranslationDownloadPrompt: View {
-    let configuration: TranslationSession.Configuration
-    let finished: @MainActor (Bool) -> Void
-
-    var body: some View {
-        Color.clear.translationTask(configuration) { session in
-            nonisolated(unsafe) let session = session
-            let ready: Bool
-            do {
-                try await session.prepareTranslation()
-                ready = true
-            } catch {
-                ready = false
-            }
-            await finished(ready)
-        }
     }
 }

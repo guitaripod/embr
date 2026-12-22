@@ -7,26 +7,20 @@ import Speech
 /// long enough to read and has stopped changing (`SteadyCutter`).
 @available(iOS 26.0, *)
 actor SpeechReader {
-    /// A clause with the stream's own time of its first and last word.
-    struct Clause: Sendable {
-        let text: String
-        let from: Double
-        let to: Double
-    }
-
     enum Failure: Error {
         case soundUnreadable
         case fellBehind
     }
 
-    /// The clauses in the order they were said. Ends when the reader is finished and throws when the engine gives up.
-    nonisolated let clauses: AsyncThrowingStream<Clause, Error>
+    /// The clauses in the order they were said, each with the stream's own time of its first and last word. Ends when the
+    /// reader is finished and throws when the engine gives up.
+    nonisolated let clauses: AsyncThrowingStream<SpokenClause, Error>
 
     private let transcriber: SpeechTranscriber
     private let analyzer: SpeechAnalyzer
     private let format: AVAudioFormat
     private let input: AsyncStream<AnalyzerInput>.Continuation
-    private let output: AsyncThrowingStream<Clause, Error>.Continuation
+    private let output: AsyncThrowingStream<SpokenClause, Error>.Continuation
     private var decoder: SoundDecoder?
     private var clock = SoundClock()
     private var cutter: SteadyCutter
@@ -111,7 +105,7 @@ actor SpeechReader {
     }
 
     private func hand(on clause: SpokenClause) {
-        output.yield(Clause(text: clause.text, from: clock.time(at: clause.from), to: clock.time(at: clause.to)))
+        output.yield(clause.moved { clock.time(at: $0) })
     }
 
     private func noteCertainty(of text: AttributedString) {

@@ -36,10 +36,23 @@ final class ListeningLanguages {
     /// The speech engine's own name for a language, or nil when it cannot write that language down.
     func speechLocale(for identifier: String) async -> Locale? {
         guard #available(iOS 26.0, *), Self.isSupported else { return nil }
-        let wanted = Locale(identifier: identifier)
+        let wanted = Locale(identifier: identifier == "zh" && Self.readsTraditionalChinese ? "zh-TW" : identifier)
         guard let match = await SpeechTranscriber.supportedLocale(equivalentTo: wanted),
               match.language.languageCode == wanted.language.languageCode else { return nil }
         return match
+    }
+
+    /// Whether the viewer reads Chinese in its traditional letters, which the engine writes for Taiwan only.
+    private static var readsTraditionalChinese: Bool {
+        Locale.preferredLanguages.map(Locale.Language.init(identifier:)).first { $0.languageCode == .chinese }?.script == .hanTraditional
+    }
+
+    /// Every language Apple translates into, one for each way of writing it.
+    @concurrent nonisolated func translationTargets() async -> [Locale.Language] {
+        var seen = Set<String>()
+        return await LanguageAvailability().supportedLanguages
+            .sorted { $0.minimalIdentifier < $1.minimalIdentifier }
+            .filter { seen.insert(($0.languageCode?.identifier ?? "") + ($0.script?.identifier ?? "")).inserted }
     }
 
     /// Every language the engine writes down, one locale for each.

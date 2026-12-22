@@ -11,7 +11,8 @@ extension ListeningController {
     func beginCheckIfAsked() {
         guard let language = ScreenshotRouter.option("Hear") else { return }
         setChosenLanguage(language)
-        setReadsTranslation(ScreenshotRouter.option("HearPlain") != "1")
+        allowModel()
+        setTarget(ScreenshotRouter.option("HearPlain") == "1" ? nil : ChatTranslator.viewerLanguage())
         ListeningCheck.shared.begin(with: self)
     }
 }

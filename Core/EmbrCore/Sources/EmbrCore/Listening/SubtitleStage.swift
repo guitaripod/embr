@@ -1,0 +1,57 @@
+import Foundation
+
+/// Decides what stands on the picture at a moment: which page of which line, and how much of it has been said.
+public nonisolated struct SubtitleStage: Sendable {
+    /// One line's page on the picture.
+    public struct Block: Sendable, Equatable {
+        public let line: Int
+        public let rows: [String]
+        /// How much of the page has been said, 0 to 1.
+        public let said: Double
+    }
+
+    private static let leadIn = 0.15
+    /// Pages are kept for the lines a viewer can still see or come back to in a moment.
+    private static let pageLimit = 60
+
+    private var pages: [Int: [SubtitlePage]] = [:]
+    private var order: [Int] = []
+
+    public init() {}
+
+    /// Forgets the pages, whose breaks hold for one width and one type size.
+    public mutating func removeAll() {
+        pages = [:]
+        order = []
+    }
+
+    /// The blocks to draw at `time`, the older one first and no more than `rowLimit` rows in all, where the newest line
+    /// always keeps its own.
+    public mutating func blocks(of ledger: SpokenLedger, at time: Double, setting typesetter: SubtitleTypesetter, rowLimit: Int, writing text: (SpokenLine) -> String) -> [Block] {
+        let moment = time + Self.leadIn
+        var blocks: [Block] = [], left = rowLimit
+        for line in ledger.shown(at: moment).reversed() {
+            guard let page = page(of: line, at: moment, setting: typesetter, writing: text), blocks.isEmpty || page.rows.count <= left else { break }
+            let length = page.to - page.from
+            blocks.insert(Block(line: line.id, rows: page.rows, said: length > 0 ? min(1, max(0, (moment - page.from) / length)) : 1), at: 0)
+            left -= page.rows.count
+        }
+        return blocks
+    }
+
+    private mutating func page(of line: SpokenLine, at time: Double, setting typesetter: SubtitleTypesetter, writing text: (SpokenLine) -> String) -> SubtitlePage? {
+        let set = pages[line.id] ?? typeset(line, with: typesetter, writing: text)
+        return set.last { $0.from <= time } ?? set.first
+    }
+
+    /// A line that came in time turns its pages as the words are said. A late one turns them at the pace of a reader.
+    private mutating func typeset(_ line: SpokenLine, with typesetter: SubtitleTypesetter, writing text: (SpokenLine) -> String) -> [SubtitlePage] {
+        let from = line.shownFrom
+        let to = from > line.from ? max(line.to, from + line.readingTime) : line.to
+        let set = typesetter.pages(of: text(line), from: from, to: to)
+        pages[line.id] = set
+        order.append(line.id)
+        if order.count > Self.pageLimit { pages[order.removeFirst()] = nil }
+        return set
+    }
+}

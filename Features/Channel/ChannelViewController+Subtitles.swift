@@ -1,0 +1,30 @@
+import UIKit
+
+extension ChannelViewController {
+    /// Tells the player's subtitles what this page lays over the picture, and which language Twitch says the stream is in.
+    func wireSubtitles(of video: VideoViewController) {
+        video.subtitles?.obstacles = { [weak self] in self?.subtitleObstacles ?? [] }
+        noteSpokenLanguage(spokenLanguageLabel)
+    }
+
+    /// An empty label is a page opened before Twitch was asked, which says nothing yet.
+    func noteSpokenLanguage(_ label: String) {
+        guard !label.isEmpty else { return }
+        videoController?.listening?.setTwitchLanguage(label)
+    }
+
+    private var subtitleObstacles: [CGRect] {
+        var obstacles: [CGRect] = []
+        if !playerChrome.isHidden, playerChrome.alpha > 0.5, playerChrome.window != nil {
+            obstacles.append(playerChrome.convert(playerChrome.bounds, to: nil))
+        }
+        guard fullscreenChatStage != nil else { return obstacles }
+        if fullscreenStageView.layout == .glass, !fullscreenStageView.hidesChat, !fullscreenStageView.chatPane.isHidden {
+            obstacles.append(fullscreenStageView.chatPane.convert(fullscreenStageView.chatPane.bounds, to: nil))
+        }
+        if chatTicker.window != nil, !chatTicker.isHidden, chatTicker.alpha > 0 {
+            obstacles.append(chatTicker.convert(chatTicker.bounds, to: nil).insetBy(dx: 0, dy: -4))
+        }
+        return obstacles
+    }
+}

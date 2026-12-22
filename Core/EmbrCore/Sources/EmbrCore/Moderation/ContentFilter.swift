@@ -73,6 +73,44 @@ public struct ContentFilter: Sendable, Equatable {
         return false
     }
 
+    /// The text with every word this filter hides written as `mask`, for speech that is written down as it is said and
+    /// cannot be left out whole. A word counts only when it is spelled as a term is, since a speech engine writes no
+    /// disguised spellings.
+    public func masking(_ text: String, with mask: String = "•••") -> String {
+        guard !isEmpty else { return text }
+        let ranges = Self.wordRanges(in: text)
+        let words = ranges.map { Self.normalize(String(text[$0])) }
+        var hidden = Set(words.indices.filter { wordTerms.contains(words[$0]) })
+        for phrase in substringTerms {
+            let parts = Self.tokenize(phrase).map(String.init)
+            guard !parts.isEmpty, words.count >= parts.count else { continue }
+            for start in 0 ... words.count - parts.count where Array(words[start ..< start + parts.count]) == parts {
+                hidden.formUnion(start ..< start + parts.count)
+            }
+        }
+        guard !hidden.isEmpty else { return text }
+        var result = "", reached = text.startIndex
+        for index in hidden.sorted() {
+            result += text[reached ..< ranges[index].lowerBound] + mask
+            reached = ranges[index].upperBound
+        }
+        return result + text[reached...]
+    }
+
+    private static func wordRanges(in text: String) -> [Range<String.Index>] {
+        var ranges: [Range<String.Index>] = [], start: String.Index?
+        for index in text.indices {
+            if text[index].isLetter || text[index].isNumber {
+                start = start ?? index
+            } else if let begun = start {
+                ranges.append(begun ..< index)
+                start = nil
+            }
+        }
+        if let start { ranges.append(start ..< text.endIndex) }
+        return ranges
+    }
+
     private static func normalize(_ text: String) -> String {
         let folded = spellingOutLetters(text.folding(options: .diacriticInsensitive, locale: nil).lowercased())
         var result = ""

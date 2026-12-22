@@ -35,12 +35,13 @@ final class VideoOverlayView: UIView {
     private(set) var hasReportedPlayback = false
 
     private let dimmingView = UIView()
-    private let topBar = UIStackView()
-    private let bottomBar = UIStackView()
+    let topBar = UIStackView()
+    let bottomBar = UIStackView()
 
     private let backButton = VideoOverlayView.makeButton(symbol: "chevron.left")
     private let pipButton = VideoOverlayView.makeButton(symbol: "pip.enter")
     private let qualityButton = VideoOverlayView.makeButton(symbol: "slider.horizontal.3")
+    let captionButton = VideoOverlayView.makeCaptionButton()
     private let muteButton = VideoOverlayView.makeButton(symbol: "speaker.wave.2.fill")
     private let fullscreenButton = VideoOverlayView.makeButton(symbol: "arrow.up.left.and.arrow.down.right")
     private let speedButton = VideoOverlayView.makeButton(symbol: "speedometer")
@@ -57,7 +58,7 @@ final class VideoOverlayView: UIView {
         return picker
     }()
 
-    private let scrubRow = UIStackView()
+    let scrubRow = UIStackView()
     private let scrubber = UISlider()
     private let currentTimeLabel = VideoOverlayView.makeTimeLabel()
     private let durationLabel = VideoOverlayView.makeTimeLabel()
@@ -308,6 +309,11 @@ final class VideoOverlayView: UIView {
         pipButton.accessibilityLabel = active ? String(localized: "Exit Picture in Picture") : String(localized: "Picture in Picture")
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        fitBottomBar()
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         guard window != nil, !hasRoutePicker else { return }
@@ -500,6 +506,7 @@ final class VideoOverlayView: UIView {
         bottomBar.addArrangedSubview(speedButton)
         bottomBar.addArrangedSubview(muteButton)
         bottomBar.addArrangedSubview(qualityButton)
+        bottomBar.addArrangedSubview(captionButton)
         bottomBar.addArrangedSubview(routeSlot)
         bottomBar.addArrangedSubview(pipButton)
         bottomBar.addArrangedSubview(fullscreenButton)

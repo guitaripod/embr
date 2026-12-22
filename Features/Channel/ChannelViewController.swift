@@ -7,8 +7,9 @@ import MidgarCore
 
 @MainActor
 final class ChannelViewController: UIViewController {
-    private let channel: ChannelInfo
+    let channel: ChannelInfo
     var channelLogin: String { channel.broadcasterLogin }
+    var spokenLanguageLabel: String { channel.language }
     let auth: AuthService
     let store: SettingsStore
 
@@ -694,6 +695,7 @@ final class ChannelViewController: UIViewController {
         if !hasConfirmedLiveStream { loadPoster(of: stream) }
         hasConfirmedLiveStream = true
         infoView.configure(stream: stream)
+        noteSpokenLanguage(stream.language)
         if !stream.gameName.isEmpty {
             gameToOpen = GameCategory(id: stream.gameID, name: stream.gameName, boxArtURLTemplate: "")
         }
@@ -902,6 +904,7 @@ final class ChannelViewController: UIViewController {
         }
         video.setBackButtonHidden(!currentLayout.showsOverlayBackButton)
         video.setTopInset(currentLayout.showsPlayerChrome ? PlayerChromeView.bandHeight : 0)
+        wireSubtitles(of: video)
 
         Task { [weak self] in
             guard let self else { return }

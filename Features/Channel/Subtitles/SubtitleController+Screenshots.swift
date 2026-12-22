@@ -1,0 +1,65 @@
+#if DEBUG
+import EmbrCore
+import UIKit
+
+extension SubtitleController {
+    /// `SHOT_SUBTITLES=spoken|<language>|off` turns subtitles on for this launch without a stream to hear, with the
+    /// invented streamer's lines from `DemoSpeech`; `SHOT_SUBTITLETEXT="3=First line|2.5=Second line"` (seconds each
+    /// takes, then the words) replaces them, and `SHOT_SUBTITLESTATE=model|downloading|translation|data|unknown|
+    /// starting|failed` shows what the page says while something is missing. `SHOT_ANSWERS=1` has the demo viewer and
+    /// another chatter ask something the streamer then reads aloud. The choice is saved as the viewer's, so this works in
+    /// the demo only, which starts from nothing.
+    func poseForScreenshotIfAsked() {
+        guard page?.player is DemoVideoPlayer, let pose = ScreenshotRouter.option("Subtitles") else { return }
+        listening.isPosed = true
+        let choice: SubtitleChoice = pose == "off" ? .off : pose == "spoken" ? .asSpoken : .translated(pose)
+        let asks = ScreenshotRouter.option("Answers") != nil
+        let start = (page?.pictureTime ?? Date().timeIntervalSince1970) + (asks ? 7 : 1)
+        let spoken = Locale(identifier: Self.posedLanguage(of: channel))
+        listening.listener.pose(script(from: start, translated: choice != .asSpoken), in: .init(spoken: spoken, read: nil))
+        store.update { settings in
+            var preferences = settings.subtitlePreferences
+            preferences.own = choice.stored
+            preferences.foreign = choice.stored
+            settings.subtitles = preferences
+        }
+        if let state = ScreenshotRouter.option("SubtitleState").flatMap(Self.state(named:)) { listening.pose(state) }
+    }
+
+    private static func posedLanguage(of channel: String?) -> String {
+        switch channel {
+        case "kitsunetea": "ja-JP"
+        case "paperlantern": "es-ES"
+        default: "en-US"
+        }
+    }
+
+    private func script(from start: Double, translated: Bool) -> [SpokenLine] {
+        guard let text = ScreenshotRouter.option("SubtitleText") else {
+            return DemoSpeech.ledger(of: channel ?? "", from: start, translated: translated)
+        }
+        var at = start, lines: [SpokenLine] = []
+        for part in text.split(separator: "|") {
+            let pieces = part.split(separator: "=", maxSplits: 1)
+            guard pieces.count == 2, let seconds = Double(pieces[0]) else { continue }
+            lines.append(SpokenLine(id: lines.count, from: at, to: at + seconds, spoken: String(pieces[1]), translation: nil, ready: at - 4))
+            at += seconds + 0.4
+        }
+        return lines
+    }
+
+    private static func state(named name: String) -> ListeningController.Status? {
+        let japanese = Locale(identifier: "ja-JP"), english = Locale.Language(identifier: "en")
+        switch name {
+        case "model": return .needsModel(japanese)
+        case "downloading": return .downloading(japanese, 0.42)
+        case "translation": return .needsTranslation(japanese, english)
+        case "data": return .needsMobileData
+        case "unknown": return .languageUnknown
+        case "starting": return .starting
+        case "failed": return .failed
+        default: return nil
+        }
+    }
+}
+#endif

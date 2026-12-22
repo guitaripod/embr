@@ -15,6 +15,9 @@ final class NetworkMonitor {
     /// Emits when connectivity is restored after having been lost.
     let restored = PassthroughSubject<Void, Never>()
 
+    /// Whether data costs the viewer something here: mobile data, a phone's hotspot, or Low Data Mode.
+    let costs = CurrentValueSubject<Bool, Never>(false)
+
     private let monitor = NWPathMonitor()
     private let queue = DispatchQueue(label: "network.monitor")
     private var started = false
@@ -24,12 +27,14 @@ final class NetworkMonitor {
         started = true
         monitor.pathUpdateHandler = { [weak self] path in
             let online = path.status == .satisfied
-            Task { @MainActor in self?.update(online: online) }
+            let costs = path.isExpensive || path.isConstrained
+            Task { @MainActor in self?.update(online: online, costs: costs) }
         }
         monitor.start(queue: queue)
     }
 
-    private func update(online: Bool) {
+    private func update(online: Bool, costs: Bool) {
+        if online, costs != self.costs.value { self.costs.send(costs) }
         guard online != isOnline else { return }
         let wasOffline = !isOnline
         isOnline = online

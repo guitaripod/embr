@@ -38,6 +38,8 @@ final class StreamListener {
 
     let phase = CurrentValueSubject<Phase, Never>(.idle)
     let lines = PassthroughSubject<SpokenLine, Never>()
+    /// Each piece of speech as soon as it is written down, before it is translated.
+    let clauses = PassthroughSubject<SpokenClause, Never>()
     private(set) var ledger = SpokenLedger()
     private(set) var stretches = ListenedStretches()
     private(set) var languages: Languages?
@@ -92,6 +94,24 @@ final class StreamListener {
         phase.send(.idle)
         MidgarLog.info("listening: stopped after \(ledger.lines.count) lines", category: .listening)
     }
+
+    #if DEBUG
+    /// Fills the ledger with a script for a capture, and hands on each line when it would have been heard.
+    func pose(_ script: [SpokenLine], in languages: Languages) {
+        self.languages = languages
+        ledger.removeAll()
+        for line in script {
+            ledger.add(from: line.from, to: line.to, spoken: line.spoken, translation: line.translation, ready: line.ready)
+        }
+        task = Task { [weak self] in
+            for line in script {
+                while let self, let picture = self.pictureTime(), picture < line.ready ?? line.from { try? await Task.sleep(for: .seconds(0.1)) }
+                guard !Task.isCancelled else { return }
+                self?.clauses.send(SpokenClause(text: line.spoken, from: line.from, to: line.to))
+            }
+        }
+    }
+    #endif
 
     /// Drops everything that was written down.
     func forget() {
@@ -192,8 +212,9 @@ final class StreamListener {
     }
 
     @available(iOS 26.0, *)
-    private func write(_ clause: SpeechReader.Clause, with translator: LineTranslator?, run: Int) async {
-        guard SpokenLanguage.isReadable(clause.text), !ledger.covers((clause.from + clause.to) / 2) else { return }
+    private func write(_ clause: SpokenClause, with translator: LineTranslator?, run: Int) async {
+        guard run == self.run, SpokenLanguage.isReadable(clause.text), !ledger.covers((clause.from + clause.to) / 2) else { return }
+        clauses.send(clause)
         let began = Date()
         let translation = await translator?.translate(clause.text)
         guard run == self.run, translator == nil || translation != nil else { return }

@@ -1,12 +1,25 @@
 import Foundation
 
-/// One piece of speech long enough to read on its own. Times are seconds of the sound the engine has heard.
+/// One piece of speech long enough to read on its own. Times are seconds of the sound the engine has heard until they
+/// are moved to the stream's own clock.
 public struct SpokenClause: Sendable, Equatable {
     public let text: String
     public let from: Double
     public let to: Double
     /// True when the engine had settled these words itself and will not change them.
     public let isSettled: Bool
+
+    public init(text: String, from: Double, to: Double, isSettled: Bool = true) {
+        self.text = text
+        self.from = from
+        self.to = to
+        self.isSettled = isSettled
+    }
+
+    /// The same words on another clock.
+    public func moved(_ time: (Double) -> Double) -> SpokenClause {
+        SpokenClause(text: text, from: time(from), to: time(to), isSettled: isSettled)
+    }
 }
 
 /// Cuts a speech engine's changing guess into clauses early enough to be read as they are said.

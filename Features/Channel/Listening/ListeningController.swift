@@ -6,7 +6,8 @@ import UIKit
 
 /// Decides whether a page listens to its stream, in which language and for whom, and keeps the listener going through
 /// token refreshes, pauses and language changes. A page listens only while something needs it: subtitles, a message
-/// waiting to be read aloud, or the list of what was said.
+/// waiting to be read aloud, or the list of what was said. It never downloads a model or uses paid data unasked; the
+/// status says what it waits for.
 @MainActor
 final class ListeningController {
     enum Reason: Hashable {
@@ -22,6 +23,12 @@ final class ListeningController {
         case languageUnknown
         /// The language cannot be written down on this device; its identifier.
         case unsupported(String)
+        /// Apple's translation does not go from the one to the other.
+        case untranslatable(Locale, Locale.Language)
+        /// The viewer is on data that costs them and has not said yes to using it for this.
+        case needsMobileData
+        case needsTranslation(Locale, Locale.Language)
+        case needsModel(Locale)
         /// The language's model is on its way, from 0 to 1.
         case downloading(Locale, Double)
         case starting
@@ -31,30 +38,61 @@ final class ListeningController {
 
     let listener = StreamListener()
     let status = CurrentValueSubject<Status, Never>(.off)
+    /// Sends when the page learns in which language its stream is spoken, or the viewer corrects it.
+    let languageChanges = PassthroughSubject<Void, Never>()
     private(set) var tally = ListeningTally()
 
     private(set) weak var page: VideoViewController?
+    /// Whether what is written down can be read at the moment. A page nobody can read stops listening after a while.
+    var isRead: () -> Bool = { true }
+
     private let languages: ListeningLanguages
+    private let store: SettingsStore
+    private let network: NetworkMonitor
     private var reasons = Set<Reason>()
     private var source: StreamListener.Source?
     private var twitchLanguage: String?
     private var chosenLanguage: String?
-    private var readsTranslation = true
+    private var target: Locale.Language?
+    /// The languages the viewer asked for on this page, whose models may be downloaded.
+    private var allowed = Set<String>()
     private var settling: Task<Void, Never>?
     private var tallyTimer: Timer?
+    private var heartbeat: Timer?
+    private var idleSince: Date?
+    private var isResting = false
     private var beganAt: Double?
     private var cancellables = Set<AnyCancellable>()
+    #if DEBUG
+    var isPosed = false
+    private var posedStatus: Status?
+
+    /// Shows `status` instead of listening, for a capture.
+    func pose(_ status: Status) {
+        posedStatus = status
+        settle()
+    }
+    #endif
 
     /// The first lines after a start were said before the picture reached them, so they say nothing about being in time.
     private static let warmUp = 6.0
+    /// How long a paused or unread page goes on listening, so a short break loses nothing.
+    private static let patience: TimeInterval = 45
 
-    init(page: VideoViewController, languages: ListeningLanguages = .shared) {
+    init(page: VideoViewController, languages: ListeningLanguages = .shared, store: SettingsStore = .shared, network: NetworkMonitor = .shared) {
         self.page = page
         self.languages = languages
+        self.store = store
+        self.network = network
         listener.pictureTime = { [weak page] in page?.pictureTime }
         listener.onTranslated = { [weak self] seconds in self?.tally.add(translation: seconds) }
         listener.phase.dropFirst().sink { [weak self] phase in self?.phaseChanged(to: phase) }.store(in: &cancellables)
         listener.lines.sink { [weak self] line in self?.lineArrived(line) }.store(in: &cancellables)
+        network.costs.dropFirst().map { _ in () }
+            .merge(with: store.changes.map(\.subtitlePreferences.usesMobileData).removeDuplicates().dropFirst().map { _ in () })
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.settle() }
+            .store(in: &cancellables)
     }
 
     /// The page loaded a session of its stream: the first one, or a new one after its token ran out.
@@ -66,6 +104,8 @@ final class ListeningController {
     func setTwitchLanguage(_ label: String?) {
         guard label != twitchLanguage else { return }
         twitchLanguage = label
+        guard chosenLanguage == nil else { return }
+        languageChanges.send()
         settle()
     }
 
@@ -73,88 +113,167 @@ final class ListeningController {
     func setChosenLanguage(_ identifier: String?) {
         guard identifier != chosenLanguage else { return }
         chosenLanguage = identifier
+        languageChanges.send()
         settle()
     }
 
-    func setReadsTranslation(_ translated: Bool) {
-        guard translated != readsTranslation else { return }
-        readsTranslation = translated
+    /// The language to put the words into, or nil to leave them as they are spoken.
+    func setTarget(_ language: Locale.Language?) {
+        guard language != target else { return }
+        target = language
         settle()
     }
 
     func need(_ reason: Reason, _ needed: Bool) {
-        let changed = needed ? reasons.insert(reason).inserted : reasons.remove(reason) != nil
-        if changed { settle() }
+        guard needed ? reasons.insert(reason).inserted : reasons.remove(reason) != nil else { return }
+        followPage()
+        settle()
+    }
+
+    func needs(_ reason: Reason) -> Bool { reasons.contains(reason) }
+
+    /// Whether anything on the page wants the stream listened to at the moment.
+    var isNeeded: Bool { !reasons.isEmpty }
+
+    /// The viewer asked for something on this page that may need the spoken language's model, which is then downloaded
+    /// without asking again.
+    func allowModel() {
+        guard let spokenLanguage, allowed.insert(spokenLanguage).inserted else { return }
+        settle()
+    }
+
+    /// Looks again at what is on the device, after the system's own sheet brought a translation or the viewer asks to
+    /// try once more.
+    func settle() {
+        settling?.cancel()
+        settling = Task { [weak self] in await self?.settleNow() }
     }
 
     func stop() {
         settling?.cancel()
         settling = nil
         reasons = []
+        heartbeat?.invalidate()
+        heartbeat = nil
         listener.stop()
         endTally()
         status.send(.off)
     }
 
+    /// Whether Twitch has said which language this is, or the viewer has.
+    var knowsLanguage: Bool { chosenLanguage != nil || twitchLanguage != nil }
+    var twitchsLanguage: String? { SpokenLanguage.identifier(forTwitch: twitchLanguage) }
+    var viewersLanguage: String? { chosenLanguage }
+
     /// The language the stream is spoken in, as far as the page knows.
-    var spokenLanguage: String? { chosenLanguage ?? SpokenLanguage.identifier(forTwitch: twitchLanguage) }
+    var spokenLanguage: String? { chosenLanguage ?? twitchsLanguage }
 
     private func directMaster(of resolution: PlaybackResolution) -> URL? {
         let url = resolution.standardPlaylistURL
         return url.host?.hasSuffix("ttvnw.net") == true ? url : nil
     }
 
-    private func settle() {
-        settling?.cancel()
-        settling = Task { [weak self] in await self?.settleNow() }
+    private func wait(_ status: Status) {
+        listener.stop()
+        self.status.send(status)
     }
 
     private func settleNow() async {
-        guard #available(iOS 26.0, *), ListeningLanguages.isSupported, !reasons.isEmpty, let source else {
-            listener.stop()
-            status.send(.off)
-            return
+        #if DEBUG
+        if isPosed { return status.send(reasons.isEmpty ? .off : posedStatus ?? .listening) }
+        #endif
+        guard #available(iOS 26.0, *), ListeningLanguages.isSupported, !reasons.isEmpty, !isResting, let source else { return wait(.off) }
+        guard let name = spokenLanguage else { return wait(.languageUnknown) }
+        guard let spoken = await languages.speechLocale(for: name) else { return wait(.unsupported(name)) }
+        var read: Locale.Language?
+        if let target, target.languageCode != spoken.language.languageCode {
+            switch await languages.translationReadiness(from: spoken, to: target) {
+            case .ready: read = target
+            case .needsDownload: return wait(.needsTranslation(spoken, target))
+            case .unsupported: return wait(.untranslatable(spoken, target))
+            }
         }
-        guard let name = spokenLanguage else { return status.send(.languageUnknown) }
-        guard let spoken = await languages.speechLocale(for: name) else {
-            listener.stop()
-            return status.send(.unsupported(name))
-        }
-        guard !Task.isCancelled, await bringModel(for: spoken) else { return }
-        let read = await translationTarget(from: spoken)
         guard !Task.isCancelled else { return }
+        guard !network.costs.value || store.current.subtitlePreferences.usesMobileData else { return wait(.needsMobileData) }
+        guard await bringModel(for: spoken, named: name), !Task.isCancelled else { return }
         listener.listen(to: source, in: StreamListener.Languages(spoken: spoken, read: read))
     }
 
-    /// Whether the speech model is on the device, downloading it first when a viewer asked to see something.
+    /// Whether the speech model is on the device, downloading it first when the viewer asked for this language.
     @available(iOS 26.0, *)
-    private func bringModel(for spoken: Locale) async -> Bool {
+    private func bringModel(for spoken: Locale, named name: String) async -> Bool {
         switch await languages.speechReadiness(of: spoken) {
         case .ready:
             return true
         case .unsupported:
-            status.send(.unsupported(spoken.identifier))
+            wait(.unsupported(name))
             return false
         case .needsDownload:
-            guard reasons != [.answers] else { return false }
-            status.send(.downloading(spoken, 0))
+            guard allowed.contains(name) else {
+                wait(.needsModel(spoken))
+                return false
+            }
+            wait(.downloading(spoken, 0))
             do {
                 try await languages.prepare(spoken) { [weak self] fraction in self?.status.send(.downloading(spoken, fraction)) }
-                return !Task.isCancelled
+                return true
             } catch {
                 MidgarLog.notice("listening: \(spoken.identifier) could not be downloaded: \(error.localizedDescription)", category: .listening)
+                allowed.remove(name)
                 if !Task.isCancelled { status.send(.failed) }
                 return false
             }
         }
     }
 
-    /// The language to translate into, or nil when the viewer reads the words as spoken, already speaks the
-    /// streamer's language, or the pair is not on the device.
-    private func translationTarget(from spoken: Locale) async -> Locale.Language? {
-        let own = ChatTranslator.shared.target
-        guard readsTranslation, own.languageCode != spoken.language.languageCode else { return nil }
-        return await languages.translationReadiness(from: spoken, to: own) == .ready ? own : nil
+    private func followPage() {
+        guard !reasons.isEmpty else {
+            heartbeat?.invalidate()
+            heartbeat = nil
+            isResting = false
+            idleSince = nil
+            return
+        }
+        guard heartbeat == nil else { return }
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.beat() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        heartbeat = timer
+    }
+
+    /// Once a second: a page that is paused, in the background or not read rests after a while and wakes at once, and a
+    /// recording that was moved is listened to from where it is now.
+    private func beat() {
+        guard let page else { return stop() }
+        if isIdle(page) {
+            let since = idleSince ?? Date()
+            idleSince = since
+            if !isResting, Date().timeIntervalSince(since) > Self.patience {
+                isResting = true
+                MidgarLog.info("listening: rests", category: .listening)
+                settle()
+            }
+        } else {
+            idleSince = nil
+            if isResting {
+                isResting = false
+                settle()
+            }
+        }
+        if source?.isLive == false { listener.followPicture() }
+    }
+
+    private func isIdle(_ page: VideoViewController) -> Bool {
+        #if DEBUG
+        if needs(.check) { return false }
+        #endif
+        switch page.currentState {
+        case .paused, .ended, .idle, .error: return true
+        case .playing, .buffering, .loading: break
+        }
+        if UIApplication.shared.applicationState == .background, !page.isPiPActive { return true }
+        return reasons == [.subtitles] && !isRead()
     }
 
     private func phaseChanged(to phase: StreamListener.Phase) {
@@ -206,6 +325,9 @@ extension VideoViewController {
     /// Where the picture is on the stream's own clock: the program date of the frame on screen for a live stream, the
     /// position in the video for a recording. Nil until the player knows.
     var pictureTime: Double? {
+        #if DEBUG
+        if player is DemoVideoPlayer { return source.isLive ? Date().timeIntervalSince1970 : lastProgress.current }
+        #endif
         guard let item = (player as? HLSVideoPlayer)?.avPlayer.currentItem else { return nil }
         if source.isLive { return item.currentDate()?.timeIntervalSince1970 }
         let position = item.currentTime().seconds
