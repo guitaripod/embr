@@ -200,7 +200,7 @@ public nonisolated struct LivePlaylistRewriter: Sendable {
         return fractional.date(from: trimmed) ?? whole.date(from: trimmed)
     }
 
-    private static func format(_ date: Date) -> String {
+    static func format(_ date: Date) -> String {
         fractional.string(from: date)
     }
 
