@@ -26,7 +26,7 @@ protocol Rewinding: VideoPlaying {
 
     func go(to moment: Double)
     func goLive()
-    /// Looks once for the recording Twitch is writing of `login`'s stream.
+    /// Looks for the recording Twitch is writing of `login`'s stream, unless it is known or was looked for just now.
     func findRecording(of login: String)
 
     #if DEBUG
@@ -61,7 +61,7 @@ final class RewindState {
     /// How far behind the broadcast the live picture plays, as last measured.
     var liveLatency = 10.0
     var recording: OpenRecording?
-    var isFinding = false
+    var askedAt = Date.distantPast
     var isReading = false
     /// When the viewer paused, for how long the tape is read on without a picture.
     var pausedAt: Date?

@@ -11,6 +11,8 @@ extension HLSVideoPlayer: Rewinding {
     private static let pausePatience: TimeInterval = LiveTape.span
     /// Twitch lists 28 seconds, so reading this often misses nothing.
     private static let readEvery: TimeInterval = 9
+    /// A stream that has just begun has no recording yet, so a new session asks again.
+    private static let askEvery: TimeInterval = 60
 
     var rewindPublisher: AnyPublisher<Void, Never> { rewind.changes.eraseToAnyPublisher() }
     var isBehind: Bool { rewind.place != .live }
@@ -18,7 +20,8 @@ extension HLSVideoPlayer: Rewinding {
     var isOnItsWay: Bool { rewind.target != nil }
     var placeName: String {
         let held = rewind.deck.stretch.map { $0.upperBound - $0.lowerBound } ?? 0
-        return "\(rewind.place.rawValue), tape \(Int(held)) s in \(rewind.deck.quality ?? "nothing") read \(String(format: "%.1f", rewind.deck.age)) s ago"
+        let rates = (currentItem?.accessLog()?.events ?? []).map { String(format: "%.1f", $0.indicatedBitrate / 1_000_000) }.joined(separator: ", ")
+        return "\(rewind.place.rawValue) at \(rates) Mbit/s, tape \(Int(held)) s in \(rewind.deck.quality ?? "nothing") read \(String(format: "%.1f", rewind.deck.age)) s ago"
     }
     #endif
     var moment: Double? { rewind.target ?? currentItem?.currentDate()?.timeIntervalSince1970 ?? rewind.lastMoment }
@@ -61,12 +64,11 @@ extension HLSVideoPlayer: Rewinding {
     }
 
     func findRecording(of login: String) {
-        guard rewind.recording == nil, !rewind.isFinding else { return }
-        rewind.isFinding = true
+        guard rewind.recording == nil, Date().timeIntervalSince(rewind.askedAt) > Self.askEvery else { return }
+        rewind.askedAt = Date()
         Task { [weak self] in
             let found = await RecordingFinder().recording(of: login)
             guard let self else { return }
-            self.rewind.isFinding = false
             self.rewind.recording = found
             MidgarLog.info("rewind: \(found == nil ? "no recording" : "recorded since \(Int(found?.recording.zero ?? 0))")", category: .playback)
             self.rewind.changes.send()

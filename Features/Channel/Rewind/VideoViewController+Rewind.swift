@@ -43,7 +43,6 @@ extension VideoViewController {
             .sink { [weak self] in self?.showRewind() }
         let find = player.pictureReadyPublisher
             .filter { $0 }
-            .first()
             .delay(for: .seconds(Self.findsRecordingAfter), scheduler: DispatchQueue.main)
             .sink { [weak rewinding] _ in rewinding?.findRecording(of: login) }
         return [AnyCancellable(moves), AnyCancellable(find)]
