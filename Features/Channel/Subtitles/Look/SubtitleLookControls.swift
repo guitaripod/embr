@@ -152,7 +152,7 @@ final class SubtitleLookControls: UIStackView {
         size.accessibilityLabel = String(localized: "Text Size")
         size.addAction(UIAction { [weak self] _ in self?.sizeMoved() }, for: .valueChanged)
         addArrangedSubview(size)
-        for (index, title) in [String(localized: "Bottom", comment: "Where subtitles stand on the picture"), String(localized: "Top", comment: "Where subtitles stand on the picture")].enumerated() {
+        for (index, title) in [String(localized: "At the Bottom", comment: "Where subtitles stand on the picture"), String(localized: "At the Top", comment: "Where subtitles stand on the picture")].enumerated() {
             place.insertSegment(withTitle: title, at: index, animated: false)
         }
         place.accessibilityLabel = String(localized: "Position", comment: "Where subtitles stand on the picture")

@@ -12,7 +12,7 @@ extension SubtitleLook {
         switch id {
         case "standard": String(localized: "Standard")
         case "film": String(localized: "Film Night", comment: "Subtitle look: yellow with a black outline, as at the movies")
-        case "clear": String(localized: "Clear", comment: "Subtitle look: white words with only a shadow behind them, nothing covering the picture")
+        case "clear": String(localized: "Just Words", comment: "Subtitle look: white words with only a shadow behind them, nothing covering the picture")
         case "teletext": String(localized: "Teletext", comment: "Subtitle look: typewriter letters on solid black, as closed captions on old televisions")
         case "paper": String(localized: "Paper", comment: "App icon name")
         case "midnight": String(localized: "Midnight", comment: "App icon name")
