@@ -9,6 +9,7 @@ extension ChannelViewController {
         let watch = AnswerWatch(chat: chat.viewModel, listening: listening, viewer: viewer, streamer: channel.broadcasterLogin)
         watch.onOwn = { [weak self] moment in self?.tellViewer(moment) }
         answerWatch = watch
+        pastAnswerWatch = PastAnswerWatch(chat: chat.viewModel, listening: listening, streamer: channel.broadcasterLogin)
         answerOffer = AnswerOffer(watch: watch, listening: listening, chat: chat, streamer: streamerName)
         chat.hearAgain = { [weak video] reading in
             guard let video, video.reaches(reading.from) else { return nil }
@@ -20,13 +21,15 @@ extension ChannelViewController {
     }
 
     /// A reading is gone back to a moment before its first word.
-    private static let runUp = 1.0
+    static let runUp = 1.0
 
     func stopWatchingForAnswers() {
         answerOffer?.stop()
         answerOffer = nil
         answerWatch?.stop()
         answerWatch = nil
+        pastAnswerWatch?.stop()
+        pastAnswerWatch = nil
     }
 
     private var streamerName: String {

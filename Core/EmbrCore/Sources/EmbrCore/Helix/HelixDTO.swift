@@ -165,6 +165,7 @@ struct VideoDTO: Decodable, Sendable {
     let viewCount: Int
     let duration: String
     let type: String
+    let language: String?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -178,6 +179,7 @@ struct VideoDTO: Decodable, Sendable {
         case viewCount = "view_count"
         case duration
         case type
+        case language
     }
 }
 

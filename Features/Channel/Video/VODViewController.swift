@@ -23,7 +23,8 @@ final class VODViewController: UIViewController {
     private var isSideBySide = false
     private var isTabletFullscreen = false
     private var hasAppliedLayout = false
-    private var cancellables = Set<AnyCancellable>()
+    var cancellables = Set<AnyCancellable>()
+    var answerWatch: PastAnswerWatch?
 
     var isFullscreenApplied = false
     var overlayChatHidden = false
@@ -120,6 +121,7 @@ final class VODViewController: UIViewController {
             if !visible { self?.overlayChromeFader.wake() }
             self?.updateOverlayChromeVisibility(controlsVisible: visible)
         }
+        wireSubtitles()
     }
 
     private func setUpChatContainer() {
@@ -198,6 +200,7 @@ final class VODViewController: UIViewController {
                 controller.view.bottomAnchor.constraint(equalTo: self.chatContainer.bottomAnchor)
             ])
             controller.didMove(toParent: self)
+            self.watchForAnswers(in: controller)
             if self.isFullscreenApplied {
                 controller.view.backgroundColor = .clear
                 self.applyOverlayStageConfiguration(reapplyBackdrop: true)

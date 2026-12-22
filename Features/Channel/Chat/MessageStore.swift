@@ -370,6 +370,8 @@ actor MessageStore {
         var snapshot: ChatSnapshot?
         /// A page of the recording's chat to read for the next one.
         var ask: PastChat.Ask?
+        /// The messages the list came to.
+        var arrived: [ChatMessage] = []
     }
 
     /// Shows the chat as it was once everything written by `moment` was in it. What arrives from here on is kept for
@@ -435,7 +437,7 @@ actor MessageStore {
             rows: current.rows, isPaused: current.isPaused, newCount: current.newCount, relayout: change.restarts,
             emptiness: ask == nil ? .nothingWritten : .loading
         )
-        return PastStep(snapshot: snapshot, ask: ask)
+        return PastStep(snapshot: snapshot, ask: ask, arrived: newer.map(\.message))
     }
 
     /// The row of a message shown again, as the live chat has it when it does.

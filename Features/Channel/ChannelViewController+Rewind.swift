@@ -12,7 +12,9 @@ extension ChannelViewController {
         )
         pastChat?.onPast = { [weak self] isPast in
             UIView.animate(withDuration: 0.2) { self?.events.setAhead(isPast) }
+            if !isPast { self?.pastAnswerWatch?.stop() }
         }
+        pastChat?.onMessages = { [weak self] in self?.pastAnswerWatch?.take($0) }
         pastChat?.update()
     }
 

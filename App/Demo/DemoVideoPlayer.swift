@@ -27,6 +27,7 @@ final class DemoVideoPlayer: VideoPlaying, Rewinding {
     private var behindNow: TimeInterval = 0
     private var pausedAt: Date?
     private(set) var isBehind = false
+    private var recordingClock: AnyCancellable?
 
     init() {
         imageView.backgroundColor = .black
@@ -53,10 +54,19 @@ final class DemoVideoPlayer: VideoPlaying, Rewinding {
             URL(string: "https://\(DemoWorld.host)/hls/\(key)/\(name).m3u8").map { StreamQuality(name: name, url: $0) }
         }
         if isVOD {
-            progressSubject.send(PlaybackProgress(current: 2290, duration: 13272, isLive: false))
+            playRecording(from: TimeInterval(DemoWorld.pastPosition))
         }
         stateSubject.send(.playing)
         readySubject.send(true)
+    }
+
+    /// A past broadcast stands still, except while its subtitles are posed: their lines need a picture that moves.
+    private func playRecording(from position: TimeInterval) {
+        let began = Date()
+        let place = { PlaybackProgress(current: position + Date().timeIntervalSince(began), duration: 13272, isLive: false) }
+        progressSubject.send(PlaybackProgress(current: position, duration: 13272, isLive: false))
+        guard ScreenshotRouter.option("Subtitles") != nil else { return }
+        recordingClock = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect().sink { [progressSubject] _ in progressSubject.send(place()) }
     }
 
     private static func pictureKey(from parts: [String]) -> String {

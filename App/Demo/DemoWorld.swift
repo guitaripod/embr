@@ -32,6 +32,14 @@ enum DemoWorld {
     static let host = "demo.embr"
     static let userID = "90001"
     static let userLogin = "emberfan"
+    /// Where an invented past broadcast opens, in seconds.
+    static let pastPosition = 2290
+    private static let launched = Date()
+
+    /// When a channel's past broadcast number `index` began: yesterday, then two days further back each.
+    static func pastBegan(_ index: Int) -> Date {
+        launched.addingTimeInterval(-TimeInterval(index * 2 + 1) * 86400)
+    }
 
     /// Whether the invented chat shows a moderator's queue and log, from `-screenshotModerator 1`.
     static var showsModeration: Bool {

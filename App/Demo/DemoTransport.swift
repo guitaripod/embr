@@ -304,7 +304,7 @@ enum DemoTransport {
     static func videoItem(channel: DemoChannel, index: Int) -> [String: Any] {
         let durations = ["3h41m12s", "42m8s", "2h5m33s", "1h17m20s", "4h2m9s", "7h11m48s"]
         let kinds = ["archive", "highlight", "archive", "archive", "upload", "archive"]
-        let created = Date().addingTimeInterval(-TimeInterval(index * 2 + 1) * 86400)
+        let created = DemoWorld.pastBegan(index)
         return [
             "id": "vod-\(channel.login)-\(index)",
             "user_id": channel.id,
@@ -402,21 +402,27 @@ enum DemoTransport {
     }
 
     private static func demoVodComments(videoID: String, offset: Int) -> [String: Any] {
-        let now = Date()
+        let name = videoID.split(separator: "-").map(String.init)
+        let created = DemoWorld.pastBegan(name.last.flatMap(Int.init) ?? 0)
+        let asked = DemoSpeech.question(to: name.dropFirst().first ?? "")
+        let here = DemoWorld.pastPosition
+        let questions: [(Int, String, String, String, String?)] = asked.map {
+            [(here + 1, "sunnybay", "SunnyBay", $0.own, nil), (here + 2, "marnie_k", "Marnie_K", $0.other, nil)]
+        } ?? []
         let rows: [(Int, String, String, String, String?)] = [
             (5, "kitsunetea", "Kitsune Tea", "This VOD chat replay is synced with the video.", nil),
             (14, "northerncrane", "Northern Crane", "detuneBongo", "emotesv2_c1df9170e03d4b5bb2050444e9409b4a;0;10"),
             (26, "lumenfox", "Lumen Fox", "Wait, the chat follows when I seek?", nil),
             (38, "pixelpilot", "Pixel Pilot", "Kappa", "25;0;5"),
             (52, "kitsunetea", "Kitsune Tea", "It does. Try scrubbing back.", nil)
-        ]
+        ] + questions
         let comments = rows.map { seconds, login, name, text, emote -> [String: Any] in
             var fragment: [String: Any] = ["text": text]
             if let emote { fragment["emoteID"] = emote }
             return [
                 "id": "\(videoID)-\(seconds)",
                 "offsetSeconds": seconds,
-                "createdAt": iso(now.addingTimeInterval(TimeInterval(seconds))),
+                "createdAt": iso(created.addingTimeInterval(TimeInterval(seconds))),
                 "authorID": login,
                 "authorLogin": login,
                 "authorName": name,

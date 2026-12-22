@@ -18,7 +18,7 @@ final class SubtitleController {
     /// What the hosting page lays over the picture, in the window's coordinates, for the subtitles to stay clear of.
     var obstacles: () -> [CGRect] = { [] }
     /// The name the viewer's correction of the spoken language is kept under.
-    var channel: String?
+    private(set) var channel: String?
     /// When the page's live stream began, on the stream's clock, as far as the hosting page knows.
     var streamStart: () -> Double? = { nil }
     private(set) var choice = SubtitleChoice.off
@@ -81,7 +81,6 @@ final class SubtitleController {
         self.languages = languages
         self.store = store
         self.looks = looks
-        if case .live(let login) = page.source { channel = login }
         for part in [view, pill, news] { page.view.addSubview(part) }
         news.accessibilityIdentifier = "player.news"
         pill.addAction(UIAction { [weak self] _ in self?.answer() }, for: .primaryActionTriggered)
@@ -89,14 +88,20 @@ final class SubtitleController {
         page.overlay.captionButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] show in
             Task { @MainActor in show(await self?.menuElements() ?? []) }
         }])
-        if let channel, let known = SpokenLanguageStore.shared.language(of: channel) { listening.setChosenLanguage(known) }
         observe()
-        #if DEBUG
-        poseForScreenshotIfAsked()
-        #endif
+        if case .live(let login) = page.source { setChannel(login) }
         dress()
         settle()
         page.overlay.setCaptions(available: true)
+    }
+
+    /// Whose words these are, for what the viewer said about their language before.
+    func setChannel(_ login: String) {
+        channel = login
+        if let known = SpokenLanguageStore.shared.language(of: login) { listening.setChosenLanguage(known) }
+        #if DEBUG
+        poseForScreenshotIfAsked()
+        #endif
     }
 
     /// The languages the viewer reads, their own first.

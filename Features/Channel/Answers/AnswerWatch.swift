@@ -95,12 +95,15 @@ final class AnswerWatch {
 
     private var isOn: Bool { store.current.subtitlePreferences.marksAnswers }
 
+    /// Whether a message is one a streamer may answer: not their own, a bot's or a removed one.
+    static func isAnswerable(_ message: ChatMessage, streamer: String) -> Bool {
+        let login = message.author.login.lowercased()
+        return message.moderation == .visible && login != streamer && !ChatBots.contains(login)
+    }
+
     private func arrived(_ messages: [ChatMessage]) {
         guard isOn else { return }
-        let readable = messages.filter { message in
-            let login = message.author.login.lowercased()
-            return message.moderation == .visible && login != streamer && !ChatBots.contains(login)
-        }
+        let readable = messages.filter { Self.isAnswerable($0, streamer: streamer) }
         for message in readable where viewer != nil && message.author.login.lowercased() == viewer { expect(message) }
         guard !readable.isEmpty, listening.isNeeded else { return }
         note(readable)

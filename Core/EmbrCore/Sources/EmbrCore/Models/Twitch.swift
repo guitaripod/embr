@@ -162,6 +162,8 @@ public struct VideoOnDemand: Codable, Sendable, Equatable, Hashable, Identifiabl
     public let viewCount: Int
     public let durationSeconds: Int
     public let type: String
+    /// The language Twitch says the streamer speaks; nil for a video kept before Embr noted it.
+    public let language: String?
 
     public init(
         id: String,
@@ -174,7 +176,8 @@ public struct VideoOnDemand: Codable, Sendable, Equatable, Hashable, Identifiabl
         thumbnailURLTemplate: String,
         viewCount: Int,
         durationSeconds: Int,
-        type: String
+        type: String,
+        language: String? = nil
     ) {
         self.id = id
         self.userID = userID
@@ -187,6 +190,7 @@ public struct VideoOnDemand: Codable, Sendable, Equatable, Hashable, Identifiabl
         self.viewCount = viewCount
         self.durationSeconds = durationSeconds
         self.type = type
+        self.language = language
     }
 }
 

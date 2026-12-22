@@ -18,7 +18,8 @@ extension SubtitleController {
         let asks = ScreenshotRouter.option("Answers") != nil
         let opensList = ScreenshotRouter.option("SaidList").flatMap(Double.init)
         let since = ScreenshotRouter.option("SaidSince").flatMap(Double.init) ?? 90
-        let start = (page?.pictureTime ?? Date().timeIntervalSince1970) + (asks ? 7 : opensList == nil ? 1 : -since)
+        let picture = page?.source.isLive == false ? Double(DemoWorld.pastPosition) : page?.pictureTime ?? Date().timeIntervalSince1970
+        let start = picture + (asks ? 7 : opensList == nil ? 1 : -since)
         if let opensList { ScreenshotRouter.after(opensList) { [weak self] in self?.showList() } }
         if let look = ScreenshotRouter.option("SubtitleLook").flatMap(SubtitleLook.template(id:)) { looks.poseForScreenshots(look) }
         if let opensLook = ScreenshotRouter.option("LookSheet").flatMap(Double.init) { ScreenshotRouter.after(opensLook) { [weak self] in self?.showLook() } }

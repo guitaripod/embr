@@ -840,6 +840,7 @@ final class ChannelViewController: UIViewController {
 
     var fullscreenChatHidden = false
     var answerWatch: AnswerWatch?
+    var pastAnswerWatch: PastAnswerWatch?
     var answerOffer: AnswerOffer?
     var pastChat: PastChatController?
 

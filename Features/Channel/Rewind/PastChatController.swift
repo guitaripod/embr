@@ -26,6 +26,8 @@ final class PastChatController {
     private let goLive: () -> Void
     /// Told when the list begins or stops to show the past.
     var onPast: ((Bool) -> Void)?
+    /// Told about the messages the list comes to while it shows the past.
+    var onMessages: (([ChatMessage]) -> Void)?
     private let reader: RecordedChatReading
     private let settings: SettingsStore
 
@@ -116,6 +118,7 @@ final class PastChatController {
     private func show(_ step: MessageStore.PastStep, recording: RunningRecording?) {
         guard isPast else { return }
         if let snapshot = step.snapshot { chat.viewModel.snapshotSubject.send(snapshot) }
+        if !step.arrived.isEmpty { onMessages?(step.arrived) }
         guard let ask = step.ask, let recording, reading == nil, Date() >= readsAgainAt else { return }
         reading = Task { [weak self] in await self?.read(ask, of: recording) }
     }

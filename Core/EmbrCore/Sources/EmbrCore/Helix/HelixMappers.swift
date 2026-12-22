@@ -75,7 +75,8 @@ enum HelixMappers {
             thumbnailURLTemplate: dto.thumbnailURL,
             viewCount: dto.viewCount,
             durationSeconds: HelixDuration.seconds(from: dto.duration),
-            type: dto.type
+            type: dto.type,
+            language: dto.language
         )
     }
 
