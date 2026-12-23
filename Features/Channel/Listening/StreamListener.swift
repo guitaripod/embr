@@ -320,7 +320,11 @@ final class StreamListener {
         try await withThrowingTaskGroup(of: Bool.self) { group in
             group.addTask {
                 for try await heard in ear.sound() {
-                    if case .sound(let sound) = heard { try await reader.hear(sound) }
+                    switch heard {
+                    case .sound(let sound): try await reader.hear(sound)
+                    case .standstill: await reader.settle()
+                    case .nothing, .end: break
+                    }
                     await self.note(heard, in: source, run: run)
                 }
                 try Task.checkCancellation()
@@ -374,7 +378,7 @@ final class StreamListener {
             if source.isLive { stretches.addHole(from: from, to: to) } else { stretches.add(from: from, to: to) }
             position = to
             isAtEnd = false
-        case .end:
+        case .end, .standstill:
             isAtEnd = true
         }
     }

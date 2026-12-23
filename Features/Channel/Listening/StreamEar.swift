@@ -32,6 +32,9 @@ nonisolated struct StreamEar: Sendable {
         case nothing(from: Double, to: Double)
         /// That was the newest there is; more comes as Twitch writes it.
         case end
+        /// The stream has stood still for a few seconds, through an ad or because the streamer's connection is gone, so
+        /// what was said last is said.
+        case standstill
     }
 
     enum Failure: Error {
@@ -74,6 +77,8 @@ nonisolated struct StreamEar: Sendable {
 
     /// How many playlist reads in a row may fail before the ear gives up and the page has to hand it a new address.
     private static let failureLimit = 5
+    /// How many reads in a row may bring nothing new before a live stream is taken to stand still: about three seconds.
+    private static let quietLimit = 10
     private static let segmentTimeout: TimeInterval = 8
     /// How long before the moment to begin at the listening does, so its first word is heard whole.
     private static let runUp = 1.0
@@ -110,16 +115,19 @@ nonisolated struct StreamEar: Sendable {
             }
         }
         var next = position.flatMap { list.segment(at: $0 + ListenedStretches.seam) } ?? list.segments.first
-        var heard = -1
+        var heard = -1, quiet = 0
         while !Task.isCancelled {
             guard let segment = next else {
                 out.yield(.end)
                 guard list.isGrowing else { return }
-                try await Task.sleep(for: reloadPause)
+                try await Task.sleep(for: reloadPause(after: quiet))
+                quiet += 1
+                if isLive, quiet == Self.quietLimit { out.yield(.standstill) }
                 list = try await read(&rewriter)
                 next = list.segment(after: heard)
                 continue
             }
+            quiet = 0
             note(holeFrom: position, to: segment.start, out)
             _ = try await take(segment, with: &unpacker, waits: !isLive, out)
             position = segment.end
@@ -132,8 +140,12 @@ nonisolated struct StreamEar: Sendable {
         if case .live = origin { true } else { false }
     }
 
-    /// A live playlist grows by two seconds at a time and is read again at once, a recording's by ten.
-    private var reloadPause: Duration { isLive ? .milliseconds(300) : .seconds(4) }
+    /// A live playlist grows by two seconds at a time and is read again at once, a recording's by ten. One that stands
+    /// still, through an ad or while the streamer's connection is gone, is read once a second.
+    private func reloadPause(after quiet: Int) -> Duration {
+        guard isLive else { return .seconds(4) }
+        return quiet < Self.quietLimit ? .milliseconds(300) : .seconds(1)
+    }
 
     /// Nothing before this is handed on: a piece of a recording can hold ten seconds nobody asked for.
     private var earliest: Double {

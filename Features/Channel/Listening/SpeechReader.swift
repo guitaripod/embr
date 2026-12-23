@@ -85,6 +85,12 @@ actor SpeechReader {
         if clock.heard - analyzed > Self.backlogLimit { throw Failure.fellBehind }
     }
 
+    /// Writes down what was heard so far to its last word, though more may come. The engine waits for the end of a
+    /// sentence, and would join its first half to what is said after an ad.
+    func settle() async {
+        try? await analyzer.finalize(through: nil)
+    }
+
     /// Writes down what was heard to its last word. No more sound can be given after.
     func finish() async {
         input.finish()
