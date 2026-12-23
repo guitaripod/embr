@@ -297,7 +297,7 @@ final class ListeningController {
             }
         }
         guard Self.mayUseData(network, store) else { return wait(.needsMobileData) }
-        guard await bringModel(for: spoken, named: name) else { return }
+        guard await bringModel(for: spoken, named: name), !Task.isCancelled else { return }
         await languages.use(spoken)
         guard !Task.isCancelled else { return }
         listener.listen(to: source, in: StreamListener.Languages(spoken: spoken, read: read))
@@ -417,8 +417,14 @@ final class ListeningController {
         guard tallyTimer == nil else { return }
         tally.removeAll()
         tallyTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reportTally() }
+            MainActor.assumeIsolated { self?.minutePassed() }
         }
+    }
+
+    /// The language counts as used for as long as it is listened to, so what other pages listen to does not push it out.
+    private func minutePassed() {
+        reportTally()
+        if let spoken = listener.languages?.spoken { languages.noteUse(of: spoken) }
     }
 
     private func endTally() {
