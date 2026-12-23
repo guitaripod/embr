@@ -19,6 +19,10 @@ extension ChannelViewController {
         installEventCard()
     }
 
+    /// Below what gives chat alone its width on a wide window, or the card, which is never wider than 520 points, would pull
+    /// the whole column in to itself.
+    private static let cardFill = UILayoutPriority.required - 2
+
     func installEventCard() {
         guard events.hasCard, let host = eventHost, eventCard.superview !== host else { return }
         let width = eventCard.widthAnchor.constraint(lessThanOrEqualToConstant: 520)
@@ -29,7 +33,7 @@ extension ChannelViewController {
         host.addSubview(eventCard)
         let trailing: CGFloat = host === fullscreenStageView.chatPane ? -56 : -8
         let fill = eventCard.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: trailing)
-        fill.priority = .required - 1
+        fill.priority = Self.cardFill
         eventCardConstraints = [
             eventCard.topAnchor.constraint(equalTo: host.safeAreaLayoutGuide.topAnchor, constant: 8),
             eventCard.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 8),

@@ -171,7 +171,7 @@ extension ChannelViewController {
             containerStack.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor)
         ]
         let fullWidth = containerStack.widthAnchor.constraint(equalTo: safeArea.widthAnchor)
-        fullWidth.priority = .defaultHigh
+        fullWidth.priority = .required - 1
         centeredColumnWidth = containerStack.widthAnchor.constraint(lessThanOrEqualToConstant: Self.chatColumnMaximumWidth)
         centeredColumnConstraints = [
             containerStack.centerXAnchor.constraint(equalTo: safeArea.centerXAnchor),
