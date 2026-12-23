@@ -392,6 +392,7 @@ final class ListeningController {
             status.send(.starting)
         case .listening:
             beganAt = beganAt ?? page?.pictureTime
+            beginTally()
             status.send(.listening)
             sayWhatIsHeard()
         case .failed:

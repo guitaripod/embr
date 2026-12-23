@@ -31,6 +31,7 @@ final class StreamListener {
         case idle
         case starting
         case listening
+        /// No words come. It may still be trying, and goes on by itself once the sound is there again.
         case failed
     }
 
@@ -101,6 +102,8 @@ final class StreamListener {
     /// How many tenths of a second to wait for the player to read its session's master.
     private static let trackLooks = 40
     private static let retryLimit = 6
+    /// How many times in a row the sound may break off before nobody is to wait for its words.
+    private static let briefBreaks = 1
     /// A line this close to the picture stays where it is.
     private static let stillness = 1.0
     /// A run that lasted this long was a good one, so the next failure starts counting again.
@@ -133,7 +136,7 @@ final class StreamListener {
     /// Starts listening, or goes over to another stream or other languages. The models have to be on the device. What was
     /// heard stays, unless it was heard as another language than is spoken.
     func listen(to source: Source, in languages: Languages) {
-        let isSame = isListening && source == self.source && languages.spoken == self.languages?.spoken
+        let isSame = isListening && phase.value != .failed && source == self.source && languages.spoken == self.languages?.spoken
         if languages.spoken != self.languages?.spoken {
             forget()
             self.languages = languages
@@ -270,6 +273,7 @@ final class StreamListener {
                         self?.finish(run, as: .failed)
                         return
                     }
+                    if failures > Self.briefBreaks { self?.phase.send(.failed) }
                     try? await Task.sleep(for: .seconds(failures * failures))
                 }
             }
@@ -361,7 +365,7 @@ final class StreamListener {
         guard run == self.run else { return }
         switch heard {
         case .sound(let sound):
-            if phase.value == .starting { phase.send(.listening) }
+            if phase.value != .listening { phase.send(.listening) }
             stretches.add(from: sound.at, to: sound.at + sound.seconds)
             unwritten.add(from: sound.at, to: sound.at + sound.seconds)
             position = sound.at + sound.seconds
@@ -383,7 +387,7 @@ final class StreamListener {
         clauses.send(clause)
         let began = Date()
         let told = await tell(clause.text, run: run)
-        guard run == self.run else { return }
+        guard run == self.run, !Task.isCancelled else { return }
         unwritten.remove(from: -.infinity, to: clause.to)
         guard let told, isUnderstood else { return }
         if told.translation != nil { onTranslated?(Date().timeIntervalSince(began)) }

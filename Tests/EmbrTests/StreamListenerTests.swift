@@ -14,12 +14,22 @@ struct StreamListenerTests {
         func breakOff() async {}
     }
 
+    /// Takes its time, and gives nothing when it is cut off.
+    private final class SlowTranslator: LineTranslating {
+        func translate(_ clause: String) async -> String? {
+            try? await Task.sleep(for: .seconds(20))
+            return Task.isCancelled ? nil : clause
+        }
+
+        func breakOff() async {}
+    }
+
     private static let languages = StreamListener.Languages(spoken: Locale(identifier: "es_MX"), read: nil)
     private static let source = StreamListener.Source(master: URL(string: "https://video.example/master.m3u8")!, isLive: false)
 
-    /// What the listener comes to, and how often it asked for the stream, when Twitch answers with `codes` in turn and then
-    /// with a master that has no track of sound alone.
-    private func outcome(after codes: [Int]) async -> (phase: StreamListener.Phase, asked: Int) {
+    /// A listener whose requests Twitch answers with `codes` in turn and then with a master that has no track of sound
+    /// alone, and how often it asked.
+    private func listener(refusedWith codes: [Int]) -> (listener: StreamListener, asked: LockedBox<Int>) {
         let asked = LockedBox(0)
         let listener = StreamListener(session: GatewayStub.session { _ in
             asked.value += 1
@@ -27,20 +37,53 @@ struct StreamListenerTests {
             return (isRefused ? codes[asked.value - 1] : 200, [:], Data("#EXTM3U\n".utf8))
         })
         listener.listen(to: Self.source, in: Self.languages)
-        for _ in 0 ..< 400 where listener.phase.value == .starting { try? await Task.sleep(for: .milliseconds(10)) }
-        return (listener.phase.value, asked.value)
+        return (listener, asked)
+    }
+
+    private func waitWhile(_ holds: () -> Bool) async {
+        for _ in 0 ..< 300 where holds() { try? await Task.sleep(for: .milliseconds(10)) }
     }
 
     @available(iOS 26.0, *)
     @Test func aStreamTwitchDoesNotGiveAtOnceIsAskedForAgain() async {
-        let outcome = await outcome(after: [503])
-        #expect(outcome.phase == .failed && outcome.asked == 2)
+        let (listener, asked) = listener(refusedWith: [503])
+        await waitWhile { asked.value < 1 }
+        #expect(listener.phase.value == .starting)
+        await waitWhile { listener.phase.value == .starting }
+        #expect(listener.phase.value == .failed && asked.value == 2 && !listener.isListening)
     }
 
     @available(iOS 26.0, *)
     @Test func aStreamWithNoSoundOfItsOwnIsGivenUpAtOnce() async {
-        let outcome = await outcome(after: [])
-        #expect(outcome.phase == .failed && outcome.asked == 1)
+        let (listener, asked) = listener(refusedWith: [])
+        await waitWhile { listener.phase.value == .starting }
+        #expect(listener.phase.value == .failed && asked.value == 1 && !listener.isListening)
+    }
+
+    /// Nobody is left waiting for words, and a viewer who asks for them has them looked for at once.
+    @available(iOS 26.0, *)
+    @Test func aStreamThatStaysAwayIsSaidToHaveStoppedWhileItIsAskedForAgain() async {
+        let (listener, asked) = listener(refusedWith: [503, 503])
+        await waitWhile { listener.phase.value == .starting }
+        #expect(listener.phase.value == .failed && asked.value == 2 && listener.isListening)
+        listener.listen(to: Self.source, in: Self.languages)
+        #expect(listener.phase.value == .starting)
+        await waitWhile { listener.phase.value == .starting }
+        #expect(asked.value == 3 && !listener.isListening)
+    }
+
+    /// The sound of a line that was cut off comes again, so it is not kept in the streamer's words.
+    @Test func aLineCutOffWhileItIsTranslatedIsLeftToBeHeardAgain() async {
+        let listener = StreamListener()
+        listener.makeTranslator = { _, _ in SlowTranslator() }
+        listener.pose([], in: Self.languages)
+        listener.read(in: Locale.Language(identifier: "en"))
+        let writing = Task { await listener.write(SpokenClause(text: "hoy vamos a jugar", from: 10, to: 12), run: listener.run) }
+        try? await Task.sleep(for: .milliseconds(50))
+        writing.cancel()
+        await writing.value
+        #expect(listener.ledger.lines.isEmpty)
+        listener.stop()
     }
 
     @Test func aLineNobodyCanTranslateIsReadAsItWasSpoken() async {
