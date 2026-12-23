@@ -67,12 +67,20 @@ struct StreamSessionTests {
     private func page(_ player: Player, error: APIError? = nil) async -> VideoViewController {
         let video = VideoViewController(source: .live(login: "lumenfox"), player: player, resolver: Resolver(error: error), active: true)
         video.loadViewIfNeeded()
+        await until { player.loads > 0 || video.showingError }
         await settled()
         return video
     }
 
+    /// Long enough for something that must not happen to have happened.
     private func settled() async {
         try? await Task.sleep(for: .milliseconds(120))
+    }
+
+    /// Waits for something that must happen, which a busy Mac may take seconds over.
+    private func until(_ happens: () -> Bool) async {
+        let end = ContinuousClock.now + .seconds(10)
+        while !happens(), ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(20)) }
     }
 
     @Test func aPausedStreamStaysPausedWhenItsSessionRunsOut() async {
@@ -86,7 +94,7 @@ struct StreamSessionTests {
         await settled()
         #expect(player.loads == before)
         player.states.send(.playing)
-        await settled()
+        await until { player.loads > before }
         #expect(player.loads == before + 1)
         player.states.send(.paused)
         await settled()
@@ -108,7 +116,8 @@ struct StreamSessionTests {
         #expect(player.loads == before)
         player.playbackIntended = true
         player.states.send(.playing)
-        try? await Task.sleep(for: .milliseconds(600))
+        await until { player.loads > before }
+        await settled()
         #expect(player.loads == before + 1)
     }
 
@@ -118,7 +127,7 @@ struct StreamSessionTests {
         player.states.send(.playing)
         await settled()
         video.renewSession()
-        await settled()
+        await until { player.loads > before }
         #expect(player.loads == before + 1)
     }
 
@@ -133,7 +142,7 @@ struct StreamSessionTests {
         await settled()
         #expect(!video.showingError && player.forgets == 0)
         player.states.send(.ended)
-        await settled()
+        await until { video.showingError }
         #expect(video.showingError && player.forgets == 1)
     }
 
@@ -146,11 +155,11 @@ struct StreamSessionTests {
         player.states.send(.ended)
         await settled()
         #expect(!video.showingError && player.forgets == 0)
-        try? await Task.sleep(for: .milliseconds(1_100))
+        await until { player.loads > before }
         #expect(player.loads == before + 1)
         player.isStreamGoingOn = false
         player.states.send(.ended)
-        await settled()
+        await until { video.showingError }
         #expect(video.showingError && player.forgets == 1)
     }
 
@@ -158,10 +167,10 @@ struct StreamSessionTests {
         let player = Player(), video = await page(player)
         player.states.send(.playing)
         player.ads.send(20)
-        await settled()
+        await until { player.isMuted }
         #expect(player.isMuted)
         player.states.send(.ended)
-        await settled()
+        await until { video.showingError && !player.isMuted }
         #expect(video.showingError && !player.isMuted)
     }
 
@@ -169,7 +178,7 @@ struct StreamSessionTests {
         let video = VideoViewController(source: .live(login: "lumenfox"), player: DemoVideoPlayer(), active: false)
         video.loadViewIfNeeded()
         video.goBack(to: Date().timeIntervalSince1970 - 120)
-        await settled()
+        await until { !video.overlay.scrubRow.isHidden && video.overlay.rewind.display != nil }
         #expect(!video.overlay.scrubRow.isHidden && video.overlay.rewind.display != nil)
         video.overlay.showEnded("lumenfox is offline.", symbol: "tv.slash")
         #expect(video.overlay.scrubRow.isHidden && video.overlay.rewind.back.alpha == 0)
