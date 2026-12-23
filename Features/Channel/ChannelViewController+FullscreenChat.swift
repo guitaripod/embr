@@ -259,7 +259,14 @@ extension ChannelViewController {
         fullscreenChatControl.setPresented(shows, animated: true)
         let ticker = isVideoFullscreen && fullscreenChatStage?.layout == .ticker && !fullscreenChatHidden
         chatTicker.isHidden = !ticker
-        chatTickerBottom?.constant = controlsVisible ? -70 : -12
+        chatTickerBottom?.constant = controlsVisible ? -tickerRise : -12
+    }
+
+    /// How far above the screen's foot the line of chat stands while the player's controls show: clear of its scrub bar
+    /// and buttons.
+    private var tickerRise: CGFloat {
+        guard let overlay = videoController?.overlay, let controls = overlay.controlFrames.first?.height, controls > 0 else { return 84 }
+        return max(12, controls - overlay.safeAreaInsets.bottom + 6)
     }
 
     private func buildFullscreenChat(_ stage: FullscreenChatStage, chat: ChatViewController) {

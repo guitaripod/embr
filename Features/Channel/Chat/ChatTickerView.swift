@@ -44,6 +44,7 @@ final class ChatTickerView: UIControl {
     init() {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
+        overrideUserInterfaceStyle = .dark
         clipsToBounds = true
         layer.cornerRadius = Self.height / 2
         layer.cornerCurve = .continuous
