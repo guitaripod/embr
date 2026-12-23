@@ -24,6 +24,13 @@ final class StudioProViewController: UIViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// The page with a bar over it that is as dark as the page, whatever the look of the page beneath.
+    static func sheet() -> UINavigationController {
+        let navigation = UINavigationController(rootViewController: StudioProViewController())
+        navigation.overrideUserInterfaceStyle = .dark
+        return navigation
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = StudioPalette.background
@@ -76,17 +83,11 @@ final class StudioProViewController: UIViewController {
         status.textColor = StudioPalette.emberLight
         status.numberOfLines = 0
         status.textAlignment = .center
-        let restore = UIButton(configuration: .plain())
-        restore.configuration?.title = String(localized: "Restore Purchases")
-        restore.addAction(UIAction { [weak self] _ in self?.restore() }, for: .primaryActionTriggered)
-        let terms = UIButton(configuration: .plain())
-        terms.configuration?.title = String(localized: "Terms of Use", comment: "Paywall link")
-        terms.addAction(UIAction { [weak self] _ in self?.openWebLink(LegalText.termsURL) }, for: .primaryActionTriggered)
-        let privacy = UIButton(configuration: .plain())
-        privacy.configuration?.title = String(localized: "Privacy Policy", comment: "Paywall link")
-        privacy.addAction(UIAction { [weak self] _ in self?.openWebLink(LegalText.privacyURL) }, for: .primaryActionTriggered)
-        let links = UIStackView(arrangedSubviews: [restore, terms, privacy])
-        links.distribution = .equalSpacing
+        let links = WrappingRow([
+            link(String(localized: "Restore Purchases")) { [weak self] in self?.restore() },
+            link(String(localized: "Terms of Use", comment: "Paywall link")) { [weak self] in self?.openWebLink(LegalText.termsURL) },
+            link(String(localized: "Privacy Policy", comment: "Paywall link")) { [weak self] in self?.openWebLink(LegalText.privacyURL) },
+        ])
         let legal = label(String(localized: "Subscriptions renew automatically until cancelled at least 24 hours before the period ends, and are charged to your Apple Account. Manage or cancel them in your Apple Account's subscription settings. Chat, alerts, moderating your own channel and the sample stream stay free.", comment: "Paywall legal text"), style: .caption2, weight: .regular, color: StudioPalette.muted)
         let column = UIStackView(arrangedSubviews: [eyebrow, title, features, plans, buyButton, status, links, legal])
         column.axis = .vertical
@@ -105,6 +106,13 @@ final class StudioProViewController: UIViewController {
             column.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 20),
             column.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
         ])
+    }
+
+    private func link(_ title: String, action: @escaping () -> Void) -> UIButton {
+        let button = UIButton(configuration: .plain(), primaryAction: UIAction { _ in action() })
+        button.configuration?.title = title
+        button.configuration?.titleLineBreakMode = .byTruncatingTail
+        return button
     }
 
     private func label(_ text: String, style: UIFont.TextStyle, weight: UIFont.Weight, color: UIColor) -> UILabel {

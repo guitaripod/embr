@@ -493,7 +493,7 @@ final class StudioViewController: UIViewController {
 
     private func showPro() {
         MidgarPaywallMoments.noteShown(placement: .feature)
-        present(UINavigationController(rootViewController: StudioProViewController()), animated: true)
+        present(StudioProViewController.sheet(), animated: true)
     }
 
     #if DEBUG

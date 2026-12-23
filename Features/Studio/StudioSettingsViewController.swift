@@ -173,7 +173,7 @@ final class StudioSettingsViewController: SettingsPageViewController {
             }()
             proItem = SettingsItem(id: "studio.pro", title: String(localized: "Get Studio Pro", comment: "Studio settings"), icon: SettingsIcon(symbol: "sparkles", color: StudioPalette.ember), kind: .link(value: value) { presenter in
                 MidgarPaywallMoments.noteShown(placement: .settings)
-                presenter.present(UINavigationController(rootViewController: StudioProViewController()), animated: true)
+                presenter.present(StudioProViewController.sheet(), animated: true)
             })
         }
         result.append(SettingsSection(id: "studio.pro", header: String(localized: "Studio Pro", comment: "Studio settings header"), footer: String(localized: "Snooze and run ad breaks, alert sounds, the stream recap, moderator mode and quick messages, on iPhone, iPad and Apple TV.", comment: "Studio settings footer"), items: [

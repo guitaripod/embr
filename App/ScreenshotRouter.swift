@@ -299,7 +299,7 @@ enum ScreenshotRouter {
             }
         case "studiopro":
             ScreenshotHarness.previewStudioPrices = true
-            tabBar.present(UINavigationController(rootViewController: StudioProViewController()), animated: false)
+            tabBar.present(StudioProViewController.sheet(), animated: false)
         case "clipsgate":
             let enterAt = option("EnterAt").flatMap(Double.init) ?? 3
             let leaveAt = option("ExitAt").flatMap(Double.init) ?? 6
