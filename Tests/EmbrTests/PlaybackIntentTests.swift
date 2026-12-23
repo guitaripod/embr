@@ -66,6 +66,20 @@ struct PlaybackIntentTests {
         player.teardown()
     }
 
+    /// As when a viewer goes back to the same sentence twice, which ends the first seek while the second is on its way.
+    @Test func aSeekThatAnotherTookThePlaceOfEndsNothing() {
+        let rewind = RewindState()
+        let first = rewind.beginSeek(), second = rewind.beginSeek()
+        let endedFirst = rewind.endSeek(first)
+        #expect(!endedFirst && rewind.seek == second)
+        let endedSecond = rewind.endSeek(second)
+        #expect(endedSecond && rewind.seek == nil)
+        let third = rewind.beginSeek()
+        rewind.leave()
+        let endedThird = rewind.endSeek(third)
+        #expect(!endedThird && rewind.seek == nil)
+    }
+
     @Test func twitchsPlayerStartingByItselfIsSentBackToItsPause() {
         let player = WebViewPlayer(workerBaseURL: URL(string: Self.nowhere)!)
         var last: VideoState?

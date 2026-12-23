@@ -65,8 +65,9 @@ final class RewindState {
     }
     /// The moment the viewer asked for, until the picture is there.
     var target: Double?
-    /// Whether the item is on its way to `target` by a seek of its own.
-    var isSeeking = false
+    /// The seek by which the item is on its way to `target`, nil while it is on none of its own.
+    var seek: Int?
+    private var seeks = 0
     /// The last moment that was on the picture while it was back.
     var lastMoment: Double?
     /// How far behind the broadcast the live picture plays, as last measured.
@@ -85,10 +86,25 @@ final class RewindState {
     /// The loader behind the item that plays, which AVFoundation does not hold on to.
     var loader: AnyObject?
 
+    /// A new seek, which takes the place of the one before it.
+    func beginSeek() -> Int {
+        seeks += 1
+        seek = seeks
+        return seeks
+    }
+
+    /// Takes in that `ended` came to its end, finished or not. False when another has taken its place, as when a viewer goes
+    /// back to the same sentence twice: the one they asked for last is still on its way then.
+    func endSeek(_ ended: Int) -> Bool {
+        guard seek == ended else { return false }
+        seek = nil
+        return true
+    }
+
     func leave() {
         place = .live
         target = nil
-        isSeeking = false
+        seek = nil
         lastMoment = nil
         loader = nil
     }

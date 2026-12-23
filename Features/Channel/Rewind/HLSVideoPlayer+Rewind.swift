@@ -123,7 +123,7 @@ extension HLSVideoPlayer: Rewinding {
     private func put(on stop: RewindReach.Stop) {
         MidgarLog.info("rewind: \(rewind.place.rawValue) -> \(stop.place.rawValue), \(Int(Date().timeIntervalSince1970 - stop.moment)) s behind now", category: .playback)
         rewind.place = stop.place
-        rewind.isSeeking = false
+        rewind.seek = nil
         let item: AVPlayerItem
         if stop.place == .recording, let open = rewind.recording {
             let made = TwitchPlaylistLoader.item(playing: open.master, reading: .recording(open.recording, opensAt: stop.moment), deck: rewind.deck, seed: open.text)
@@ -139,15 +139,14 @@ extension HLSVideoPlayer: Rewinding {
 
     private func seekItem(to moment: Double) {
         guard let item = currentItem else { return }
-        rewind.isSeeking = true
+        let seek = rewind.beginSeek()
         item.cancelPendingSeeks()
         clock.settle(from: CACurrentMediaTime())
         item.seek(to: Date(timeIntervalSince1970: moment)) { [weak self] finished in
             Task { @MainActor in
-                guard let self, item === self.currentItem, self.rewind.target == moment else { return }
-                self.rewind.isSeeking = false
+                guard let self, item === self.currentItem, self.rewind.endSeek(seek) else { return }
                 self.clock.forget()
-                if finished { self.rewind.target = nil }
+                if finished, self.rewind.target == moment { self.rewind.target = nil }
             }
         }
     }
@@ -227,7 +226,7 @@ extension HLSVideoPlayer: Rewinding {
         if keepsTape, ListeningLanguages.isSupported, ListeningController.mayUseData() { rewind.deck.sounds.keep() }
         guard isBehind, let date = pictureDate?.timeIntervalSince1970 else { return }
         if let target = rewind.target {
-            guard !rewind.isSeeking else { return }
+            guard rewind.seek == nil else { return }
             guard abs(date - target) <= 1 else { return seekItem(to: target) }
             rewind.target = nil
         }
