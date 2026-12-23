@@ -114,6 +114,22 @@ struct AnswerWatchTests {
         watch.stop()
     }
 
+    /// A model whose download failed for a moment is waited for as before once it goes on.
+    @Test func aDownloadThatGoesOnByItselfIsWaitedForAgain() async throws {
+        let page = try await page(.live(login: "lumenfox")), spoken = Locale(identifier: "es-ES")
+        let watch = AnswerWatch(chat: page.chat, listening: page.listening, viewer: "me", streamer: "lumenfox", store: page.store, looks: page.looks)
+        watch.allowModel()
+        var waits: [Bool] = []
+        for status: ListeningController.Status in [.downloading(spoken, 0), .failed, .downloading(spoken, 0.4), .listening] {
+            page.listening.pose(status)
+            try await Task.sleep(for: .milliseconds(100))
+            waits.append(watch.isBringingModel)
+        }
+        #expect(waits == [true, false, true, false])
+        #expect(page.listening.needs(.answers))
+        watch.stop()
+    }
+
     /// The messages that came before anybody knew the language are compared once it is known.
     @Test func aReplayWaitsForTheLanguageWithoutPilingUp() async throws {
         let page = try await page(.vod(id: "1"))

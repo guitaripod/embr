@@ -112,6 +112,8 @@ final class ListeningController {
     /// for what was said before them.
     private static let lastWords = 40.0
     private static let lookBack = 120.0
+    /// How many times a model's download may fail before the viewer is told; it is tried again all the while.
+    private static let quietFailures = 1
     /// How long the picture has to stay where the viewer put it, who may skip several times in a row.
     private static let settleTime: TimeInterval = 0.4
 
@@ -186,9 +188,9 @@ final class ListeningController {
     var isNeeded: Bool { !reasons.isEmpty }
 
     /// The viewer asked for something on this page that may need the spoken language's model, which is then downloaded
-    /// without asking again.
+    /// without asking again. Asked for once more after it failed, it is tried again at once.
     func allowModel() {
-        guard let spokenLanguage, allowed.insert(spokenLanguage).inserted else { return }
+        guard let spokenLanguage, allowed.insert(spokenLanguage).inserted || status.value == .failed else { return }
         settle()
     }
 
@@ -320,17 +322,14 @@ final class ListeningController {
                 return false
             }
             wait(.downloading(spoken, 0))
-            do {
-                try await languages.prepare(spoken) { [weak self] fraction in
-                    guard let self, self.look == look else { return }
-                    self.status.send(.downloading(spoken, fraction))
+            return await ModelDownload().run {
+                try await languages.prepare(spoken) { [weak self] share in
+                    guard let self, self.look == look, share > 0 || self.status.value != .failed else { return }
+                    self.status.send(.downloading(spoken, share))
                 }
-                return true
-            } catch {
-                MidgarLog.notice("listening: \(spoken.identifier) could not be downloaded: \(error.localizedDescription)", category: .listening)
-                allowed.remove(name)
-                if !Task.isCancelled { status.send(.failed) }
-                return false
+            } failed: { count, error in
+                MidgarLog.notice("listening: \(spoken.identifier) could not be downloaded (\(count)): \(error.localizedDescription)", category: .listening)
+                if count > Self.quietFailures { status.send(.failed) }
             }
         }
     }

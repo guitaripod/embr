@@ -36,7 +36,7 @@ final class AnswerWatch {
     private var pending = Set<String>()
     /// The reading the viewer was told about ahead of time, so they are told once.
     private var announced: ReadAloud?
-    private var isBringingModel = false
+    private(set) var isBringingModel = false
     private var timer: Timer?
     private var ending: Task<Void, Never>?
     private var cancellables = Set<AnyCancellable>()
@@ -156,7 +156,10 @@ final class AnswerWatch {
     }
 
     private func statusChanged(to status: ListeningController.Status) {
-        if isBringingModel, status == .listening || status == .failed {
+        if case .downloading = status, listening.needs(.answers) {
+            isBringingModel = true
+            ending?.cancel()
+        } else if isBringingModel, status == .listening || status == .failed {
             isBringingModel = false
             endListeningLater()
         }
