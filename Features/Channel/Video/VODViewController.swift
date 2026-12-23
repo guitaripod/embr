@@ -23,6 +23,7 @@ final class VODViewController: UIViewController {
     var overlayConstraints: [NSLayoutConstraint] = []
     var glassBackdrop: UIView?
     private var isSideBySide = false
+    private var fold: FoldRegion?
     private var isTabletFullscreen = false
     private var hasAppliedLayout = false
     var cancellables = Set<AnyCancellable>()
@@ -75,6 +76,7 @@ final class VODViewController: UIViewController {
         attachChat()
         observeOverlaySettings()
         updateLayout(force: true)
+        Fold.relayout(view)
         #if DEBUG
         poseVODForScreenshot()
         #endif
@@ -241,8 +243,10 @@ final class VODViewController: UIViewController {
         guard size.width > 0 else { return }
         let fullscreen = shouldBeFullscreen(size)
         let sideBySide = !fullscreen && size.width >= Self.sideBySideMinimumWidth
-        guard force || !hasAppliedLayout || fullscreen != isFullscreenApplied || sideBySide != isSideBySide else { return }
+        let fold = Fold.region(in: view)
+        guard force || !hasAppliedLayout || fullscreen != isFullscreenApplied || sideBySide != isSideBySide || fold != self.fold else { return }
         hasAppliedLayout = true
+        self.fold = fold
         let wasFullscreen = isFullscreenApplied
         isFullscreenApplied = fullscreen
         isSideBySide = sideBySide
@@ -259,32 +263,50 @@ final class VODViewController: UIViewController {
         return size.width > size.height
     }
 
+    /// The picture and its chat: beside each other in a wide window, one under the other in a narrow one, and on the two
+    /// halves of a device that is partly folded, with nothing over the crease.
     private func applyRegularLayout(sideBySide: Bool) {
         NSLayoutConstraint.deactivate(layoutConstraints)
         var constraints: [NSLayoutConstraint] = []
         chatContainer.isHidden = false
         if sideBySide {
-            constraints += [
+            let pages: [NSLayoutConstraint] = if case .vertical(let minX, let maxX)? = fold {
+                [
+                    videoContainer.trailingAnchor.constraint(equalTo: view.leadingAnchor, constant: minX),
+                    chatContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: maxX)
+                ]
+            } else {
+                [
+                    videoContainer.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.62),
+                    chatContainer.leadingAnchor.constraint(equalTo: videoContainer.trailingAnchor)
+                ]
+            }
+            constraints += pages + [
                 videoContainer.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
                 videoContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
                 videoContainer.bottomAnchor.constraint(equalTo: view.bottomAnchor),
                 chatContainer.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-                chatContainer.leadingAnchor.constraint(equalTo: videoContainer.trailingAnchor),
                 chatContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-                chatContainer.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-                videoContainer.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.62)
+                chatContainer.bottomAnchor.constraint(equalTo: view.bottomAnchor)
             ]
         } else {
+            let half: [NSLayoutConstraint] = if case .horizontal(let minY, let maxY)? = fold {
+                [
+                    videoContainer.bottomAnchor.constraint(lessThanOrEqualTo: view.topAnchor, constant: minY),
+                    chatContainer.topAnchor.constraint(equalTo: view.topAnchor, constant: maxY)
+                ]
+            } else {
+                [chatContainer.topAnchor.constraint(equalTo: videoContainer.bottomAnchor)]
+            }
             let videoHeight = videoContainer.heightAnchor.constraint(equalTo: view.widthAnchor, multiplier: 9.0 / 16.0)
             videoHeight.priority = .defaultHigh
-            constraints += [
+            constraints += half + [
                 videoContainer.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
                 videoContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
                 videoContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
                 videoHeight,
                 videoContainer.heightAnchor.constraint(lessThanOrEqualTo: view.heightAnchor, multiplier: 0.55),
                 videoContainer.heightAnchor.constraint(greaterThanOrEqualToConstant: 180),
-                chatContainer.topAnchor.constraint(equalTo: videoContainer.bottomAnchor),
                 chatContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
                 chatContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
                 chatContainer.bottomAnchor.constraint(equalTo: view.bottomAnchor)
