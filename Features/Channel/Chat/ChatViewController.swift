@@ -339,36 +339,40 @@ final class ChatViewController: UIViewController {
     private func setUpDataSource() {
         let registration = UICollectionView.CellRegistration<MessageCell, String> { [weak self] cell, _, id in
             guard let self, let row = self.rowsByID[id] else { return }
-            if let laidOut = row.laidOut {
-                cell.configure(with: laidOut, message: row.message, images: self.images, animator: self.animator)
-            }
-            cell.onTapUser = { [weak self] user in
-                self?.presentUserCard(for: user, message: row.message)
-            }
-            cell.needsHold = { [weak self] in self?.placement == .foot }
-            cell.onTapEmote = { [weak self] emote in
-                guard let self else { return }
-                self.presentEmoteCard(emote)
-                self.delegate?.chatViewController(self, didTapEmote: emote)
-            }
-            cell.onTapLink = { [weak self] url in
-                guard let self else { return }
-                self.delegate?.chatViewController(self, didTapLink: url)
-            }
-            cell.onSwipeReply = self.isAnonymous || self.isReadOnly ? nil : { [weak self] in
-                guard let self else { return }
-                self.delegate?.chatViewController(self, didRequestReplyTo: row.message)
-            }
-            cell.onTapReadAloud = self.hearAgain.map { hear in { row.message.readAloud.flatMap(hear)?() } }
-            cell.onTapReplyLine = { [weak self, weak cell] in self?.presentThread(for: row.message, from: cell) }
-            cell.onShowActions = { [weak self, weak cell] in
-                guard let self else { return }
-                let sourceRect = cell.map { self.view.convert($0.bounds, from: $0) } ?? .zero
-                self.presentMessageActions(for: row.message, sourceRect: sourceRect, cell: cell)
-            }
+            self.draw(row, in: cell)
         }
         dataSource = UICollectionViewDiffableDataSource<Int, String>(collectionView: collectionView) { collectionView, indexPath, id in
             collectionView.dequeueConfiguredReusableCell(using: registration, for: indexPath, item: id)
+        }
+    }
+
+    private func draw(_ row: ChatRow, in cell: MessageCell) {
+        if let laidOut = row.laidOut {
+            cell.configure(with: laidOut, message: row.message, images: images, animator: animator)
+        }
+        cell.onTapUser = { [weak self] user in
+            self?.presentUserCard(for: user, message: row.message)
+        }
+        cell.needsHold = { [weak self] in self?.placement == .foot }
+        cell.onTapEmote = { [weak self] emote in
+            guard let self else { return }
+            self.presentEmoteCard(emote)
+            self.delegate?.chatViewController(self, didTapEmote: emote)
+        }
+        cell.onTapLink = { [weak self] url in
+            guard let self else { return }
+            self.delegate?.chatViewController(self, didTapLink: url)
+        }
+        cell.onSwipeReply = isAnonymous || isReadOnly ? nil : { [weak self] in
+            guard let self else { return }
+            self.delegate?.chatViewController(self, didRequestReplyTo: row.message)
+        }
+        cell.onTapReadAloud = hearAgain.map { hear in { row.message.readAloud.flatMap(hear)?() } }
+        cell.onTapReplyLine = { [weak self, weak cell] in self?.presentThread(for: row.message, from: cell) }
+        cell.onShowActions = { [weak self, weak cell] in
+            guard let self else { return }
+            let sourceRect = cell.map { self.view.convert($0.bounds, from: $0) } ?? .zero
+            self.presentMessageActions(for: row.message, sourceRect: sourceRect, cell: cell)
         }
     }
 
@@ -852,6 +856,14 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
             return CGSize(width: width, height: 1)
         }
         return CGSize(width: width, height: laidOut.height)
+    }
+
+    /// While a turn moves the list UIKit keeps the cells of the old width aside, out of reach of a reload, and shows them
+    /// again later without asking for them, so a cell that comes on screen with an old row is drawn anew.
+    func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        guard let cell = cell as? MessageCell, let id = dataSource.itemIdentifier(for: indexPath), let row = rowsByID[id],
+              let laidOut = row.laidOut, !cell.draws(laidOut, of: row.message) else { return }
+        draw(row, in: cell)
     }
 
     /// Reading back pauses the chat a row up from the newest message and resumes it only back at the bottom, so a

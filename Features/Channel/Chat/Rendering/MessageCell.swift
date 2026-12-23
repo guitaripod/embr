@@ -262,6 +262,11 @@ final class MessageCell: UICollectionViewCell {
         setNeedsLayout()
     }
 
+    /// Whether this is what the cell draws now. Every layout of a message makes its text anew.
+    func draws(_ laidOut: LaidOutMessage, of message: ChatMessage) -> Bool {
+        self.laidOut?.attributedText === laidOut.attributedText && self.message?.id == message.id && self.message?.moderation == message.moderation
+    }
+
     /// A tinted card behind rows that stand out: mentions and highlight words in the accent with its bar, channel
     /// notices in their own color with a bar of it, cheers, channel-point highlights and messages the streamer read
     /// aloud as a plain tint.
