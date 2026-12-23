@@ -308,12 +308,19 @@ def direction(locale):
     return "rtl" if locale == "ar-SA" else None
 
 
+def thickening(font):
+    """How far a headline's strokes are drawn past their edges: nothing, but for Traditional Chinese, whose boldest face on
+    the system that Pillow can read is a medium one and stands thin beside every other language's headline."""
+    return font.size * 0.009 if font.getname() == ("Heiti TC", "Medium") else 0
+
+
 def line_image(text, font, accent, way):
     """One headline line as an RGBA image, white or filled with the ember gradient."""
     left, top, right, bottom = font.getbbox(text, direction=way)
     width, height = right - left + 8, bottom - top + 8
     mask = Image.new("L", (width, height), 0)
-    ImageDraw.Draw(mask).text((4 - left, 4 - top), text, font=font, fill=255, direction=way)
+    ImageDraw.Draw(mask).text((4 - left, 4 - top), text, font=font, fill=255, direction=way, stroke_width=thickening(font),
+                              stroke_fill=255)
     if accent:
         fill = gradient_fill((width, height)).convert("RGBA")
     else:
