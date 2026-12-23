@@ -71,6 +71,21 @@ public struct StreamQuality: Sendable, Equatable, Hashable, Identifiable {
     }
 }
 
+extension StreamQuality {
+    /// The same quality in another list of the same stream. Twitch names them otherwise live than in the recording it
+    /// writes: "1080p60 (source)" and "1080p60", "480p30" and "480p", "audio_only" and "Audio Only". Where the other list
+    /// lacks it, the best one that takes no more data, or else the smallest.
+    public func counterpart(in others: [StreamQuality]) -> StreamQuality? {
+        if isAudioOnly, let sound = others.first(where: \.isAudioOnly) { return sound }
+        let pictures = others.filter { !$0.isAudioOnly }
+        let twin = pictures.first { $0.name == name } ?? pictures.first {
+            resolution != nil && $0.resolution == resolution && abs(($0.frameRate ?? 30) - (frameRate ?? 30)) < 2
+        }
+        let size = { (quality: StreamQuality) in quality.bandwidth ?? 0 }
+        return twin ?? pictures.filter { size($0) <= size(self) }.max { size($0) < size($1) } ?? pictures.min { size($0) < size($1) }
+    }
+}
+
 public struct HLSVariant: Sendable, Equatable {
     public let url: String
     public let bandwidth: Int?

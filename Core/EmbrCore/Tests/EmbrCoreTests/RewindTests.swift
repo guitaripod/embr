@@ -376,3 +376,33 @@ private func listed(_ playlist: String) -> (sequence: Int, pieces: [(uri: String
         #expect(!RewindChat.isBack(behind: 44, was: true))
     }
 }
+
+@Suite("Rewind quality") struct RewindQualityTests {
+    private static func list(_ rows: [(name: String, bandwidth: Int, picture: String?, rate: Double?)]) -> [StreamQuality] {
+        rows.map {
+            StreamQuality(name: $0.name, url: twitch, bandwidth: $0.bandwidth, resolution: $0.picture, frameRate: $0.rate, isAudioOnly: $0.picture == nil)
+        }
+    }
+
+    /// As Twitch listed one stream live and in its recording on 2026-12-23.
+    private static let live = list([
+        ("1080p60 (source)", 7_786_943, "1920x1080", 60), ("720p60", 3_422_999, "1280x720", 60), ("480p30", 1_327_200, "852x480", 30),
+        ("360p30", 627_900, "640x360", 30), ("160p30", 216_299, "284x160", 30), ("audio_only", 160_000, nil, nil),
+    ])
+    private static let recorded = list([
+        ("1080p60", 7_500_000, "1920x1080", 60), ("720p60", 3_100_000, "1280x720", 60), ("480p", 1_200_000, "852x480", 30),
+        ("360p", 566_000, "640x360", 30), ("160p", 182_000, "284x160", 30), ("Audio Only", 206_132, nil, nil),
+    ])
+
+    @Test("Every live quality finds itself in the recording, whatever it is called there")
+    func findsItself() {
+        #expect(Self.live.map { $0.counterpart(in: Self.recorded)?.name } == ["1080p60", "720p60", "480p", "360p", "160p", "Audio Only"])
+    }
+
+    @Test("A quality the recording lacks gives way to the best one that takes no more data, and sound alone to the smallest picture")
+    func givesWay() {
+        let few = Self.recorded.filter { ["720p60", "360p"].contains($0.name) }
+        #expect(Self.live.map { $0.counterpart(in: few)?.name } == ["720p60", "720p60", "360p", "360p", "360p", "360p"])
+        #expect(Self.live[0].counterpart(in: []) == nil)
+    }
+}

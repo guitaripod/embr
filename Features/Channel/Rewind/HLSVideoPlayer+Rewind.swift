@@ -142,10 +142,11 @@ extension HLSVideoPlayer: Rewinding {
         }
     }
 
-    /// The peak bit rate that keeps the recording at the quality the viewer picked for the stream, 0 to let it choose.
+    /// The peak bit rate that keeps the recording at the quality the viewer picked for the stream, or in its smallest picture
+    /// for a listener, and 0 to let it choose.
     private var recordingBitRate: Double {
-        guard let name = currentQuality?.name, let match = rewind.recording?.qualities.first(where: { $0.name == name }) else { return 0 }
-        return Double(match.bandwidth ?? 0)
+        let pictures = rewind.recording?.qualities.filter { !$0.isAudioOnly } ?? []
+        return Double(currentQuality?.counterpart(in: pictures)?.bandwidth ?? 0)
     }
 
     /// A quality picked while back in the stream: a recording changes over by itself, the tape takes its next pieces from
