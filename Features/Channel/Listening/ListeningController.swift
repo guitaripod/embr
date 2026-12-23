@@ -297,7 +297,9 @@ final class ListeningController {
             }
         }
         guard Self.mayUseData(network, store) else { return wait(.needsMobileData) }
-        guard await bringModel(for: spoken, named: name), !Task.isCancelled else { return }
+        guard await bringModel(for: spoken, named: name) else { return }
+        await languages.use(spoken)
+        guard !Task.isCancelled else { return }
         listener.listen(to: source, in: StreamListener.Languages(spoken: spoken, read: read))
     }
 

@@ -35,8 +35,9 @@ final class StreamListener {
     }
 
     enum Failure: Error {
+        /// The stream has no track of sound alone, which another try would not change.
         case noSoundTrack
-        case unsupported
+        case masterUnread
     }
 
     let phase = CurrentValueSubject<Phase, Never>(.idle)
@@ -84,7 +85,7 @@ final class StreamListener {
     private var retelling: Task<Void, Never>?
     /// Whether a recording was listened to right to its end, so nothing runs until the picture goes somewhere else.
     private var cameToEnd = false
-    private var run = 0
+    private(set) var run = 0
     /// What the engine has been given and has not written down yet. It is lost when the listening goes elsewhere.
     private var unwritten = ListenedStretches()
     /// Lines that were said at another time than the engine first told.
@@ -109,13 +110,18 @@ final class StreamListener {
     private static let retold = 200
     private static let retoldAtOnce = 12
 
-    init() {
+    init(session: URLSession = StreamListener.makeSession()) {
+        self.session = session
+    }
+
+    /// A session that leaves nothing of the sound on the disk.
+    static func makeSession() -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil
         configuration.networkServiceType = .avStreaming
         configuration.httpMaximumConnectionsPerHost = 4
-        session = URLSession(configuration: configuration)
+        return URLSession(configuration: configuration)
     }
 
     deinit {
@@ -260,7 +266,7 @@ final class StreamListener {
                     self?.takeBackUnwritten()
                     failures = Date().timeIntervalSince(began) > Self.goodRun ? 1 : failures + 1
                     MidgarLog.notice("listening: broke off (\(failures)): \(error)", category: .listening)
-                    guard failures < Self.retryLimit, !(error is Failure) else {
+                    guard failures < Self.retryLimit, error as? Failure != .noSoundTrack else {
                         self?.finish(run, as: .failed)
                         return
                     }
@@ -287,7 +293,7 @@ final class StreamListener {
 
     @available(iOS 26.0, *)
     private func listen(to source: Source, in languages: Languages, run: Int) async throws {
-        guard let playlist = await soundPlaylist(of: source) else { throw Failure.noSoundTrack }
+        let playlist = try await soundPlaylist(of: source)
         let reader = try await SpeechReader(locale: languages.spoken)
         do {
             try Task.checkCancellation()
@@ -369,7 +375,7 @@ final class StreamListener {
         }
     }
 
-    private func write(_ clause: SpokenClause, run: Int) async {
+    func write(_ clause: SpokenClause, run: Int) async {
         guard run == self.run else { return }
         guard SpokenLanguage.isReadable(clause.text), !ledger.covers((clause.from + clause.to) / 2), isUnderstood else {
             return unwritten.remove(from: -.infinity, to: clause.to)
@@ -386,18 +392,18 @@ final class StreamListener {
     }
 
     private struct Told {
-        /// Nil for words that are read as they are spoken.
+        /// Nil for words that are read as they are spoken, and for those that could not be translated: they are better than
+        /// nothing.
         let translation: SpokenLine.Translation?
     }
 
     /// Puts the words into the language that is read once that is done, which the viewer may change meanwhile. Nil when
-    /// it failed, or when the listening went elsewhere: the words are nothing to a translator that follows other ones.
+    /// the listening went elsewhere: the words are nothing to a translator that follows other ones.
     private func tell(_ words: String, run: Int) async -> Told? {
         while run == self.run {
-            guard let language = languages?.read?.minimalIdentifier else { return Told(translation: nil) }
-            guard let translator else { return nil }
+            guard let language = languages?.read?.minimalIdentifier, let translator else { return Told(translation: nil) }
             let text = await translator.translate(words)
-            if translator === self.translator { return text.map { Told(translation: SpokenLine.Translation($0, in: language)) } }
+            if translator === self.translator { return Told(translation: text.map { SpokenLine.Translation($0, in: language) }) }
         }
         return nil
     }
@@ -432,7 +438,7 @@ final class StreamListener {
 
     /// The sound-only track. A live page's is the one of the session its player has opened, or is about to: another
     /// session would have its ads at other times than the picture.
-    private func soundPlaylist(of source: Source) async -> URL? {
+    private func soundPlaylist(of source: Source) async throws -> URL {
         if let track = source.track { return track }
         if source.isLive, let tape = tape() {
             for _ in 0 ..< Self.trackLooks {
@@ -440,7 +446,8 @@ final class StreamListener {
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
-        guard let text = await HLSPlaylistClient().playlist(at: source.master) else { return nil }
-        return HLSPlaylistParser.qualities(text).first { $0.isAudioOnly }?.url
+        guard let text = await HLSPlaylistClient(session: session).playlist(at: source.master) else { throw Failure.masterUnread }
+        guard let track = HLSPlaylistParser.qualities(text).first(where: \.isAudioOnly)?.url else { throw Failure.noSoundTrack }
+        return track
     }
 }

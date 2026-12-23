@@ -16,10 +16,6 @@ final class ListeningLanguages {
         case unsupported
     }
 
-    enum Failure: Error {
-        case unsupported
-    }
-
     private static let recentKey = "embr.listening.languages"
     private let defaults: UserDefaults
 
@@ -88,9 +84,30 @@ final class ListeningLanguages {
         guard #available(iOS 26.0, *), Self.isSupported else { return .unsupported }
         switch await AssetInventory.status(forModules: [SpeechReader.transcriber(for: locale)]) {
         case .installed: return .ready
-        case .supported, .downloading: return .needsDownload
+        case .downloading: return .needsDownload
+        case .supported: return Self.isAmong(await SpeechTranscriber.installedLocales, locale) ? .ready : .needsDownload
         default: return .unsupported
         }
+    }
+
+    /// Notes that `locale` is listened to, so its model is the last to be let go of. One that iOS or another app brought to
+    /// the device, which Apple counts as missing from this one, is reserved for it as well.
+    @available(iOS 26.0, *)
+    func use(_ locale: Locale) async {
+        noteUse(of: locale)
+        guard !Self.isAmong(await AssetInventory.reservedLocales, locale) else { return }
+        await makeRoom(for: locale)
+        do {
+            try await AssetInventory.reserve(locale: locale)
+            MidgarLog.info("listening: \(locale.identifier) was on the device already", category: .listening)
+        } catch {
+            MidgarLog.info("listening: \(locale.identifier) could not be reserved: \(error.localizedDescription)", category: .listening)
+        }
+    }
+
+    private static func isAmong(_ locales: [Locale], _ locale: Locale) -> Bool {
+        let name = locale.identifier(.bcp47)
+        return locales.contains { $0.identifier(.bcp47) == name }
     }
 
     func translationReadiness(from spoken: Locale, to read: Locale.Language) async -> Readiness {
@@ -109,17 +126,13 @@ final class ListeningLanguages {
     func prepare(_ locale: Locale, progress: @escaping @MainActor (Double) -> Void) async throws {
         let transcriber = SpeechReader.transcriber(for: locale)
         await makeRoom(for: locale)
-        guard let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) else {
-            noteUse(of: locale)
-            return
-        }
+        guard let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) else { return }
         MidgarLog.info("listening: downloading \(locale.identifier)", category: .listening)
         let watch = request.progress.publisher(for: \.fractionCompleted)
             .receive(on: DispatchQueue.main)
             .sink { fraction in MainActor.assumeIsolated { progress(fraction) } }
         defer { watch.cancel() }
         try await request.downloadAndInstall()
-        noteUse(of: locale)
         MidgarLog.info("listening: \(locale.identifier) is on the device", category: .listening)
     }
 
@@ -127,14 +140,16 @@ final class ListeningLanguages {
     @available(iOS 26.0, *)
     private func makeRoom(for locale: Locale) async {
         let held = await AssetInventory.reservedLocales
-        let name = locale.identifier(.bcp47)
-        guard held.count >= AssetInventory.maximumReservedLocales,
-              !held.contains(where: { $0.identifier(.bcp47) == name }) else { return }
-        let recent = defaults.stringArray(forKey: Self.recentKey) ?? []
-        let oldest = held.min { age(of: $0, in: recent) > age(of: $1, in: recent) }
-        guard let oldest else { return }
+        guard held.count >= AssetInventory.maximumReservedLocales, !Self.isAmong(held, locale),
+              let oldest = usedLongestAgo(of: held) else { return }
         await AssetInventory.release(reservedLocale: oldest)
         MidgarLog.info("listening: let go of \(oldest.identifier) for \(locale.identifier)", category: .listening)
+    }
+
+    /// The language of `held` that was listened to longest ago, one that never was before any other.
+    func usedLongestAgo(of held: [Locale]) -> Locale? {
+        let recent = recent
+        return held.max { age(of: $0, in: recent) < age(of: $1, in: recent) }
     }
 
     /// How long ago a language was used, counted in languages used since.
@@ -142,9 +157,12 @@ final class ListeningLanguages {
         recent.firstIndex(of: locale.identifier(.bcp47)) ?? recent.count
     }
 
-    private func noteUse(of locale: Locale) {
-        let name = locale.identifier(.bcp47)
-        let recent = [name] + (defaults.stringArray(forKey: Self.recentKey) ?? []).filter { $0 != name }
-        defaults.set(Array(recent.prefix(12)), forKey: Self.recentKey)
+    /// The languages that were listened to, the last one first.
+    private var recent: [String] { defaults.stringArray(forKey: Self.recentKey) ?? [] }
+
+    func noteUse(of locale: Locale) {
+        let name = locale.identifier(.bcp47), recent = recent
+        guard recent.first != name else { return }
+        defaults.set(Array(([name] + recent.filter { $0 != name }).prefix(12)), forKey: Self.recentKey)
     }
 }
