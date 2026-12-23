@@ -176,13 +176,13 @@ extension VideoOverlayView {
 
     @objc private func didTapSkipBack() {
         scheduleAutoHide()
-        rewind.back.imageView?.addSymbolEffect(.bounce)
+        if !Motion.reduced { rewind.back.imageView?.addSymbolEffect(.bounce) }
         delegate?.videoOverlay(self, didSkipForward: false)
     }
 
     @objc private func didTapSkipForward() {
         scheduleAutoHide()
-        rewind.forward.imageView?.addSymbolEffect(.bounce)
+        if !Motion.reduced { rewind.forward.imageView?.addSymbolEffect(.bounce) }
         delegate?.videoOverlay(self, didSkipForward: true)
     }
 

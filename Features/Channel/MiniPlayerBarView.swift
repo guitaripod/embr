@@ -188,7 +188,7 @@ final class MiniPlayerBarView: UIView {
         skipButton.accessibilityIdentifier = "mini.back"
         skipButton.isHidden = true
         skipButton.addAction(UIAction { [weak self] _ in
-            self?.skipButton.imageView?.addSymbolEffect(.bounce)
+            if !Motion.reduced { self?.skipButton.imageView?.addSymbolEffect(.bounce) }
             self?.onSkipBack?()
         }, for: .touchUpInside)
         skipButton.menu = UIMenu(title: String(localized: "Go Back"), children: [UIDeferredMenuElement.uncached { [weak self] show in
