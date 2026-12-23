@@ -20,7 +20,7 @@ class SettingsPageViewController: UIViewController, UICollectionViewDelegate {
     private var signatures: [String: String] = [:]
     private var sectionSignatures: [String: String] = [:]
     private var switches: [String: UISwitch] = [:]
-    private var menuButtons: [String: UIButton] = [:]
+    private var menuButtons: [String: SettingsValueButton] = [:]
     private var cancellables = Set<AnyCancellable>()
     private(set) var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<String, String>!
@@ -129,7 +129,7 @@ class SettingsPageViewController: UIViewController, UICollectionViewDelegate {
     }
 
     private func configureDataSource() {
-        let row = UICollectionView.CellRegistration<UICollectionViewListCell, String> { [weak self] cell, _, id in
+        let row = UICollectionView.CellRegistration<SettingsRowCell, String> { [weak self] cell, _, id in
             cell.configurationUpdateHandler = { cell, state in
                 cell.backgroundConfiguration = Theme.groupedRowBackground(for: state)
             }
@@ -177,7 +177,7 @@ class SettingsPageViewController: UIViewController, UICollectionViewDelegate {
         sections.indices.contains(index) ? sections[index] : nil
     }
 
-    private func configure(_ cell: UICollectionViewListCell, with item: SettingsItem) {
+    private func configure(_ cell: SettingsRowCell, with item: SettingsItem) {
         var content: UIListContentConfiguration
         switch item.kind {
         case .link(let value, _) where value != nil && item.subtitle == nil:
@@ -200,6 +200,7 @@ class SettingsPageViewController: UIViewController, UICollectionViewDelegate {
             content.imageToTextPadding = 14
         }
         cell.accessories = []
+        cell.value = nil
         cell.accessibilityTraits = []
         cell.accessibilityValue = nil
 
@@ -217,6 +218,7 @@ class SettingsPageViewController: UIViewController, UICollectionViewDelegate {
             cell.contentConfiguration = content
             let button = menuButton(for: item.id)
             updateMenu(button, title: item.title, value: value, choices: choices)
+            cell.value = button
             cell.accessories = [.customView(configuration: .init(customView: button, placement: .trailing(), reservedLayoutWidth: .actual))]
         case .action(let role, _):
             switch role {
@@ -283,20 +285,24 @@ class SettingsPageViewController: UIViewController, UICollectionViewDelegate {
         return toggle
     }
 
-    private func menuButton(for id: String) -> UIButton {
+    private func menuButton(for id: String) -> SettingsValueButton {
         if let existing = menuButtons[id] { return existing }
         var config = UIButton.Configuration.plain()
         config.baseForegroundColor = Theme.secondaryText
         config.image = UIImage(systemName: "chevron.up.chevron.down", withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote, scale: .small))
         config.imagePlacement = .trailing
         config.imagePadding = 5
-        config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 0)
+        config.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 8, bottom: 10, trailing: 0)
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var attributes = attributes
             attributes.font = UIFont.preferredFont(forTextStyle: .body)
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.alignment = .right
+            paragraph.lineBreakStrategy = .standard
+            attributes.paragraphStyle = paragraph
             return attributes
         }
-        let button = UIButton(configuration: config)
+        let button = SettingsValueButton(configuration: config)
         button.showsMenuAsPrimaryAction = true
         menuButtons[id] = button
         return button

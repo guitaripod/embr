@@ -227,6 +227,8 @@ final class StepperRowView: UIView, UIContentView {
         config.baseForegroundColor = Theme.accent
         config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
         button.configuration = config
+        button.setContentHuggingPriority(.required, for: .horizontal)
+        button.setContentCompressionResistancePriority(.required, for: .horizontal)
     }
 
     private func apply(_ config: StepperRowConfiguration) {

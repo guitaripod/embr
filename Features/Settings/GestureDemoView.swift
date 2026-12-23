@@ -281,6 +281,7 @@ final class GestureDemoView: UIView {
     private func reserveCaptionHeight() {
         let width = bounds.width - 40
         guard width > 0 else { return }
+        [titleLabel, detailLabel].forEach { $0.preferredMaxLayoutWidth = width }
         let fit = CGSize(width: width, height: .greatestFiniteMagnitude)
         let tallest = GestureDemo.allCases.map { demo in
             Self.height(of: demo.motion, font: titleLabel.font, fitting: fit)
