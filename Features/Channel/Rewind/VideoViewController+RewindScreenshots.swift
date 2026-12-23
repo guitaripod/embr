@@ -57,6 +57,16 @@ extension VideoViewController {
         ScreenshotRouter.after(pause) { [weak self] in self?.reportRewind(step) }
     }
 
+    private func openPastBroadcast() {
+        guard let channel = (parent as? ChannelViewController)?.channel else { return }
+        navigationController?.pushViewController(ChannelVideosViewController(broadcasterID: channel.id, channelName: channel.broadcasterName), animated: true)
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard let past = try? await AppContainer.shared.api.videos(userID: channel.id, after: nil, first: 2).items.last else { return }
+            self?.navigationController?.pushViewController(VODViewController(vod: past), animated: true)
+        }
+    }
+
     private func reportArrival(at asked: Double, of step: String, since began: Date, within patience: TimeInterval) async {
         while Date().timeIntervalSince(began) < patience {
             try? await Task.sleep(for: .milliseconds(40))

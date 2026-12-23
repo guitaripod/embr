@@ -1,52 +1,58 @@
 import MediaPlayer
 import UIKit
 
+/// What one player shows on the lock screen, and what it hears from there and from the headphones. Several players can be
+/// open at once, a stream beside a past broadcast or one in each window, but there is one lock screen: the player that
+/// began last has it, hears its buttons alone, and leaves it to the one before when it goes.
 @MainActor
 final class NowPlayingCoordinator {
-    private var commandTargets: [(MPRemoteCommand, Any)] = []
+    enum Button {
+        case play
+        case pause
+        case toggle
+        case skip(forward: Bool)
+    }
 
-    func register(
-        play: @escaping @MainActor () -> Void,
-        pause: @escaping @MainActor () -> Void,
-        toggle: @escaping @MainActor () -> Void,
-        skip: @escaping @MainActor (_ forward: Bool) -> Void
-    ) {
-        guard commandTargets.isEmpty else { return }
-        let center = MPRemoteCommandCenter.shared()
-        add(center.playCommand, handler: play)
-        add(center.pauseCommand, handler: pause)
-        add(center.togglePlayPauseCommand, handler: toggle)
-        for (command, forward) in [(center.skipBackwardCommand, false), (center.skipForwardCommand, true)] {
-            command.preferredIntervals = [NSNumber(value: VideoViewController.skip)]
-            add(command) { skip(forward) }
-        }
-        offerSkips(back: false, forward: false)
+    private struct Place {
+        weak var coordinator: NowPlayingCoordinator?
+    }
+
+    /// The players that have begun, the one on the lock screen last.
+    private static var places: [Place] = []
+    private static var targets: [(command: MPRemoteCommand, target: Any)] = []
+    private static var shown: NowPlayingCoordinator? { places.last?.coordinator }
+
+    private var press: (@MainActor (Button) -> Void)?
+    private var info: [String: Any]?
+    private var skips = (back: false, forward: false)
+    private var isOn = false
+
+    /// Takes the lock screen for a player that begins to play for the first time.
+    func register(_ press: @escaping @MainActor (Button) -> Void) {
+        guard self.press == nil else { return }
+        self.press = press
+        stepForward()
+    }
+
+    /// Tells the player on the lock screen that `button` was pressed.
+    static func pressed(_ button: Button) {
+        shown?.press?(button)
     }
 
     /// Whether the lock screen and the headphones can move what plays, ten seconds at a time.
     func offerSkips(back: Bool, forward: Bool) {
-        guard !commandTargets.isEmpty else { return }
-        let center = MPRemoteCommandCenter.shared()
-        for (command, offered) in [(center.skipBackwardCommand, back), (center.skipForwardCommand, forward)] where command.isEnabled != offered {
-            command.isEnabled = offered
-        }
+        skips = (back, forward)
+        if Self.shown === self { showSkips() }
     }
 
-    private func add(_ command: MPRemoteCommand, handler: @escaping @MainActor () -> Void) {
-        command.isEnabled = true
-        let target = command.addTarget { _ in
-            MainActor.assumeIsolated { handler() }
-            return .success
-        }
-        commandTargets.append((command, target))
-    }
-
+    /// `isOn` is whether the player is to play, even while it waits for data.
     func update(
         title: String,
         artist: String?,
         isLive: Bool,
         elapsed: TimeInterval,
         duration: TimeInterval,
+        isOn: Bool,
         isPlaying: Bool,
         rate: Float,
         artwork: MPMediaItemArtwork?
@@ -60,12 +66,64 @@ final class NowPlayingCoordinator {
             info[MPMediaItemPropertyPlaybackDuration] = duration
             info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = elapsed
         }
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        self.info = info
+        let begins = isOn && !self.isOn
+        self.isOn = isOn
+        guard press != nil else { return }
+        if begins || Self.shown == nil {
+            stepForward()
+        } else if Self.shown === self {
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        }
     }
 
     func clear() {
-        commandTargets.forEach { $0.0.removeTarget($0.1) }
-        commandTargets.removeAll()
+        let hadIt = Self.shown === self
+        press = nil
+        info = nil
+        isOn = false
+        Self.places.removeAll { $0.coordinator == nil || $0.coordinator === self }
+        guard let next = Self.places.last(where: { $0.coordinator?.isOn == true }) ?? Self.places.last else { return Self.leave() }
+        if hadIt { next.coordinator?.stepForward() }
+    }
+
+    private func stepForward() {
+        Self.places.removeAll { $0.coordinator == nil || $0.coordinator === self }
+        Self.places.append(Place(coordinator: self))
+        Self.listen()
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        showSkips()
+    }
+
+    private func showSkips() {
+        let center = MPRemoteCommandCenter.shared()
+        for (command, offered) in [(center.skipBackwardCommand, skips.back), (center.skipForwardCommand, skips.forward)] where command.isEnabled != offered {
+            command.isEnabled = offered
+        }
+    }
+
+    private static func listen() {
+        guard targets.isEmpty else { return }
+        let center = MPRemoteCommandCenter.shared()
+        for command in [center.skipBackwardCommand, center.skipForwardCommand] {
+            command.preferredIntervals = [NSNumber(value: VideoViewController.skip)]
+        }
+        let buttons: [(MPRemoteCommand, Button)] = [
+            (center.playCommand, .play), (center.pauseCommand, .pause), (center.togglePlayPauseCommand, .toggle),
+            (center.skipBackwardCommand, .skip(forward: false)), (center.skipForwardCommand, .skip(forward: true)),
+        ]
+        targets = buttons.map { command, button in
+            command.isEnabled = true
+            return (command, command.addTarget { _ in
+                MainActor.assumeIsolated { pressed(button) }
+                return .success
+            })
+        }
+    }
+
+    private static func leave() {
+        for (command, target) in targets { command.removeTarget(target) }
+        targets = []
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
     }
 }

@@ -362,10 +362,7 @@ final class ListeningController {
         #if DEBUG
         if needs(.check) { return false }
         #endif
-        switch page.currentState {
-        case .paused, .ended, .idle, .error: return true
-        case .playing, .buffering, .loading: break
-        }
+        if !page.currentState.isOn { return true }
         if UIApplication.shared.applicationState == .background, !page.isPiPActive { return true }
         return reasons == [.subtitles] && !isRead()
     }

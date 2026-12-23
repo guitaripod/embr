@@ -149,6 +149,7 @@ extension VideoViewController {
     func videoOverlayDidTapLive(_ overlay: VideoOverlayView) {
         Haptics.impact(.light)
         goLive()
+        takeTurn()
         player.play()
     }
 

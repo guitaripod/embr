@@ -10,16 +10,7 @@ extension VideoViewController: VideoOverlayViewDelegate {
 
     func videoOverlayDidTapPlayPause(_ overlay: VideoOverlayView) {
         Haptics.impact(.light)
-        switch currentState {
-        case .playing, .buffering, .loading:
-            player.pause()
-        case .ended where isSeekableSource:
-            player.seek(to: 0)
-            player.play()
-        default:
-            catchUpWithLive()
-            player.play()
-        }
+        togglePlayPause()
     }
 
     func videoOverlayDidTapQuality(_ overlay: VideoOverlayView, from sourceView: UIView) {
@@ -35,6 +26,7 @@ extension VideoViewController: VideoOverlayViewDelegate {
         guard !didTeardownPlayer else { return }
         showingError = false
         recoveryAttempts = 0
+        takeTurn()
         resolveAndLoad()
     }
 

@@ -69,7 +69,7 @@ final class VideoViewController: UIViewController {
     private var recoveryWork: DispatchWorkItem?
     private var stallWork: DispatchWorkItem?
     private var stableWork: DispatchWorkItem?
-    private var refreshWork: DispatchWorkItem?
+    private(set) var refreshWork: DispatchWorkItem?
     /// The session ran out while the viewer had the stream paused, and is renewed when they play on.
     private var sessionIsOld = false
     var resumeTarget: TimeInterval?
@@ -104,6 +104,10 @@ final class VideoViewController: UIViewController {
     }()
 
     private(set) var streamActive: Bool
+    /// Whether the player goes on once the one it stands still for is gone; nil while it stands still for none.
+    var goesOnAfterHold: Bool?
+    /// Whether the player is about to play by itself: its stream is being looked up, or tried again after an error.
+    var isComing: Bool { isResolving || recoveryWork != nil }
 
     /// Set while the floating player owns this stream rather than a channel page, so the page that
     /// let it go cannot tear it down as its own view leaves the hierarchy.
@@ -115,7 +119,7 @@ final class VideoViewController: UIViewController {
 
     /// Whether the stream has something worth carrying out of its page: a paused live stream still
     /// does, while an offline or failed one has nothing to hand on.
-    var canHandOff: Bool { streamActive && !showingError && !didTeardownPlayer }
+    var canHandOff: Bool { (goesOnAfterHold ?? streamActive) && !showingError && !didTeardownPlayer }
 
     init(
         source: VideoSource,
@@ -278,6 +282,7 @@ final class VideoViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         view.window?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        if !isSessionOwned { PlayerTurns.take(self) }
         reclaimPictureInPicture(on: "return to the stream")
     }
 
@@ -345,12 +350,14 @@ final class VideoViewController: UIViewController {
         return CGRect(x: 0, y: 0, width: view.bounds.width, height: minY)
     }
 
-    /// An inactive stream also drops a playlist lookup in flight, which would otherwise start the stream when it lands.
+    /// An inactive stream also drops a playlist lookup in flight, which would otherwise start the stream when it lands. Its
+    /// session still runs out on time, and is renewed when it plays on.
     func setStreamActive(_ active: Bool) {
+        guard !isHeld else { return goesOnAfterHold = active }
         guard active != streamActive else { return }
         streamActive = active
         guard active else {
-            cancelRecoveryTimers()
+            stopRecovering()
             cancelResolve()
             player.pause()
             return
@@ -364,6 +371,7 @@ final class VideoViewController: UIViewController {
         case .idle, .ended, .error:
             resolveAndLoad()
         default:
+            catchUpWithLive()
             player.play()
         }
     }
@@ -679,10 +687,6 @@ final class VideoViewController: UIViewController {
         onAudioOnlyChanged?(false)
     }
 
-    func togglePlayPause() {
-        videoOverlayDidTapPlayPause(overlay)
-    }
-
     func teardownPlayerIfNeeded() {
         guard !didTeardownPlayer else { return }
         didTeardownPlayer = true
@@ -695,6 +699,7 @@ final class VideoViewController: UIViewController {
         overlay.setBuffering(false)
         nowPlaying.clear()
         player.teardown()
+        PlayerTurns.leave(self)
     }
 
     /// Reset the recovery budget only after sustained playback, so a stream that
@@ -754,7 +759,7 @@ final class VideoViewController: UIViewController {
 
     private func scheduleRecovery() {
         guard streamActive, !isResolving, !adActive, !viewerGateUp else { return }
-        recoveryWork?.cancel()
+        recoveryWork?.cancel(); recoveryWork = nil
         guard recoveryAttempts < Self.maxRecoveryAttempts else {
             if UIApplication.shared.applicationState != .active {
                 let work = DispatchWorkItem { [weak self] in self?.reload(preservingPosition: true, isRecovery: true) }
@@ -784,7 +789,7 @@ final class VideoViewController: UIViewController {
     }
 
     private func reload(preservingPosition: Bool, isRecovery: Bool = false) {
-        if !isRecovery { overlay.setReconnecting(false) }
+        isRecovery ? recoveryWork = nil : overlay.setReconnecting(false)
         if preservingPosition, isSeekableSource, lastProgress.current > 0 {
             resumeTarget = lastProgress.current
         }
@@ -834,10 +839,14 @@ final class VideoViewController: UIViewController {
         DispatchQueue.main.asyncAfter(deadline: .now() + interval, execute: work)
     }
 
-    private func cancelRecoveryTimers() {
+    private func stopRecovering() {
         recoveryWork?.cancel(); recoveryWork = nil
         stallWork?.cancel(); stallWork = nil
         stableWork?.cancel(); stableWork = nil
+    }
+
+    private func cancelRecoveryTimers() {
+        stopRecovering()
         refreshWork?.cancel(); refreshWork = nil
         resumeTarget = nil
         seekLiveOnReady = false

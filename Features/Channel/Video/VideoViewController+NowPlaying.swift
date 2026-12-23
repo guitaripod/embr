@@ -50,6 +50,7 @@ extension VideoViewController {
             isLive: !isSeekableSource && !isBehind,
             elapsed: lastProgress.current,
             duration: isSeekableSource ? lastProgress.duration : 0,
+            isOn: currentState.isOn,
             isPlaying: currentState == .playing,
             rate: currentRate,
             artwork: nowPlayingArtwork
@@ -62,24 +63,18 @@ extension VideoViewController {
     }
 
     func registerRemoteCommands() {
-        nowPlaying.register(
-            play: { [weak self] in self?.remotePlay() },
-            pause: { [weak self] in self?.player.pause() },
-            toggle: { [weak self] in self?.remoteTogglePlayPause() },
-            skip: { [weak self] forward in self?.skip(by: forward ? Self.skip : -Self.skip, flashes: false) }
-        )
-    }
-
-    private func remotePlay() {
-        catchUpWithLive()
-        player.play()
-    }
-
-    private func remoteTogglePlayPause() {
-        if currentState == .playing {
-            player.pause()
-        } else {
-            remotePlay()
+        nowPlaying.register { [weak self] button in
+            switch button {
+            case .play: self?.playOn()
+            case .pause: self?.player.pause()
+            case .toggle: self?.remoteTogglePlayPause()
+            case .skip(let forward): self?.skip(by: forward ? Self.skip : -Self.skip, flashes: false)
+            }
         }
+    }
+
+    /// A press on the headphones while the stream waits for data asks for its sound.
+    private func remoteTogglePlayPause() {
+        currentState == .playing ? player.pause() : playOn()
     }
 }

@@ -10,6 +10,14 @@ enum VideoState: Equatable, Sendable {
     case buffering
     case ended
     case error(String)
+
+    /// Whether the player is to play, even while it still loads or waits for data.
+    var isOn: Bool {
+        switch self {
+        case .loading, .playing, .buffering: true
+        case .idle, .paused, .ended, .error: false
+        }
+    }
 }
 
 struct PlaybackProgress: Equatable, Sendable {
