@@ -35,6 +35,19 @@ struct TapeDeckTests {
         #expect(abs(try reached() - 30) < 0.01)
     }
 
+    @Test func aStreamGoesOnUntilTwitchClosesItsPlaylist() {
+        #expect(!deck.isGoingOn)
+        deck.learn([large, small, sound])
+        deck.note(playlist(upTo: 30), from: large.url)
+        #expect(deck.isGoingOn)
+        deck.note(playlist(upTo: 32) + "#EXT-X-ENDLIST\n", from: large.url)
+        #expect(!deck.isGoingOn)
+        deck.note(playlist(upTo: 34), from: large.url)
+        #expect(deck.isGoingOn)
+        deck.note(playlist(upTo: 34) + "#EXT-X-ENDLIST\n", from: sound.url)
+        #expect(!deck.isGoingOn)
+    }
+
     @Test func aListenersTapeGoesOnInTheSmallestPicture() throws {
         deck.learn([large, small, sound])
         deck.note(playlist(upTo: 30), from: large.url)

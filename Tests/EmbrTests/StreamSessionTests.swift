@@ -13,15 +13,18 @@ struct StreamSessionTests {
     private final class Player: Rewinding {
         let view = UIView()
         let states = PassthroughSubject<VideoState, Never>()
+        let ads = PassthroughSubject<TimeInterval?, Never>()
         private(set) var loads = 0
         private(set) var forgets = 0
+        private(set) var isMuted = false
         var outlives = false
+        var isStreamGoingOn = false
         var isBehind = false
         var playbackIntended = true
 
         var statePublisher: AnyPublisher<VideoState, Never> { states.eraseToAnyPublisher() }
         var latencyPublisher: AnyPublisher<TimeInterval?, Never> { Empty().eraseToAnyPublisher() }
-        var adBreakPublisher: AnyPublisher<TimeInterval?, Never> { Empty().eraseToAnyPublisher() }
+        var adBreakPublisher: AnyPublisher<TimeInterval?, Never> { ads.eraseToAnyPublisher() }
         var progressPublisher: AnyPublisher<PlaybackProgress, Never> { Empty().eraseToAnyPublisher() }
         var rewindPublisher: AnyPublisher<Void, Never> { Empty().eraseToAnyPublisher() }
         var availableQualities: [StreamQuality] { [] }
@@ -39,7 +42,7 @@ struct StreamSessionTests {
         func seekToLive() {}
         func setQuality(_ quality: StreamQuality) {}
         func setRate(_ rate: Float) {}
-        func setMuted(_ muted: Bool) {}
+        func setMuted(_ muted: Bool) { isMuted = muted }
         func teardown() {}
         func go(to moment: Double) {}
         func goLive() {}
@@ -132,6 +135,34 @@ struct StreamSessionTests {
         player.states.send(.ended)
         await settled()
         #expect(video.showingError && player.forgets == 1)
+    }
+
+    @Test func aPlayerThatLosesItsPlaceIsPutOnAgainWhileTheStreamGoesOn() async {
+        let player = Player(), video = await page(player)
+        player.states.send(.playing)
+        player.isStreamGoingOn = true
+        await settled()
+        let before = player.loads
+        player.states.send(.ended)
+        await settled()
+        #expect(!video.showingError && player.forgets == 0)
+        try? await Task.sleep(for: .milliseconds(1_100))
+        #expect(player.loads == before + 1)
+        player.isStreamGoingOn = false
+        player.states.send(.ended)
+        await settled()
+        #expect(video.showingError && player.forgets == 1)
+    }
+
+    @Test func aStreamThatEndsInAnAdLeavesNoCoverBehind() async {
+        let player = Player(), video = await page(player)
+        player.states.send(.playing)
+        player.ads.send(20)
+        await settled()
+        #expect(player.isMuted)
+        player.states.send(.ended)
+        await settled()
+        #expect(video.showingError && !player.isMuted)
     }
 
     @Test func aNoticeStandsWithoutTheScrubBar() async {

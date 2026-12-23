@@ -577,13 +577,20 @@ final class VideoViewController: UIViewController {
     }
 
     private func endAdSession() {
+        guard liftAdCover() else { return }
+        MidgarLog.info("ad break ended", category: .playback)
+        catchUpWithLive()
+    }
+
+    @discardableResult
+    private func liftAdCover() -> Bool {
+        adGraceWork?.cancel()
         adGraceWork = nil
-        guard adActive else { return }
+        guard adActive else { return false }
         adActive = false
         overlay.updateAdCountdown(nil)
         applyMute()
-        MidgarLog.info("ad break ended", category: .playback)
-        catchUpWithLive()
+        return true
     }
 
     private func apply(_ state: VideoState) {
@@ -635,11 +642,16 @@ final class VideoViewController: UIViewController {
 
     /// A live source reaching `.ended` means the broadcast stopped (went offline),
     /// not a playback fault — present a calm offline notice, never the error card.
+    /// AVPlayer also says so when it loses its place in a stream Twitch is still writing, as in an ad right after a
+    /// reload (2026-12-23), which is a fault to recover from.
     /// A seekable VOD/clip reaching `.ended` is a normal finish; leave controls be.
     private func handleStreamEnded() {
         guard !showingError else { return }
         switch source {
+        case .live where rewinding?.isStreamGoingOn == true:
+            handlePlaybackError("the player came to an end, the stream did not")
         case .live(let login):
+            liftAdCover()
             cancelRecoveryTimers()
             recoveryAttempts = 0
             showingError = true

@@ -18,6 +18,7 @@ extension HLSVideoPlayer: Rewinding {
 
     var rewindPublisher: AnyPublisher<Void, Never> { rewind.changes.eraseToAnyPublisher() }
     var isBehind: Bool { rewind.place != .live }
+    var isStreamGoingOn: Bool { rewind.deck.isGoingOn }
     #if DEBUG
     var isOnItsWay: Bool { rewind.target != nil }
     var placeName: String {

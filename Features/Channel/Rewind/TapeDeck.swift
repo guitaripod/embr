@@ -19,8 +19,12 @@ nonisolated final class TapeDeck: Sendable {
         var formerNames: [URL: String] = [:]
         var followed: Followed?
         var readAt = Date.distantPast
+        var isClosed = false
         var recordingStart: Double?
     }
+
+    /// How long after a reload its playlist still tells whether the stream goes on.
+    private static let fresh: TimeInterval = 20
 
     let sounds: SoundTape
     private let state = OSAllocatedUnfairLock(initialState: State())
@@ -35,6 +39,8 @@ nonisolated final class TapeDeck: Sendable {
     var quality: String? { state.withLock { $0.tape.quality } }
     /// How long ago the stream's playlist was last read.
     var age: TimeInterval { Date().timeIntervalSince(state.withLock { $0.readAt }) }
+    /// Whether the stream's playlist was read moments ago and Twitch had not closed it.
+    var isGoingOn: Bool { state.withLock { !$0.isClosed && Date().timeIntervalSince($0.readAt) < Self.fresh } }
     /// When the running recording begins, by its own dates.
     var recordingStart: Double? { state.withLock { $0.recordingStart } }
 
@@ -79,6 +85,7 @@ nonisolated final class TapeDeck: Sendable {
         var rewriter = LivePlaylistRewriter(latency: .standard)
         guard let playlist = DatedPlaylist(rewriter.rewrite(text, playlistURL: url), url: url) else { return }
         state.withLock { state in
+            state.isClosed = !playlist.isGrowing
             guard let quality = state.names[url] ?? state.formerNames[url] else { return }
             let isBetter = state.bandwidths[quality] ?? 0 > state.tape.quality.flatMap { state.bandwidths[$0] } ?? 0
             state.tape.note(playlist, quality: quality, now: Date().timeIntervalSince1970, replacing: isBetter && !state.isPlaying)

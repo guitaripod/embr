@@ -21,6 +21,9 @@ protocol Rewinding: VideoPlaying {
     var sounds: SoundTape? { get }
     /// Whether the picture is back in the stream instead of at its end.
     var isBehind: Bool { get }
+    /// Whether Twitch was still writing the stream a moment ago, so a player that says it came to the end has only lost
+    /// its place.
+    var isStreamGoingOn: Bool { get }
     /// Sends when the picture goes back, moves within what was and comes back to live.
     var rewindPublisher: AnyPublisher<Void, Never> { get }
 
@@ -47,6 +50,7 @@ extension Rewinding {
     var recordingStart: Double? { recording?.zero }
     var playsRecording: Bool { false }
     var sounds: SoundTape? { nil }
+    var isStreamGoingOn: Bool { false }
     func outliveStream() -> Bool { false }
     func forgetStream() {}
 }
