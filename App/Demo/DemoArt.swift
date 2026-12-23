@@ -306,7 +306,9 @@ enum DemoArt {
         context.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [])
     }
 
+    /// Games have their bars and map, left out while a message being read out is posed: its pill lies over them.
     private static func hasHUD(_ motif: DemoMotif) -> Bool {
+        guard ProcessInfo.processInfo.environment["SHOT_ANSWERS"] == nil else { return false }
         switch motif {
         case .peaks, .arena, .space, .road, .dungeon: return true
         default: return false
@@ -670,12 +672,14 @@ enum DemoArt {
         }
     }
 
-    /// The streamer's camera in the corner: a lit room with a ring light behind a stylised streamer in headphones,
-    /// varied by login so every channel has its own person and room.
+    /// The streamer's camera at the side: a lit room with a ring light behind a stylised streamer in headphones,
+    /// varied by login so every channel has its own person and room. It sits in the lower corner, and higher up while
+    /// subtitles are posed, where neither they nor the pill at the head of the picture reach it.
     private static func drawFacecam(_ context: CGContext, size: CGSize, login: String, palette: DemoPalette) {
         var random = DemoRandom(seed: "cam-" + login)
         let unit = size.height / 360
-        let frame = CGRect(x: 14 * unit, y: size.height - 14 * unit - 96 * unit, width: 128 * unit, height: 96 * unit)
+        let isUnderWords = ProcessInfo.processInfo.environment["SHOT_SUBTITLES"] != nil
+        let frame = CGRect(x: 14 * unit, y: isUnderWords ? 76 * unit : size.height - 110 * unit, width: 128 * unit, height: 96 * unit)
         let outline = UIBezierPath(roundedRect: frame, cornerRadius: 10 * unit).cgPath
         context.saveGState()
         context.addPath(outline)

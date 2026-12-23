@@ -3,12 +3,24 @@ import EmbrCore
 import Foundation
 
 /// What the invented streamers say, for a capture of the subtitles and of messages read aloud without a stream to listen
-/// to. Each line says how long it takes and what it is in English; the lines follow each other and begin again at the end.
+/// to. Each line says how long it takes and what it is in English, `readings` holds the other languages the app speaks;
+/// the lines follow each other and begin again at the end.
 enum DemoSpeech {
     struct Line {
         let seconds: Double
         let spoken: String
         var english: String?
+
+        /// The line as a viewer reads it who chose `language`: in English where nobody put it into theirs.
+        func read(in language: String) -> String? {
+            english.map { DemoSpeech.readings(in: language)?[spoken] ?? $0 }
+        }
+    }
+
+    /// "zh-TW" and "zh-Hant" are one language, so names are compared written out in full.
+    private static func readings(in language: String) -> [String: String]? {
+        let wanted = Locale.Language(identifier: language).maximalIdentifier
+        return readings.first { Locale.Language(identifier: $0.key).maximalIdentifier == wanted }?.value
     }
 
     /// Two chat messages the streamer reads aloud soon after they arrive: the demo viewer's own and somebody else's.
@@ -41,7 +53,7 @@ enum DemoSpeech {
     static func ledger(of login: String, from start: Double, rounds: Int = 12, readIn language: String?) -> [SpokenLine] {
         var at = start, lines: [SpokenLine] = []
         func say(_ line: Line) {
-            let translation = language.flatMap { language in line.english.map { SpokenLine.Translation($0, in: language) } }
+            let translation = language.flatMap { language in line.read(in: language).map { SpokenLine.Translation($0, in: language) } }
             lines.append(SpokenLine(id: lines.count, from: at, to: at + line.seconds, spoken: line.spoken, translation: translation, ready: at - 4))
             at += line.seconds + 0.6
         }
@@ -53,11 +65,20 @@ enum DemoSpeech {
         return lines
     }
 
+    /// One of the channel's lines, held for three minutes so a picture of it needs no luck with the moment it is taken,
+    /// or with `SHOT_ANSWERS=1` one of its answers for forty seconds, about as long as Embr remembers the words of one.
+    static func held(_ number: Int, of login: String, from start: Double, readIn language: String?) -> [SpokenLine] {
+        let answers = question(to: login)?.answers, lines = answers ?? Self.lines(of: login)
+        let line = lines[min(max(number, 1), lines.count) - 1], end = start + (answers == nil ? 180 : 40)
+        let translation = language.flatMap { language in line.read(in: language).map { SpokenLine.Translation($0, in: language) } }
+        return [SpokenLine(id: 0, from: start, to: end, spoken: line.spoken, translation: translation, ready: start - 4)]
+    }
+
     private static let englishQuestion = Question(
-        own: "which shield would you take for a first run?", other: "does the parry window change on hard mode",
+        own: "which shield do I take?", other: "does the parry window change on hard mode",
         answers: [
             Line(seconds: 3.6, spoken: "Alright, that phase is done, let me catch up with chat."),
-            Line(seconds: 3.0, spoken: "Which shield would you take for a first run?"),
+            Line(seconds: 2.4, spoken: "Which shield do I take?"),
             Line(seconds: 3.4, spoken: "The mirror one, honestly, it forgives you everything."),
             Line(seconds: 3.0, spoken: "Does the parry window change on hard mode?"),
             Line(seconds: 2.4, spoken: "No, it only feels that way.")

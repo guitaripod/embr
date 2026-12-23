@@ -5,12 +5,13 @@ import UIKit
 extension SubtitleController {
     /// `SHOT_SUBTITLES=spoken|<language>|off` turns subtitles on for this launch without a stream to hear, with the
     /// invented streamer's lines from `DemoSpeech`; `SHOT_SUBTITLETEXT="3=First line|2.5=Second line"` (seconds each
-    /// takes, then the words) replaces them, and `SHOT_SUBTITLESTATE=model|downloading|translation|data|unknown|
-    /// unsure|starting|failed` shows what the page says while something is missing. `SHOT_ANSWERS=1` has the demo viewer
-    /// and another chatter ask something the streamer then reads aloud. `SHOT_SAIDLIST=<seconds>` opens what was said, which
-    /// then reaches back a minute and a half (`SHOT_SAIDSINCE=<seconds>`). `SHOT_SUBTITLELOOK=<preset>` dresses the
-    /// subtitles, `SHOT_SUBTITLETOP=1` puts them at the head of the picture, and `SHOT_LOOKSHEET=<seconds>` opens the sheet
-    /// with it on. `SHOT_SUBTITLECHOOSE=<seconds>` turns subtitles on as a viewer does in the menu, and
+    /// takes, then the words) replaces them, `SHOT_SUBTITLELINE=<number>` has them say only that line of theirs and
+    /// holds it for three minutes, `SHOT_SUBTITLESIZE=<0.7 to 2>` sets the text size, and `SHOT_SUBTITLESTATE=model|
+    /// downloading|translation|data|unknown|unsure|starting|failed` shows what the page says while something is missing.
+    /// `SHOT_ANSWERS=1` has the demo viewer and another chatter ask something the streamer then reads aloud.
+    /// `SHOT_SAIDLIST=<seconds>` opens what was said, which then reaches back a minute and a half
+    /// (`SHOT_SAIDSINCE=<seconds>`). `SHOT_SUBTITLELOOK=<preset>` dresses the subtitles, `SHOT_SUBTITLETOP=1` puts them at the
+    /// head of the picture, and `SHOT_LOOKSHEET=<seconds>` opens the sheet with it on. `SHOT_SUBTITLECHOOSE=<seconds>` turns subtitles on as a viewer does in the menu, and
     /// `SHOT_SUBTITLEWAIT=<seconds>,<seconds>` turns Wait for Subtitles on and off again. The choice is saved as the viewer's,
     /// so this works in the demo only, which starts from nothing, or with `SHOT_SUBTITLESPOSED=1` over a real stream in a
     /// simulator. `SHOT_PIPAT=<seconds>` starts picture in picture there, and `SHOT_SUBTITLENEED=<seconds>` has the subtitles
@@ -26,7 +27,7 @@ extension SubtitleController {
         let opensList = ScreenshotRouter.option("SaidList").flatMap(Double.init)
         let since = ScreenshotRouter.option("SaidSince").flatMap(Double.init) ?? 90
         let picture = page?.source.isLive == false ? Double(DemoWorld.pastPosition) : page?.pictureTime ?? Date().timeIntervalSince1970
-        let start = picture + (asks ? 7 : opensList == nil ? 1 : -since)
+        let start = picture + (asks ? (ScreenshotRouter.option("SubtitleLine") == nil ? 7 : 11) : opensList == nil ? 1 : -since)
         if let opensList { ScreenshotRouter.after(opensList) { [weak self] in self?.showList() } }
         if let look = ScreenshotRouter.option("SubtitleLook").flatMap(SubtitleLook.template(id:)) { looks.poseForScreenshots(look) }
         if let opensLook = ScreenshotRouter.option("LookSheet").flatMap(Double.init) { ScreenshotRouter.after(opensLook) { [weak self] in self?.showLook() } }
@@ -37,6 +38,7 @@ extension SubtitleController {
             preferences.own = choice.stored
             preferences.foreign = choice.stored
             preferences.atTop = ScreenshotRouter.option("SubtitleTop") == nil ? nil : true
+            preferences.scale = ScreenshotRouter.option("SubtitleSize").flatMap(Double.init)
             settings.subtitles = preferences
         }
         if let at = ScreenshotRouter.option("SubtitleChoose").flatMap(Double.init) { ScreenshotRouter.after(at) { [weak self] in self?.choose(.asSpoken) } }
@@ -73,6 +75,9 @@ extension SubtitleController {
             case .translated(let identifier): Locale.Language(identifier: identifier).minimalIdentifier
             case .off: Self.viewerLanguages.first
             case .asSpoken: nil
+            }
+            if let number = ScreenshotRouter.option("SubtitleLine").flatMap(Int.init) {
+                return DemoSpeech.held(number, of: channel ?? "", from: start, readIn: language)
             }
             return DemoSpeech.ledger(of: channel ?? "", from: start, readIn: language)
         }

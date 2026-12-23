@@ -66,6 +66,7 @@ enum ScreenshotRouter {
         if let translate = option("TranslateChat") { SettingsStore.shared.update { $0.translateChat = translate == "1" } }
         if option("Sidebar") == "shown" { tabBar.sidebar.isHidden = false }
         if option("FrameWatch") != nil { MidgarFrameWatch.shared.start() }
+        if option("Places") == "1" { ScreenshotPlaces.start() }
         if let login = option("StreamWindow") { openStreamWindow(login, beside: tabBar) }
         if option("CloseStreamWindows") == "1" { closeStreamWindows() }
         if let seconds = option("PopAfter").flatMap(Double.init) {
@@ -118,6 +119,7 @@ enum ScreenshotRouter {
             $0.highlightWords = highlights ? ["clip", "song"] : nil
             $0.highlightUsers = highlights ? ["tobias_ward"] : nil
             $0.moderatorTools = DemoWorld.showsModeration
+            $0.fontSizeDelta = option("ChatSize").flatMap(Int.init) ?? 0
         }
         UserDefaults.standard.removeObject(forKey: "channel.chatColumnWidth")
         let favoriteLogins = option("Favorites")?.split(separator: ",").map(String.init) ?? DemoWorld.favoriteLogins

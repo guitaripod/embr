@@ -58,9 +58,15 @@ enum DemoChat {
         "studio": ["that loop is gorgeous", "can you add a bass line?", "key change at the bridge please", "this is going on my study playlist"],
         "board": ["Nf3 was better there", "he blundered the rook", "classic Sicilian ideas", "this endgame is so instructive"],
         "room": ["tell the story about the ferry again", "your setup looks so cozy", "how was your week?", "that's hilarious owlwave"],
+        "kitchen": ["I can smell it from here", "low heat is the whole secret", "which rice is that?", "making this on Sunday", "what pan do you use?"],
         "canvas": ["the colour mixing is so smooth", "love the warm highlights", "what brush is that?", "the sky is stunning"],
         "peaks": ["the view from up there!", "wait is that a hidden path?", "build the bridge on the left side", "golden hour hits different"]
     ]
+
+    private static func flavor(of channel: ChannelInfo) -> [String] {
+        let game = DemoWorld.game(id: channel.gameID)
+        return flavor[game?.name == "Kitchen Table" ? "kitchen" : flavorKey(game?.motif ?? .room)] ?? []
+    }
 
     private static func flavorKey(_ motif: DemoMotif) -> String {
         switch motif {
@@ -140,7 +146,8 @@ enum DemoChat {
             guard !Task.isCancelled else { return }
             if ProcessInfo.processInfo.environment["SHOT_LOOKTASTE"] != nil { continuation.yield(.message(ownLine(channel: channel))) }
             if let question = DemoSpeech.question(to: channel.broadcasterLogin) {
-                continuation.yield(.message(ownLine(channel: channel, id: "question", text: question.own)))
+                let asker = ChatUser(id: DemoWorld.userID, login: DemoWorld.userLogin, displayName: DemoWorld.userLogin, color: ChatColor(hex: "#FF8A3D"))
+                continuation.yield(.message(ownLine(channel: channel, id: "question", text: question.own, author: asker)))
                 try? await Task.sleep(for: .seconds(0.6))
                 continuation.yield(.message(ownLine(channel: channel, id: "question-other", text: question.other, author: user(chatters[2], index: 2))))
             }
@@ -175,8 +182,7 @@ enum DemoChat {
     static func live(for channel: ChannelInfo, perSecond rate: Int, into continuation: AsyncStream<ChatEvent>.Continuation) -> Task<Void, Never> {
         Task {
             var random = DemoRandom(seed: "live-" + channel.broadcasterLogin)
-            let motif = DemoWorld.game(id: channel.gameID)?.motif ?? .room
-            let lines = (flavor[flavorKey(motif)] ?? []) + general
+            let lines = flavor(of: channel) + general
             let perTick = max(1, rate / 20)
             var sequence = 0
             while !Task.isCancelled {
@@ -200,8 +206,7 @@ enum DemoChat {
 
     static func messages(for channel: ChannelInfo, count: Int = 64) -> [ChatMessage] {
         var random = DemoRandom(seed: "chat-" + channel.broadcasterLogin)
-        let motif = DemoWorld.game(id: channel.gameID)?.motif ?? .room
-        let lines = (flavor[flavorKey(motif)] ?? []) + general
+        let lines = flavor(of: channel) + general
         let now = Date()
         var result: [ChatMessage] = []
         for index in 0..<count {
@@ -241,7 +246,7 @@ enum DemoChat {
             if let text = scriptedLine(at: count - index, channel: channel) {
                 fragments = [.text(text)]
             }
-            if let line = DemoThread.line(at: count - index, earlier: result, count: count) {
+            if let line = DemoThread.line(at: count - index, on: channel.broadcasterLogin, earlier: result, count: count) {
                 fragments = [.text(line.text)]
                 reply = line.reply
             }
