@@ -396,7 +396,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         preferredQualityName = isAutoQuality(quality) ? nil : quality.name
         currentQuality = isAutoQuality(quality) ? nil : quality
 
-        if isBehind, !pinsVariant { return followPicked(currentQuality) }
+        if isBehind, !pinsVariant { return followPicked(currentQuality ?? LiveLatency.hyperQuality(from: availableQualities)) }
         if pinsVariant {
             pin(isAutoQuality(quality) ? nil : quality)
             return
@@ -495,8 +495,10 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     private func applyAudioOnlyVariantIfAvailable() {
         guard audioOnlyRequested, !isAudioOnly, let audio = audioOnlyQuality else { return }
         isAudioOnly = true
-        qualityBeforeAudioOnly = currentQuality
-        wasAutoBeforeAudioOnly = currentQuality == nil
+        if appliedAudioOnlyName == nil {
+            qualityBeforeAudioOnly = currentQuality
+            wasAutoBeforeAudioOnly = currentQuality == nil
+        }
         appliedAudioOnlyName = audio.name
         preferredQualityName = audio.name
         currentQuality = audio
@@ -751,6 +753,12 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
 
     private func applyMutePreference() {
         player.isMuted = isMuted
+    }
+
+    /// Takes over the qualities of a new session of the same stream, with the one in use among them.
+    func adopt(_ qualities: [StreamQuality]) {
+        availableQualities = qualities
+        currentQuality = currentQuality.flatMap { current in qualities.first { $0.name == current.name } }
     }
 
     private func isAutoQuality(_ quality: StreamQuality) -> Bool {

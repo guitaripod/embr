@@ -196,10 +196,10 @@ extension HLSVideoPlayer: Rewinding {
                 self.rewind.changes.send()
                 return self.load(resolution, playing: self.playbackIntended)
             }
-            self.availableQualities = parsed
+            self.adopt(parsed)
             self.directMaster = (upstream, text)
             self.playsDirect = !self.pinsVariant
-            self.pinnedQuality = self.pinsVariant ? LiveLatency.hyperQuality(from: parsed, preferredName: self.currentQuality?.name) : nil
+            self.pinnedQuality = self.pinnedAmongQualities
             MidgarLog.info("rewind: new session taken over\(isBroken ? ", picture put on again" : "")", category: .playback)
             await self.readTape()
             guard self.loadGeneration == generation, self.isBehind else { return }
@@ -227,6 +227,13 @@ extension HLSVideoPlayer: Rewinding {
         guard playbackIntended, let next = reach?.next(after: .init(place: rewind.place, moment: date)) else { return }
         MidgarLog.info("rewind: \(rewind.place.rawValue) ran out", category: .playback)
         open(next)
+    }
+
+    /// What Hyper plays of the stream: its sound for a listener, otherwise the picture the viewer picked or Auto's.
+    private var pinnedAmongQualities: StreamQuality? {
+        guard pinsVariant else { return nil }
+        if let currentQuality, currentQuality.isAudioOnly { return currentQuality }
+        return LiveLatency.hyperQuality(from: availableQualities, preferredName: currentQuality?.name)
     }
 
     private func readTape() async {
