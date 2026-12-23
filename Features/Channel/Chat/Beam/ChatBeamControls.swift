@@ -181,18 +181,13 @@ final class ChatBeamControls: UIStackView {
         let swatch = Self.swatch(for: template)
         if !swatch.rendered { sketched.insert(id) }
         configuration.image = swatch.image
-        configuration.title = ChatBeam.title(ofTemplate: id)
         configuration.imagePlacement = .top
         configuration.imagePadding = 6
         configuration.contentInsets = NSDirectionalEdgeInsets(top: Self.cardInset, leading: Self.cardInset, bottom: Self.cardInset, trailing: Self.cardInset)
         configuration.background.cornerRadius = 16
-        configuration.titleAlignment = .center
-        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-            var updated = attributes
-            updated.font = .preferredFont(forTextStyle: .caption1).withWeight(.semibold)
-            return updated
+        let button = WholeWordsButton(ChatBeam.title(ofTemplate: id), configuration: configuration, room: Self.swatchSize.width) {
+            .preferredFont(forTextStyle: .caption1).withWeight(.semibold)
         }
-        let button = UIButton(configuration: configuration)
         button.addAction(UIAction { [weak self] _ in self?.pick(template) }, for: .primaryActionTriggered)
         Self.holdCardWidth(button)
         presetButtons[id] = button
@@ -208,7 +203,7 @@ final class ChatBeamControls: UIStackView {
     private func buildForms() {
         addHeader(String(localized: "Make It Yours"), top: 30, large: true)
         addHeader(String(localized: "Form"), top: 4)
-        let buttons = ChatBeam.Form.allCases.map { form -> UIButton in
+        let grid = ChatBeamFormGrid(ChatBeam.Form.allCases.map { form -> WholeWordsButton in
             let button = Self.chip(title: form.title, symbol: form.symbol)
             button.addAction(UIAction { [weak self] _ in
                 Haptics.selection()
@@ -216,17 +211,7 @@ final class ChatBeamControls: UIStackView {
             }, for: .primaryActionTriggered)
             formButtons[form] = button
             return button
-        }
-        let perLine = 4
-        let grid = UIStackView(arrangedSubviews: stride(from: 0, to: buttons.count, by: perLine).map { start in
-            let line = UIStackView(arrangedSubviews: Array(buttons[start..<min(start + perLine, buttons.count)]))
-            line.axis = .horizontal
-            line.spacing = 8
-            line.distribution = .fillEqually
-            return line
         })
-        grid.axis = .vertical
-        grid.spacing = 8
         designed.append(grid)
         addArrangedSubview(grid)
     }
@@ -380,21 +365,15 @@ final class ChatBeamControls: UIStackView {
         return scroll
     }
 
-    private static func chip(title: String, symbol: String) -> UIButton {
+    private static func chip(title: String, symbol: String) -> WholeWordsButton {
+        let inset = ChatBeamFormGrid.chipInset
         var configuration = UIButton.Configuration.gray()
-        configuration.title = title
         configuration.image = UIImage(systemName: symbol)
         configuration.imagePlacement = .top
         configuration.imagePadding = 4
         configuration.cornerStyle = .large
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 4, bottom: 10, trailing: 4)
-        configuration.titleLineBreakMode = .byTruncatingTail
-        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-            var updated = attributes
-            updated.font = .preferredFont(forTextStyle: .footnote).withWeight(.semibold)
-            return updated
-        }
-        return UIButton(configuration: configuration)
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: inset, bottom: 10, trailing: inset)
+        return WholeWordsButton(title, configuration: configuration) { .preferredFont(forTextStyle: .footnote).withWeight(.semibold) }
     }
 
     /// A preset as a small dark card with its beam along the bottom, drawn by the beam's own shader, or sketched until
