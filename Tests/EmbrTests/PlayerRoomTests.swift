@@ -62,6 +62,30 @@ import UIKit
         #expect(overlay.room.layoutFrame.width == 500)
     }
 
+    @Test(arguments: [UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 84), UIEdgeInsets(top: 0, left: 84, bottom: 0, right: 0)])
+    func thePlayButtonStandsInTheMiddleOfThePictureBesideAColumnOfButtons(insets: UIEdgeInsets) throws {
+        let page = UIViewController(), window = UIWindow(frame: CGRect(x: 0, y: 0, width: 951, height: 669)), overlay = VideoOverlayView()
+        page.additionalSafeAreaInsets = insets
+        window.rootViewController = page
+        window.isHidden = false
+        defer { window.isHidden = true }
+        overlay.frame = page.view.bounds
+        page.view.addSubview(overlay)
+        window.layoutIfNeeded()
+        try #require(max(overlay.safeAreaInsets.left, overlay.safeAreaInsets.right) >= 84)
+        #expect(abs(overlay.playPauseButton.frame.midX - 475.5) < 1)
+        #expect(abs(overlay.rewind.back.frame.midX + overlay.rewind.forward.frame.midX - 951) < 2)
+        #expect(overlay.room.layoutFrame.width < 951 - 83)
+        overlay.room.setCover(PictureCover(right: 300, free: 500))
+        overlay.layoutIfNeeded()
+        #expect(abs(overlay.playPauseButton.frame.midX - overlay.room.layoutFrame.midX) < 1)
+        #expect(overlay.playPauseButton.frame.midX < 400)
+        #expect(abs((overlay.rewind.back.frame.midX + overlay.rewind.forward.frame.midX) / 2 - overlay.room.layoutFrame.midX) < 1)
+        overlay.room.setCover(PictureCover())
+        overlay.layoutIfNeeded()
+        #expect(abs(overlay.playPauseButton.frame.midX - 475.5) < 1)
+    }
+
     @Test func theyAreBackAtTheirUsualDistanceOnceThereIsRoom() {
         let overlay = laidOut(width: 700), usual = marks(of: overlay)
         #expect(overlay.bottomBar.spacing == 16)

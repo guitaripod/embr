@@ -24,6 +24,15 @@ public nonisolated enum SubtitleRoom {
         }
     }
 
+    /// `room` cut down to what lies evenly about the middle of the picture, so that a column of buttons at one side of a
+    /// folding phone does not move the words out of the middle. A room that would lose more than a fifth of its width, as
+    /// beside a card of chat, stays as it is.
+    public static func centered(_ room: CGRect, on middle: CGFloat) -> CGRect {
+        let half = min(middle - room.minX, room.maxX - middle)
+        guard half * 2 >= room.width * 0.8 else { return room }
+        return CGRect(x: middle - half, y: room.minY, width: half * 2, height: room.height)
+    }
+
     /// How far the buttons in the middle of the picture step up or down to stay clear of what is written over them, the
     /// shorter way if both fit into the free part of the picture. Where neither fits they go up as far as they can.
     public static func step(of buttons: ClosedRange<CGFloat>, clearOf written: ClosedRange<CGFloat>, within free: ClosedRange<CGFloat>) -> CGFloat {

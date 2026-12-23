@@ -52,24 +52,33 @@ final class PlayerRoom: UILayoutGuide {
     private static let least: CGFloat = 256
     private static let gap: CGFloat = 4
 
+    /// What stands in the middle is centered on this: on the picture, even where a column of buttons takes one side of the
+    /// safe area, and beside a chat card on the room that is left.
+    let axis = UILayoutGuide()
+
     private var left: NSLayoutConstraint?
     private var right: NSLayoutConstraint?
+    private var onPicture: NSLayoutConstraint?
+    private var besideCard: NSLayoutConstraint?
     private var cover = PictureCover()
 
     func install(in view: UIView) {
         view.addLayoutGuide(self)
+        view.addLayoutGuide(axis)
         let left = leftAnchor.constraint(greaterThanOrEqualTo: view.leftAnchor)
         let right = rightAnchor.constraint(lessThanOrEqualTo: view.rightAnchor)
         let pulls = [leftAnchor.constraint(equalTo: view.leftAnchor), rightAnchor.constraint(equalTo: view.rightAnchor)]
         pulls.forEach { $0.priority = .required - 1 }
+        let onPicture = axis.centerXAnchor.constraint(equalTo: view.centerXAnchor)
         NSLayoutConstraint.activate(pulls + [
-            left, right,
+            left, right, onPicture,
             leftAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leftAnchor),
             rightAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.rightAnchor),
             topAnchor.constraint(equalTo: view.topAnchor),
             bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         (self.left, self.right) = (left, right)
+        (self.onPicture, besideCard) = (onPicture, axis.centerXAnchor.constraint(equalTo: centerXAnchor))
     }
 
     func setCover(_ cover: PictureCover) {
@@ -78,6 +87,9 @@ final class PlayerRoom: UILayoutGuide {
         let fits = cover.free >= Self.least
         left?.constant = fits && cover.left > 0 ? cover.left + Self.gap : 0
         right?.constant = fits && cover.right > 0 ? -cover.right - Self.gap : 0
+        let isBeside = fits && max(cover.left, cover.right) > 0
+        (isBeside ? onPicture : besideCard)?.isActive = false
+        (isBeside ? besideCard : onPicture)?.isActive = true
         owningView?.setNeedsLayout()
     }
 }

@@ -610,13 +610,13 @@ final class VideoOverlayView: UIView {
         NSLayoutConstraint.activate([
             reconnectTop,
             rewind.missed.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
-            reconnectPill.centerXAnchor.constraint(equalTo: room.centerXAnchor),
+            reconnectPill.centerXAnchor.constraint(equalTo: room.axis.centerXAnchor),
             reconnectStack.topAnchor.constraint(equalTo: reconnectPill.topAnchor),
             reconnectStack.bottomAnchor.constraint(equalTo: reconnectPill.bottomAnchor),
             reconnectStack.leadingAnchor.constraint(equalTo: reconnectPill.leadingAnchor),
             reconnectStack.trailingAnchor.constraint(equalTo: reconnectPill.trailingAnchor),
 
-            errorStack.centerXAnchor.constraint(equalTo: room.centerXAnchor),
+            errorStack.centerXAnchor.constraint(equalTo: room.axis.centerXAnchor),
             errorStack.centerYAnchor.constraint(equalTo: centerYAnchor),
             errorStack.leadingAnchor.constraint(greaterThanOrEqualTo: room.leadingAnchor, constant: 24),
             errorStack.trailingAnchor.constraint(lessThanOrEqualTo: room.trailingAnchor, constant: -24),
@@ -651,10 +651,10 @@ final class VideoOverlayView: UIView {
             seekFlashLabel.widthAnchor.constraint(equalToConstant: 72),
             seekFlashLabel.heightAnchor.constraint(equalToConstant: 44),
 
-            playPauseButton.centerXAnchor.constraint(equalTo: room.centerXAnchor),
+            playPauseButton.centerXAnchor.constraint(equalTo: room.axis.centerXAnchor),
             playPauseButton.centerYAnchor.constraint(equalTo: middle.centerYAnchor),
 
-            bufferingIndicator.centerXAnchor.constraint(equalTo: room.centerXAnchor),
+            bufferingIndicator.centerXAnchor.constraint(equalTo: room.axis.centerXAnchor),
             bufferingIndicator.centerYAnchor.constraint(equalTo: middle.centerYAnchor),
 
             liveBadge.widthAnchor.constraint(equalToConstant: 22),
@@ -664,7 +664,7 @@ final class VideoOverlayView: UIView {
             routeSlot.heightAnchor.constraint(equalToConstant: 36)
         ])
 
-        let flashCenter = seekFlashLabel.centerXAnchor.constraint(equalTo: room.centerXAnchor)
+        let flashCenter = seekFlashLabel.centerXAnchor.constraint(equalTo: room.axis.centerXAnchor)
         flashCenter.isActive = true
         seekFlashCenterX = flashCenter
     }

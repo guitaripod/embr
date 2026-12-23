@@ -495,7 +495,7 @@ final class SubtitleController {
     private func room(on picture: CGRect, in page: VideoViewController, clearOf taken: [CGRect]) -> CGRect {
         let safe = page.view.bounds.inset(by: page.view.safeAreaInsets)
         let foot = CGRect(x: safe.minX, y: max(picture.minY, safe.minY), width: safe.width, height: min(picture.maxY, safe.maxY) - max(picture.minY, safe.minY))
-        return SubtitleRoom.room(in: foot, clearOf: taken)
+        return SubtitleRoom.centered(SubtitleRoom.room(in: foot, clearOf: taken), on: picture.midX)
     }
 
     /// What the hosting page lays over the picture, in the page's coordinates.

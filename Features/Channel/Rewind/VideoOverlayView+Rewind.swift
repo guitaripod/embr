@@ -42,16 +42,18 @@ extension VideoOverlayView {
         rewind.missed.addTarget(self, action: #selector(didTapMissed), for: .touchUpInside)
 
         NSLayoutConstraint.activate([
-            rewind.back.centerXAnchor.constraint(equalTo: room.centerXAnchor, constant: -Self.skipDistance),
-            rewind.forward.centerXAnchor.constraint(equalTo: room.centerXAnchor, constant: Self.skipDistance),
+            rewind.back.centerXAnchor.constraint(equalTo: room.axis.centerXAnchor, constant: -Self.skipDistance),
+            rewind.forward.centerXAnchor.constraint(equalTo: room.axis.centerXAnchor, constant: Self.skipDistance),
             rewind.back.centerYAnchor.constraint(equalTo: middle.centerYAnchor),
             rewind.forward.centerYAnchor.constraint(equalTo: middle.centerYAnchor),
-            rewind.card.centerXAnchor.constraint(equalTo: room.centerXAnchor),
+            rewind.card.centerXAnchor.constraint(equalTo: room.axis.centerXAnchor),
             rewind.card.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -8),
             rewind.card.widthAnchor.constraint(lessThanOrEqualToConstant: 420),
             rewind.card.leadingAnchor.constraint(greaterThanOrEqualTo: room.leadingAnchor, constant: 20),
-            rewind.missed.centerXAnchor.constraint(equalTo: room.centerXAnchor),
+            rewind.card.trailingAnchor.constraint(lessThanOrEqualTo: room.trailingAnchor, constant: -20),
+            rewind.missed.centerXAnchor.constraint(equalTo: room.axis.centerXAnchor),
             rewind.missed.leadingAnchor.constraint(greaterThanOrEqualTo: room.leadingAnchor, constant: 16),
+            rewind.missed.trailingAnchor.constraint(lessThanOrEqualTo: room.trailingAnchor, constant: -16),
         ])
     }
 

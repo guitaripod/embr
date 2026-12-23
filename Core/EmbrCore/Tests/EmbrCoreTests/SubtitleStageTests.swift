@@ -80,6 +80,16 @@ import Testing
         #expect(SubtitleRoom.room(in: picture, clearOf: [CGRect(x: -10, y: -10, width: 900, height: 500)]) == picture)
     }
 
+    @Test("The words stay under the middle of the picture beside a narrow column, and in the middle of the room beside a card") func centered() {
+        let beside = CGRect(x: 0, y: 20, width: 867, height: 600)
+        #expect(SubtitleRoom.centered(beside, on: 475.5) == CGRect(x: 84, y: 20, width: 783, height: 600))
+        #expect(SubtitleRoom.centered(CGRect(x: 84, y: 0, width: 594, height: 400), on: 339) == CGRect(x: 84, y: 0, width: 510, height: 400))
+        #expect(SubtitleRoom.centered(CGRect(x: 62, y: 0, width: 832, height: 400), on: 478) == CGRect(x: 62, y: 0, width: 832, height: 400))
+        let card = CGRect(x: 0, y: 0, width: 555, height: 600)
+        #expect(SubtitleRoom.centered(card, on: 475.5) == card)
+        #expect(SubtitleRoom.centered(card, on: 900) == card)
+    }
+
     @Test("The buttons in the middle step aside only for what covers them, the shorter way that fits") func stepsAside() {
         #expect(SubtitleRoom.step(of: 94 ... 132, clearOf: 97 ... 140, within: 52 ... 154) == -39)
         #expect(SubtitleRoom.step(of: 131 ... 169, clearOf: 89 ... 135, within: 52 ... 250) == 8)
