@@ -93493,30 +93493,140 @@
           "stringUnit": {
             "state": "translated",
             "value": "Seneste stream: %1$@ højeste antal seere, +%#@followers@, %3$@ abonnenter og gaver."
+          },
+          "substitutions": {
+            "followers": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg følger"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg følgere"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
             "value": "Viimeisin striimi: %1$@ huippukatsojaa, +%#@followers@, %3$@ tilausta ja lahjaa."
+          },
+          "substitutions": {
+            "followers": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg seuraaja"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg seuraajaa"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "is": {
           "stringUnit": {
             "state": "translated",
             "value": "Síðasta streymi: %1$@ hámarksáhorf, +%#@followers@, %3$@ áskriftir og gjafir."
+          },
+          "substitutions": {
+            "followers": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg fylgjandi"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg fylgjendur"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
             "value": "Siste stream: %1$@ toppseere, +%#@followers@, %3$@ abonnementer og gaver."
+          },
+          "substitutions": {
+            "followers": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg følger"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg følgere"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
             "value": "Senaste stream: %1$@ tittare på topp, +%#@followers@, %3$@ prenumerationer och gåvor."
+          },
+          "substitutions": {
+            "followers": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg följare"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg följare"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
