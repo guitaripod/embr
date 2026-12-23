@@ -104,6 +104,8 @@ final class ChatStyleCard: UIControl {
         ]))
         label.attributedText = shown
         label.lineBreakMode = .byTruncatingTail
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.7
         if style.nameGlow {
             label.layer.shadowColor = nameColor.cgColor
             label.layer.shadowRadius = 3

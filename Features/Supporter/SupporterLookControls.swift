@@ -75,6 +75,7 @@ final class SupporterLookControls: UIStackView {
                 let style = Self.nameStyles[self.nameStyle.selectedSegmentIndex]
                 self.change { $0.nameStyle = style }
             }, for: .valueChanged)
+            nameStyle.apportionsSegmentWidthsByContent = true
             addArrangedSubview(nameStyle)
         case .theme:
             addSection(String(localized: "Theme"), footnote: nil)

@@ -113,6 +113,8 @@ final class LibraryMediaCell: UICollectionViewCell {
         metaLabel.adjustsFontForContentSizeCategory = true
         metaLabel.textColor = Theme.secondaryText
         metaLabel.numberOfLines = 1
+        metaLabel.adjustsFontSizeToFitWidth = true
+        metaLabel.minimumScaleFactor = 0.8
 
         let text = UIStackView(arrangedSubviews: [titleLabel, metaLabel])
         text.axis = .vertical
@@ -225,8 +227,14 @@ final class LibraryHeaderView: UICollectionReusableView {
     private let titleLabel = UILabel()
     private let countLabel = UILabel()
     private let buttons = UIStackView()
+    /// The shelf's main action with its words and how wide it is with them.
+    private var pill: (button: UIButton, words: String, width: CGFloat)?
     private var leading: NSLayoutConstraint!
     private var trailing: NSLayoutConstraint!
+
+    private static let spacing: CGFloat = 8
+    private static let buttonSpacing: CGFloat = 6
+    private static let buttonWidth: CGFloat = 36
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -240,12 +248,12 @@ final class LibraryHeaderView: UICollectionReusableView {
         countLabel.textColor = Theme.secondaryText
         countLabel.setContentHuggingPriority(.required, for: .horizontal)
         buttons.axis = .horizontal
-        buttons.spacing = 6
+        buttons.spacing = Self.buttonSpacing
         buttons.setContentHuggingPriority(.required, for: .horizontal)
         let row = UIStackView(arrangedSubviews: [titleLabel, countLabel, UIView(), buttons])
         row.axis = .horizontal
         row.alignment = .center
-        row.spacing = 8
+        row.spacing = Self.spacing
         row.translatesAutoresizingMaskIntoConstraints = false
         addSubview(row)
         leading = row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16)
@@ -256,10 +264,34 @@ final class LibraryHeaderView: UICollectionReusableView {
             row.topAnchor.constraint(equalTo: topAnchor, constant: 4),
             row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
         ])
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (header: LibraryHeaderView, _) in header.measurePill() }
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        fitPill()
+        super.layoutSubviews()
+    }
+
+    /// The shelf's name keeps its words, and its main action gives up its own where a narrow screen has no room for both: its
+    /// symbol says the same. "Gesicherte Clips" and three buttons are wider than the smallest iPhone.
+    private func fitPill() {
+        guard let pill else { return }
+        let texts = [titleLabel, countLabel].filter { !$0.isHidden }.map { $0.intrinsicContentSize.width + Self.spacing }
+        let others = CGFloat(buttons.arrangedSubviews.count - 1) * (Self.buttonWidth + Self.buttonSpacing)
+        let wanted = texts.reduce(0, +) + Self.spacing + others + pill.width
+        let words = wanted <= bounds.width - leading.constant + trailing.constant ? pill.words : nil
+        if pill.button.configuration?.title != words { pill.button.configuration?.title = words }
+    }
+
+    private func measurePill() {
+        guard let pill else { return }
+        pill.button.configuration?.title = pill.words
+        self.pill?.width = pill.button.intrinsicContentSize.width
+        setNeedsLayout()
+    }
 
     func configure(title: String, count: Int?, buttons items: [UIButton], alignsWithMargins: Bool) {
         titleLabel.text = title
@@ -267,6 +299,8 @@ final class LibraryHeaderView: UICollectionReusableView {
         countLabel.isHidden = count == nil
         buttons.arrangedSubviews.forEach { $0.removeFromSuperview() }
         items.forEach(buttons.addArrangedSubview)
+        pill = items.lazy.compactMap { button in button.configuration?.title.map { (button, $0, 0) } }.first
+        measurePill()
         leading.constant = alignsWithMargins ? 0 : 16
         trailing.constant = alignsWithMargins ? 0 : -12
     }
@@ -287,7 +321,7 @@ final class LibraryHeaderView: UICollectionReusableView {
         } else if let action {
             button.addAction(UIAction { _ in action() }, for: .touchUpInside)
         }
-        NSLayoutConstraint.activate([button.widthAnchor.constraint(greaterThanOrEqualToConstant: 36), button.heightAnchor.constraint(greaterThanOrEqualToConstant: 34)])
+        NSLayoutConstraint.activate([button.widthAnchor.constraint(greaterThanOrEqualToConstant: buttonWidth), button.heightAnchor.constraint(greaterThanOrEqualToConstant: 34)])
         return button
     }
 
@@ -309,7 +343,7 @@ final class LibraryHeaderView: UICollectionReusableView {
         let button = UIButton(configuration: configuration)
         button.isPointerInteractionEnabled = true
         button.addAction(UIAction { _ in action() }, for: .touchUpInside)
-        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 34).isActive = true
+        NSLayoutConstraint.activate([button.widthAnchor.constraint(greaterThanOrEqualToConstant: buttonWidth), button.heightAnchor.constraint(greaterThanOrEqualToConstant: 34)])
         return button
     }
 }
