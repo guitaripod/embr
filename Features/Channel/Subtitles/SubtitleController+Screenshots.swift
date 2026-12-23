@@ -10,10 +10,11 @@ extension SubtitleController {
     /// and another chatter ask something the streamer then reads aloud. `SHOT_SAIDLIST=<seconds>` opens what was said, which
     /// then reaches back a minute and a half (`SHOT_SAIDSINCE=<seconds>`). `SHOT_SUBTITLELOOK=<preset>` dresses the
     /// subtitles, `SHOT_SUBTITLETOP=1` puts them at the head of the picture, and `SHOT_LOOKSHEET=<seconds>` opens the sheet
-    /// with it on. `SHOT_SUBTITLECHOOSE=<seconds>` turns subtitles on as a viewer does in the menu, and in Hyper Low
-    /// Latency `SHOT_SUBTITLEWAIT=<seconds>,<seconds>` waits for them and goes back. The choice is saved as the viewer's, so
-    /// this works in the demo only, which starts from nothing, or with `SHOT_SUBTITLESPOSED=1` over a real stream in a
-    /// simulator. `SHOT_PIPAT=<seconds>` starts picture in picture there.
+    /// with it on. `SHOT_SUBTITLECHOOSE=<seconds>` turns subtitles on as a viewer does in the menu, and
+    /// `SHOT_SUBTITLEWAIT=<seconds>,<seconds>` turns Wait for Subtitles on and off again. The choice is saved as the viewer's,
+    /// so this works in the demo only, which starts from nothing, or with `SHOT_SUBTITLESPOSED=1` over a real stream in a
+    /// simulator. `SHOT_PIPAT=<seconds>` starts picture in picture there, and `SHOT_SUBTITLENEED=<seconds>` has the subtitles
+    /// need the picture that much farther behind live than the stream plays, as on a slower device.
     func poseForScreenshotIfAsked() {
         if let at = ScreenshotRouter.option("PipAt").flatMap(Double.init) {
             ScreenshotRouter.after(at) { [weak self] in (self?.page?.player as? HLSVideoPlayer)?.startPictureInPicture() }
@@ -40,9 +41,22 @@ extension SubtitleController {
         }
         if let at = ScreenshotRouter.option("SubtitleChoose").flatMap(Double.init) { ScreenshotRouter.after(at) { [weak self] in self?.choose(.asSpoken) } }
         for (index, at) in (ScreenshotRouter.option("SubtitleWait") ?? "").split(separator: ",").compactMap({ Double($0) }).enumerated() {
-            ScreenshotRouter.after(at) { [weak self] in self?.setWaitsForWords(index.isMultiple(of: 2)) }
+            ScreenshotRouter.after(at) { [weak self] in self?.poseWait(index.isMultiple(of: 2)) }
         }
         if let state = ScreenshotRouter.option("SubtitleState").flatMap(Self.state(named:)) { listening.pose(state) }
+        if let more = ScreenshotRouter.option("SubtitleNeed").flatMap(Double.init) { poseNeed(more) }
+    }
+
+    private func poseWait(_ waits: Bool) {
+        page?.requestedLatency == .hyper || waitsForWords ? setWaitsForWords(waits) : setDeclinesDelay(!waits)
+    }
+
+    /// Waits until the player knows how far behind live the stream plays by itself.
+    private func poseNeed(_ more: Double) {
+        guard let natural = (page?.player as? HLSVideoPlayer)?.pace.natural else {
+            return ScreenshotRouter.after(1) { [weak self] in self?.poseNeed(more) }
+        }
+        listening.needed.send(natural + more)
     }
 
     private static func posedLanguage(of channel: String?) -> String {

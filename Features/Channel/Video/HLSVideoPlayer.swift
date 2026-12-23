@@ -65,6 +65,10 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     private let tvRouteSubject = CurrentValueSubject<Bool, Never>(HLSVideoPlayer.externalOutputName() != nil)
     private var externalPlaybackObservation: NSKeyValueObservation?
     private var preferredRate: Float = 1.0
+    /// Keeps a live picture as far behind live as its subtitles need it.
+    var pace = LivePace()
+    /// How far from the end of a live playlist the picture plays when nothing asks for more.
+    private(set) var ownOffset: TimeInterval = 6
 
     private let metadataCollector = AVPlayerItemMetadataCollector()
     private var adRanges: [AdRange] = []
@@ -228,7 +232,8 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         guard let item = currentItem,
               let range = item.seekableTimeRanges.last?.timeRangeValue,
               range.duration.seconds > 0 else { return }
-        player.seek(to: range.end, toleranceBefore: .zero, toleranceAfter: .zero)
+        let target = range.end - CMTime(seconds: min(placeBeforeEnd(), range.duration.seconds), preferredTimescale: 600)
+        player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
     func seek(to seconds: TimeInterval) {
@@ -238,6 +243,13 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
 
     func setRate(_ rate: Float) {
         preferredRate = rate
+        applyRate()
+    }
+
+    /// Plays at the viewer's speed, and a live picture a little slower or faster on its way to where its subtitles are in
+    /// time.
+    func applyRate() {
+        let rate = preferredRate * Float(pace.rate)
         player.defaultRate = rate
         if player.timeControlStatus == .playing { player.rate = rate }
     }
@@ -294,6 +306,8 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     /// Puts `item` on in place of what plays.
     func change(to item: AVPlayerItem, playing: Bool = true) {
         applyMutePreference()
+        pace.rest()
+        applyRate()
         attach(item)
         playerView.holdPicture()
         player.replaceCurrentItem(with: item)
@@ -733,11 +747,13 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         followRewind()
         guard !isBehind, let item = currentItem, item.duration.isIndefinite, let date = item.currentDate() else {
             latencySubject.send(nil)
+            keepDistance(at: nil)
             return
         }
         let latency = Date().timeIntervalSince(date)
         let plausible = Self.plausibleLatency.contains(latency)
         latencySubject.send(plausible ? latency : nil)
+        keepDistance(at: plausible && adBreakSubject.value == nil ? latency : nil)
         if plausible, latency < Self.liveLatencyLimit, player.timeControlStatus == .playing { rewind.liveLatency = latency }
         latencySamples += 1
         if plausible, latencySamples % Self.latencyLogEvery == 0, player.timeControlStatus == .playing {
@@ -803,7 +819,8 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         } else {
             target = 6
         }
-        item.configuredTimeOffsetFromLive = CMTime(seconds: target, preferredTimescale: 600)
+        ownOffset = target
+        item.configuredTimeOffsetFromLive = CMTime(seconds: target + (keepsDistance ? pace.place() : 0), preferredTimescale: 600)
     }
 
     /// tvOS gets picture in picture from `AVPlayerViewController`, so the inline controller is iOS only.

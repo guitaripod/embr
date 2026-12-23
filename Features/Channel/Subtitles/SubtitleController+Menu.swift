@@ -25,6 +25,10 @@ extension SubtitleController {
             sections.append(UIAction(
                 title: SubtitleCopy.waitForWords, subtitle: SubtitleCopy.waitCost, image: UIImage(systemName: "hourglass"), state: waitsForWords ? .on : .off
             ) { [weak self] _ in self.map { $0.setWaitsForWords(!$0.waitsForWords) } })
+        } else if let delay {
+            sections.append(UIAction(
+                title: SubtitleCopy.waitForWords, subtitle: SubtitleCopy.fartherBehind(delay), image: UIImage(systemName: "hourglass"), state: declinesDelay ? .off : .on
+            ) { [weak self] _ in self.map { $0.setDeclinesDelay(!$0.declinesDelay) } })
         }
         sections.append(UIAction(title: SubtitleCopy.styleAndSize, image: UIImage(systemName: "textformat.size")) { [weak self] _ in self?.showLook() })
         if NetworkMonitor.shared.costs.value {

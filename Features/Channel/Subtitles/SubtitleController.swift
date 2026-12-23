@@ -68,6 +68,8 @@ final class SubtitleController {
     private var isBringingTranslation = false
     /// The viewer gave up Hyper Low Latency on this stream, so that subtitles come in time.
     private(set) var waitsForWords = false
+    /// The viewer would rather read late than play farther behind live.
+    private(set) var declinesDelay = false
     private var cancellables = Set<AnyCancellable>()
 
     /// The language a line is read in, nil for the one it was said in, and the words masked in either.
@@ -145,6 +147,10 @@ final class SubtitleController {
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] status in self?.statusChanged(to: status) }
+            .store(in: &cancellables)
+        listening.needed
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.keepDistance() }
             .store(in: &cancellables)
         NotificationCenter.default.publisher(for: Notification.Name(kMACaptionAppearanceSettingsChangedNotification as String))
             .map { _ in () }
@@ -242,6 +248,28 @@ final class SubtitleController {
         page.switchLatency(to: page.requestedLatency)
     }
 
+    /// How many seconds farther behind live than by itself the stream plays for its subtitles, or would if the viewer let
+    /// it; nil when this device writes them fast enough.
+    var delay: Int? {
+        guard choice != .off, listening.status.value.bringsWords, let player = page?.player as? HLSVideoPlayer, player.keepsDistance else { return nil }
+        let added = player.pace.added(for: listening.needed.value)
+        return added < 0.5 ? nil : Int(added.rounded())
+    }
+
+    func setDeclinesDelay(_ declines: Bool) {
+        guard declines != declinesDelay else { return }
+        Haptics.selection()
+        declinesDelay = declines
+        MidgarLog.info("subtitles: \(declines ? "come as they can" : "wait for the words")", category: .listening)
+        keepDistance()
+    }
+
+    /// Has the picture play as far behind live as the words need it, for as long as there are words.
+    private func keepDistance() {
+        let isWorthIt = choice != .off && !declinesDelay && listening.status.value.bringsWords
+        (page?.player as? HLSVideoPlayer)?.need(isWorthIt ? listening.needed.value : nil)
+    }
+
     /// Says something over the picture until the picture gets to `moment`. False when there is no picture to say it on.
     @discardableResult
     func announce(_ text: String, symbol: String, until moment: Double, action: (() -> Void)? = nil) -> Bool {
@@ -299,6 +327,7 @@ final class SubtitleController {
         listening.need(.list, isListOpen)
         page?.overlay.setCaptions(on: next != .off)
         settleOwnCaptions()
+        keepDistance()
         next == .off && newsUntil == nil && !isDressing ? stopClock() : startClock()
     }
 
@@ -329,6 +358,7 @@ final class SubtitleController {
 
     private func statusChanged(to status: ListeningController.Status) {
         settleOwnCaptions()
+        keepDistance()
         pillSince = Date()
         pill.menu = nil
         pill.showsMenuAsPrimaryAction = false

@@ -32,6 +32,10 @@ enum SubtitleCopy {
     static let modelSize = String(localized: "Downloads about 150 MB once")
     static let needsDownload = String(localized: "Needs a download once")
 
+    static func fartherBehind(_ seconds: Int) -> String {
+        String(localized: "Plays \(seconds) s farther behind live", comment: "Under Wait for Subtitles: what waiting for them costs")
+    }
+
     static func twitchSays(_ language: String?) -> String {
         guard let language else { return String(localized: "Twitch doesn't say") }
         return String(localized: "Twitch says \(name(of: language))")

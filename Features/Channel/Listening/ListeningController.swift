@@ -37,6 +37,15 @@ final class ListeningController {
         case unsure(Locale)
         case failed
 
+        /// Whether words come, or will once there is somebody to read them. Nothing stands in their way that has to be put
+        /// right first.
+        var bringsWords: Bool {
+            switch self {
+            case .off, .starting, .listening: true
+            default: false
+            }
+        }
+
         /// Whether the viewer can help by saying which language this is.
         var asksForLanguage: Bool {
             switch self {
@@ -50,7 +59,11 @@ final class ListeningController {
     let status = CurrentValueSubject<Status, Never>(.off)
     /// Sends when the page learns in which language its stream is spoken, or the viewer corrects it.
     let languageChanges = PassthroughSubject<Void, Never>()
+    /// How many seconds behind live the picture has to play for the words to be there in time on this device, once that
+    /// is known.
+    let needed = CurrentValueSubject<Double?, Never>(nil)
     private(set) var tally = ListeningTally()
+    private var writing = WritingTime()
 
     private(set) weak var page: VideoViewController?
     /// Whether what is written down can be read at the moment. A page nobody can read stops listening after a while.
@@ -390,6 +403,10 @@ final class ListeningController {
         beganAt = beganAt ?? picture
         guard let beganAt, line.from > beganAt + Self.warmUp else { return }
         tally.add(lead: lead)
+        guard stream?.isLive == true else { return }
+        let latency = Date().timeIntervalSince1970 - picture + readAhead
+        writing.add(latency - lead, playingAt: latency)
+        if writing.needed != needed.value { needed.send(writing.needed) }
     }
 
     /// Once a minute the log says how well the listening goes, with nothing of what was said.
@@ -408,7 +425,8 @@ final class ListeningController {
     }
 
     private func reportTally() {
-        MidgarLog.info("listening: \(tally.summary), thermal \(ProcessInfo.processInfo.thermalState.rawValue)", category: .listening)
+        let behind = needed.value.map { String(format: ", needs %.1f s behind live", $0) } ?? ""
+        MidgarLog.info("listening: \(tally.summary)\(behind), thermal \(ProcessInfo.processInfo.thermalState.rawValue)", category: .listening)
         tally.removeAll()
     }
 }

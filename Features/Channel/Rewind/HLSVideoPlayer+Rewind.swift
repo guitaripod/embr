@@ -23,7 +23,7 @@ extension HLSVideoPlayer: Rewinding {
     var placeName: String {
         let held = rewind.deck.stretch.map { $0.upperBound - $0.lowerBound } ?? 0
         let rates = (currentItem?.accessLog()?.events ?? []).map { String(format: "%.1f", $0.indicatedBitrate / 1_000_000) }.joined(separator: ", ")
-        return "\(rewind.place.rawValue) at \(rates) Mbit/s, tape \(Int(held)) s in \(rewind.deck.quality ?? "nothing") read \(String(format: "%.1f", rewind.deck.age)) s ago"
+        return "\(rewind.place.rawValue) at \(rates) Mbit/s and speed \(player.rate), tape \(Int(held)) s in \(rewind.deck.quality ?? "nothing") read \(String(format: "%.1f", rewind.deck.age)) s ago"
     }
     #endif
     var moment: Double? { rewind.target ?? currentItem?.currentDate()?.timeIntervalSince1970 ?? rewind.lastMoment }
