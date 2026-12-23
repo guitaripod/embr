@@ -484,7 +484,8 @@ final class ChatViewController: UIViewController {
             moderationBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             docked,
             barHeight,
-            aboveBar
+            aboveBar,
+            composerWithoutGuide
         ])
         pinPills(above: moderationBar.topAnchor)
         NotificationCenter.default.addObserver(
@@ -493,6 +494,15 @@ final class ChatViewController: UIViewController {
         )
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillMove(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil) // duo-audit:ignore only times the foot composer's move to the keyboard's; the composer follows keyboardLayoutGuide
         applyComposerPlacement(animated: false)
+    }
+
+    /// Keeps the composer at the chat's foot while the keyboard's guide has no place. UIKit takes the guide's place away
+    /// when the chat moves to another part of the page, and on a closed iPhone Duo turned on its side gives it back only
+    /// with the next keyboard: the composer stood at the top of the full-screen chat with no room for a message under it.
+    private var composerWithoutGuide: NSLayoutConstraint {
+        let foot = composer.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        foot.priority = .defaultLow
+        return foot
     }
 
     /// Whether the viewer can write here, as opposed to watching a replay or reading signed out.
