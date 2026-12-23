@@ -113,6 +113,7 @@ final class VODViewController: UIViewController {
             video.view.bottomAnchor.constraint(equalTo: videoContainer.bottomAnchor)
         ])
         video.didMove(toParent: self)
+        video.setBackButtonHidden(true)
         video.onProgress = { [weak self] progress in
             self?.chatViewModel?.setPlayback(seconds: progress.current)
             self?.noteProgress(progress)

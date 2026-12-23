@@ -38,7 +38,6 @@ extension VODViewController {
         overlayChromeFader.wake()
         applyOverlayStageConfiguration(reapplyBackdrop: true)
         video.setImmersiveState(true)
-        video.setBackButtonHidden(true)
         video.setTopInset(PlayerChromeView.bandHeight)
         playerChrome.isHidden = false
         playerChrome.setVisible(false, animated: false)
@@ -73,7 +72,6 @@ extension VODViewController {
         NSLayoutConstraint.deactivate(overlayConstraints)
         overlayConstraints = []
         video.setImmersiveState(false)
-        video.setBackButtonHidden(false)
         video.setTopInset(0)
         playerChrome.isHidden = true
         playerChrome.setVisible(false, animated: false)
