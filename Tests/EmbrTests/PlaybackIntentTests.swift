@@ -51,6 +51,21 @@ struct PlaybackIntentTests {
         player.teardown()
     }
 
+    @Test func liveStartsInTheSessionThatIsOnItsWay() async {
+        let player = HLSVideoPlayer()
+        player.readsTwitchDirectly = true
+        player.load(unreachable)
+        await loaded(player)
+        player.directMaster = (URL(string: "\(Self.nowhere)/ended.m3u8")!, "#EXTM3U\n")
+        player.rewind.place = .tape
+        player.load(unreachable)
+        #expect(player.isBehind && player.rewind.isRenewing)
+        player.goLive()
+        #expect(!player.isBehind && !player.rewind.isRenewing)
+        #expect(player.directMaster == nil && player.playbackIntended)
+        player.teardown()
+    }
+
     @Test func twitchsPlayerStartingByItselfIsSentBackToItsPause() {
         let player = WebViewPlayer(workerBaseURL: URL(string: Self.nowhere)!)
         var last: VideoState?

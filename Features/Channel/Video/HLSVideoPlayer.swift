@@ -267,6 +267,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             rewind.leave()
             rewind.changes.send()
         }
+        rewind.isRenewing = false
         loadGeneration += 1
         playbackIntended = playing
         self.resolution = resolution

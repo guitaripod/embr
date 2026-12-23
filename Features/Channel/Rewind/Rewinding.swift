@@ -72,6 +72,8 @@ final class RewindState {
     /// The moment the recording was put on again at after the stream was over.
     var rescuedAt: Double?
     var isReading = false
+    /// Whether a new session is on its way while the picture is back in the stream, whose addresses live starts at.
+    var isRenewing = false
     /// The quality the tape was in before its viewer went over to sound alone.
     var pictureQuality: String?
     /// When the viewer paused, for how long the tape is read on without a picture.

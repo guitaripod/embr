@@ -56,8 +56,10 @@ extension HLSVideoPlayer: Rewinding {
     private func putOnLive(playing: Bool) {
         rewind.leave()
         setRate(1)
-        MidgarLog.info("rewind: back to live", category: .playback)
-        if pinsVariant, let pinnedQuality {
+        MidgarLog.info("rewind: back to live\(rewind.isRenewing ? " in a new session" : "")", category: .playback)
+        if rewind.isRenewing, let resolution {
+            load(resolution, playing: playing)
+        } else if pinsVariant, let pinnedQuality {
             change(to: makeItem(pinnedQuality.url), playing: playing)
         } else if let audio = currentQuality, audio.isAudioOnly {
             change(to: makeItem(audio.url), playing: playing)
@@ -182,6 +184,7 @@ extension HLSVideoPlayer: Rewinding {
     /// and live will start at the new ones. A picture that had failed is put on again where it was.
     func renew(with resolution: PlaybackResolution) {
         self.resolution = resolution
+        rewind.isRenewing = true
         rewind.deck.sounds.follow(nil)
         loadGeneration += 1
         let generation = loadGeneration
@@ -190,6 +193,7 @@ extension HLSVideoPlayer: Rewinding {
             var text: String?
             if let upstream = resolution.upstreamMasterURL { text = await HLSPlaylistClient().playlist(at: upstream) }
             guard let self, self.loadGeneration == generation, self.isBehind else { return }
+            self.rewind.isRenewing = false
             let parsed = text.map(HLSPlaylistParser.qualities) ?? []
             guard let upstream = resolution.upstreamMasterURL, let text, !parsed.isEmpty else {
                 self.rewind.leave()
