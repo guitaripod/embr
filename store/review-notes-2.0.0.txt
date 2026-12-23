@@ -1,0 +1,25 @@
+DEMO ACCOUNT (Twitch)
+On Twitch's login page, which Embr opens, please type the demo username and password into Twitch's fields; don't use Twitch's "Continue with Apple", "Google" or "Amazon" buttons, which sign in with your own account. Twitch then emails a one-time code, as on every sign-in from a new device (it cannot be turned off). The demo account's newest code appears within seconds on this page, which refreshes itself:
+https://embr-demo-mail.guitaripod.workers.dev/code/39f4c684308df7649d0103c6e00c5fef
+Log in from the welcome screen (Connect Twitch Account) or Settings > Log In with Twitch. Browsing, watching, live chat and VOD chat replay need no login; login adds Following, sending chat and moderation.
+
+WHAT'S NEW IN 2.0.0
+
+SUBTITLES (iOS 26 with an iPhone 12 or newer, or an iPad with an A14 or M1 chip or newer; not in the simulator): open any English live stream from Top, tap the picture, then the CC button, then As Spoken, or pick a language to read them in. The first time, iOS downloads Apple's speech model for the language spoken (about 150 MB, once), and for a translation Apple's own download sheet may come up. They use Apple's SpeechAnalyzer and Translation frameworks on the device: Embr reads the stream's own sound track a few seconds ahead of the picture. The microphone is never used, no permission is asked for, and neither sound nor words leave the device. On mobile data they wait until the viewer allows them.
+
+READ ALOUD: when the streamer says out loud what the signed-in viewer wrote in chat, that message gets a tick and the iPhone vibrates once. It needs a streamer who reads the message, so it may not come up in review.
+
+WHAT WAS SAID: with subtitles on, CC > What Was Said lists the streamer's sentences; tap one and the stream goes back to it with the chat of that moment.
+
+GOING BACK in a live stream works without an account on every device: tap the picture, then the ten second buttons or the bar above them; LIVE returns.
+
+SUBTITLE LOOKS are part of Founding Member (CC > Style and Size): every look can be tried on over a running stream, and one worn on a stream a day without buying. No prices, products or purchase flows changed.
+
+ALSO NEW: sharing a channel, clip, broadcast moment, category or lineup as a link; pages for games and streamers; Report a Bug in Settings is a chat with me.
+
+UNCHANGED
+HYPER LOW LATENCY, an experimental perk of Founding Member: Settings > Video > Live Latency, or the quality menu of a live stream. Without Founding Member it offers one stream a day.
+
+FOUNDING MEMBER (com.guitaripod.embr.supporter, non-consumable, $9.99): Settings > Make Embr Yours. Themes, accent colors, chat fonts and app icons can each be tried on before buying; the purchase keeps them and adds a flame badge with a founding number others see. Restore Purchase is on the same screen.
+
+Embr Studio for streamers: Settings > Embr Studio > Try a Sample Stream needs no login. Studio Pro is the auto-renewable subscriptions com.guitaripod.embr.studio.monthly ($3.99/month) and com.guitaripod.embr.studio.yearly ($29.99/year) in the group "Embr Studio Pro" and the non-consumable com.guitaripod.embr.studio.lifetime ($79.99), from Settings > Embr Studio > Get Studio Pro or any lock in Studio; Restore Purchases is on the paywall.
