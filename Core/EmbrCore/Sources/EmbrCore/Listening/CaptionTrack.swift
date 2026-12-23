@@ -6,11 +6,13 @@ import Foundation
 /// AVPlayer takes no caption piece from an app's own loader (it stops playing when it gets one), so every piece is a
 /// data address inside the playlist, and it draws a piece that was listed two seconds before the picture gets to it and
 /// none that comes a second before. A list shorter than fourteen seconds holds the picture up for a second or two as
-/// captions are turned on. The list may never stand still nor have a hole: once it has not grown for four seconds the
-/// player stops the picture, for a few seconds when what is missing is listed later and for good when the list goes on
-/// somewhere else instead. So it grows by the clock while the picture stands too, and keeps every second since the
-/// picture for when that goes on. A piece that comes back in the least changed stops the picture as well, so each stays
-/// as it was given first (measured on iOS 27.3, December 2026).
+/// captions are turned on, and one that ends five seconds or more before what the player has loaded makes it throw all of
+/// that away, stand for seven seconds and go on where the loaded part ended. So the first list reaches nearly as far as
+/// the player does, and the track comes back to its lead from there. The list may never stand still nor have a hole:
+/// once it has not grown for four seconds the player stops the picture, for a few seconds when what is missing is listed
+/// later and for good when the list goes on somewhere else instead. So it grows by the clock while the picture stands
+/// too, and keeps every second since the picture for when that goes on. A piece that comes back in the least changed
+/// stops the picture as well, so each stays as it was given first (measured on iOS 27.3, December 2026).
 public struct CaptionTrack: Sendable, Equatable {
     /// Ties the stream's clock to the one the video's encoder stamps it with, which WebVTT goes by.
     public struct Tie: Sendable, Equatable {
@@ -73,6 +75,9 @@ public struct CaptionTrack: Sendable, Equatable {
     public static let name = "Embr"
     /// How many seconds ahead of the picture the track is written.
     public static let lead = 3.0
+    /// How many seconds before the end of what the player has loaded the first list ends at most, whole seconds aside: the
+    /// next piece of the picture, two seconds long, may come in before the player has read it.
+    private static let shortfall = 2.0
     /// How many pieces the playlist lists at least, as long as Twitch's own, and the most it keeps for a picture that stands.
     static let listed = 30
     static let kept = 120
@@ -87,6 +92,8 @@ public struct CaptionTrack: Sendable, Equatable {
     private static let stampSpan = Double(stampMask + 1) / ticksPerSecond
 
     private let begins: Double
+    /// The moment the first list has to reach, for the player to keep what it has loaded.
+    private let reach: Double
     private var picture: Double
     /// When the track grew last, on a clock that never stops.
     private var grownAt: Double
@@ -100,22 +107,24 @@ public struct CaptionTrack: Sendable, Equatable {
     /// The playlist of a player that asks before anything is written.
     public static let nothing = "#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:0\n"
 
-    /// A track for a picture at `picture`, which begins a playlist's length before it.
-    public init(around picture: Double, at now: Double) {
+    /// A track for a picture at `picture`, which begins a playlist's length before it, in a player that has the next
+    /// `loaded` seconds already.
+    public init(around picture: Double, loaded: Double = 0, at now: Double) {
         begins = (picture - Double(Self.listed)).rounded(.down)
+        reach = picture + loaded - Self.shortfall
         written = begins
         grownAt = now
         self.picture = picture
     }
 
     /// Where the track has to be written to now that the picture is at `picture`, or nil while the player cannot say:
-    /// `lead` ahead of it, and on by the clock at least.
+    /// `lead` ahead of it or as far as the first list has to reach, and on by the clock at least.
     public mutating func goal(for picture: Double?, isMoving: Bool, at now: Double) -> Double {
         let elapsed = max(0, now - grownAt)
         grownAt = now
         if let picture { self.picture = picture }
         let isFar = isMoving && written - self.picture > Self.lead + Self.slack
-        return max(self.picture + Self.lead, written + elapsed * (isFar ? 0.5 : 1))
+        return max(self.picture + Self.lead, reach, written + elapsed * (isFar ? 0.5 : 1))
     }
 
     /// Writes on: `text`, a row to a line, stands on the picture from where the track had got to up to `moment`.

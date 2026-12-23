@@ -59,4 +59,10 @@ extension HLSVideoPlayer {
         guard let item = currentItem, let end = item.seekableTimeRanges.last?.timeRangeValue.end, end.isNumeric else { return nil }
         return (end - item.currentTime()).seconds
     }
+
+    /// How many seconds of what comes next the player has loaded.
+    var secondsLoaded: Double {
+        guard let item = currentItem, let end = item.loadedTimeRanges.last?.timeRangeValue.end, end.isNumeric else { return 0 }
+        return max(0, (end - item.currentTime()).seconds)
+    }
 }

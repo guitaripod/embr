@@ -110,7 +110,7 @@ final class FloatingSubtitles {
     }
 
     private func turnOn(for item: AVPlayerItem, of player: HLSVideoPlayer, at picture: Double) {
-        feed.begin(around: picture)
+        feed.begin(around: picture, loaded: player.secondsLoaded)
         feed.write("", until: picture - Self.past)
         drawing = .on
         (self.item, onSince) = (item, CaptionFeed.now)
@@ -136,7 +136,7 @@ final class FloatingSubtitles {
 
     private func write(_ ledger: SpokenLedger, at picture: Double?, isMoving: Bool, text: (SpokenLine) -> String) {
         guard let (from, to) = feed.goal(for: picture, isMoving: isMoving) else { return }
-        var written = max(from, to - CaptionTrack.lead - Self.past)
+        var written = max(from, (picture ?? to - CaptionTrack.lead) - Self.past)
         if written > from { feed.write("", until: written) }
         while written < to {
             let moment = min(written + Self.step, to)

@@ -125,6 +125,32 @@ struct CaptionTrackTests {
         #expect(abs(track.written - 1023) < 0.01)
     }
 
+    @Test("The first list ends two seconds before what the player has loaded, and never nearer to the picture than the lead", arguments: [0, 3.9, 5.5, 8.1, 11.7])
+    func reaches(loaded: Double) {
+        var track = CaptionTrack(around: 1000.4, loaded: loaded, at: 0)
+        track.write("", until: track.goal(for: 1000.4, isMoving: true, at: 0))
+        #expect(abs(track.written - (1000.4 + max(3, loaded - 2))) < 0.01)
+        let end = Self.pieces(of: track.playlist(tiedTo: Self.tie)).last.map { Double($0.second + 1) } ?? 0
+        #expect(1000.4 + loaded - end < 3)
+    }
+
+    @Test("A track that began far ahead of the picture comes back to its lead, and the list grows every other second meanwhile")
+    func comesBack() {
+        var track = CaptionTrack(around: 1000, loaded: 10, at: 0)
+        track.write("", until: track.goal(for: 1000, isMoving: true, at: 0))
+        #expect(track.written == 1008)
+        let ends = Self.play(&track, from: 1000, rate: 1, at: 0, for: 12)
+        #expect(zip(ends, ends.dropFirst(2)).allSatisfy { $1 > $0 })
+        #expect(track.written >= 1015 && track.written - 1012 < 3.6)
+    }
+
+    @Test("It reaches as far when the page is late with its first words")
+    func reachesAlone() {
+        var track = CaptionTrack(around: 1000, loaded: 9, at: 0)
+        track.keepUp(at: 1.2)
+        #expect(track.written == 1007)
+    }
+
     @Test("The list grows every second while the picture stands or its time cannot be told", arguments: [1000.0, nil])
     func neverStandsStill(picture: Double?) {
         var track = CaptionTrack(around: 1000, at: 0)

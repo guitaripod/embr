@@ -21,8 +21,8 @@ nonisolated final class CaptionFeed: Sendable {
     /// The moment up to which something is written, nil while nothing is.
     var written: Double? { page.withLock { $0.track?.written } }
 
-    func begin(around picture: Double) {
-        page.withLock { $0.track = CaptionTrack(around: picture, at: Self.now) }
+    func begin(around picture: Double, loaded: Double) {
+        page.withLock { $0.track = CaptionTrack(around: picture, loaded: loaded, at: Self.now) }
     }
 
     /// How the words look from the next piece on.
