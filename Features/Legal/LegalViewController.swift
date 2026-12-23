@@ -74,6 +74,7 @@ final class LegalViewController: UIViewController {
             let paragraphStyle = NSMutableParagraphStyle()
             paragraphStyle.paragraphSpacing = isHeading ? 4 : 14
             paragraphStyle.lineSpacing = 2
+            paragraphStyle.lineBreakStrategy = .standard
             result.append(NSAttributedString(string: trimmed + "\n", attributes: [
                 .font: font,
                 .foregroundColor: isHeading ? Theme.primaryText : Theme.secondaryText,
@@ -83,6 +84,7 @@ final class LegalViewController: UIViewController {
 
         let footerStyle = NSMutableParagraphStyle()
         footerStyle.paragraphSpacingBefore = 18
+        footerStyle.lineBreakStrategy = .standard
         result.append(NSAttributedString(string: String(localized: "Last updated \(LegalText.lastUpdated)."), attributes: [
             .font: UIFont.preferredFont(forTextStyle: .caption1),
             .foregroundColor: Theme.secondaryText,

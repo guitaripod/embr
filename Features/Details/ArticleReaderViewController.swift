@@ -122,13 +122,20 @@ final class ArticleReaderViewController: UIViewController {
         textView.setContentOffset(CGPoint(x: 0, y: target), animated: true)
     }
 
+    /// A style that breaks lines as the system's labels do, which keep Korean words whole; one made plainly does not.
+    private static func paragraph() -> NSMutableParagraphStyle {
+        let style = NSMutableParagraphStyle()
+        style.lineBreakStrategy = .standard
+        return style
+    }
+
     private func makeText() -> NSAttributedString {
         let text = NSMutableAttributedString()
         let body = DetailStyle.font(.body, size: 17, weight: .regular)
-        let bodyStyle = NSMutableParagraphStyle()
+        let bodyStyle = Self.paragraph()
         bodyStyle.lineSpacing = 4
         bodyStyle.paragraphSpacing = 14
-        let bulletStyle = NSMutableParagraphStyle()
+        let bulletStyle = Self.paragraph()
         bulletStyle.lineSpacing = 3
         bulletStyle.paragraphSpacing = 8
         bulletStyle.headIndent = 18
@@ -149,15 +156,15 @@ final class ArticleReaderViewController: UIViewController {
             }
         }
 
-        let titleStyle = NSMutableParagraphStyle()
+        let titleStyle = Self.paragraph()
         titleStyle.paragraphSpacing = 6
         add(article.title + "\n", [.font: DetailStyle.font(.largeTitle, size: 30, weight: .heavy), .foregroundColor: Theme.primaryText, .paragraphStyle: titleStyle])
-        let sourceStyle = NSMutableParagraphStyle()
+        let sourceStyle = Self.paragraph()
         sourceStyle.paragraphSpacing = 18
         add(String(localized: "From Grokipedia, the free encyclopedia") + "\n", [.font: DetailStyle.font(.footnote, size: 13, weight: .medium), .foregroundColor: Theme.secondaryText, .paragraphStyle: sourceStyle])
         blocks(article.lead)
         for section in article.sections {
-            let headingStyle = NSMutableParagraphStyle()
+            let headingStyle = Self.paragraph()
             headingStyle.paragraphSpacingBefore = section.level <= 2 ? 18 : 8
             headingStyle.paragraphSpacing = 8
             let size: CGFloat = section.level <= 2 ? 23 : (section.level == 3 ? 19 : 17)

@@ -112,6 +112,7 @@ final class TVTextViewController: UIViewController {
         let label = UILabel()
         let style = NSMutableParagraphStyle()
         style.lineSpacing = 6
+        style.lineBreakStrategy = .standard
         label.attributedText = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
         label.numberOfLines = 0
         return label

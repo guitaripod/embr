@@ -508,6 +508,7 @@ final class EmptyStateView: UIView {
     private static func centeredTitle(_ title: String) -> AttributedString {
         let style = NSMutableParagraphStyle()
         style.alignment = .center
+        style.lineBreakStrategy = .standard
         var attributed = AttributedString(title)
         attributed.paragraphStyle = style
         return attributed
