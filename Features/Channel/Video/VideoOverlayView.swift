@@ -55,7 +55,8 @@ final class VideoOverlayView: UIView {
     let speedButton = VideoOverlayView.makeButton(symbol: "speedometer")
     let playPauseButton = VideoOverlayView.makeButton(symbol: "pause.fill", pointSize: 34)
 
-    private let routeSlot = UIView()
+    let routeSlot = UIView()
+    private(set) lazy var routeWidth = routeSlot.widthAnchor.constraint(equalToConstant: 36)
     private var hasRoutePicker = false
     private lazy var routePicker: AVRoutePickerView = {
         let picker = AVRoutePickerView()
@@ -603,7 +604,8 @@ final class VideoOverlayView: UIView {
         let topBarTop = topBar.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor, constant: 8)
         topBarTopConstraint = topBarTop
         let topBarStart = topBar.leadingAnchor.constraint(equalTo: room.leadingAnchor, constant: 12)
-        topBarStart.priority = .required - 1
+        let bottomBarStart = bottomBar.leadingAnchor.constraint(equalTo: room.leadingAnchor, constant: Self.barMargin)
+        for start in [topBarStart, bottomBarStart] { start.priority = .required - 1 }
 
         NSLayoutConstraint.activate([
             reconnectTop,
@@ -638,8 +640,8 @@ final class VideoOverlayView: UIView {
             topBar.trailingAnchor.constraint(equalTo: room.trailingAnchor, constant: -12),
 
             bottomBar.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor, constant: -10),
-            bottomBar.leadingAnchor.constraint(equalTo: room.leadingAnchor, constant: 12),
-            bottomBar.trailingAnchor.constraint(equalTo: room.trailingAnchor, constant: -12),
+            bottomBarStart,
+            bottomBar.trailingAnchor.constraint(equalTo: room.trailingAnchor, constant: -Self.barMargin),
 
             scrubRow.leadingAnchor.constraint(equalTo: room.leadingAnchor, constant: 14),
             scrubRow.trailingAnchor.constraint(equalTo: room.trailingAnchor, constant: -14),
@@ -658,7 +660,7 @@ final class VideoOverlayView: UIView {
             liveBadge.widthAnchor.constraint(equalToConstant: 22),
             liveBadge.heightAnchor.constraint(equalToConstant: 22),
 
-            routeSlot.widthAnchor.constraint(equalToConstant: 36),
+            routeWidth,
             routeSlot.heightAnchor.constraint(equalToConstant: 36)
         ])
 

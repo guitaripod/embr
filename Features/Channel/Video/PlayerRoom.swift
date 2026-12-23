@@ -49,7 +49,7 @@ struct PictureCover: Equatable {
 @MainActor
 final class PlayerRoom: UILayoutGuide {
     /// Room for every button of the bottom bar set close together. Beside a wider card the controls take the whole player.
-    private static let least: CGFloat = 250
+    private static let least: CGFloat = 256
     private static let gap: CGFloat = 4
 
     private var left: NSLayoutConstraint?

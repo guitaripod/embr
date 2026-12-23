@@ -556,8 +556,7 @@ final class SubtitleController {
     }
 
     private func frame(of pill: PlayerPill, in room: CGRect, onTop: Bool) -> CGRect {
-        let fitting = pill.sizeThatFits(CGSize(width: room.width - 24, height: 60))
-        let size = CGSize(width: min(fitting.width, room.width - 24), height: fitting.height)
+        let size = pill.fitted(in: room.width - 24)
         let y = onTop ? room.minY + Self.pillInset : room.maxY - Self.pillInset - size.height
         return CGRect(x: (room.midX - size.width / 2).rounded(), y: y.rounded(), width: size.width, height: size.height)
     }

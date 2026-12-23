@@ -1,6 +1,6 @@
 import UIKit
 
-/// One line in a capsule over the picture that says what is going on, and what a tap on it does about it.
+/// A few words in a capsule over the picture that say what is going on, and what a tap on it does about it.
 @MainActor
 final class PlayerPill: UIButton {
     struct Content: Equatable {
@@ -12,8 +12,15 @@ final class PlayerPill: UIButton {
         var progress: Double?
     }
 
+    private struct Room: Equatable {
+        let content: Content?
+        let width: CGFloat
+        let type: UIContentSizeCategory
+    }
+
     private(set) var content: Content?
     private let bar = UIView()
+    private var fit: (room: Room, size: CGSize)?
 
     init() {
         super.init(frame: .zero)
@@ -61,6 +68,33 @@ final class PlayerPill: UIButton {
             self.alpha = content == nil ? 0 : 1
         }
         if appears, let content { UIAccessibility.post(notification: .announcement, argument: content.text) }
+    }
+
+    /// The size the pill takes where there are `width` points for it: one line if its words go on one, otherwise as narrow
+    /// as they stand on the fewest lines, so that no word is left alone on the last.
+    func fitted(in width: CGFloat) -> CGSize {
+        let room = Room(content: content, width: width, type: traitCollection.preferredContentSizeCategory)
+        if let fit, fit.room == room { return fit.size }
+        configuration?.titleLineBreakMode = .byTruncatingTail
+        var size = size(within: .greatestFiniteMagnitude)
+        if size.width > width {
+            configuration?.titleLineBreakMode = .byWordWrapping
+            size = self.size(within: width)
+            var narrow = width / 2, wide = width
+            while wide - narrow > 4 {
+                let middle = ((narrow + wide) / 2).rounded()
+                let isTaller = self.size(within: middle).height > size.height
+                (narrow, wide) = isTaller ? (middle, wide) : (narrow, middle)
+            }
+            size = self.size(within: wide)
+        }
+        fit = (room, size)
+        return size
+    }
+
+    private func size(within width: CGFloat) -> CGSize {
+        let size = sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        return CGSize(width: min(width, size.width.rounded(.up)), height: size.height.rounded(.up))
     }
 
     override func layoutSubviews() {
