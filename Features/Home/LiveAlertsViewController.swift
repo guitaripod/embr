@@ -30,6 +30,8 @@ final class LiveAlertsViewController: UIViewController {
     }
 
     private static let whisperPromptHiddenKey = "embr.whispers.promptHidden"
+    /// How far in from the page's sides its banner, its cards and its headings begin.
+    private static let edge: CGFloat = 16
 
     private let center: LiveAlertCenter
     private let radar: ActivityRadarCenter
@@ -153,7 +155,7 @@ final class LiveAlertsViewController: UIViewController {
         let layout = UICollectionViewCompositionalLayout { [weak self] index, environment in
             let section = self?.dataSource?.sectionIdentifier(for: index)
             if section == .comingUp || (section == .whispers && self?.whispersAreCards == true) {
-                return Self.cardRow(width: section == .comingUp ? 264 : 236, height: section == .comingUp ? 152 : 104, environment: environment)
+                return Self.cardRow(width: section == .comingUp ? 264 : 236, height: section == .comingUp ? 152 : 104)
             }
             var list = UICollectionLayoutListConfiguration(appearance: .plain)
             list.backgroundColor = .clear
@@ -162,7 +164,9 @@ final class LiveAlertsViewController: UIViewController {
             list.headerMode = isStatus ? .none : .supplementary
             list.headerTopPadding = 0
             list.trailingSwipeActionsConfigurationProvider = { [weak self] path in self?.trailingSwipe(at: path) }
-            return NSCollectionLayoutSection.list(using: list, layoutEnvironment: environment)
+            let rows = NSCollectionLayoutSection.list(using: list, layoutEnvironment: environment)
+            rows.contentInsetsReference = .safeArea
+            return rows
         }
         collection = UICollectionView(frame: .zero, collectionViewLayout: layout)
         collection.backgroundColor = .clear
@@ -202,7 +206,7 @@ final class LiveAlertsViewController: UIViewController {
             var background = UIBackgroundConfiguration.listCell()
             background.backgroundColor = item == .twitch ? NoticePalette.caution.card : Theme.surface
             background.cornerRadius = 14
-            background.backgroundInsets = NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
+            background.backgroundInsets = NSDirectionalEdgeInsets(top: 6, leading: Self.edge, bottom: 6, trailing: Self.edge)
             cell.backgroundConfiguration = background
         }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collection) { collection, path, item in
@@ -220,10 +224,13 @@ final class LiveAlertsViewController: UIViewController {
             content.textProperties.font = UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 17, weight: .bold))
             content.textProperties.color = Theme.primaryText
             content.textProperties.transform = .none
+            content.axesPreservingSuperviewLayoutMargins = .vertical
+            content.directionalLayoutMargins.leading = section == .whispers || section == .comingUp ? 0 : Self.edge
             if case .live = section {
                 content.image = UIImage(systemName: "circle.fill")
                 content.imageProperties.tintColor = Theme.liveDot
                 content.imageProperties.maximumSize = CGSize(width: 9, height: 9)
+                content.imageProperties.reservedLayoutSize = CGSize(width: 9, height: 0)
                 content.imageToTextPadding = 6
             }
             view.contentConfiguration = content
@@ -350,14 +357,14 @@ final class LiveAlertsViewController: UIViewController {
     }
 
     /// A row of cards that scrolls sideways under its own header.
-    private static func cardRow(width: CGFloat, height: CGFloat, environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
+    private static func cardRow(width: CGFloat, height: CGFloat) -> NSCollectionLayoutSection {
         let size = NSCollectionLayoutSize(widthDimension: .absolute(width), heightDimension: .estimated(height))
         let group = NSCollectionLayoutGroup.horizontal(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)])
         let section = NSCollectionLayoutSection(group: group)
         section.orthogonalScrollingBehavior = .continuousGroupLeadingBoundary
         section.interGroupSpacing = 10
-        let inset = environment.container.effectiveContentInsets.leading + 16
-        section.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: inset, bottom: 12, trailing: inset)
+        section.contentInsetsReference = .safeArea
+        section.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: edge, bottom: 12, trailing: edge)
         let header = NSCollectionLayoutBoundarySupplementaryItem(
             layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(36)),
             elementKind: UICollectionView.elementKindSectionHeader,
