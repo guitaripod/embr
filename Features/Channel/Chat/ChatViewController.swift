@@ -31,6 +31,8 @@ final class ChatViewController: UIViewController {
     let isReadOnly: Bool
     let currentUserLogin: String?
     let broadcasterLogin: String?
+    /// The page a message shared from this chat leads to; without one no message is offered as a picture.
+    var pageToShare: (() -> SharePage)?
     var canModerate = false {
         didSet { composerIfLoaded?.isExemptFromSlowMode = canModerate }
     }
@@ -978,6 +980,7 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
             },
             onViewProfile: { [weak self] in self?.presentUserCard(for: message.author, message: message) }
         )
+        actions.onShare = shareAction(for: message)
         if threadID(of: message) != nil {
             actions.onViewThread = { [weak self, weak cell] in self?.presentThread(for: message, from: cell) }
         }

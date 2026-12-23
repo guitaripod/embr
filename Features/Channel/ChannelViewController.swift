@@ -7,7 +7,7 @@ import MidgarCore
 
 @MainActor
 final class ChannelViewController: UIViewController {
-    private let channel: ChannelInfo
+    let channel: ChannelInfo
     var channelLogin: String { channel.broadcasterLogin }
     let auth: AuthService
     let store: SettingsStore
@@ -633,6 +633,8 @@ final class ChannelViewController: UIViewController {
     var opensFromPicture = false
 
     private var avatarURL: URL?
+    /// The picture a share of this page leads with: the stream while it is live, else the channel's face.
+    private(set) var shareArtwork: URL?
     private var avatarImage: UIImage?
 
     private func loadStreamInfo() {
@@ -641,6 +643,7 @@ final class ChannelViewController: UIViewController {
         videoController?.setNowPlayingMetadata(title: channel.title, channelName: channel.broadcasterName)
         gameToOpen = channel.gameName.isEmpty ? nil : GameCategory(id: channel.gameID, name: channel.gameName, boxArtURLTemplate: "")
         infoView.onTapViewers = { [weak self] in self?.chatController?.presentChatters() }
+        infoView.onShare = { [weak self] button in self?.share(from: button) }
         infoView.onTapGame = { [weak self] in
             guard let self, let game = self.gameToOpen else { return }
             self.navigationController?.pushViewController(TopViewController(mode: .game(game), api: AppContainer.shared.api), animated: true)
@@ -694,6 +697,7 @@ final class ChannelViewController: UIViewController {
         if !hasConfirmedLiveStream { loadPoster(of: stream) }
         hasConfirmedLiveStream = true
         infoView.configure(stream: stream)
+        shareArtwork = stream.thumbnailURL(width: 640, height: 360)
         if !stream.gameName.isEmpty {
             gameToOpen = GameCategory(id: stream.gameID, name: stream.gameName, boxArtURLTemplate: "")
         }
@@ -717,6 +721,7 @@ final class ChannelViewController: UIViewController {
         gameToOpen = nil
         lastAppliedTitle = nil
         infoView.setOffline()
+        shareArtwork = avatarURL
         applyMetadata(title: channel.title)
     }
 
@@ -922,6 +927,7 @@ final class ChannelViewController: UIViewController {
         let chat = ChatViewController(viewModel: viewModel, isAnonymous: !loggedIn, currentUserLogin: user?.login, broadcasterLogin: channel.broadcasterLogin)
         chat.delegate = self
         chat.setComposerDock(.foot)
+        chat.pageToShare = { [channel] in .channel(id: channel.id, login: channel.broadcasterLogin, name: channel.broadcasterName) }
         chat.setBeam(ChatBeamStore.shared.beam(for: self))
         chat.onNewestMessage = { [weak self] message in
             self?.chatTicker.show(ChatTickerContent(message: message), animated: true)

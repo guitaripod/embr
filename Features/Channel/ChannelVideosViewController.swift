@@ -387,10 +387,8 @@ extension ChannelVideosViewController: UICollectionViewDelegate {
         case .clip(let clip):
             return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
                 guard let self else { return nil }
-                let links = [
-                    LibraryActions.shareAction(LibraryActions.link(of: clip), from: self, sourceView: source),
-                    LibraryActions.copyLinkAction(LibraryActions.link(of: clip)),
-                ].compactMap { $0 }
+                let page = SharePage.clip(clip)
+                let links = [ShareSheet.action(page, from: self, anchor: source), ShareSheet.copyAction(page)]
                 return UIMenu(children: [
                     LibraryActions.saveAction(clip),
                     UIMenu(options: .displayInline, children: links),
@@ -399,10 +397,8 @@ extension ChannelVideosViewController: UICollectionViewDelegate {
         case .vod(let vod):
             return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
                 guard let self else { return nil }
-                let links = [
-                    LibraryActions.shareAction(LibraryActions.link(of: vod), from: self, sourceView: source),
-                    LibraryActions.copyLinkAction(LibraryActions.link(of: vod)),
-                ].compactMap { $0 }
+                let page = SharePage.video(vod)
+                let links = [ShareSheet.action(page, from: self, anchor: source), ShareSheet.copyAction(page)]
                 return UIMenu(children: [
                     LibraryActions.watchLaterAction(vod) { [weak self] in self?.refreshVideoDetails() },
                     UIMenu(options: .displayInline, children: links),
@@ -531,7 +527,7 @@ final class MediaRowCell: UICollectionViewListCell {
         ])
     }
 
-    static func thumbnailURL(_ template: String, width: Int = 320, height: Int = 180) -> URL? {
+    nonisolated static func thumbnailURL(_ template: String, width: Int = 320, height: Int = 180) -> URL? {
         guard !template.isEmpty else { return nil }
         return URL(string: template
             .replacingOccurrences(of: "%{width}", with: String(width))

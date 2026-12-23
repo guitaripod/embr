@@ -30,14 +30,15 @@ final class VODViewController: UIViewController {
 
     private static let sideBySideMinimumWidth: CGFloat = 820
 
-    init(vod: VideoOnDemand) {
+    /// - Parameter moment: where a shared link starts the video, in place of where the viewer left it.
+    init(vod: VideoOnDemand, startingAt moment: TimeInterval? = nil) {
         self.vod = vod
         self.video = VideoViewController(source: .vod(id: vod.id))
         super.init(nibName: nil, bundle: nil)
         title = vod.title
         hidesBottomBarWhenPushed = true
         navigationItem.largeTitleDisplayMode = .never
-        resumeFromLibrary()
+        if let moment { video.resumeTarget = moment } else { resumeFromLibrary() }
     }
 
     @available(*, unavailable)
@@ -186,6 +187,7 @@ final class VODViewController: UIViewController {
                 broadcasterLogin: self.channel.broadcasterLogin,
                 readOnly: true
             )
+            controller.pageToShare = { [weak self, vod = self.vod] in self?.pageAtThisMoment ?? .video(vod) }
             self.chatViewModel = viewModel
             self.chat = controller
             self.addChild(controller)

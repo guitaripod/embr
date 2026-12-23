@@ -403,7 +403,25 @@ final class FavoritesViewController: UIViewController {
         keyboardFocus?.refresh()
 
         if monitor.status != .loading { refreshControl.endRefreshing() }
+        offerLineup()
         applyState(hasFavorites: !favorites.channels.isEmpty, showsItems: snapshot.numberOfItems > (hearth.isRunning ? 1 : 0))
+    }
+
+    /// Share in the bar once there is somebody to share: up to a dozen favorites as one link.
+    private func offerLineup() {
+        guard !favorites.channels.isEmpty else {
+            navigationItem.rightBarButtonItem = nil
+            return
+        }
+        guard navigationItem.rightBarButtonItem == nil else { return }
+        let item = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"), primaryAction: UIAction(
+            image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in
+                guard let self else { return }
+                LineupPickerViewController.present(from: self)
+            })
+        item.accessibilityLabel = String(localized: "Share Lineup", comment: "Title of the page that picks favorite channels to send as one link")
+        item.accessibilityIdentifier = "favorites.share"
+        navigationItem.rightBarButtonItem = item
     }
 
     private var liveStreams: [LiveStream] {

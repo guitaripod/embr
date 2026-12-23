@@ -826,11 +826,7 @@ extension ClipFeedViewController: ClipFeedCellDelegate {
     }
 
     private func presentShare(for clip: Clip, sourceView: UIView, sourceRect: CGRect) {
-        guard let url = clip.url ?? URL(string: "https://clips.twitch.tv/\(clip.id)") else { return }
-        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        sheet.popoverPresentationController?.sourceView = sourceView
-        sheet.popoverPresentationController?.sourceRect = sourceRect
-        present(sheet, animated: true)
+        ShareSheet.present(.clip(clip), from: self, anchor: sourceView, rect: sourceRect)
     }
 
     func presentPlayerSettings() {

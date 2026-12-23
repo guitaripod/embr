@@ -25,6 +25,8 @@ final class MessageCell: UICollectionViewCell {
     private var registeredEmoteViews: [SDAnimatedImageView] = []
 
     private weak var animator: EmoteAnimator?
+    /// How large a picture of each emote is drawn from; a shared picture of chat asks for more than a chat needs.
+    var emoteScale = EmoteScale.x2
     private var laidOut: LaidOutMessage?
     private(set) var message: ChatMessage?
 
@@ -373,11 +375,12 @@ final class MessageCell: UICollectionViewCell {
 
     private func configureEmotes(_ placements: [LaidOutMessage.EmotePlacement], images: ImageLoading, animator: EmoteAnimator) {
         ensureEmoteViews(count: placements.count)
+        let scale = emoteScale
         for (index, placement) in placements.enumerated() {
             let view = emoteViews[index]
             if view.isHidden { view.isHidden = false }
             let emote = placement.emote
-            let url = emote.images.url(preferring: .x2)
+            let url = emote.images.url(preferring: scale)
             if let url, let cached = Self.cachedImage(url, images: images) {
                 Self.setImage(cached, on: view)
                 if emote.isAnimated {
@@ -388,12 +391,12 @@ final class MessageCell: UICollectionViewCell {
             }
             Self.setImage(nil, on: view)
             let task = Task { [weak self, weak view, weak animator] in
-                let image = await images.emoteImage(for: emote, scale: .x2)
+                let image = await images.emoteImage(for: emote, scale: scale)
                 if let image, let url { Self.remember(image, for: url) }
                 guard !Task.isCancelled, let view else { return }
                 view.image = image
                 guard emote.isAnimated, let animator else { return }
-                if let url = emote.images.url(preferring: .x2) {
+                if let url = emote.images.url(preferring: scale) {
                     animator.register(view, url: url)
                     self?.registeredEmoteViews.append(view)
                 }

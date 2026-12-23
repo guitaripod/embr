@@ -10,6 +10,9 @@ final class StreamInfoView: UIView {
         didSet { updateViewersAccessibility() }
     }
 
+    /// Told when the share button at the end of the strip is tapped, with the button for a wide window to point at.
+    var onShare: ((UIView) -> Void)?
+
     private enum State: Equatable { case loading, live, offline }
 
     private struct LiveSnapshot: Equatable {
@@ -39,6 +42,7 @@ final class StreamInfoView: UIView {
     private let uptimeLabel = UILabel()
     private let uptimeStack = UIStackView()
 
+    private let shareButton = UIButton(configuration: .plain())
     private let statusLabel = UILabel()
     private let matureBadge = UILabel()
     private let tagChips = UIStackView()
@@ -114,10 +118,13 @@ final class StreamInfoView: UIView {
         titleControl.addAction(UIAction { [weak self] _ in self?.toggleExpanded() }, for: .touchUpInside)
 
         chattersButton.addAction(UIAction { [weak self] _ in self?.onTapViewers?() }, for: .touchUpInside)
-        let topRow = UIStackView(arrangedSubviews: [titleControl, chattersButton, statusLabel])
+        let topRow = UIStackView(arrangedSubviews: [titleControl, chattersButton, statusLabel, shareButton])
         topRow.axis = .horizontal
         topRow.spacing = 10
         topRow.alignment = .center
+        configureShareButton()
+        topRow.setCustomSpacing(4, after: chattersButton)
+        topRow.setCustomSpacing(4, after: statusLabel)
 
         tagChips.axis = .horizontal
         tagChips.spacing = 6
@@ -186,6 +193,19 @@ final class StreamInfoView: UIView {
     }
 
     isolated deinit { uptimeTimer?.invalidate() }
+
+    /// A quiet symbol as tall as the line it ends, so the strip stays one line high.
+    private func configureShareButton() {
+        shareButton.configuration?.image = UIImage(systemName: "square.and.arrow.up")
+        shareButton.configuration?.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
+        shareButton.configuration?.baseForegroundColor = Theme.secondaryText
+        shareButton.configuration?.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8)
+        shareButton.accessibilityLabel = String(localized: "Share", comment: "Clip feed button")
+        shareButton.accessibilityIdentifier = "channel.share"
+        shareButton.setContentHuggingPriority(.required, for: .horizontal)
+        shareButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        shareButton.addAction(UIAction { [weak self] _ in self.map { $0.onShare?($0.shareButton) } }, for: .touchUpInside)
+    }
 
     private func configureLiveDot() {
         liveDot.image = UIImage(systemName: "circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 8, weight: .black))

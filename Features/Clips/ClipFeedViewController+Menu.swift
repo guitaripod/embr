@@ -71,9 +71,7 @@ extension ClipFeedViewController {
     }
 
     func copyLink(_ clip: Clip) {
-        guard let url = clip.url ?? URL(string: "https://clips.twitch.tv/\(clip.id)") else { return }
-        UIPasteboard.general.url = url
-        Haptics.notify(.success)
+        ShareSheet.copy(.clip(clip))
     }
 
     /// Sends the clip to Embr's review queue and takes it out of the feed and every clip list on this device

@@ -187,6 +187,13 @@ final class DetailLoader {
         return try? await twitch.category(igdbID: igdbID)
     }
 
+    /// The category a shared link names by Twitch's own address word for it.
+    func category(slug: String) async -> GameCategory? {
+        guard !isDemo else { return nil }
+        let game = await send(TwitchDetailGQL.categoryRequest(slug: slug), what: "category") { try TwitchDetailGQL.decodeGame($0) }
+        return game.map { GameCategory(id: $0.id, name: $0.name, boxArtURLTemplate: "") }
+    }
+
     private func twitchStats(gameID: String) async -> TwitchGameStats? {
         guard !isDemo else { return nil }
         return await send(TwitchDetailGQL.gameRequest(id: gameID), what: "game stats") { try TwitchDetailGQL.decodeGame($0) }

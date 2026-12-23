@@ -1,0 +1,79 @@
+import EmbrCore
+import Foundation
+import Testing
+import UIKit
+
+@testable import Embr
+
+@MainActor
+@Suite struct SharingPagesTests {
+    private func clip(url: String?) -> Clip {
+        Clip(
+            id: "CalmClipSlug", broadcasterID: "1", broadcasterName: "Streamer", creatorName: "clipper", title: "What a shot", viewCount: 10,
+            createdAt: Date(timeIntervalSince1970: 0), thumbnailURL: nil, url: url.flatMap(URL.init(string:)))
+    }
+
+    private func video() -> VideoOnDemand {
+        VideoOnDemand(
+            id: "2345678901", userID: "1", userLogin: "streamer", userName: "Streamer", title: "Ranked all night",
+            createdAt: Date(timeIntervalSince1970: 0), publishedAt: Date(timeIntervalSince1970: 0),
+            thumbnailURLTemplate: "https://static-cdn.jtvnw.net/x/%{width}x%{height}.jpg", viewCount: 0, durationSeconds: 7200, type: "archive")
+    }
+
+    @Test func aClipLeadsToItsPageUnderItsChannel() {
+        #expect(SharePage.clip(clip(url: "https://www.twitch.tv/streamer/clip/CalmClipSlug")).link.url().absoluteString == "https://embr.midgarcorp.cc/streamer/clip/CalmClipSlug")
+        #expect(SharePage.clip(clip(url: "https://clips.twitch.tv/CalmClipSlug")).link.url().absoluteString == "https://embr.midgarcorp.cc/clip/CalmClipSlug")
+        #expect(SharePage.clip(clip(url: nil)).link.url().absoluteString == "https://embr.midgarcorp.cc/clip/CalmClipSlug")
+    }
+
+    @Test func aBroadcastIsSharedAtTheMomentOnScreenAndFromTheStartNearIt() {
+        #expect(SharePage.video(video(), at: 3_723.4).link.url().absoluteString == "https://embr.midgarcorp.cc/videos/2345678901?t=1h2m3s")
+        #expect(SharePage.video(video(), at: 2).link.url().absoluteString == "https://embr.midgarcorp.cc/videos/2345678901")
+        #expect(SharePage.video(video()).title == "Ranked all night")
+    }
+
+    @Test func aPastedLinkIsFollowedWithTheWordsItCarries() throws {
+        var field = PastedLink()
+        let arrived = field.arrived(in: "https://embr.midgarcorp.cc/xqc?c=Ville:KEKW%20look")
+        let found = try #require(arrived)
+        #expect(found.page == .channel("xqc"))
+        #expect(found.lines.map(\.text) == ["KEKW look"])
+    }
+
+    @Test func anAddressBeingTypedWaitsForTheSearchKey() {
+        var field = PastedLink()
+        let address = "twitch.tv/xqcow"
+        for end in 1...address.count {
+            let arrived = field.arrived(in: String(address.prefix(end)))
+            #expect(arrived == nil)
+        }
+        #expect(PastedLink.Found(address)?.page == .channel("xqcow"))
+    }
+
+    @Test(arguments: ["xqc", "counter strike 2", "https://example.com/xqc", "a.b", "someone said twitch.tv/xqc"])
+    func wordsAndOtherAddressesAreSearchedFor(text: String) {
+        var field = PastedLink()
+        let arrived = field.arrived(in: text)
+        #expect(arrived == nil)
+        #expect(PastedLink.Found(text) == nil)
+    }
+
+    @Test func theChannelStripOffersShare() {
+        let info = StreamInfoView()
+        var shared = 0
+        info.onShare = { _ in shared += 1 }
+        func button(in view: UIView) -> UIButton? {
+            if view.accessibilityIdentifier == "channel.share" { return view as? UIButton }
+            return view.subviews.lazy.compactMap { button(in: $0) }.first
+        }
+        button(in: info)?.sendActions(for: .touchUpInside)
+        #expect(shared == 1)
+    }
+
+    @Test func aSharedLineIsDrawnAsChatWithItsWriterOrSomeone() throws {
+        let line = try #require(SharedLine(name: "Ville", text: "KEKW he said it"))
+        #expect(line.message(at: 0).author.displayName == "Ville")
+        let unsigned = try #require(SharedLine(name: nil, text: "KEKW"))
+        #expect(!unsigned.message(at: 1).author.displayName.isEmpty)
+    }
+}

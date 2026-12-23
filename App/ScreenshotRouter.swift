@@ -403,6 +403,8 @@ enum ScreenshotRouter {
                     snapshotWindow(of: tabBar, named: "streamclips-\(name)")
                 }
             }
+        case "sharepicture", "sharecompose", "sharesheet", "lineuppicker":
+            poseSharing(route, on: tabBar, deepLinks: deepLinks)
         case "vod":
             guard let channel else { return }
             let info = DemoWorld.channel(login: channel)
@@ -601,7 +603,7 @@ enum ScreenshotRouter {
     }
 
     /// The chat inside a screen, however deep the screen nests it.
-    private static func chatController(in controller: UIViewController) -> ChatViewController? {
+    static func chatController(in controller: UIViewController) -> ChatViewController? {
         if let chat = controller as? ChatViewController { return chat }
         for child in controller.children {
             if let chat = chatController(in: child) { return chat }
@@ -610,7 +612,7 @@ enum ScreenshotRouter {
     }
 
     /// Opens a channel by login; `top` opens the busiest live Just Chatting channel, or the busiest of any.
-    private static func openChannel(_ login: String?, deepLinks: DeepLinkRouter, tabBar: RootTabBarController) {
+    static func openChannel(_ login: String?, deepLinks: DeepLinkRouter, tabBar: RootTabBarController) {
         guard let login else { return }
         Task {
             var target = login
@@ -624,7 +626,7 @@ enum ScreenshotRouter {
         }
     }
 
-    private static func after(_ seconds: Double, _ work: @escaping @MainActor () -> Void) {
+    static func after(_ seconds: Double, _ work: @escaping @MainActor () -> Void) {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { MainActor.assumeIsolated(work) }
     }
 

@@ -1,3 +1,4 @@
+import EmbrCore
 import UIKit
 
 @MainActor
@@ -19,7 +20,8 @@ enum ChannelActions {
                     ChannelVideosViewController(broadcasterID: broadcasterID, channelName: name),
                     animated: true
                 )
-            }
+            },
+            ShareSheet.action(.channel(id: broadcasterID, login: login, name: name), from: vc)
         ] + extraActions)
     }
 
@@ -49,12 +51,10 @@ enum ChannelActions {
         }
     }
 
-    /// A channel dragged out of a list carries its twitch.tv link, so on iPad it drops into
-    /// Messages, Notes or Safari as the channel's page, and dropped at the edge of the screen it opens in a window of
-    /// its own beside Embr.
+    /// A channel dragged out of a list carries the link Share sends, so on iPad it drops into Messages, Notes or Safari as
+    /// the channel's page, and dropped at the edge of the screen it opens in a window of its own beside Embr.
     static func dragItems(id: String, login: String, name: String) -> [UIDragItem] {
-        guard let url = URL(string: "https://www.twitch.tv/\(login)") else { return [] }
-        let provider = NSItemProvider(object: url as NSURL)
+        let provider = NSItemProvider(object: SharedLink.channel(login.lowercased()).url() as NSURL)
         provider.suggestedName = name
         if StreamWindow.isAvailable, !id.isEmpty {
             provider.registerObject(StreamWindow.activity(id: id, login: login, name: name), visibility: .all)
