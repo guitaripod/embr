@@ -927,30 +927,30 @@
     "subtitles": {
       "title": [
         "Sous-titres dans",
-        "ta langue."
+        "votre langue."
       ],
       "accent": 1,
-      "sub": "Écrits sur ton iPhone pendant que le streamer parle."
+      "sub": "Écrits sur votre iPhone pendant que le streamer parle."
     },
     "readaloud": {
       "title": [
         "Ils lisent",
-        "ton message."
+        "votre message."
       ],
       "accent": 1,
-      "sub": "Embr te prévient quelques secondes avant que tu l'entendes."
+      "sub": "Embr vous prévient quelques secondes avant que vous l'entendiez."
     },
     "again": {
       "title": [
         "Réplique manquée ?",
-        "Réécoute-la."
+        "Réécoutez-la."
       ],
       "accent": 1,
-      "sub": "Touche ce qui a été dit, et le stream revient à ce moment, chat compris."
+      "sub": "Touchez ce qui a été dit, et le stream revient à ce moment, chat compris."
     },
     "watch": {
       "title": [
-        "Regarde en direct.",
+        "Regardez en direct.",
         "Chat natif."
       ],
       "accent": 1,
@@ -958,19 +958,19 @@
     },
     "emotes": {
       "title": [
-        "Chaque émote.",
+        "Chaque emote.",
         "Chaque service."
       ],
       "accent": 1,
-      "sub": "7TV, BetterTTV et FrankerFaceZ, dans le chat et dans ton clavier d'émotes."
+      "sub": "7TV, BetterTTV et FrankerFaceZ, dans le chat et dans votre clavier d'emotes."
     },
     "chats": {
       "title": [
-        "Tous tes chats.",
+        "Tous vos chats.",
         "Un seul onglet."
       ],
       "accent": 1,
-      "sub": "Garde les chats ouverts sans la vidéo, avec les non-lus de chacun."
+      "sub": "Gardez les chats ouverts sans la vidéo, avec les non-lus de chacun."
     },
     "fullscreen": {
       "title": [
@@ -978,11 +978,11 @@
         "Le chat reste."
       ],
       "accent": 1,
-      "sub": "Tourne ton téléphone : les chats flottent à côté du direct."
+      "sub": "Tournez votre téléphone : les chats flottent à côté du direct."
     },
     "mentions": {
       "title": [
-        "Ne rate plus",
+        "Ne ratez plus",
         "aucune mention."
       ],
       "accent": 1,
@@ -990,11 +990,11 @@
     },
     "usercard": {
       "title": [
-        "Vois qui",
+        "Voyez qui",
         "prend la parole."
       ],
       "accent": 1,
-      "sub": "Touche un nom pour voir sa carte, ses messages et des actions rapides."
+      "sub": "Touchez un nom pour voir sa carte, ses messages et des actions rapides."
     },
     "favorites": {
       "title": [
@@ -1002,11 +1002,11 @@
         "sans compte."
       ],
       "accent": 1,
-      "sub": "Ajoute une chaîne en favori pour voir son direct. Connexion facultative."
+      "sub": "Ajoutez une chaîne en favori pour voir son direct. Connexion facultative."
     },
     "audio": {
       "title": [
-        "Écoute avec",
+        "Écoutez avec",
         "l'écran éteint."
       ],
       "accent": 1,
@@ -1014,19 +1014,19 @@
     },
     "moderate": {
       "title": [
-        "Modère depuis",
-        "ta poche."
+        "Modérez depuis",
+        "votre poche."
       ],
       "accent": 1,
-      "sub": "AutoMod, demandes de débannissement et journal de modération de tes chaînes."
+      "sub": "AutoMod, demandes de débannissement et journal de modération de vos chaînes."
     },
     "supporter": {
       "title": [
-        "Personnalise",
-        "à ta façon."
+        "Personnalisez",
+        "à votre façon."
       ],
       "accent": 1,
-      "sub": "Thèmes, polices de chat et un badge visible par tout Embr. Essaie avant."
+      "sub": "Thèmes, polices de chat et un badge visible par tout Embr. Essayez avant."
     },
     "sidebyside": {
       "title": [
@@ -1034,11 +1034,11 @@
         "Côte à côte."
       ],
       "accent": 1,
-      "sub": "Garde jusqu'à trois chats ouverts en même temps sur iPad."
+      "sub": "Gardez jusqu'à trois chats ouverts en même temps sur iPad."
     },
     "hearth": {
       "title": [
-        "Tes favoris,",
+        "Vos favoris,",
         "en flammes."
       ],
       "accent": 1,
@@ -1046,7 +1046,7 @@
     },
     "inchat": {
       "title": [
-        "Vois qui",
+        "Voyez qui",
         "est dans le chat."
       ],
       "accent": 1,
@@ -1058,20 +1058,20 @@
         "son propre style."
       ],
       "accent": 1,
-      "sub": "Dix-sept styles pour les Membres fondateurs. Essaie-les avant."
+      "sub": "Dix-sept styles pour les Membres fondateurs. Essayez-les avant."
     },
     "library": {
       "title": [
-        "Reprends là où",
-        "tu en étais."
+        "Reprenez là où",
+        "vous en étiez."
       ],
       "accent": 1,
       "sub": "Rediffusions entamées, clips enregistrés et À regarder plus tard au même endroit."
     },
     "unfold": {
       "title": [
-        "Ouvre-le.",
-        "Continue à regarder."
+        "Ouvrez-le.",
+        "Regardez la suite."
       ],
       "accent": 1,
       "sub": "Le direct passe sur le grand écran et le chat a sa propre page."
