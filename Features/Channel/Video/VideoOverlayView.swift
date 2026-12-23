@@ -91,7 +91,7 @@ final class VideoOverlayView: UIView {
     private var reconnectTopConstraint: NSLayoutConstraint?
     private var topBarTopConstraint: NSLayoutConstraint?
     /// Holds the top row beside the window's own buttons while no chrome of the page stands between them.
-    private lazy var besideCorner = topBar.leadingAnchor.constraint(greaterThanOrEqualTo: besideWindowControls.leadingAnchor, constant: 12)
+    private lazy var besideCorner = HeadStrip(in: self).keepsClear(topBar)
     private(set) var topInset: CGFloat = 0
     private let reconnectStack = UIStackView()
     private let reconnectSpinner = UIActivityIndicatorView(style: .medium)

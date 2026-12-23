@@ -8,6 +8,35 @@ extension UIView {
     }
 }
 
+/// The strip along a page's top edge where its first row of buttons stands. Their place beside a window's own buttons is
+/// asked of the strip, since for a whole page the same guide steps in from the display's round corners as well.
+final class HeadStrip: UIView {
+    private static let height: CGFloat = 52
+    /// Less than the row's own margin, so that a corner which is only round moves nothing.
+    private static let gap: CGFloat = 4
+
+    init(in page: UIView) {
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        translatesAutoresizingMaskIntoConstraints = false
+        page.insertSubview(self, at: 0)
+        NSLayoutConstraint.activate([
+            topAnchor.constraint(equalTo: page.safeAreaLayoutGuide.topAnchor),
+            leadingAnchor.constraint(equalTo: page.leadingAnchor),
+            trailingAnchor.constraint(equalTo: page.trailingAnchor),
+            heightAnchor.constraint(equalToConstant: Self.height),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// Keeps `first`, which begins the row, beside the window's own buttons where it has any.
+    func keepsClear(_ first: UIView) -> NSLayoutConstraint {
+        first.leadingAnchor.constraint(greaterThanOrEqualTo: besideWindowControls.leadingAnchor, constant: Self.gap)
+    }
+}
+
 /// How much of the picture's left or right a chat card lies over, and how much it leaves free, in points.
 struct PictureCover: Equatable {
     var left: CGFloat = 0

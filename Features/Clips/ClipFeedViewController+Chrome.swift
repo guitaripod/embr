@@ -48,6 +48,9 @@ extension ClipFeedViewController {
         freshnessLabel.adjustsFontForContentSizeCategory = true
         freshnessLabel.textColor = UIColor.white.withAlphaComponent(0.72)
         freshnessLabel.textAlignment = .center
+        freshnessLabel.adjustsFontSizeToFitWidth = true
+        freshnessLabel.minimumScaleFactor = 0.75
+        freshnessLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         freshnessLabel.isHidden = room?.freshness == nil
         freshnessLabel.translatesAutoresizingMaskIntoConstraints = false
         freshnessLabel.layer.shadowColor = UIColor.black.cgColor
@@ -115,11 +118,12 @@ extension ClipFeedViewController {
 
     private var topButtonCenterY: CGFloat { 30 }
 
-    /// A button at the head of the chrome, beside the window's own buttons where it has any.
+    /// A button at the head of the chrome, beside the window's own buttons where it has any. It alone gives way to them:
+    /// the rest of the chrome stays where it is.
     private func atHead(_ button: UIView) -> [NSLayoutConstraint] {
         let start = button.leadingAnchor.constraint(equalTo: chromeGuide.leadingAnchor, constant: Self.chromeMargin)
-        start.priority = .required - 1
-        return [start, button.leadingAnchor.constraint(greaterThanOrEqualTo: view.besideWindowControls.leadingAnchor, constant: Self.chromeMargin)]
+        start.priority = UILayoutPriority(500)
+        return [start, headStrip.keepsClear(button)]
     }
 
     private func chromeLayout() -> ChromeLayout {
@@ -180,6 +184,8 @@ extension ClipFeedViewController {
                 muteButton.centerYAnchor.constraint(equalTo: chromeGuide.topAnchor, constant: top),
                 titleLabel.leadingAnchor.constraint(greaterThanOrEqualTo: exitButton.trailingAnchor, constant: gap),
                 titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: muteButton.leadingAnchor, constant: -gap),
+                freshnessLabel.leadingAnchor.constraint(greaterThanOrEqualTo: exitButton.trailingAnchor, constant: gap),
+                freshnessLabel.trailingAnchor.constraint(lessThanOrEqualTo: muteButton.leadingAnchor, constant: -gap),
                 orderControl.centerXAnchor.constraint(equalTo: chromeGuide.centerXAnchor),
                 orderControl.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -10),
                 speedButton.leadingAnchor.constraint(equalTo: chromeGuide.leadingAnchor, constant: margin),

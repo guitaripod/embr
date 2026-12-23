@@ -51,6 +51,7 @@ final class ClipFeedViewController: UIViewController {
     private let pagePill = Glass.view(cornerRadius: 16, tint: UIColor.black.withAlphaComponent(0.35))
     private let pageLabel = UILabel()
     let chromeGuide = UILayoutGuide()
+    lazy var headStrip = HeadStrip(in: view)
     private var pagePillTop: NSLayoutConstraint!
     var pagePillCenterX: NSLayoutConstraint!
     var chromeMaxWidth: NSLayoutConstraint!
