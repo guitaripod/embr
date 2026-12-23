@@ -99,6 +99,21 @@ struct AnswerWatchTests {
         watch.stop()
     }
 
+    @Test func theSwitchEndsTheListeningThatAMessageBegan() async throws {
+        let page = try await page(.live(login: "lumenfox"))
+        let picture = try #require(page.video.pictureTime)
+        let watch = AnswerWatch(chat: page.chat, listening: page.listening, viewer: "me", streamer: "lumenfox", store: page.store, looks: page.looks)
+        await arrive([message("own", by: "me", at: picture, "which shield would you take for a first run?")], in: page)
+        #expect(page.listening.needs(.answers))
+        page.store.update { settings in
+            var preferences = settings.subtitlePreferences
+            preferences.ticks = false
+            settings.subtitles = preferences
+        }
+        #expect(!page.listening.needs(.answers) && page.listening.needs(.subtitles))
+        watch.stop()
+    }
+
     /// The messages that came before anybody knew the language are compared once it is known.
     @Test func aReplayWaitsForTheLanguageWithoutPilingUp() async throws {
         let page = try await page(.vod(id: "1"))

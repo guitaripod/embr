@@ -66,6 +66,10 @@ final class AnswerWatch {
             .removeDuplicates()
             .sink { [weak self] status in self?.statusChanged(to: status) }
             .store(in: &cancellables)
+        store.changes
+            .filter { !$0.subtitlePreferences.marksAnswers }
+            .sink { [weak self] _ in self?.switchedOff() }
+            .store(in: &cancellables)
         looks.changes
             .compactMap { [weak self] in self?.sign }
             .removeDuplicates()
@@ -94,6 +98,11 @@ final class AnswerWatch {
     }
 
     private var isOn: Bool { store.current.subtitlePreferences.marksAnswers }
+
+    private func switchedOff() {
+        queue.removeAll()
+        endListening()
+    }
 
     /// Whether a message is one a streamer may answer: not their own, a bot's or a removed one.
     static func isAnswerable(_ message: ChatMessage, streamer: String) -> Bool {
