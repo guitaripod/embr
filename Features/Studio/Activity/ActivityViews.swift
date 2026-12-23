@@ -96,6 +96,7 @@ final class ActivityFilterBar: UIView {
             var configuration = UIButton.Configuration.filled()
             configuration.cornerStyle = .capsule
             configuration.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 14, bottom: 6, trailing: 14)
+            configuration.titleLineBreakMode = .byTruncatingTail
             let button = UIButton(configuration: configuration)
             button.addAction(UIAction { [weak self] _ in self?.choose(filter) }, for: .touchUpInside)
             buttons[filter] = button
@@ -304,7 +305,7 @@ final class ActivityOverviewCell: UICollectionViewListCell {
     private let card = UIView()
     private let heading = UILabel()
     private let live = UIView()
-    private let grid = UIStackView()
+    private let grid = ActivityTotalsRow()
     private let toThank = UIButton(configuration: .tinted())
 
     override init(frame: CGRect) {
@@ -325,9 +326,6 @@ final class ActivityOverviewCell: UICollectionViewListCell {
         live.backgroundColor = StudioPalette.live
         live.layer.cornerRadius = 4
         live.translatesAutoresizingMaskIntoConstraints = false
-        grid.axis = .horizontal
-        grid.distribution = .fillEqually
-        grid.spacing = 6
         toThank.configuration?.cornerStyle = .capsule
         toThank.configuration?.image = UIImage(systemName: "text.bubble.fill")
         toThank.configuration?.imagePadding = 6
@@ -381,7 +379,7 @@ final class ActivityOverviewCell: UICollectionViewListCell {
             (totals.raiders, String(localized: "Raiders", comment: "Studio activity overview tile"), .raid),
         ]
         for (value, label, kind) in tiles {
-            grid.addArrangedSubview(Self.tile(value: value, label: label, tint: ActivityFormat.tint(kind)))
+            grid.addArrangedSubview(ActivityTotalTile(value: value, word: label, tint: ActivityFormat.tint(kind)))
         }
         toThank.isHidden = count == 0
         var title = AttributedString(count == 1
@@ -393,29 +391,89 @@ final class ActivityOverviewCell: UICollectionViewListCell {
         toThank.configuration?.baseBackgroundColor = look.accent
     }
 
-    private static func tile(value: Int, label: String, tint: UIColor) -> UIView {
-        let number = UILabel()
+}
+
+/// One number of a channel's totals over its word.
+@MainActor
+final class ActivityTotalTile: UIStackView {
+    private let number = UILabel()
+    private let word = UILabel()
+
+    /// How large the word is set, 1 being its own size.
+    var wordScale: CGFloat = 1 {
+        didSet { if wordScale != oldValue { word.font = Self.wordFont(at: wordScale) } }
+    }
+
+    init(value: Int, word title: String, tint: UIColor) {
+        super.init(frame: .zero)
         number.text = value >= 10_000 ? value.formatted(.number.notation(.compactName)) : value.formatted()
         number.font = UIFontMetrics(forTextStyle: .title1).scaledFont(for: .monospacedDigitSystemFont(ofSize: 24, weight: .heavy), maximumPointSize: 34)
         number.adjustsFontForContentSizeCategory = true
         number.adjustsFontSizeToFitWidth = true
         number.minimumScaleFactor = 0.6
         number.textColor = value > 0 ? tint : StudioPalette.muted.withAlphaComponent(0.6)
-        number.textAlignment = .center
-        let caption = UILabel()
-        caption.text = label
-        caption.font = UIFontMetrics(forTextStyle: .caption2).scaledFont(for: .systemFont(ofSize: 11, weight: .semibold), maximumPointSize: 16)
-        caption.adjustsFontForContentSizeCategory = true
-        caption.adjustsFontSizeToFitWidth = true
-        caption.minimumScaleFactor = 0.7
-        caption.textColor = StudioPalette.muted
-        caption.textAlignment = .center
-        let stack = UIStackView(arrangedSubviews: [number, caption])
-        stack.axis = .vertical
-        stack.spacing = 2
-        stack.isAccessibilityElement = true
-        stack.accessibilityLabel = "\(value.formatted()) \(label)"
-        return stack
+        word.text = title
+        word.font = Self.wordFont(at: 1)
+        word.adjustsFontForContentSizeCategory = true
+        word.adjustsFontSizeToFitWidth = true
+        word.minimumScaleFactor = 0.7
+        word.textColor = StudioPalette.muted
+        for label in [number, word] {
+            label.textAlignment = .center
+            addArrangedSubview(label)
+        }
+        axis = .vertical
+        spacing = 2
+        isAccessibilityElement = true
+        accessibilityLabel = "\(value.formatted()) \(title)"
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) { fatalError() }
+
+    /// How wide it is with its word at a size.
+    func width(at scale: CGFloat) -> CGFloat {
+        let title = ((word.text ?? "") as NSString).size(withAttributes: [.font: Self.wordFont(at: scale)]).width.rounded(.up)
+        return max(number.intrinsicContentSize.width, title)
+    }
+
+    private static func wordFont(at scale: CGFloat) -> UIFont {
+        UIFontMetrics(forTextStyle: .caption2).scaledFont(for: .systemFont(ofSize: 11 * scale, weight: .semibold), maximumPointSize: 16 * scale)
+    }
+}
+
+/// Numbers in a row, each over its word. They stand in equal columns while every word fits its own, and as wide as their words
+/// where one does not, so "Seguidores" has the room that "Bits" leaves over. Where that is too narrow still, all the words get
+/// smaller together and the numbers keep their size.
+@MainActor
+final class ActivityTotalsRow: UIStackView {
+    private static let smallestWords: CGFloat = 0.7
+
+    init() {
+        super.init(frame: .zero)
+        axis = .horizontal
+        distribution = .fillEqually
+        spacing = 6
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        fitWords()
+        super.layoutSubviews()
+    }
+
+    private func fitWords() {
+        let tiles = arrangedSubviews.compactMap { $0 as? ActivityTotalTile }
+        guard bounds.width > 0, !tiles.isEmpty else { return }
+        let room = bounds.width - spacing * CGFloat(tiles.count - 1)
+        let widest = tiles.map { $0.width(at: 1) }.max() ?? 0
+        let wanted: UIStackView.Distribution = widest <= room / CGFloat(tiles.count) ? .fillEqually : .equalSpacing
+        if distribution != wanted { distribution = wanted }
+        var scale: CGFloat = 1
+        while scale > Self.smallestWords, tiles.reduce(0, { $0 + $1.width(at: scale) }) > room { scale -= 0.02 }
+        tiles.forEach { $0.wordScale = scale }
     }
 }
 
@@ -630,6 +688,7 @@ final class ActivitySectionHeaderView: UICollectionReusableView {
         subtitle.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: 13, weight: .medium), maximumPointSize: 20)
         subtitle.adjustsFontForContentSizeCategory = true
         subtitle.textColor = StudioPalette.muted
+        subtitle.numberOfLines = 0
         totals.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: 13, weight: .semibold), maximumPointSize: 20)
         totals.adjustsFontForContentSizeCategory = true
         totals.numberOfLines = 0
