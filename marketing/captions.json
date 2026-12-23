@@ -3406,8 +3406,8 @@
     },
     "again": {
       "title": [
-        "Gikk du glipp av",
-        "noe? Hør igjen."
+        "Hørte du det ikke?",
+        "Hør det igjen."
       ],
       "accent": 1,
       "sub": "Trykk på det som ble sagt, så går sendingen tilbake dit, med chatten."

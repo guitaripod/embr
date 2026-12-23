@@ -18,7 +18,7 @@ line that glows, and the line under it.
 
 Output: store/shots/<device>/<locale>/NN-<panel>.png, opaque sRGB at the store sizes, which
 `midgar shots embr --train ios` uploads; the Header and Search Results image goes to
-store/creative/<locale>/header.png.
+store/creative/[<locale>/]{header-3840x1646,search-3840x2560}.png.
 
 Usage:  scripts/store-panels.py [--device iphone|ipad|duo] [--locale ja] [--panel watch] [--out DIR]
 """
@@ -128,6 +128,8 @@ class Canvas:
 
 IPHONE = Canvas(1320, 2868, 64, 166, 56, 200, 0.84)
 IPAD = Canvas(2064, 2752, 100, 196, 66, 210, 0.80)
+HEADER = Canvas(3840, 1646, 0, 0, 0, 0, 0)
+SEARCH = Canvas(3840, 2560, 190, 440, 100, 210, 0.42, column=0.44)
 
 PHONE_CAMERA = Speech((39, 340, 303, 540), 62)
 IPAD_CAMERA = Speech((45, 308, 459, 620), 84)
@@ -181,11 +183,11 @@ DUO_PANELS = [
     Panel("again", "again__book-landscape", layout="beside", canvas=DUO_INNER_LANDSCAPE),
     Panel("hearth", "hearth__laptop-portrait", layout="table", canvas=DUO_INNER_PORTRAIT, device_width=0.975),
     Panel("styles", "styles__book-landscape", layout="beside", canvas=DUO_INNER_LANDSCAPE),
-    Panel("emotes", "emotes__inner-portrait", canvas=DUO_INNER_PORTRAIT),
+    Panel("emotes", "emotes__inner-portrait", canvas=DUO_INNER_PORTRAIT, parts=(Part(box=(0, 1568, 1800, 332), width=0.95, radius=50),)),
     Panel("unfold", ("subtitles__book-landscape", "subtitles__outer-portrait"), layout="pair", canvas=DUO_OUTER_PORTRAIT),
     Panel("library", "library__outer-portrait", canvas=DUO_OUTER_PORTRAIT),
     Panel("fullscreen", "fullscreen-glass__outer-landscape", layout="wide", canvas=DUO_OUTER_LANDSCAPE),
-    Panel("supporter", "supporter__outer-portrait", canvas=DUO_OUTER_PORTRAIT, drop=0.07),
+    Panel("supporter", "supporter__outer-portrait", canvas=DUO_OUTER_PORTRAIT, device_width=0.92, drop=0.07),
 ]
 
 FOLDED = {"book-landscape": "iPhone Duo Book Pose", "laptop-portrait": "iPhone Duo Laptop Pose"}
@@ -550,12 +552,17 @@ def ways_to_break(words):
     return [[words[0], *lines] for lines in rest] + [[f"{words[0]} {lines[0]}", *lines[1:]] for lines in rest]
 
 
+WORTH_A_LINE = 0.8
+WORTH_SIZE = 2.4
+
+
 def column_headline(caption, locale, canvas, room):
-    """The headline broken for a narrow column: the largest size at which it takes at most four lines, none of them a
-    lone short word, with every line white or glowing as a whole. Chinese, Japanese and Thai keep their two lines."""
+    """The headline broken for a narrow column: as large as it can be in at most four lines, none of them a lone short word,
+    with every line white or glowing as a whole. A line fewer is worth letters a little smaller. Chinese, Japanese and Thai
+    keep their two lines."""
     lines, accent = headline_lines(caption, locale), caption.get("accent", 1)
-    size = canvas.title_size
-    while True:
+    size, best = canvas.title_size, None
+    while size >= canvas.title_size * 0.4:
         title, _ = fonts(locale, size, canvas.sub_size)
         chosen = []
         for number, line in enumerate(lines):
@@ -566,26 +573,44 @@ def column_headline(caption, locale, canvas, room):
             if fitting:
                 way = min(fitting, key=lambda way: (len(way), np.std([title.getlength(part) for part in way])))
                 chosen.append([(part, number == accent) for part in way])
-        if len(chosen) == len(lines) and sum(map(len, chosen)) <= 4 or size < canvas.title_size * 0.4:
-            return title, [run for way in chosen for run in way]
+        count, score = sum(map(len, chosen)), size * WORTH_A_LINE ** sum(map(len, chosen))
+        if len(chosen) == len(lines) and count <= 4 and (best is None or score > best[0]):
+            best = (score, title, [run for way in chosen for run in way])
         size -= 3
+    return best[1:]
+
+
+def evenly(text, font, room, locale):
+    """Text set in a narrow column with what its unevenness costs: lines of about one length, broken where a reader pauses
+    and in Chinese and Japanese never inside a word if that can be helped. Nothing when a word is wider than the column."""
+    spaced = locale not in CJK
+    pieces = text.split() if spaced else tokens(text)
+    glue, best = " " if spaced else "", {0: (0, [])}
+    for end in range(1, len(pieces) + 1):
+        last = end == len(pieces)
+        for start in range(end):
+            line = glue.join(pieces[start:end]).strip()
+            if start not in best or font.getlength(line) > room or not last and pieces[end][0] in NO_LINE_START:
+                continue
+            spare = (room - font.getlength(line)) / room
+            broken = 0 if last or spaced else break_cost(pieces[end - 1][-1], pieces[end][0], 1) + pieces[end - 1].isdigit()
+            pause = 0.06 if last or pieces[end - 1][-1] in PAUSES else 0
+            alone = 0.3 if last and start and spare > 0.6 else 0
+            score = best[start][0] + (0.1 if spaced else 0.3) + spare ** 2 * (0.4 if last else 1) + broken + alone - pause
+            if end not in best or score < best[end][0]:
+                best[end] = (score, [*best[start][1], line])
+    return best.get(len(pieces))
 
 
 def column_sub(caption, locale, canvas, room):
-    """The words under a column's headline, in at most five lines of about one length."""
-    text, size = caption["sub"].replace("|", ""), canvas.sub_size
-    while True:
+    """The words under a column's headline, a little smaller where that breaks them better."""
+    text, best = caption["sub"].replace("|", ""), None
+    for size in range(canvas.sub_size, int(canvas.sub_size * 0.78), -2):
         _, sub = fonts(locale, canvas.title_size, size)
-        lines = wrap(text, sub, room, locale)
-        if len(lines) <= 5 and max(sub.getlength(line) for line in lines) <= room or size <= canvas.sub_size * 0.72:
-            break
-        size -= 2
-    for narrower in range(room, room // 2, -6):
-        tried = wrap(text, sub, narrower, locale)
-        if len(tried) > len(lines) or max(sub.getlength(line) for line in tried) > narrower:
-            break
-        lines = tried
-    return sub, lines
+        cost, lines = evenly(text, sub, room, locale) or (None, None)
+        if lines and (best is None or cost + (1 - size / canvas.sub_size) * WORTH_SIZE < best[0]):
+            best = (cost + (1 - size / canvas.sub_size) * WORTH_SIZE, sub, lines)
+    return best[1:]
 
 
 def draw_column(base, caption, locale, canvas, brand):
@@ -777,13 +802,21 @@ def box_of(part, raw_path, raw, device):
     return box[0] + edge, box[1] + edge, box[2] - 2 * edge, box[3] - 2 * edge
 
 
+BROKEN_LINE = 2.2
+
+
 def enlarge(base, part, panel, stand, device, ui, canvas):
-    """Lays a part of the screen over the spot where the device shows it, inside the panel's edges."""
+    """Lays a part of the screen over the spot where the device shows it, inside the panel's edges. A subtitle that only
+    fits on one line in the app's usual size is taken from there and drawn larger: broken in two it would cover the
+    streamer."""
     small_path = raw_for(device, ui, panel.shot)
     large_path = raw_for(device, ui, part.shot or panel.shot)
     small, large = (Image.open(path).convert("RGB") for path in (small_path, large_path))
-    here, (x, y, width, height) = box_of(part, small_path, small, device), box_of(part, large_path, large, device)
-    grown = min(canvas.width * part.width / width, part.grown)
+    here, there, most = box_of(part, small_path, small, device), box_of(part, large_path, large, device), part.grown
+    if part.stands and there[3] > here[3] * BROKEN_LINE:
+        large, there, most = small, here, part.grown * 1.3
+    x, y, width, height = there
+    grown = min(canvas.width * part.width / width, most)
     card = large.crop((x, y, x + width, y + height)).resize((round(width * grown), round(height * grown)), Image.LANCZOS)
     card = rounded(card, int(min(part.radius * grown * (2 / 3 if device == "ipad" else 1), card.height / 2)))
     middle, foot = stand.of((here[0] + here[2] / 2, here[1] + here[3] / 2)), stand.of((0, here[1] + here[3]))[1]
@@ -927,26 +960,68 @@ def compose(panel, number, total, locale, device, canvas, table):
     return base.convert("RGB")
 
 
-def creative(locale):
-    """The product page Header and Search Results image (5244x2950, iOS 27): three phones fanned across the
-    ember night, no text, the middle one playing a stream beside its chat, so it reads at any crop the store
-    takes, 21:9 included."""
+def fanned(base, shot, ui, height, center, top, angle):
+    """An iPhone leaning on the ground of the Header, running off its foot."""
+    device = framed(raw_for("iphone", ui, shot), "iphone", ui, shot, FRAME_COLORS["iphone"])
+    sized = device.resize((round(device.width * height / device.height), height), Image.LANCZOS)
+    leaning = sized.rotate(angle, expand=True, resample=Image.BICUBIC)
+    shadowed(base, leaning, (int(center - leaning.width / 2), top), VIOLET if angle > 0 else ORANGE)
+
+
+def header(locale):
+    """The product page's Header (iOS 27), without words of its own: an open iPhone Duo with a stream beside its chat, all
+    of it inside the part no crop takes away, between two iPhones that show what else there is."""
     ui = UI_LANGUAGE.get(locale, "en")
-    canvas = Canvas(5244, 2950, 0, 0, 0, 0, 0)
-    lights = [(5244 * 0.18, 2950 * 0.78, 2600, ORANGE, 0.75), (5244 * 0.82, 2950 * 0.2, 2800, VIOLET, 0.85),
-              (5244 * 0.5, 2950 * 0.55, 1900, MAGENTA, 0.45)]
-    base = background(canvas, 0, lights, seed=1709)
-    height = int(2950 * 0.66)
-    for shot, center, angle, scale in (("emotes", 0.31, 7, 0.86), ("again", 0.69, -7, 0.86), ("subtitles", 0.5, 0, 1.0)):
-        device = framed(raw_for("iphone", ui, shot), "iphone", ui, shot, FRAME_COLORS["iphone"])
-        tall = int(height * scale)
-        scaled = device.resize((int(device.width * tall / device.height), tall), Image.LANCZOS)
-        if angle:
-            scaled = scaled.rotate(angle, expand=True, resample=Image.BICUBIC)
-        x = int(5244 * center - scaled.width / 2)
-        y = int(2950 * 0.53 - scaled.height / 2)
-        shadowed(base, scaled, (x, y), VIOLET if angle else ORANGE)
+    width, height = HEADER.width, HEADER.height
+    lights = [(width * 0.16, height * 0.85, 1900, ORANGE, 0.8), (width * 0.84, height * 0.15, 2000, VIOLET, 0.9),
+              (width * 0.5, height * 0.5, 1500, MAGENTA, 0.5)]
+    base = background(HEADER, 0, lights, seed=1709)
+    embers(base, seed=1709)
+    fanned(base, "hearth", ui, 1980, width * 0.165, 150, 8)
+    fanned(base, "styles", ui, 1980, width * 0.835, 150, -8)
+    shot = "subtitles__book-landscape"
+    device = framed(raw_for("duo", ui, shot), "duo", ui, shot, FRAME_COLORS["duo"])
+    size = 1800, round(device.height * 1800 / device.width)
+    shadowed(base, device.resize(size, Image.LANCZOS), ((width - size[0]) // 2, (height - size[1]) // 2), MAGENTA)
     return base.convert("RGB")
+
+
+def search(locale, table):
+    """The picture that stands in search on iOS 27 in place of the screenshots. A phone draws it about 360 points wide, so it
+    says one thing: the first panel's headline, large, beside the stream it is about, what the streamer says in a bubble
+    and what the reader reads under it nearly as large as the headline."""
+    ui, right = UI_LANGUAGE.get(locale, "en"), direction(locale) == "rtl"
+    lights = [(SEARCH.width * 0.1, SEARCH.height * 0.9, 1900, ORANGE, 0.85), (SEARCH.width * 0.95, SEARCH.height * 0.1, 2100, VIOLET, 0.95),
+              (SEARCH.width * 0.6, SEARCH.height * 0.6, 1500, MAGENTA, 0.5)]
+    base = background(SEARCH, 0, lights, seed=2027)
+    embers(base, seed=2027)
+    panel = Panel("subtitles", "subtitles")
+    path = raw_for("iphone", ui, panel.shot)
+    device = framed(path, "iphone", ui, panel.shot, FRAME_COLORS["iphone"])
+    width = int(SEARCH.width * SEARCH.device_width)
+    scale = width / device.width
+    x, y = int(SEARCH.width * (0.255 if right else 0.745) - width / 2), SEARCH.title_top
+    shadowed(base, device.resize((width, round(device.height * scale)), Image.LANCZOS), (x, y), VIOLET)
+    stand = stand_of(path, device, panel.shot, x, y, scale)
+    room = int(SEARCH.width * SEARCH.column)
+    title, runs = column_headline(caption_for(locale, panel.key, table), locale, SEARCH, room)
+    step = int(title.size * 1.09)
+    left, line = SEARCH.width - SEARCH.margin - room if right else SEARCH.margin, (SEARCH.height - step * len(runs)) // 2 - int(title.size * 0.06)
+    for run in runs:
+        draw_line(base, [run], title, locale, left, line, room, 1 if right else 0)
+        line += step
+    speak(base, Speech(PHONE_CAMERA.camera, 118), stand, ui)
+    enlarge(base, replace(SUBTITLE, width=0.45, grown=2.6, radius=30), panel, stand, "iphone", ui, SEARCH)
+    return base.convert("RGB")
+
+
+def creative(locale, table, out):
+    """Writes a language's Header and Search Results image under the names tools/store/place_creative.py knows them by. What
+    en-US has is also what every language without its own gets."""
+    folder = out if locale == "en-US" else out / locale
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, image in (("header", header(locale)), ("search", search(locale, table))):
+        image.save(folder / f"{name}-{image.width}x{image.height}.png", optimize=True)
 
 
 def main():
@@ -959,9 +1034,7 @@ def main():
     args = parser.parse_args()
     if args.creative:
         for locale in args.locale or LOCALES:
-            folder = CREATIVE / locale
-            folder.mkdir(parents=True, exist_ok=True)
-            creative(locale).save(folder / "header.png", optimize=True)
+            creative(locale, captions(), args.out if args.out != SHOTS else CREATIVE)
             print(f"creative {locale}")
         return
     table = captions()
