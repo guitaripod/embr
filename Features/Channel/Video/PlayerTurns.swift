@@ -1,8 +1,9 @@
 import UIKit
 
 /// One sound to a window. A player that comes on screen, or that the viewer has play, has the others of its window stand
-/// still, a live stream under a past broadcast or one channel under another, and when it goes the one before goes on. What
-/// the viewer paused stays paused, and what floats in picture in picture plays on.
+/// still, a live stream under a past broadcast or one channel under another, and when it goes the one before goes on. A
+/// channel's page has the turn even where it shows only its chat: whatever sounded under it would have no controls there.
+/// What the viewer paused stays paused, and what floats in picture in picture plays on.
 @MainActor
 enum PlayerTurns {
     private struct Turn {

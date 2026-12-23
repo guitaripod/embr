@@ -66,10 +66,10 @@ struct PlayerTurnsTests {
         window.isHidden = false
     }
 
-    /// A page of `source` that plays, or will once `door` is open, and has just come on screen.
-    private func open(_ source: VideoSource, behind door: Door? = nil) async -> Screen {
+    /// A page of `source` that plays, or will once `door` is open, unless it shows only its chat, and has just come on screen.
+    private func open(_ source: VideoSource, behind door: Door? = nil, plays: Bool = true) async -> Screen {
         let player = Player()
-        let video = VideoViewController(source: source, player: player, resolver: Resolver(door: door ?? Door()), active: true)
+        let video = VideoViewController(source: source, player: player, resolver: Resolver(door: door ?? Door()), active: plays)
         window.addSubview(video.view)
         await settled()
         PlayerTurns.take(video)
@@ -92,6 +92,16 @@ struct PlayerTurnsTests {
         #expect(!live.video.isHeld && live.player.states.value == .playing)
         #expect(live.player.catchesUp > 0)
         live.video.teardownPlayerIfNeeded()
+    }
+
+    @Test func aChannelThatShowsOnlyItsChatHasTheTurnToo() async {
+        let past = await open(.vod(id: "1")), channel = await open(.live(login: "lumenfox"), plays: false)
+        #expect(past.video.isHeld && past.player.states.value == .paused)
+        #expect(channel.player.states.value == .idle)
+        channel.video.teardownPlayerIfNeeded()
+        await settled()
+        #expect(past.player.states.value == .playing)
+        past.video.teardownPlayerIfNeeded()
     }
 
     @Test func whatTheViewerPausedStaysPaused() async {
