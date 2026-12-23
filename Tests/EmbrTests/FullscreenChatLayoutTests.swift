@@ -122,6 +122,44 @@ import EmbrCore
         #expect(view.chatPane.frame.maxY == 951)
     }
 
+    @Test(arguments: [CGSize(width: 874, height: 402), CGSize(width: 440, height: 956)])
+    func besideTheChatRunsToTheScreensEdgesAndThePictureStandsOnBlack(size: CGSize) throws {
+        let page = UIViewController(), window = UIWindow(frame: CGRect(origin: .zero, size: size))
+        let isUpright = size.height > size.width
+        page.additionalSafeAreaInsets = isUpright ? UIEdgeInsets(top: 62, left: 0, bottom: 34, right: 0) : UIEdgeInsets(top: 0, left: 62, bottom: 21, right: 62)
+        window.rootViewController = page
+        window.isHidden = false
+        defer { window.isHidden = true }
+        let view = FullscreenChatStageView()
+        view.layout = .page
+        view.chatWidth = 300.4
+        view.translatesAutoresizingMaskIntoConstraints = true
+        view.frame = page.view.bounds
+        page.view.addSubview(view)
+        window.layoutIfNeeded()
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
+        try #require(view.safeAreaInsets.bottom >= 21)
+        #expect(view.chatPane.frame.maxY == size.height)
+        #expect(view.chatPane.frame.maxX == size.width)
+        #expect(view.videoPane.frame.minX == view.safeAreaInsets.left)
+        #expect(isUpright || view.videoPane.frame.maxX == view.chatPane.frame.minX)
+        let ground = try #require(view.subviews.first { $0 !== view.videoPane && $0.backgroundColor == .black })
+        let top = view.safeAreaInsets.top
+        #expect(ground.frame == (isUpright ? .zero : CGRect(x: 0, y: top, width: view.chatPane.frame.minX, height: size.height - top)))
+        view.hidesChat = true
+        view.layoutIfNeeded()
+        #expect(ground.frame == .zero)
+    }
+
+    @Test func aDuoFoldedLikeALaptopHasThePictureAboveTheCreaseAndTheChatUnderIt() {
+        let view = stage(.page, size: CGSize(width: 669, height: 951))
+        view.fold = .horizontal(minY: 455, maxY: 495)
+        view.layoutIfNeeded()
+        #expect(view.videoPane.frame == CGRect(x: 0, y: 0, width: 669, height: 455))
+        #expect(view.chatPane.frame == CGRect(x: 0, y: 495, width: 669, height: 456))
+    }
+
     @Test func theBandSitsUnderThePictureAtTheHeightItWasGiven() {
         let view = stage(.band, size: CGSize(width: 951, height: 669), band: 240)
         #expect(view.chatPane.frame == CGRect(x: 0, y: 429, width: 951, height: 240))

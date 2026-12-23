@@ -8,6 +8,8 @@ import EmbrCore
 final class FullscreenChatStageView: UIView {
     let videoPane = UIView()
     let chatPane = UIView()
+    /// Black behind the picture where Page keeps it clear of the camera at the side and of the home indicator.
+    private let pictureGround = UIView()
 
     var layout: FullscreenChatLayout = .glass { didSet { setNeedsLayout() } }
     var band: CGFloat = 0 { didSet { setNeedsLayout() } }
@@ -87,6 +89,9 @@ final class FullscreenChatStageView: UIView {
         videoPane.accessibilityIdentifier = "fullscreen.picture"
         chatPane.accessibilityIdentifier = "fullscreen.chatcard"
         chatPane.backgroundColor = .clear
+        pictureGround.backgroundColor = .black
+        pictureGround.isUserInteractionEnabled = false
+        addSubview(pictureGround)
         addSubview(videoPane)
         addSubview(chatPane)
         overlayResizeHandle.isHidden = true
@@ -102,7 +107,7 @@ final class FullscreenChatStageView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let area = bounds.inset(by: safeAreaInsets)
-        var video = bounds
+        var video = bounds, ground = CGRect.zero
         var chat = CGRect.zero
         switch layout {
         case .glass:
@@ -118,16 +123,21 @@ final class FullscreenChatStageView: UIView {
             )
         case .page:
             if bounds.width > bounds.height {
-                let width = atMost(chatWidth, area.width - 280)
-                chat = CGRect(x: area.maxX - width, y: area.minY, width: width, height: area.height)
-                if case .vertical(_, let maxX)? = fold, area.maxX - maxX >= 240 {
-                    chat = CGRect(x: maxX, y: area.minY, width: area.maxX - maxX, height: area.height)
-                }
-                video = CGRect(x: area.minX, y: area.minY, width: max(0, chat.minX - area.minX), height: area.height)
+                var width = atMost(chatWidth, area.width - 280)
+                if case .vertical(_, let maxX)? = fold, area.maxX - maxX >= 240 { width = area.maxX - maxX }
+                let seam = (area.maxX - width).rounded(), room = bounds.maxY - area.minY
+                if width > 0 { chat = CGRect(x: seam, y: area.minY, width: bounds.maxX - seam, height: room) }
+                video = CGRect(x: area.minX, y: area.minY, width: max(0, seam - area.minX), height: area.height)
+                ground = CGRect(x: bounds.minX, y: area.minY, width: seam - bounds.minX, height: room)
             } else {
                 let height = min(area.height, area.width * 9 / 16).rounded(.down)
                 video = CGRect(x: area.minX, y: area.minY, width: area.width, height: height)
-                chat = CGRect(x: area.minX, y: video.maxY, width: area.width, height: max(0, area.maxY - video.maxY))
+                var top = video.maxY
+                if case .horizontal(let minY, let maxY)? = fold, minY >= top, bounds.maxY - maxY >= 150 {
+                    video.size.height = minY - area.minY
+                    top = maxY
+                }
+                chat = CGRect(x: area.minX, y: top, width: area.width, height: max(0, bounds.maxY - top))
             }
         case .band:
             let height = atMost(band, area.height - 120)
@@ -154,7 +164,9 @@ final class FullscreenChatStageView: UIView {
         if hidesChat {
             chat = .zero
             video = bounds
+            ground = .zero
         }
+        pictureGround.frame = ground.integral
         videoPane.frame = video.integral
         place(chatPane, in: chat.integral)
         videoPane.isHidden = video.isEmpty

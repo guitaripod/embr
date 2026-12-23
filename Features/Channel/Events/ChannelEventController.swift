@@ -122,9 +122,10 @@ final class ChannelEventController {
         if hasCard { card.pause() }
     }
 
-    /// The height of the chat column the card sits over, read on every layout pass.
-    func hostHeightChanged(_ height: CGFloat) {
-        let open = height >= Self.minimumChatForOpen
+    /// The height of the chat column the card sits over, and how much of it lies over the home indicator, read on every
+    /// layout pass.
+    func hostHeightChanged(_ height: CGFloat, foot: CGFloat) {
+        let open = height - foot >= Self.minimumChatForOpen
         let pill = height >= Self.minimumChatForPill
         guard open != fitsOpen || pill != fitsPill else { return }
         fitsOpen = open

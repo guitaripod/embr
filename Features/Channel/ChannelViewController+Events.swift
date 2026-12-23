@@ -55,7 +55,7 @@ extension ChannelViewController {
     /// built, so the card is put back on top on every pass.
     func updateEventOverlayOrder() {
         let host = eventHost ?? chatContainer
-        events.hostHeightChanged(host.bounds.height)
+        events.hostHeightChanged(host.bounds.height, foot: host.safeAreaInsets.bottom)
         events.bringForward()
     }
 }
