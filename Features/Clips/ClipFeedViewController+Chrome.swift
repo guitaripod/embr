@@ -115,6 +115,13 @@ extension ClipFeedViewController {
 
     private var topButtonCenterY: CGFloat { 30 }
 
+    /// A button at the head of the chrome, beside the window's own buttons where it has any.
+    private func atHead(_ button: UIView) -> [NSLayoutConstraint] {
+        let start = button.leadingAnchor.constraint(equalTo: chromeGuide.leadingAnchor, constant: Self.chromeMargin)
+        start.priority = .required - 1
+        return [start, button.leadingAnchor.constraint(greaterThanOrEqualTo: view.besideWindowControls.leadingAnchor, constant: Self.chromeMargin)]
+    }
+
     private func chromeLayout() -> ChromeLayout {
         guard room != nil else { return .sheet }
         return metrics.usesHandDeck ? .roomDock : .roomTop
@@ -146,8 +153,7 @@ extension ClipFeedViewController {
             saveButton.isHidden = true
             playerSettingsButton.isHidden = true
             orderControl.isHidden = true
-            chromeConstraints = [
-                closeButton.leadingAnchor.constraint(equalTo: chromeGuide.leadingAnchor, constant: margin),
+            chromeConstraints = atHead(closeButton) + [
                 closeButton.centerYAnchor.constraint(equalTo: chromeGuide.topAnchor, constant: top),
                 moreButton.trailingAnchor.constraint(equalTo: chromeGuide.trailingAnchor, constant: -margin),
                 moreButton.centerYAnchor.constraint(equalTo: chromeGuide.topAnchor, constant: top),
@@ -166,8 +172,7 @@ extension ClipFeedViewController {
             saveButton.isHidden = true
             playerSettingsButton.isHidden = false
             orderControl.isHidden = false
-            chromeConstraints = [
-                exitButton.leadingAnchor.constraint(equalTo: chromeGuide.leadingAnchor, constant: margin),
+            chromeConstraints = atHead(exitButton) + [
                 exitButton.centerYAnchor.constraint(equalTo: chromeGuide.topAnchor, constant: top),
                 moreButton.trailingAnchor.constraint(equalTo: chromeGuide.trailingAnchor, constant: -margin),
                 moreButton.centerYAnchor.constraint(equalTo: chromeGuide.topAnchor, constant: top),

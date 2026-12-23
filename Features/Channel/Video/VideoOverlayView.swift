@@ -90,6 +90,8 @@ final class VideoOverlayView: UIView {
     private(set) lazy var middleStep = middle.centerYAnchor.constraint(equalTo: centerYAnchor)
     private var reconnectTopConstraint: NSLayoutConstraint?
     private var topBarTopConstraint: NSLayoutConstraint?
+    /// Holds the top row beside the window's own buttons while no chrome of the page stands between them.
+    private lazy var besideCorner = topBar.leadingAnchor.constraint(greaterThanOrEqualTo: besideWindowControls.leadingAnchor, constant: 12)
     private(set) var topInset: CGFloat = 0
     private let reconnectStack = UIStackView()
     private let reconnectSpinner = UIActivityIndicatorView(style: .medium)
@@ -397,6 +399,7 @@ final class VideoOverlayView: UIView {
         guard inset != topInset else { return }
         topInset = inset
         topBarTopConstraint?.constant = 8 + inset
+        besideCorner.isActive = inset == 0
         reconnectTopConstraint?.constant = 52 + inset
     }
 
@@ -594,6 +597,8 @@ final class VideoOverlayView: UIView {
         reconnectTopConstraint = reconnectTop
         let topBarTop = topBar.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor, constant: 8)
         topBarTopConstraint = topBarTop
+        let topBarStart = topBar.leadingAnchor.constraint(equalTo: room.leadingAnchor, constant: 12)
+        topBarStart.priority = .required - 1
 
         NSLayoutConstraint.activate([
             reconnectTop,
@@ -623,7 +628,8 @@ final class VideoOverlayView: UIView {
             dimmingView.bottomAnchor.constraint(equalTo: bottomAnchor),
 
             topBarTop,
-            topBar.leadingAnchor.constraint(equalTo: room.leadingAnchor, constant: 12),
+            topBarStart,
+            besideCorner,
             topBar.trailingAnchor.constraint(equalTo: room.trailingAnchor, constant: -12),
 
             bottomBar.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor, constant: -10),

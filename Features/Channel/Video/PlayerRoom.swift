@@ -1,5 +1,13 @@
 import UIKit
 
+extension UIView {
+    /// The safe area beside the buttons a smaller iPad window has in its own top corner, for controls that stand there too.
+    var besideWindowControls: UILayoutGuide {
+        guard #available(iOS 26.0, *) else { return safeAreaLayoutGuide }
+        return layoutGuide(for: .safeArea(cornerAdaptation: .horizontal))
+    }
+}
+
 /// How much of the picture's left or right a chat card lies over, and how much it leaves free, in points.
 struct PictureCover: Equatable {
     var left: CGFloat = 0

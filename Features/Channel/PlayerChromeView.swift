@@ -55,7 +55,7 @@ final class PlayerChromeView: UIView {
     private let words = UIStackView()
     /// The title runs up to the rooms' buttons, or to the end of the band where those are elsewhere.
     private lazy var endsAtActions = words.trailingAnchor.constraint(equalTo: actions.leadingAnchor, constant: -Self.spacing)
-    private lazy var endsAtEdge = words.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.edge)
+    private lazy var endsAtEdge = words.trailingAnchor.constraint(equalTo: besideWindowControls.trailingAnchor, constant: -Self.edge)
 
     init() {
         super.init(frame: .zero)
@@ -151,7 +151,7 @@ final class PlayerChromeView: UIView {
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: Self.bandHeight),
 
-            backGlass.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.edge),
+            backGlass.leadingAnchor.constraint(equalTo: besideWindowControls.leadingAnchor, constant: Self.edge),
             backGlass.topAnchor.constraint(equalTo: topAnchor, constant: Self.topInset),
             backGlass.widthAnchor.constraint(equalToConstant: Self.itemSide),
             backGlass.heightAnchor.constraint(equalToConstant: Self.itemSide),
@@ -165,7 +165,7 @@ final class PlayerChromeView: UIView {
             words.centerYAnchor.constraint(equalTo: backGlass.centerYAnchor),
             endsAtActions,
 
-            actions.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.edge),
+            actions.trailingAnchor.constraint(equalTo: besideWindowControls.trailingAnchor, constant: -Self.edge),
             actions.topAnchor.constraint(equalTo: backGlass.topAnchor),
             actions.heightAnchor.constraint(equalToConstant: Self.itemSide),
 

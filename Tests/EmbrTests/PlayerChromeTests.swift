@@ -25,21 +25,25 @@ struct PlayerChromeTests {
         return band
     }
 
+    /// Whether the title is as wide as its band beside the screen's corners and a window's own buttons, less `taken`.
+    private func title(of band: PlayerChromeView, leaves taken: CGFloat) throws -> Bool {
+        abs(try #require(label("Glass", in: band)).frame.width - band.besideWindowControls.layoutFrame.width + taken) < 0.5
+    }
+
     private func label(_ text: String, in view: UIView) -> UILabel? {
         if let label = view as? UILabel, label.text?.contains(text) == true { return label }
         return view.subviews.lazy.compactMap { label(text, in: $0) }.first
     }
 
     @Test func theTitleTakesTheRoomTheButtonsLeave() throws {
-        let beside = try #require(label("Glass", in: band(showsActions: true)))
-        let alone = try #require(label("Glass", in: band(showsActions: false)))
-        #expect(beside.frame.width == 642 && alone.frame.width == 796)
+        #expect(try title(of: band(showsActions: true), leaves: 232))
+        #expect(try title(of: band(showsActions: false), leaves: 78))
     }
 
     @Test func theTitleEndsWhereTheChatCardBegins() throws {
         let onTheRight = band(showsActions: false, cover: PictureCover(right: 380, free: 494))
         #expect(onTheRight.frame == CGRect(x: 0, y: 0, width: 490, height: PlayerChromeView.bandHeight))
-        #expect(try #require(label("Glass", in: onTheRight)).frame.width == 412)
+        #expect(try title(of: onTheRight, leaves: 78))
         let onTheLeft = band(showsActions: false, cover: PictureCover(left: 380, free: 494))
         #expect(onTheLeft.frame.minX == 384 && onTheLeft.frame.maxX == 874)
     }
