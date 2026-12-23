@@ -8,7 +8,7 @@ import EmbrCore
 final class FullscreenChatStageView: UIView {
     let videoPane = UIView()
     let chatPane = UIView()
-    /// Black behind the picture where Page keeps it clear of the camera at the side and of the home indicator.
+    /// Black behind the picture where it keeps clear of the camera at the side, of the home indicator or of the crease.
     private let pictureGround = UIView()
 
     var layout: FullscreenChatLayout = .glass { didSet { setNeedsLayout() } }
@@ -27,7 +27,10 @@ final class FullscreenChatStageView: UIView {
     var gestures: FullscreenGestures = .standard { didSet { updateGestureAvailability() } }
     /// Whether the picture fills the window, cropping its edges, instead of fitting inside it.
     var pictureZoomed = false {
-        didSet { videoPane.accessibilityValue = pictureZoomed ? "filled" : "fitted" }
+        didSet {
+            videoPane.accessibilityValue = pictureZoomed ? "filled" : "fitted"
+            if pictureZoomed != oldValue { setNeedsLayout() }
+        }
     }
     /// A drag or pinch on the Overlay card let go on one of its preset widths.
     var onOverlaySizeSnap: ((OverlayChatSize) -> Void)?
@@ -59,6 +62,8 @@ final class FullscreenChatStageView: UIView {
     /// Room kept beside the floating picture for the layout chip, which holds the window's top-right corner.
     private static let chipClearance: CGFloat = 52
     static let minimumOverlayWidth: CGFloat = 160
+    /// The least height of a folded device's lower half that a chat is worth standing on.
+    private static let leastBase: CGFloat = 150
 
     let overlayResizeHandle = OverlayResizeHandleView()
     private lazy var overlayResizePan = UIPanGestureRecognizer(target: self, action: #selector(handleOverlayResizePan(_:)))
@@ -107,35 +112,29 @@ final class FullscreenChatStageView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let area = bounds.inset(by: safeAreaInsets)
-        var video = bounds, ground = CGRect.zero
+        var video = pictureRoom, ground = video == bounds ? .zero : bounds
         var chat = CGRect.zero
         switch layout {
         case .glass:
-            video = bounds
-            let width = resolvedOverlayWidth(in: area).rounded(.down)
-            chat = CGRect(
-                x: overlayEdge == .leading
-                    ? (area.minX + Self.inset).rounded(.up)
-                    : (area.maxX - Self.inset - width).rounded(.down),
-                y: area.minY + Self.inset,
-                width: width,
-                height: max(0, area.height - 2 * Self.inset)
-            )
+            chat = base.map { dockedCard(on: $0, in: area) } ?? floatingCard(in: area)
         case .page:
             if bounds.width > bounds.height {
                 var width = atMost(chatWidth, area.width - 280)
                 if case .vertical(_, let maxX)? = fold, area.maxX - maxX >= 240 { width = area.maxX - maxX }
                 let seam = (area.maxX - width).rounded(), room = bounds.maxY - area.minY
                 if width > 0 { chat = CGRect(x: seam, y: area.minY, width: bounds.maxX - seam, height: room) }
-                video = CGRect(x: area.minX, y: area.minY, width: max(0, seam - area.minX), height: area.height)
+                let clearsCamera = VerticalBar.isPresent(in: traitCollection) && !pictureZoomed && Self.clearsCamera(in: bounds, area: area, seam: seam)
+                let start = clearsCamera ? bounds.minX : area.minX
+                video = CGRect(x: start, y: area.minY, width: max(0, seam - start), height: area.height)
                 ground = CGRect(x: bounds.minX, y: area.minY, width: seam - bounds.minX, height: room)
             } else {
+                ground = .zero
                 let height = min(area.height, area.width * 9 / 16).rounded(.down)
                 video = CGRect(x: area.minX, y: area.minY, width: area.width, height: height)
                 var top = video.maxY
-                if case .horizontal(let minY, let maxY)? = fold, minY >= top, bounds.maxY - maxY >= 150 {
-                    video.size.height = minY - area.minY
-                    top = maxY
+                if let base, pictureRoom.maxY >= top {
+                    video.size.height = pictureRoom.maxY - area.minY
+                    top = base.minY
                 }
                 chat = CGRect(x: area.minX, y: top, width: area.width, height: max(0, bounds.maxY - top))
             }
@@ -143,13 +142,14 @@ final class FullscreenChatStageView: UIView {
             let height = atMost(band, area.height - 120)
             var picture = max(0, (area.maxY - height).rounded(.down))
             var chatTop = picture
-            if case .horizontal(_, let maxY)? = fold, bounds.maxY - maxY >= 150 {
-                chatTop = maxY
-                picture = maxY
+            if let base {
+                chatTop = base.minY
+                picture = pictureRoom.maxY
             }
             video = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: picture)
             chat = CGRect(x: bounds.minX, y: chatTop, width: bounds.width, height: max(0, bounds.maxY - chatTop))
         case .focus:
+            ground = .zero
             chat = bounds
             let width = atMost(Self.focusCardWidth(in: bounds.size, area: area), area.width - 2 * Self.inset).rounded(.down)
             video = CGRect(
@@ -159,12 +159,12 @@ final class FullscreenChatStageView: UIView {
                 height: (width * 9 / 16).rounded(.down)
             )
         case .ticker:
-            video = bounds
+            break
         }
         if hidesChat {
             chat = .zero
-            video = bounds
-            ground = .zero
+            video = pictureRoom
+            ground = video == bounds ? .zero : bounds
         }
         pictureGround.frame = ground.integral
         videoPane.frame = video.integral
@@ -175,8 +175,45 @@ final class FullscreenChatStageView: UIView {
         onPictureCovered?(pictureCover(by: chat.integral))
     }
 
+    /// The half of a device folded like a laptop that lies on the table, where it is tall enough for a chat.
+    private var base: CGRect? {
+        guard case .horizontal(_, let maxY)? = fold, bounds.maxY - maxY >= Self.leastBase else { return nil }
+        return CGRect(x: bounds.minX, y: maxY, width: bounds.width, height: bounds.maxY - maxY)
+    }
+
+    /// Whether the Overlay card lies on that half, where it takes all of it and has no width or side to choose.
+    var docksCard: Bool { layout == .glass && base != nil }
+
+    /// What a picture with the stage to itself takes: all of it, or the half that stands upright on a device folded like a
+    /// laptop, since a picture across the crease is bent in the middle.
+    private var pictureRoom: CGRect {
+        guard base != nil, case .horizontal(let minY, _)? = fold else { return bounds }
+        return CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: max(0, minY - bounds.minY))
+    }
+
+    private func dockedCard(on base: CGRect, in area: CGRect) -> CGRect {
+        CGRect(x: area.minX + Self.inset, y: base.minY, width: max(0, area.width - 2 * Self.inset), height: max(0, area.maxY - Self.inset - base.minY))
+    }
+
+    private func floatingCard(in area: CGRect) -> CGRect {
+        let width = resolvedOverlayWidth(in: area).rounded(.down)
+        return CGRect(
+            x: overlayEdge == .leading ? (area.minX + Self.inset).rounded(.up) : (area.maxX - Self.inset - width).rounded(.down),
+            y: area.minY + Self.inset,
+            width: width,
+            height: max(0, area.height - 2 * Self.inset)
+        )
+    }
+
+    /// Whether a picture beside the chat may start at the window's edge on a closed iPhone Duo held sideways. The camera is in
+    /// a corner there rather than halfway down, and a picture of the usual shape passes between the two corners.
+    static func clearsCamera(in bounds: CGRect, area: CGRect, seam: CGFloat) -> Bool {
+        let width = seam - bounds.minX, height = min(width * 9 / 16, area.height)
+        return VerticalBar.passesCorners(CGRect(x: bounds.minX, y: area.midY - height / 2, width: width, height: height), of: bounds)
+    }
+
     private func pictureCover(by card: CGRect) -> PictureCover {
-        guard layout == .glass, !card.isEmpty else { return PictureCover() }
+        guard layout == .glass, !docksCard, !card.isEmpty else { return PictureCover() }
         let area = bounds.inset(by: safeAreaInsets)
         return overlayEdge == .leading
             ? PictureCover(left: max(0, card.maxX - videoPane.frame.minX), free: area.maxX - card.maxX)
@@ -190,7 +227,7 @@ final class FullscreenChatStageView: UIView {
     }
 
     private func layoutOverlayResizeHandle(in chat: CGRect) {
-        let shows = layout == .glass && !hidesChat && !chat.isEmpty
+        let shows = layout == .glass && !docksCard && !hidesChat && !chat.isEmpty
         overlayResizeHandle.isHidden = !shows
         updateGestureAvailability()
         guard shows else { return }

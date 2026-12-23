@@ -418,7 +418,8 @@ extension ChannelViewController {
         chat.view.backgroundColor = .clear
         fullscreenStageView.addSubview(chatTicker)
         fullscreenStageView.bringSubviewToFront(chatTicker)
-        let bottom = chatTicker.bottomAnchor.constraint(equalTo: fullscreenStageView.safeAreaLayoutGuide.bottomAnchor, constant: -12)
+        let foot = fullscreenChatStage?.fold == nil ? fullscreenStageView.safeAreaLayoutGuide.bottomAnchor : fullscreenStageView.videoPane.safeAreaLayoutGuide.bottomAnchor
+        let bottom = chatTicker.bottomAnchor.constraint(equalTo: foot, constant: -12)
         chatTickerBottom = bottom
         let constraints = [
             chatTicker.leadingAnchor.constraint(equalTo: fullscreenStageView.safeAreaLayoutGuide.leadingAnchor, constant: 12),

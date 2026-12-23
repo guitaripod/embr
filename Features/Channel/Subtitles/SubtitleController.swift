@@ -493,9 +493,16 @@ final class SubtitleController {
 
     /// The part of the picture the subtitles may use: its foot as wide as the player, clear of what lies over the picture.
     private func room(on picture: CGRect, in page: VideoViewController, clearOf taken: [CGRect]) -> CGRect {
-        let safe = page.view.bounds.inset(by: page.view.safeAreaInsets)
-        let foot = CGRect(x: safe.minX, y: max(picture.minY, safe.minY), width: safe.width, height: min(picture.maxY, safe.maxY) - max(picture.minY, safe.minY))
+        let safe = page.view.bounds.inset(by: page.view.safeAreaInsets), sides = isBetweenCorners(picture, of: page) ? picture : safe
+        let foot = CGRect(x: sides.minX, y: max(picture.minY, safe.minY), width: sides.width, height: min(picture.maxY, safe.maxY) - max(picture.minY, safe.minY))
         return SubtitleRoom.centered(SubtitleRoom.room(in: foot, clearOf: taken), on: picture.midX)
+    }
+
+    /// Whether the picture stands at the edge of a closed iPhone Duo held sideways, between the corners one of which holds the
+    /// camera, where the words keep to the middle of the picture instead of the safe area beside the camera.
+    private func isBetweenCorners(_ picture: CGRect, of page: VideoViewController) -> Bool {
+        guard VerticalBar.isPresent(in: page.traitCollection), let window = page.view.window else { return false }
+        return VerticalBar.passesCorners(page.view.convert(picture, to: window), of: window.bounds)
     }
 
     /// What the hosting page lays over the picture, in the page's coordinates.

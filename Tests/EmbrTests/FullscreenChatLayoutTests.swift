@@ -160,6 +160,54 @@ import EmbrCore
         #expect(view.chatPane.frame == CGRect(x: 0, y: 495, width: 669, height: 456))
     }
 
+    @Test(arguments: [
+        (FullscreenChatLayout.glass, CGRect(x: 12, y: 495, width: 645, height: 444)),
+        (.band, CGRect(x: 0, y: 495, width: 669, height: 456)),
+        (.ticker, .zero),
+    ])
+    func aDuoFoldedLikeALaptopNeverBendsThePicture(layout: FullscreenChatLayout, chat: CGRect) throws {
+        let view = stage(layout, size: CGSize(width: 669, height: 951))
+        var cover: PictureCover?
+        view.onPictureCovered = { cover = $0 }
+        view.fold = .horizontal(minY: 455, maxY: 495)
+        view.layoutIfNeeded()
+        let upright = CGRect(x: 0, y: 0, width: 669, height: 455)
+        let ground = try #require(view.subviews.first { $0 !== view.videoPane && $0.backgroundColor == .black })
+        #expect(view.videoPane.frame == upright)
+        #expect(view.chatPane.frame == chat)
+        #expect(ground.frame == view.bounds)
+        #expect(view.overlayResizeHandle.isHidden)
+        #expect(cover == PictureCover())
+        view.hidesChat = true
+        view.layoutIfNeeded()
+        #expect(view.videoPane.frame == upright)
+        #expect(view.chatPane.frame == .zero)
+        #expect(ground.frame == view.bounds)
+        view.fold = nil
+        view.layoutIfNeeded()
+        #expect(view.videoPane.frame == view.bounds)
+        #expect(ground.frame == .zero)
+    }
+
+    @Test func aCardOnTheLowerHalfHasNoWidthOrSideToChoose() {
+        let view = stage(.glass, size: CGSize(width: 669, height: 951))
+        #expect(view.cardPan.isEnabled && view.cardPinch.isEnabled)
+        view.fold = .horizontal(minY: 455, maxY: 495)
+        view.layoutIfNeeded()
+        #expect(!view.cardPan.isEnabled && !view.cardPinch.isEnabled)
+        #expect(view.cardTwoFingerTap.isEnabled)
+        view.fold = .horizontal(minY: 780, maxY: 820)
+        view.layoutIfNeeded()
+        #expect(view.cardPan.isEnabled)
+        #expect(view.videoPane.frame == view.bounds)
+    }
+
+    @Test func aPicturePassesBetweenTheCornersOfAClosedDuoHeldSideways() {
+        let window = CGRect(x: 0, y: 0, width: 678, height: 466), area = CGRect(x: 84, y: 0, width: 594, height: 445)
+        #expect(FullscreenChatStageView.clearsCamera(in: window, area: area, seam: 393))
+        #expect(!FullscreenChatStageView.clearsCamera(in: window, area: area, seam: 560))
+    }
+
     @Test func theBandSitsUnderThePictureAtTheHeightItWasGiven() {
         let view = stage(.band, size: CGSize(width: 951, height: 669), band: 240)
         #expect(view.chatPane.frame == CGRect(x: 0, y: 429, width: 951, height: 240))

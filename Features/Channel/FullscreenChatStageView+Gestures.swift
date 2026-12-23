@@ -53,8 +53,8 @@ extension FullscreenChatStageView {
     /// the edge swipe while chat is hidden, and every one the viewer has turned off stays off.
     func updateGestureAvailability() {
         let card = layout == .glass && !hidesChat
-        setEnabled(cardPinch, card && gestures.cardPinch)
-        setEnabled(cardPan, card && gestures.cardMove)
+        setEnabled(cardPinch, card && !docksCard && gestures.cardPinch)
+        setEnabled(cardPan, card && !docksCard && gestures.cardMove)
         setEnabled(cardTwoFingerTap, card && gestures.cardTwoFingerTap != .off)
         setEnabled(handleDoubleTap, gestures.handleDoubleTap != .off)
         setEnabled(picturePinch, gestures.pinchToZoom && layout != .focus)
