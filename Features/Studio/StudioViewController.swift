@@ -472,7 +472,7 @@ final class StudioViewController: UIViewController {
         let count = activity.toThank
         activityItem.accessibilityValue = count > 0 ? String(localized: "\(count) to thank", comment: "Studio activity button, accessibility value") : nil
         if #available(iOS 26.0, *) {
-            activityItem.badge = count > 0 ? .count(count) : nil
+            activityItem.badge = NoticePalette.barBadge(count)
         }
     }
 

@@ -270,9 +270,8 @@ final class MessageCell: UICollectionViewCell {
             fill = Theme.mentionBackground
             bar = Theme.accent
         } else if let notice = laidOut.notice {
-            let color = Theme.noticeColor(notice)
-            fill = color.withAlphaComponent(0.13)
-            bar = color
+            fill = Theme.noticeCard(notice)
+            bar = Theme.noticeColor(notice)
         } else if laidOut.isCheer {
             fill = Theme.cheerHighlight
             bar = nil

@@ -67,7 +67,6 @@ enum Theme {
 
     static let emoteOnly = UIColor.systemYellow
     static let followersOnly = UIColor.systemTeal
-    static let subscribersOnly = UIColor.systemGreen
     static let slowMode = UIColor.systemOrange
 
     static let cheerHighlight = UIColor(red: 0.61, green: 0.24, blue: 0.91, alpha: 1.0).withAlphaComponent(0.14)
@@ -85,19 +84,21 @@ enum Theme {
 
     /// Accent color for a chat system notice, by kind.
     static func noticeColor(_ kind: NoticeKind) -> UIColor {
+        if kind == .moderation { return secondaryText }
+        return noticeTone(kind)?.color ?? accent
+    }
+
+    /// The card behind a chat system notice, by kind.
+    static func noticeCard(_ kind: NoticeKind) -> UIColor {
+        noticeTone(kind)?.card ?? noticeColor(kind).withAlphaComponent(0.13)
+    }
+
+    private static func noticeTone(_ kind: NoticeKind) -> NoticePalette.Tone? {
         switch kind {
-        case .sub, .resub, .subGift, .communitySubGift, .giftPaidUpgrade, .primePaidUpgrade:
-            return subscribersOnly
-        case .raid, .unraid:
-            return UIColor(red: 0.0, green: 0.70, blue: 0.55, alpha: 1.0)
-        case .announcement:
-            return accent
-        case .bitsBadgeTier:
-            return UIColor(red: 0.61, green: 0.24, blue: 0.91, alpha: 1.0)
-        case .moderation:
-            return secondaryText
-        case .payItForward, .charityDonation, .other:
-            return accent
+        case .sub, .resub, .subGift, .communitySubGift, .giftPaidUpgrade, .primePaidUpgrade: NoticePalette.good
+        case .raid, .unraid: NoticePalette.news
+        case .bitsBadgeTier: NoticePalette.prize
+        case .announcement, .moderation, .payItForward, .charityDonation, .other: nil
         }
     }
 

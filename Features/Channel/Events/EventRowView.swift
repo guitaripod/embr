@@ -115,7 +115,7 @@ final class EventRowView: UIView {
         detailLabel.isHidden = size == .slim
         let symbol = row.isWinner ? "trophy.fill" : (row.isLeader && !finished ? "crown.fill" : nil)
         badge.image = symbol.map { UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .bold)) } ?? nil
-        badge.tintColor = row.isWinner ? .systemYellow : color
+        badge.tintColor = row.isWinner ? NoticePalette.prize.color : color
         badge.isHidden = symbol == nil
         fill.backgroundColor = color.withAlphaComponent(row.isWinner ? 0.62 : (row.isLeader ? 0.48 : 0.3)).cgColor
         alpha = lost ? 0.55 : 1

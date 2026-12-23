@@ -89,7 +89,7 @@ final class ChannelEventCardView: UIView {
         titleLabel.font = .systemFont(ofSize: open ? 16 : 15, weight: .bold)
         if open, tally.phase.isFinal {
             overlineLabel.text = EventStyle.standing(tally)
-            overlineLabel.textColor = tally.phase == .ended ? UIColor.resultGold : Theme.secondaryText
+            overlineLabel.textColor = tally.phase == .ended ? NoticePalette.prize.color : Theme.secondaryText
         } else if open {
             var overline = EventStyle.kindName(tally).uppercased()
             if let creator = tally.createdBy, !creator.isEmpty { overline += " · " + String(localized: "by \(creator)") }
@@ -97,7 +97,7 @@ final class ChannelEventCardView: UIView {
             overlineLabel.textColor = Theme.secondaryText
         } else {
             overlineLabel.text = EventStyle.standing(tally)
-            overlineLabel.textColor = tally.phase == .ended ? UIColor.resultGold : Theme.secondaryText
+            overlineLabel.textColor = tally.phase == .ended ? NoticePalette.prize.color : Theme.secondaryText
         }
         header.accessibilityLabel = EventStyle.accessibilityLabel(tally, now: Date().timeIntervalSince1970)
         header.accessibilityHint = open ? String(localized: "Folds the card") : String(localized: "Opens the card")
@@ -330,13 +330,6 @@ extension ChannelEventCardView: UIContextMenuInteractionDelegate {
     func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
         guard let menu = menuProvider?() else { return nil }
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in menu }
-    }
-}
-
-extension UIColor {
-    /// A yellow that stays readable on a light card: deeper in light mode, as bright as the system's in dark mode.
-    static var resultGold: UIColor {
-        UIColor { $0.userInterfaceStyle == .dark ? .systemYellow : UIColor(red: 0.78, green: 0.55, blue: 0.0, alpha: 1) }
     }
 }
 

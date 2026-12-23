@@ -348,10 +348,10 @@ final class TVStudioViewController: UIViewController {
             statusDot.backgroundColor = StudioPalette.muted
             statusLabel.text = String(localized: "Connecting to Twitch…", comment: "Studio status line")
         case .reconnecting:
-            statusDot.backgroundColor = UIColor.systemYellow
+            statusDot.backgroundColor = NoticePalette.caution.onDark
             statusLabel.text = String(localized: "Reconnecting to Twitch…", comment: "Studio status line")
         case .disconnected(let reason):
-            statusDot.backgroundColor = UIColor.systemRed
+            statusDot.backgroundColor = NoticePalette.problem.onDark
             statusLabel.text = reason ?? String(localized: "Twitch isn't answering. Studio keeps trying.", comment: "Studio status line")
         }
     }

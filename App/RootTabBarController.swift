@@ -77,6 +77,7 @@ final class RootTabBarController: UITabBarController {
     /// layout pass, so folding the device moves the app between the phone's tabs and the tablet's
     /// rooms without a relaunch.
     var usesSidebar = false
+    var counts: [Tab: Int] = [:]
 
     /// A tablet-shaped window shows every room as a tab, including Settings: there is no five-tab
     /// limit on a vertical bar, and Settings as a sheet would hang over the fold.
@@ -134,6 +135,7 @@ final class RootTabBarController: UITabBarController {
         registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: RootTabBarController, _) in
             controller.updateLiveRefresh()
             controller.giveWindowToPicture()
+            controller.showCounts()
         }
     }
 
@@ -293,7 +295,7 @@ final class RootTabBarController: UITabBarController {
     /// The gear that opens Settings on a phone, where Settings is not a tab. A tablet window shows
     /// Settings in the bar instead, so the gear goes away there and comes back when it folds down.
     func setFollowingBadge(_ count: Int) {
-        followingTab?.badgeValue = count > 0 ? "\(count)" : nil
+        setCount(count, for: .following)
     }
 
     func select(_ tab: Tab) {
@@ -387,15 +389,13 @@ final class RootTabBarController: UITabBarController {
         }
     }
 
-    private func setFavoritesBadge(_ count: Int) {
-        favoritesTab.badgeValue = count > 0 ? "\(count)" : nil
-    }
-
-    private func setChatsBadge(_ count: Int) {
-        chatsTab.badgeValue = count > 0 ? "\(count)" : nil
-    }
-
     private func bind() {
+        SupporterStore.shared.changes
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                MainActor.assumeIsolated { self?.applyBarAppearance() }
+            }
+            .store(in: &cancellables)
         auth.statePublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] state in
@@ -409,7 +409,7 @@ final class RootTabBarController: UITabBarController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
                 MainActor.assumeIsolated {
-                    self?.setFavoritesBadge(FavoritesLiveMonitor.shared.liveCount)
+                    self?.setCount(FavoritesLiveMonitor.shared.liveCount, for: .favorites)
                     self?.updateSidebarFooter()
                 }
             }
@@ -418,7 +418,7 @@ final class RootTabBarController: UITabBarController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
                 MainActor.assumeIsolated {
-                    self?.setChatsBadge(ChatsModel.shared.unseenMentions)
+                    self?.setCount(ChatsModel.shared.unseenMentions, for: .chats)
                     self?.updateChatsSidebar()
                 }
             }
@@ -480,6 +480,7 @@ final class RootTabBarController: UITabBarController {
             selectedTab = previous
         }
         updateSettingsButtons()
+        showCounts()
         phoneSidebar.roomsChanged(roomStacks)
     }
 
@@ -491,6 +492,7 @@ final class RootTabBarController: UITabBarController {
         } else {
             followingTab = nil
             followingNav = nil
+            counts[.following] = nil
         }
         let rooms = usesSidebar
             ? EmbrSidebarOutline.places(signedIn: isLoggedIn, showsClips: settings.current.showsClipsTabEnabled)
@@ -585,6 +587,7 @@ final class RootTabBarController: UITabBarController {
 
     private func applyBarAppearance() {
         tabBar.tintColor = Theme.accent
+        showCounts()
     }
 
     /// One sidebar row per live channel. Rows are reused by identifier so the sidebar keeps its
@@ -797,6 +800,7 @@ extension RootTabBarController: UITabBarController.Sidebar.Delegate {
     ) {
         animator.addCompletion { [weak self] in
             self?.updateLiveRefresh()
+            self?.showCounts()
         }
     }
 
@@ -941,7 +945,7 @@ extension RootTabBarController {
     var sidebarFacts: EmbrSidebarOutline.Facts {
         EmbrSidebarOutline.Facts(
             user: isLoggedIn ? authUser : nil,
-            badges: Tab.allCases.reduce(into: [Tab: String]()) { badges, tab in badges[tab] = uiTab(for: tab)?.badgeValue },
+            badges: Tab.allCases.reduce(into: [Tab: String]()) { badges, tab in badges[tab] = counts[tab].flatMap { $0 > 0 ? "\($0)" : nil } },
             live: liveSidebar.entries,
             avatars: Set(liveSidebar.avatars.keys),
             groups: sidebarSections.groups,

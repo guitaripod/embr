@@ -49,7 +49,7 @@ final class LiveAlertCell: UICollectionViewListCell {
     func configure(_ alert: LiveAlert, unread: Bool, live: LiveStream?, avatarURL: URL?, now: Date) {
         currentID = alert.id
         dot.alpha = unread ? 1 : 0
-        dot.backgroundColor = Theme.accent
+        dot.backgroundColor = NoticePalette.count
         headline.attributedText = Self.headline(alert)
         titleLabel.text = alert.title
         titleLabel.isHidden = alert.title.isEmpty || alert.kind == .emotes || alert.kind == .release

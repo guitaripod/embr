@@ -85,7 +85,7 @@ final class ConnectionStatusBar: UIView {
             text: notice.text,
             symbol: notice.isError ? "exclamationmark.triangle.fill" : "info.circle",
             pulse: false,
-            color: notice.isError ? .systemRed : Theme.secondaryText
+            color: notice.isError ? NoticePalette.problem.color : Theme.secondaryText
         )
         noticeDismiss?.cancel()
         let work = DispatchWorkItem { [weak self] in
@@ -112,12 +112,12 @@ final class ConnectionStatusBar: UIView {
             icon.removeAllSymbolEffects()
             updateContainerVisibility()
         case .connecting:
-            show(text: String(localized: "Connecting…"), symbol: "dot.radiowaves.left.and.right", pulse: true, color: Theme.slowMode)
+            show(text: String(localized: "Connecting…"), symbol: "dot.radiowaves.left.and.right", pulse: true, color: NoticePalette.caution.color)
         case .reconnecting(let attempt):
-            show(text: String(localized: "Reconnecting (\(attempt))…"), symbol: "arrow.triangle.2.circlepath", pulse: true, color: Theme.slowMode)
+            show(text: String(localized: "Reconnecting (\(attempt))…"), symbol: "arrow.triangle.2.circlepath", pulse: true, color: NoticePalette.caution.color)
         case .disconnected(let reason):
             canReconnect = true
-            show(text: reason ?? String(localized: "Disconnected · Tap to reconnect"), symbol: "arrow.clockwise", pulse: false, color: .systemRed)
+            show(text: reason ?? String(localized: "Disconnected · Tap to reconnect"), symbol: "arrow.clockwise", pulse: false, color: NoticePalette.problem.color)
         }
     }
 
