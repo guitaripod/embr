@@ -26,6 +26,16 @@ final class PlayerChromeView: UIView {
         set { titleLabel.text = newValue }
     }
 
+    /// Which TV has the picture, under the title.
+    var externalText: String? {
+        didSet {
+            guard externalText != oldValue else { return }
+            externalLabel.attributedText = externalText.map(Self.external)
+            externalLabel.accessibilityLabel = externalText
+            externalLabel.isHidden = externalText == nil
+        }
+    }
+
     private static let itemSide: CGFloat = 44
     private static let edge: CGFloat = 12
     private static let spacing: CGFloat = 10
@@ -40,19 +50,12 @@ final class PlayerChromeView: UIView {
     private let actionsGlass = Glass.view(cornerRadius: PlayerChromeView.itemSide / 2)
     private let actions = UIStackView()
 
-    private let titleLabel: UILabel = {
-        let label = UILabel()
-        label.font = .systemFont(ofSize: 17, weight: .semibold)
-        label.textColor = .white
-        label.lineBreakMode = .byTruncatingTail
-        label.layer.shadowColor = UIColor.black.cgColor
-        label.layer.shadowRadius = 6
-        label.layer.shadowOpacity = 0.6
-        label.layer.shadowOffset = .zero
-        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        label.translatesAutoresizingMaskIntoConstraints = false
-        return label
-    }()
+    private let titleLabel = PlayerChromeView.makeLabel(size: 17)
+    private let externalLabel = PlayerChromeView.makeLabel(size: 12)
+    private let words = UIStackView()
+    /// The title runs up to the rooms' buttons, or to the end of the band where those are elsewhere.
+    private lazy var endsAtActions = words.trailingAnchor.constraint(equalTo: actions.leadingAnchor, constant: -Self.spacing)
+    private lazy var endsAtEdge = words.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.edge)
 
     init() {
         super.init(frame: .zero)
@@ -85,6 +88,8 @@ final class PlayerChromeView: UIView {
     func setShowsActions(_ shown: Bool) {
         actions.isHidden = !shown
         actionsGlass.isHidden = !shown || Glass.isAvailable
+        NSLayoutConstraint.deactivate([shown ? endsAtEdge : endsAtActions])
+        NSLayoutConstraint.activate([shown ? endsAtActions : endsAtEdge])
     }
 
     /// The chrome keeps the player's own controls company: it stays for as long as they do, and a tap
@@ -112,7 +117,14 @@ final class PlayerChromeView: UIView {
         addSubview(backButton)
         addSubview(actionsGlass)
         addSubview(actions)
-        addSubview(titleLabel)
+
+        externalLabel.isHidden = true
+        words.axis = .vertical
+        words.isUserInteractionEnabled = false
+        words.addArrangedSubview(titleLabel)
+        words.addArrangedSubview(externalLabel)
+        words.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(words)
 
         backButton.addAction(UIAction { [weak self] _ in self?.onBack?() }, for: .touchUpInside)
         backButton.accessibilityLabel = String(localized: "Back")
@@ -149,9 +161,9 @@ final class PlayerChromeView: UIView {
             backButton.trailingAnchor.constraint(equalTo: backGlass.trailingAnchor),
             backButton.bottomAnchor.constraint(equalTo: backGlass.bottomAnchor),
 
-            titleLabel.leadingAnchor.constraint(equalTo: backGlass.trailingAnchor, constant: Self.spacing),
-            titleLabel.centerYAnchor.constraint(equalTo: backGlass.centerYAnchor),
-            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: actions.leadingAnchor, constant: -Self.spacing),
+            words.leadingAnchor.constraint(equalTo: backGlass.trailingAnchor, constant: Self.spacing),
+            words.centerYAnchor.constraint(equalTo: backGlass.centerYAnchor),
+            endsAtActions,
 
             actions.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.edge),
             actions.topAnchor.constraint(equalTo: backGlass.topAnchor),
@@ -162,6 +174,27 @@ final class PlayerChromeView: UIView {
             actionsGlass.topAnchor.constraint(equalTo: actions.topAnchor),
             actionsGlass.bottomAnchor.constraint(equalTo: actions.bottomAnchor)
         ])
+    }
+
+    private static func makeLabel(size: CGFloat) -> UILabel {
+        let label = UILabel()
+        label.font = .systemFont(ofSize: size, weight: .semibold)
+        label.textColor = .white
+        label.lineBreakMode = .byTruncatingTail
+        label.layer.shadowColor = UIColor.black.cgColor
+        label.layer.shadowRadius = 6
+        label.layer.shadowOpacity = 0.6
+        label.layer.shadowOffset = .zero
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return label
+    }
+
+    private static func external(_ text: String) -> NSAttributedString {
+        let symbol = UIImage(systemName: "airplay.video", withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold))
+        guard let symbol = symbol?.withTintColor(Theme.accent, renderingMode: .alwaysOriginal) else { return NSAttributedString(string: text) }
+        let line = NSMutableAttributedString(attachment: NSTextAttachment(image: symbol))
+        line.append(NSAttributedString(string: " " + text))
+        return line
     }
 
     private static func makeButton(symbol: String) -> ChromeMenuButton {

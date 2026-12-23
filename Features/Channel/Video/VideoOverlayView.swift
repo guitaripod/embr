@@ -108,6 +108,12 @@ final class VideoOverlayView: UIView {
     private let externalRow = UIStackView()
     private let externalLabel = UILabel()
     private var externalText: String?
+    /// Whether the page's own chrome says where the stream plays, so the top bar need not.
+    var pageNamesExternal = false {
+        didSet { applyExternalRow() }
+    }
+    /// Whether the top bar says which TV has the picture, across the middle where the play button may step up to.
+    var namesExternal: Bool { !externalRow.isHidden }
 
     private var hasAdCover = false
     private lazy var adCover = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterialDark))
@@ -369,12 +375,17 @@ final class VideoOverlayView: UIView {
         externalText = text
         externalLabel.text = text
         externalRow.accessibilityLabel = text
-        externalRow.isHidden = text == nil
+        applyExternalRow()
         if text != nil {
             showControls(thenHide: false)
         } else {
             scheduleAutoHide()
         }
+    }
+
+    private func applyExternalRow() {
+        let hidden = externalText == nil || pageNamesExternal
+        if externalRow.isHidden != hidden { externalRow.isHidden = hidden }
     }
 
     func setBackButtonHidden(_ hidden: Bool) {

@@ -24,7 +24,7 @@ final class PlayerRoom: UILayoutGuide {
         let left = leftAnchor.constraint(greaterThanOrEqualTo: view.leftAnchor)
         let right = rightAnchor.constraint(lessThanOrEqualTo: view.rightAnchor)
         let pulls = [leftAnchor.constraint(equalTo: view.leftAnchor), rightAnchor.constraint(equalTo: view.rightAnchor)]
-        pulls.forEach { $0.priority = .defaultLow }
+        pulls.forEach { $0.priority = .required - 1 }
         NSLayoutConstraint.activate(pulls + [
             left, right,
             leftAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leftAnchor),

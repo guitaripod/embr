@@ -53,7 +53,8 @@ extension VideoOverlayView {
     func keepMiddleClear(of written: CGRect?) {
         var step: CGFloat = 0
         if let written, rewind.missed.content == nil {
-            let head = safeAreaInsets.top + topInset, foot = (scrubRow.isHidden ? bottomBar : scrubRow).frame.minY
+            let head = namesExternal ? topBar.frame.maxY : safeAreaInsets.top + topInset
+            let foot = (scrubRow.isHidden ? bottomBar : scrubRow).frame.minY
             let buttons = bounds.midY - Self.middleHalf ... bounds.midY + Self.middleHalf
             step = SubtitleRoom.step(of: buttons, clearOf: written.minY ... written.maxY, within: head ... max(head, foot)).rounded()
         }

@@ -10,6 +10,8 @@ final class VODViewController: UIViewController {
     let videoContainer = UIView()
     let chatContainer = UIView()
     let playerChrome = PlayerChromeView()
+    /// Where the title and the way back stand in full screen: beside the chat card, like the player's controls.
+    let chromeRoom = PlayerRoom()
     let overlayStageView = FullscreenChatStageView()
     let overlayControl = OverlayChatControl()
     let overlayChromeFader = IdleChromeFader()
@@ -136,10 +138,11 @@ final class VODViewController: UIViewController {
         playerChrome.onBack = { [weak self] in self?.goBack() }
         playerChrome.isHidden = true
         view.addSubview(playerChrome)
+        chromeRoom.install(in: view)
         NSLayoutConstraint.activate([
             playerChrome.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            playerChrome.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            playerChrome.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor)
+            playerChrome.leadingAnchor.constraint(equalTo: chromeRoom.leadingAnchor),
+            playerChrome.trailingAnchor.constraint(equalTo: chromeRoom.trailingAnchor)
         ])
     }
 

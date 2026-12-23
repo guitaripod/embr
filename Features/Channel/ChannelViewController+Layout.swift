@@ -268,6 +268,8 @@ extension ChannelViewController {
         screenBar.setSuppressed(state.arrangement == .immersive)
         videoController?.setBackButtonHidden(!state.showsOverlayBackButton)
         playerChrome.isHidden = !state.showsPlayerChrome
+        playerChrome.externalText = mode.externalRoute?.playingOnText
+        videoController?.overlay.pageNamesExternal = state.showsPlayerChrome
         playerChrome.setVisible(videoController?.overlay.controlsVisible ?? true, animated: false)
         videoController?.setTopInset(state.showsPlayerChrome ? PlayerChromeView.bandHeight : 0)
         miniPlayer.setExternalRoute(mode.externalRoute)
