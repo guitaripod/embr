@@ -116,6 +116,28 @@ private let comic = SubtitleLook.template(id: "comic")!
         #expect(SubtitleStyle.dressed(in: film) != .system())
     }
 
+    @Test func theStyleTheViewerPickedInIOSCountsPartByPart() {
+        let standard = CaptionAppearance()
+        #expect(SubtitleStyle(standard, asIOSCame: standard) == SubtitleStyle(), "as iOS came, subtitles look as Embr draws them")
+
+        var classic = standard
+        classic.card = .black
+        classic.rounding = 0
+        classic.face = UIFont.monospacedSystemFont(ofSize: 17, weight: .regular).fontDescriptor
+        let typed = SubtitleStyle(classic, asIOSCame: standard)
+        #expect(typed.back == .black && typed.corner == 0 && typed.size == 1)
+        #expect(typed.font(of: 17).familyName == UIFont.monospacedSystemFont(ofSize: 17, weight: .regular).familyName)
+
+        var outline = standard
+        outline.card = UIColor.black.withAlphaComponent(0)
+        outline.size = 1.5
+        outline.edge = .outline
+        outline.face = UIFont.systemFont(ofSize: 17).fontDescriptor
+        let drawn = SubtitleStyle(outline, asIOSCame: standard)
+        #expect(drawn.back.cgColor.alpha == 0 && drawn.edge == .outline && drawn.size == 1.5)
+        #expect(drawn.face == nil, "iOS's own typeface stays at the weight that reads best over a picture")
+    }
+
     @Test func everyPresetIsDrawnAndASpeechBubbleHasRoomForItsTail() {
         let blocks = [SubtitleStage.Block(line: 0, rows: ["No way. Did you see that?"], said: 0.5)]
         for look in SubtitleLook.templates {

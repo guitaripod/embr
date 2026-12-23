@@ -104,7 +104,7 @@ struct SubtitlePainter: Equatable {
         case .none:
             break
         case .outline:
-            NSAttributedString(string: row, attributes: [.font: font, .strokeColor: style.edgeColor, .strokeWidth: 16, .foregroundColor: style.edgeColor]).draw(at: origin)
+            drawOutline(of: row, at: origin)
         case .shadow:
             shadowed(row, color: style.edgeColor.withAlphaComponent(0.9), blur: points * 0.16, offset: CGSize(width: 0, height: offset)).draw(at: origin)
         case .raised:
@@ -116,6 +116,15 @@ struct SubtitlePainter: Equatable {
         for blur in [0.7, 0.3] {
             shadowed(row, color: glow, blur: points * blur, offset: .zero).draw(at: origin)
         }
+    }
+
+    /// An outline round at its corners, where a plain one shoots out spikes from the sharp ones of an M or a y.
+    private func drawOutline(of row: String, at origin: CGPoint) {
+        let context = UIGraphicsGetCurrentContext()
+        context?.saveGState()
+        context?.setLineJoin(.round)
+        NSAttributedString(string: row, attributes: [.font: font, .strokeColor: style.edgeColor, .strokeWidth: 16, .foregroundColor: style.edgeColor]).draw(at: origin)
+        context?.restoreGState()
     }
 
     private func shadowed(_ row: String, color: UIColor, blur: CGFloat, offset: CGSize) -> NSAttributedString {

@@ -71,35 +71,50 @@ extension SubtitleStyle {
         return style
     }
 
-    /// Embr's own look, with every part the viewer has changed for captions everywhere in iOS (Settings › Accessibility
-    /// › Subtitles & Captioning) in its place.
+    /// The style the viewer picked for captions everywhere in iOS (Settings › Accessibility › Subtitles & Captioning).
     static func system() -> SubtitleStyle {
-        var style = SubtitleStyle()
-        if let color = changed({ MACaptionAppearanceCopyForegroundColor($0, $1).takeRetainedValue() }) { style.text = UIColor(cgColor: color) }
-        if let opacity = changed({ MACaptionAppearanceGetForegroundOpacity($0, $1) }) { style.text = style.text.withAlphaComponent(opacity) }
-        let back = changed { MACaptionAppearanceCopyBackgroundColor($0, $1).takeRetainedValue() }
-        let backOpacity = changed { MACaptionAppearanceGetBackgroundOpacity($0, $1) }
-        if back != nil || backOpacity != nil {
-            style.back = UIColor(cgColor: back ?? UIColor.black.cgColor).withAlphaComponent(backOpacity ?? standardBackOpacity)
-        }
-        let window = MACaptionAppearanceGetWindowOpacity(.user, nil)
-        if window > 0, style.back.cgColor.alpha == 0 {
-            style.back = UIColor(cgColor: MACaptionAppearanceCopyWindowColor(.user, nil).takeRetainedValue()).withAlphaComponent(window)
-        }
-        if let size = changed({ MACaptionAppearanceGetRelativeCharacterSize($0, $1) }) { style.size = min(max(size, 0.6), 2.2) }
-        if let edge = changed({ MACaptionAppearanceGetTextEdgeStyle($0, $1) }) { style.edge = Edge(edge) }
-        if let face = changed({ MACaptionAppearanceCopyFontDescriptorForStyle($0, $1, .default).takeRetainedValue() }) { style.face = face as UIFontDescriptor }
-        return style
+        SubtitleStyle(CaptionAppearance(.user), asIOSCame: CaptionAppearance(.default))
     }
 
-    private static let standardBackOpacity: CGFloat = 0.6
+    /// Embr's own look, with every part in which `captions` are not as iOS came in its place.
+    init(_ captions: CaptionAppearance, asIOSCame standard: CaptionAppearance) {
+        self.init()
+        if captions.text != standard.text { text = captions.text }
+        if captions.card != standard.card { back = captions.card }
+        if captions.rounding != standard.rounding, standard.rounding > 0 { corner *= captions.rounding / standard.rounding }
+        if captions.size != standard.size { size = min(max(captions.size, 0.6), 2.2) }
+        if captions.edge != standard.edge { edge = captions.edge }
+        if !captions.isInSystemFace { face = captions.face }
+    }
+}
 
-    /// What the viewer set for one part of every caption, or nil while it is as iOS came or leaves the choice to the app.
-    private static func changed<Value: Equatable>(_ read: (MACaptionAppearanceDomain, UnsafeMutablePointer<MACaptionAppearanceBehavior>?) -> Value) -> Value? {
-        var behavior = MACaptionAppearanceBehavior.useValue
-        let own = read(.user, &behavior)
-        guard behavior == .useValue, own != read(.default, nil) else { return nil }
-        return own
+/// How iOS draws captions. A style may leave a part to videos that bring their own, which counts for Embr like any other:
+/// its subtitles bring none.
+struct CaptionAppearance {
+    var text = UIColor.white
+    /// Behind the words: their own background, or the window around it where they have none.
+    var card = UIColor.black.withAlphaComponent(0.5)
+    /// How round the card's corners are, in points.
+    var rounding: CGFloat = 8
+    var size: CGFloat = 1
+    var edge = SubtitleStyle.Edge.none
+    var face = UIFont.systemFont(ofSize: 17, weight: .medium).fontDescriptor
+
+    var isInSystemFace: Bool { UIFont(descriptor: face, size: 17).familyName == UIFont.systemFont(ofSize: 17).familyName }
+}
+
+extension CaptionAppearance {
+    init(_ domain: MACaptionAppearanceDomain) {
+        let words = UIColor(cgColor: MACaptionAppearanceCopyForegroundColor(domain, nil).takeRetainedValue())
+        text = words.withAlphaComponent(MACaptionAppearanceGetForegroundOpacity(domain, nil))
+        let back = UIColor(cgColor: MACaptionAppearanceCopyBackgroundColor(domain, nil).takeRetainedValue())
+        let window = UIColor(cgColor: MACaptionAppearanceCopyWindowColor(domain, nil).takeRetainedValue())
+        let backOpacity = MACaptionAppearanceGetBackgroundOpacity(domain, nil)
+        card = backOpacity > 0 ? back.withAlphaComponent(backOpacity) : window.withAlphaComponent(MACaptionAppearanceGetWindowOpacity(domain, nil))
+        rounding = MACaptionAppearanceGetWindowRoundedCornerRadius(domain, nil)
+        size = MACaptionAppearanceGetRelativeCharacterSize(domain, nil)
+        edge = SubtitleStyle.Edge(MACaptionAppearanceGetTextEdgeStyle(domain, nil))
+        face = MACaptionAppearanceCopyFontDescriptorForStyle(domain, nil, .default).takeRetainedValue() as UIFontDescriptor
     }
 }
 
