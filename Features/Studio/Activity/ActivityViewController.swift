@@ -126,8 +126,8 @@ final class ActivityViewController: UIViewController {
         views.forEach(view.addSubview)
         NSLayoutConstraint.activate([
             filterBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            filterBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            filterBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            filterBar.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            filterBar.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             collection.topAnchor.constraint(equalTo: filterBar.bottomAnchor),
             collection.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             collection.trailingAnchor.constraint(equalTo: view.trailingAnchor),

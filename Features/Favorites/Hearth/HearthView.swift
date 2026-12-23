@@ -24,7 +24,8 @@ struct HearthEntry: Equatable {
 ///
 /// The view is the size of the field; the stage reaches above it by ``rise`` points, behind the navigation bar and
 /// the large title up to the top of the screen, so the fire has no top edge on a page scrolled to the top, and
-/// stretches further up by ``pull`` while the page is pulled down.
+/// stretches further up by ``pull`` while the page is pulled down. It reaches out by ``sides`` as well, under bars that
+/// stand beside the page.
 @MainActor
 final class HearthView: UIView {
     var onOpen: ((HearthEntry) -> Void)?
@@ -37,6 +38,14 @@ final class HearthView: UIView {
     var rise: CGFloat = 0 {
         didSet {
             guard abs(rise - oldValue) > 0.5 else { return }
+            setNeedsLayout()
+        }
+    }
+
+    /// Points the stage reaches out to the left and to the right of the view.
+    var sides = (left: CGFloat(0), right: CGFloat(0)) {
+        didSet {
+            guard abs(sides.left - oldValue.left) > 0.5 || abs(sides.right - oldValue.right) > 0.5 else { return }
             setNeedsLayout()
         }
     }
@@ -150,9 +159,9 @@ final class HearthView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         if let stage {
-            let size = CGSize(width: bounds.width, height: bounds.height + rise + Self.fadeBelow)
+            let size = CGSize(width: sides.left + bounds.width + sides.right, height: bounds.height + rise + Self.fadeBelow)
             stage.bounds = CGRect(origin: .zero, size: size)
-            stage.center = CGPoint(x: bounds.midX, y: -rise + size.height / 2)
+            stage.center = CGPoint(x: -sides.left + size.width / 2, y: -rise + size.height / 2)
             stretchIntoPull()
         }
         if bounds.width > 1, bounds.height > 1 {
@@ -229,6 +238,7 @@ final class HearthView: UIView {
         let scale = window?.screen.scale ?? max(traitCollection.displayScale, 1)
         scene.setLook(HearthLook(
             rise: Double(rise),
+            left: Double(sides.left),
             scale: Double(scale),
             isLight: traitCollection.userInterfaceStyle == .light,
             accent: accent,

@@ -169,6 +169,7 @@ final class LibraryViewController: UIViewController {
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         collectionView.backgroundColor = .clear
         collectionView.alwaysBounceVertical = true
+        collectionView.runsUnderSideBars()
         collectionView.preservesSuperviewLayoutMargins = true
         collectionView.keyboardDismissMode = .onDrag
         Fold.invalidateLayout(of: collectionView)

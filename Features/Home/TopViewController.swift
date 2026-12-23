@@ -497,6 +497,7 @@ final class TopViewController: UIViewController {
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         collectionView.backgroundColor = .clear
         collectionView.alwaysBounceVertical = true
+        collectionView.runsUnderSideBars()
         collectionView.preservesSuperviewLayoutMargins = true
         Fold.invalidateLayout(of: collectionView)
         collectionView.delegate = self

@@ -113,6 +113,7 @@ final class FavoritesViewController: UIViewController {
         super.viewDidLayoutSubviews()
         widthWatch.invalidateIfNeeded(collectionView)
         hearth.rise = collectionView.adjustedContentInset.top
+        hearth.sides = (collectionView.frame.minX, view.bounds.width - collectionView.frame.maxX)
         updateHearthHeight()
         updateHearthSight()
     }
@@ -168,6 +169,7 @@ final class FavoritesViewController: UIViewController {
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         collectionView.backgroundColor = .clear
         collectionView.alwaysBounceVertical = true
+        collectionView.runsUnderSideBars()
         collectionView.preservesSuperviewLayoutMargins = true
         Fold.invalidateLayout(of: collectionView)
         collectionView.delegate = self

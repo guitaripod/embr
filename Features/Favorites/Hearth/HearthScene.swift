@@ -9,6 +9,8 @@ import QuartzCore
 struct HearthLook: Sendable, Equatable {
     /// Points of the stage above the field, behind the navigation bar.
     var rise: Double = 0
+    /// Points of the stage left of the field, under bars that stand at the page's side.
+    var left: Double = 0
     var scale: Double = 3
     var isLight = false
     var accent = SIMD3<Float>(0.569, 0.275, 1.0)
@@ -295,7 +297,7 @@ final class HearthScene: MidgarStageScene, @unchecked Sendable {
         static let dawnLength = 0.35
 
         func point(_ value: SIMD2<Double>) -> SIMD2<Float> {
-            SIMD2(Float(value.x * look.scale), Float((value.y + look.rise) * look.scale))
+            SIMD2(Float((value.x + look.left) * look.scale), Float((value.y + look.rise) * look.scale))
         }
 
         func uniforms(width: Int, height: Int) -> HearthFrameUniforms {
