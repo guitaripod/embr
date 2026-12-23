@@ -125,6 +125,8 @@ final class ChatterInsightView: UIView {
         let label = UILabel()
         label.text = caption
         styleCaption(label)
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.7
         let stack = UIStackView(arrangedSubviews: [number, label])
         stack.axis = .vertical
         stack.spacing = 1

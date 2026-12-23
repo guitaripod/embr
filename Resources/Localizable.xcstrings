@@ -127710,19 +127710,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Visto por primera vez"
+            "value": "Primera vez"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ensimmäinen näkeminen"
+            "value": "Nähty ensi kerran"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vu pour la première fois"
+            "value": "Première fois"
           }
         },
         "is": {
@@ -127734,7 +127734,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Visto per la prima volta"
+            "value": "Prima volta"
           }
         },
         "ja": {
@@ -127758,13 +127758,13 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pierwszy widok"
+            "value": "Pierwszy raz"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Visto pela primeira vez"
+            "value": "Primeira vez"
           }
         },
         "sv": {
