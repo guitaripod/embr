@@ -55,7 +55,11 @@ extension VideoViewController {
     }
 
     private func showRewind() {
-        defer { onRewind?() }
+        let wasBehind = overlay.isBehind
+        defer {
+            wasBehind == overlay.isBehind ? offerSkips() : updateNowPlaying()
+            onRewind?()
+        }
         guard let rewinding, !overlay.isShowingNotice, let reach = rewinding.reach else { return overlay.setRewind(nil) }
         let behind = rewinding.isBehind ? rewinding.moment.map(reach.behind) ?? overlay.rewind.display?.behind ?? 0 : nil
         overlay.setRewind(RewindDisplay(furthest: reach.furthest, behind: behind))

@@ -47,20 +47,26 @@ extension VideoViewController {
         nowPlaying.update(
             title: nowPlayingTitle ?? defaultNowPlayingTitle,
             artist: nowPlayingChannelName ?? defaultNowPlayingArtist,
-            isLive: !isSeekableSource,
+            isLive: !isSeekableSource && !isBehind,
             elapsed: lastProgress.current,
-            duration: lastProgress.duration,
+            duration: isSeekableSource ? lastProgress.duration : 0,
             isPlaying: currentState == .playing,
             rate: currentRate,
             artwork: nowPlayingArtwork
         )
+        offerSkips()
+    }
+
+    func offerSkips() {
+        nowPlaying.offerSkips(back: isSeekable, forward: isSeekableSource || isBehind)
     }
 
     func registerRemoteCommands() {
         nowPlaying.register(
             play: { [weak self] in self?.remotePlay() },
             pause: { [weak self] in self?.player.pause() },
-            toggle: { [weak self] in self?.remoteTogglePlayPause() }
+            toggle: { [weak self] in self?.remoteTogglePlayPause() },
+            skip: { [weak self] forward in self?.skip(by: forward ? Self.skip : -Self.skip, flashes: false) }
         )
     }
 

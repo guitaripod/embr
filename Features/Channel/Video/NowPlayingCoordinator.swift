@@ -8,13 +8,28 @@ final class NowPlayingCoordinator {
     func register(
         play: @escaping @MainActor () -> Void,
         pause: @escaping @MainActor () -> Void,
-        toggle: @escaping @MainActor () -> Void
+        toggle: @escaping @MainActor () -> Void,
+        skip: @escaping @MainActor (_ forward: Bool) -> Void
     ) {
         guard commandTargets.isEmpty else { return }
         let center = MPRemoteCommandCenter.shared()
         add(center.playCommand, handler: play)
         add(center.pauseCommand, handler: pause)
         add(center.togglePlayPauseCommand, handler: toggle)
+        for (command, forward) in [(center.skipBackwardCommand, false), (center.skipForwardCommand, true)] {
+            command.preferredIntervals = [NSNumber(value: VideoViewController.skip)]
+            add(command) { skip(forward) }
+        }
+        offerSkips(back: false, forward: false)
+    }
+
+    /// Whether the lock screen and the headphones can move what plays, ten seconds at a time.
+    func offerSkips(back: Bool, forward: Bool) {
+        guard !commandTargets.isEmpty else { return }
+        let center = MPRemoteCommandCenter.shared()
+        for (command, offered) in [(center.skipBackwardCommand, back), (center.skipForwardCommand, forward)] where command.isEnabled != offered {
+            command.isEnabled = offered
+        }
     }
 
     private func add(_ command: MPRemoteCommand, handler: @escaping @MainActor () -> Void) {
