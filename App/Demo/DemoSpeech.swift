@@ -11,9 +11,10 @@ enum DemoSpeech {
         let spoken: String
         var english: String?
 
-        /// The line as a viewer reads it who chose `language`: in English where nobody put it into theirs.
+        /// The line as a viewer reads it who chose `language`: in English where nobody put it into theirs, and as it was
+        /// spoken where that is English already.
         func read(in language: String) -> String? {
-            english.map { DemoSpeech.readings(in: language)?[spoken] ?? $0 }
+            DemoSpeech.readings(in: language)?[spoken] ?? english
         }
     }
 

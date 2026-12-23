@@ -4,6 +4,7 @@ extension DemoSpeech {
     /// is written in, for pictures of subtitles in each of them.
     static let readings: [String: [String: String]] = [
         "ar": [
+            "The trick here is that the floor breaks in the same order every time.": "الحيلة هنا أن الأرضية تنكسر بالترتيب نفسه في كل مرة.",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "حسنًا، الآن نخفّف النار، ومن هنا لا أحد يلمس الأرز.",
             "Mi abuela me mataba si lo removía, en serio.": "كانت جدتي ستقتلني لو حرّكته، بجد.",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "يسألونني إن كان يمكن إضافة التشوريزو. نعم يمكن، لن يمنعكم أحد.",
@@ -16,6 +17,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "هل تسمعون هذا؟ هذا الصوت الخفيف هو القشرة وهي تتكوّن."
         ],
         "da": [
+            "The trick here is that the floor breaks in the same order every time.": "Tricket her er, at gulvet går i stykker i samme rækkefølge hver gang.",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "Okay, nu skruer vi ned for varmen, og herfra rører ingen ved risene.",
             "Mi abuela me mataba si lo removía, en serio.": "Min bedstemor ville have slået mig ihjel, hvis jeg havde rørt i dem, seriøst.",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "Folk spørger, om man kan komme chorizo i. Altså, det kan man, ingen stopper dig.",
@@ -28,6 +30,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "Hører I det? Den lille lyd er skorpen, der dannes."
         ],
         "de": [
+            "The trick here is that the floor breaks in the same order every time.": "Der Trick hier: Der Boden bricht jedes Mal in derselben Reihenfolge weg.",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "Okay, jetzt drehen wir die Hitze runter, und ab hier fasst keiner mehr den Reis an.",
             "Mi abuela me mataba si lo removía, en serio.": "Meine Oma hätte mich umgebracht, wenn ich darin gerührt hätte, echt.",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "Ihr fragt, ob da Chorizo reindarf. Na ja, hält euch keiner auf.",
@@ -40,6 +43,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "Hört ihr das? Dieses Knistern ist die Kruste, die sich bildet."
         ],
         "es": [
+            "The trick here is that the floor breaks in the same order every time.": "El truco es que el suelo siempre se rompe en el mismo orden.",
             "今日ね、駅でずっと探してたお茶を見つけたんですよ。": "Hoy, en la estación, encontré el té que tanto buscaba.",
             "もう二年くらい探してたやつです。": "Llevaba unos dos años detrás de él.",
             "で、うれしくて三つも買ったら、家に着く前に一つ落としました。": "Y de la alegría compré tres, y se me cayó uno antes de llegar a casa.",
@@ -51,6 +55,7 @@ extension DemoSpeech {
             "雨の音とお茶って、最高じゃないですか。": "La lluvia y un té, ¿hay algo mejor?"
         ],
         "fi": [
+            "The trick here is that the floor breaks in the same order every time.": "Juju on siinä, että lattia hajoaa joka kerta samassa järjestyksessä.",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "Okei, nyt laitetaan liekki pienemmälle, eikä riisiin enää kosketa.",
             "Mi abuela me mataba si lo removía, en serio.": "Mummoni olisi tappanut minut, jos olisin sekoittanut sitä, oikeasti.",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "Minulta kysytään, voiko siihen laittaa chorizoa. No, kukaan ei estä.",
@@ -63,6 +68,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "Kuuletteko? Tuo pieni ääni on riisin rapea pohja, joka on syntymässä."
         ],
         "fr": [
+            "The trick here is that the floor breaks in the same order every time.": "L'astuce, c'est que le sol casse toujours dans le même ordre.",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "Bon, maintenant on baisse le feu, et plus personne ne touche au riz.",
             "Mi abuela me mataba si lo removía, en serio.": "Ma grand-mère m'aurait tué si je l'avais remué, sérieusement.",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "On me demande si on peut y mettre du chorizo. Bon, personne ne vous en empêchera.",
@@ -75,6 +81,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "Vous entendez ? Ce petit bruit, c'est la croûte qui se forme."
         ],
         "id": [
+            "The trick here is that the floor breaks in the same order every time.": "Triknya, lantainya selalu pecah dengan urutan yang sama.",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "Oke, sekarang kita kecilkan apinya, dan mulai dari sini berasnya jangan disentuh lagi.",
             "Mi abuela me mataba si lo removía, en serio.": "Nenek saya bisa marah besar kalau saya aduk, serius.",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "Ada yang tanya, boleh ditambah chorizo atau tidak. Ya boleh, tidak ada yang melarang.",
@@ -87,6 +94,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "Kalian dengar itu? Bunyi kecil itu keraknya sedang terbentuk."
         ],
         "it": [
+            "The trick here is that the floor breaks in the same order every time.": "Il trucco è che il pavimento si rompe sempre nello stesso ordine.",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "Allora, adesso abbassiamo il fuoco, e da qui in poi nessuno tocca il riso.",
             "Mi abuela me mataba si lo removía, en serio.": "Mia nonna mi avrebbe ucciso se l'avessi mescolato, sul serio.",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "Mi chiedono se ci si può mettere il chorizo. Beh, nessuno ve lo impedisce.",
@@ -99,6 +107,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "Sentite? Quel rumorino è la crosticina che si forma."
         ],
         "ja": [
+            "The trick here is that the floor breaks in the same order every time.": "ここのコツは、床が毎回同じ順番で崩れることです。",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "さあ、火を弱めたら、もうお米には触りませんよ。",
             "Mi abuela me mataba si lo removía, en serio.": "かき混ぜようものなら、おばあちゃんに本気で怒られました。",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "チョリソーを入れてもいいかって聞かれるんですけど、まあ、誰も止めませんよ。",
@@ -111,6 +120,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "聞こえますか？あの小さな音、おこげができている音です。"
         ],
         "ko": [
+            "The trick here is that the floor breaks in the same order every time.": "여기 요령은요, 바닥이 매번 같은 순서로 무너진다는 거예요.",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "자, 이제 불을 줄이고, 지금부터 쌀은 건드리지 않아요.",
             "Mi abuela me mataba si lo removía, en serio.": "저었다가는 우리 할머니한테 혼쭐났을 거예요, 진짜로요.",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "초리소 넣어도 되냐고들 물어보시는데, 뭐, 아무도 안 말려요.",
@@ -123,6 +133,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "들리세요? 저 작은 소리가 누룽지 생기는 소리예요."
         ],
         "nb": [
+            "The trick here is that the floor breaks in the same order every time.": "Trikset her er at gulvet alltid knuses i samme rekkefølge.",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "Ok, nå skrur vi ned varmen, og herfra er det ingen som rører risen.",
             "Mi abuela me mataba si lo removía, en serio.": "Bestemoren min hadde drept meg hvis jeg hadde rørt i den, seriøst.",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "Folk spør om man kan ha i chorizo. Altså, det kan man, ingen stopper deg.",
@@ -135,6 +146,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "Hører dere det? Den lille lyden er skorpen som danner seg."
         ],
         "pl": [
+            "The trick here is that the floor breaks in the same order every time.": "Sztuczka polega na tym, że podłoga zawsze pęka w tej samej kolejności.",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "No dobra, zmniejszamy ogień i od teraz nikt nie rusza ryżu.",
             "Mi abuela me mataba si lo removía, en serio.": "Babcia by mnie zabiła, gdybym to mieszał, serio.",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "Pytacie, czy można dać chorizo. Można, nikt wam nie zabroni.",
@@ -147,6 +159,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "Słyszycie? Ten cichy dźwięk to tworząca się skorupka."
         ],
         "pt-BR": [
+            "The trick here is that the floor breaks in the same order every time.": "O truque aqui é que o chão sempre quebra na mesma ordem.",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "Certo, agora baixamos o fogo, e daqui em diante ninguém mexe no arroz.",
             "Mi abuela me mataba si lo removía, en serio.": "Minha avó me matava se eu mexesse, sério.",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "Perguntam se dá para pôr chorizo. Olha, dá, ninguém vai te impedir.",
@@ -159,6 +172,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "Estão ouvindo? Esse barulhinho é a crostinha se formando."
         ],
         "ru": [
+            "The trick here is that the floor breaks in the same order every time.": "Фишка в том, что пол каждый раз рушится в одном и том же порядке.",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "Так, теперь убавляем огонь, и дальше рис никто не трогает.",
             "Mi abuela me mataba si lo removía, en serio.": "За помешивание бабушка меня бы убила, серьёзно.",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "Спрашивают, можно ли добавить чоризо. Ну, можно, никто не запретит.",
@@ -171,6 +185,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "Слышите? Это потрескивает корочка."
         ],
         "sv": [
+            "The trick here is that the floor breaks in the same order every time.": "Tricket här är att golvet alltid går sönder i samma ordning.",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "Okej, nu sänker vi värmen, och från och med nu rör ingen riset.",
             "Mi abuela me mataba si lo removía, en serio.": "Min mormor hade dödat mig om jag hade rört i det, på riktigt.",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "Folk frågar om man kan ha i chorizo. Visst, det går, ingen stoppar dig.",
@@ -183,6 +198,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "Hör ni? Det där lilla ljudet är skorpan som bildas."
         ],
         "th": [
+            "The trick here is that the floor breaks in the same order every time.": "เคล็ดลับตรงนี้คือ พื้นจะแตกตามลำดับเดิมทุกครั้ง",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "เอาล่ะ ทีนี้ลดไฟลง แล้วจากนี้ห้ามใครแตะข้าวอีก",
             "Mi abuela me mataba si lo removía, en serio.": "ถ้าคนข้าว คุณย่าต้องเอาตายแน่ จริง ๆ นะ",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "มีคนถามว่าใส่โชริโซได้ไหม ก็ใส่ได้ ไม่มีใครห้ามหรอก",
@@ -195,6 +211,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "ได้ยินไหม เสียงเบา ๆ นั่นคือข้าวก้นกระทะกำลังกรอบ"
         ],
         "tr": [
+            "The trick here is that the floor breaks in the same order every time.": "Buradaki püf noktası şu: zemin her seferinde aynı sırayla kırılıyor.",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "Peki, şimdi ateşi kısıyoruz ve bundan sonra pirince kimse dokunmuyor.",
             "Mi abuela me mataba si lo removía, en serio.": "Karıştırsam anneannem beni öldürürdü, cidden.",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "Chorizo konur mu diye soruyorlar. Konur tabii, kimse engel olmaz.",
@@ -207,6 +224,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "Duyuyor musunuz? O hafif ses, dipte oluşan kıtır tabaka."
         ],
         "vi": [
+            "The trick here is that the floor breaks in the same order every time.": "Mẹo ở đây là sàn luôn vỡ theo cùng một thứ tự.",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "Rồi, giờ mình hạ lửa xuống, và từ đây không ai đụng vào cơm nữa nhé.",
             "Mi abuela me mataba si lo removía, en serio.": "Bà mình mà thấy mình đảo cơm là mình chết chắc, thật đấy.",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "Mọi người hỏi có cho chorizo vào được không. Được chứ, chẳng ai cấm cả.",
@@ -219,6 +237,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "Nghe thấy không? Tiếng lách tách đó là lớp cháy đang hình thành."
         ],
         "zh-Hans": [
+            "The trick here is that the floor breaks in the same order every time.": "这里的诀窍是，地板每次都按同样的顺序碎掉。",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "好，现在把火调小，从这儿开始谁也别碰米饭。",
             "Mi abuela me mataba si lo removía, en serio.": "我要是搅了，我奶奶非骂死我不可，真的。",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "有人问能不能放西班牙香肠。能放啊，没人拦你。",
@@ -231,6 +250,7 @@ extension DemoSpeech {
             "¿Escuchan eso? Ese ruidito es el socarrat.": "听到了吗？那个小小的声音，就是锅巴正在形成。"
         ],
         "zh-Hant": [
+            "The trick here is that the floor breaks in the same order every time.": "這裡的訣竅是，地板每次都按同樣的順序碎掉。",
             "Bueno, ahora bajamos el fuego y ya no se toca más el arroz.": "好，現在把火轉小，從這裡開始誰都別碰米飯。",
             "Mi abuela me mataba si lo removía, en serio.": "我要是攪了，我奶奶一定罵死我，真的。",
             "Me preguntan si se le puede poner chorizo. Mira, poder, se puede.": "有人問能不能放西班牙香腸。可以啊，沒人攔你。",

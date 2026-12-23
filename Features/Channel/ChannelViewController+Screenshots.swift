@@ -96,9 +96,9 @@ extension ChannelViewController {
             switch pose {
             case .audio: self.videoController?.setAudioOnly(true)
             case .chat: self.setChatOnly(true)
-            case .fullscreen: self.videoController?.toggleFullscreen()
+            case .fullscreen: self.enterFullscreenForScreenshot()
             case .fullscreenChat:
-                self.videoController?.toggleFullscreen()
+                self.enterFullscreenForScreenshot()
                 self.poseOverlayChatForScreenshot()
                 if let posed = ScreenshotRouter.option("FullscreenChat") {
                     if posed == "hidden" {
@@ -112,6 +112,12 @@ extension ChannelViewController {
             case .normal: break
             }
         }
+    }
+
+    /// A phone already held sideways opens the stream in full screen by itself.
+    private func enterFullscreenForScreenshot() {
+        guard !isFullscreen else { return }
+        videoController?.toggleFullscreen()
     }
 
     /// Acts on the poll or prediction card for a capture: `SHOT_EVENTCARD=open|pill|hide|detail` (comma-separated for
