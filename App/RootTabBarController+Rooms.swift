@@ -9,7 +9,6 @@ extension RootTabBarController {
     func barTabIDs(signedIn: Bool, showsClips: Bool) -> [String] {
         isLoggedIn = signedIn
         usesSidebar = false
-        settingsIsTab = false
         settings.update { $0.showClipsTab = showsClips ? nil : false }
         showsClipsTabApplied = showsClips
         followingTab = nil

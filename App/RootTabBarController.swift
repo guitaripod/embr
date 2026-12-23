@@ -80,9 +80,9 @@ final class RootTabBarController: UITabBarController {
     var usesSidebar = false
     var counts: [Tab: Int] = [:]
 
-    /// A tablet-shaped window shows every room as a tab, including Settings: there is no five-tab
-    /// limit on a vertical bar, and Settings as a sheet would hang over the fold.
-    var settingsIsTab = false
+    /// Settings is a room of its own only in the system's sidebar, which lists every room. A bar has places for five,
+    /// so there the gear opens it, over the whole window where the bar stands at its side.
+    var settingsIsTab: Bool { usesSidebar }
 
     private var sidebarLeftInset: CGFloat = 0
     private var sidebarRightInset: CGFloat = 0
@@ -259,7 +259,6 @@ final class RootTabBarController: UITabBarController {
     func applyWindowShape(force: Bool) {
         let room = OrientationCoordinator.hasRoomForSidebar(in: view.bounds.size)
         let rooms = OrientationCoordinator.usesTabletLayout(for: view.bounds.size)
-        let vertical = VerticalBar.isPresent(in: traitCollection)
         let layout: UITabBarController.Sidebar.Layout = rooms ? .tile : .overlap
         if sidebar.preferredLayout != layout { sidebar.preferredLayout = layout }
         let wantedMode: UITabBarController.Mode = room ? .tabSidebar : .tabBar
@@ -268,12 +267,10 @@ final class RootTabBarController: UITabBarController {
         if #available(iOS 27.0, *) {
             sidebar = room && self.sidebar.isAvailable
         }
-        let settingsAsTab = sidebar || (rooms && vertical)
-        guard force || sidebar != usesSidebar || settingsAsTab != settingsIsTab else { return }
+        guard force || sidebar != usesSidebar else { return }
         let first = !hasBuiltTabs
         let current = selectedTab.flatMap(tab(of:))
         usesSidebar = sidebar
-        settingsIsTab = settingsAsTab
         if sidebar {
             self.sidebar.delegate = self
         }
@@ -294,8 +291,6 @@ final class RootTabBarController: UITabBarController {
         Tab.allCases.first { uiTab(for: $0) === tab }
     }
 
-    /// The gear that opens Settings on a phone, where Settings is not a tab. A tablet window shows
-    /// Settings in the bar instead, so the gear goes away there and comes back when it folds down.
     func setFollowingBadge(_ count: Int) {
         setCount(count, for: .following)
     }
@@ -568,6 +563,8 @@ final class RootTabBarController: UITabBarController {
         })
     }
 
+    /// The gear that opens Settings wherever Settings is not a tab. The system's sidebar lists it instead, so the gear
+    /// goes away there and comes back when the window gets too small for one.
     func settingsButton() -> UIBarButtonItem {
         let item = UIBarButtonItem(image: UIImage(systemName: "gearshape"), primaryAction: UIAction(title: String(localized: "Settings")) { [weak self] _ in
             self?.presentSettings()
@@ -844,7 +841,6 @@ extension RootTabBarController {
     func tabletSidebarIDs(signedIn: Bool, live: [LiveSidebarModel.Entry], groups: [SidebarModel.Group]) -> [String] {
         isLoggedIn = signedIn
         usesSidebar = true
-        settingsIsTab = true
         updateLiveGroup(live)
         applySidebarSections(groups)
         return listedIDs(of: assembledTabs())
