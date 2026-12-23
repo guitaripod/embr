@@ -30,6 +30,8 @@ final class MiniPlayerBarView: UIView {
     private var isPlaying = false
     /// How many seconds behind live what plays is; nil while it is live.
     private var behind: Double?
+    /// Why nothing plays: the stream is over, or could not be reached.
+    private var notice: String?
 
     /// Where a page about the stream opens from while its picture is not there to open it over.
     var cardSource: UIView { playPauseButton }
@@ -77,7 +79,10 @@ final class MiniPlayerBarView: UIView {
         subtitleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         configureButton(playPauseButton, symbol: "pause.fill", label: String(localized: "Pause"))
-        playPauseButton.addAction(UIAction { [weak self] _ in self?.onPlayPause?() }, for: .touchUpInside)
+        playPauseButton.addAction(UIAction { [weak self] _ in
+            Haptics.impact(.light)
+            self?.onPlayPause?()
+        }, for: .touchUpInside)
         configureButton(restoreButton, symbol: "play.rectangle.fill", label: String(localized: "Show Video"))
         restoreButton.addAction(UIAction { [weak self] _ in self?.onRestoreVideo?() }, for: .touchUpInside)
 
@@ -218,21 +223,29 @@ final class MiniPlayerBarView: UIView {
         applyLiveBadge()
     }
 
+    /// Says why nothing plays in place of the stream's title.
+    func setNotice(_ notice: String?) {
+        guard notice != self.notice else { return }
+        self.notice = notice
+        applySubtitle()
+        applyLiveBadge()
+    }
+
     private func applySubtitle() {
-        liveButton.isHidden = behind == nil || externalRoute != nil
+        liveButton.isHidden = behind == nil || externalRoute != nil || notice != nil
         liveButton.accessibilityValue = behind.map(RewindControls.spoken)
         subtitleLabel.isAccessibilityElement = liveButton.isHidden
-        if let externalRoute {
+        if let externalRoute, notice == nil {
             subtitleLabel.attributedText = line(externalRoute.playingOnText, after: "airplay.video")
             subtitleLabel.accessibilityLabel = externalRoute.playingOnText
-        } else if let behind {
+        } else if let behind, notice == nil {
             let font = UIFont.monospacedDigitSystemFont(ofSize: subtitleLabel.font.pointSize, weight: .regular)
             let place = NSMutableAttributedString(string: VideoOverlayView.timeBehind(behind) + "   ", attributes: [.font: font, .foregroundColor: Theme.secondaryText])
             place.append(line(String(localized: "LIVE"), after: "forward.end.fill"))
             subtitleLabel.attributedText = place
         } else {
             subtitleLabel.attributedText = nil
-            subtitleLabel.text = streamTitle
+            subtitleLabel.text = notice ?? streamTitle
             subtitleLabel.textColor = Theme.secondaryText
             subtitleLabel.accessibilityLabel = nil
         }
@@ -268,7 +281,7 @@ final class MiniPlayerBarView: UIView {
     }
 
     private func applyLiveBadge() {
-        liveBadge.isHidden = behind != nil
+        liveBadge.isHidden = behind != nil || notice != nil
         if isPlaying, behind == nil, !Motion.reduced {
             liveBadge.addSymbolEffect(.variableColor.iterative, options: .repeating)
         } else {

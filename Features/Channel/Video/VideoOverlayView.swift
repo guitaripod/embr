@@ -105,6 +105,9 @@ final class VideoOverlayView: UIView {
     private var errorActive = false
     /// Whether a notice with its own button stands in the middle of the picture.
     var isShowingNotice: Bool { errorActive }
+    /// What the notice says, for a page that shows no picture for it to stand on.
+    var notice: String? { errorActive ? errorLabel.text : nil }
+    var onNotice: (() -> Void)?
     private var noticeGeneration = 0
 
     private let externalRow = UIStackView()
@@ -290,6 +293,7 @@ final class VideoOverlayView: UIView {
         errorIcon.tintColor = tint
         errorIcon.image = UIImage(systemName: symbol)
         errorLabel.text = message
+        onNotice?()
         if let actionTitle {
             var config = retryButton.configuration ?? .tinted()
             config.title = actionTitle
@@ -311,6 +315,7 @@ final class VideoOverlayView: UIView {
     func clearError() {
         guard errorActive else { return }
         errorActive = false
+        onNotice?()
         noticeGeneration += 1
         let generation = noticeGeneration
         UIView.animate(withDuration: 0.2, animations: { self.errorStack.alpha = 0 }) { finished in

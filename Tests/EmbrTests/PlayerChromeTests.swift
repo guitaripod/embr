@@ -76,6 +76,22 @@ struct PlayerChromeTests {
         #expect(skip.isHidden && live.isHidden && label("Glass", in: bar) != nil)
     }
 
+    @Test func soundAloneSaysWhyNothingPlays() throws {
+        let bar = MiniPlayerBarView()
+        bar.configure(name: "LumenFox", title: "Glass Foundry")
+        bar.setExternalRoute(ExternalRoute(deviceName: "Living Room"))
+        let badge = try #require(badge(in: bar))
+        #expect(!badge.isHidden)
+        bar.setNotice("lumenfox is offline.")
+        #expect(badge.isHidden && label("offline", in: bar) != nil && label("Living Room", in: bar) == nil)
+        bar.setNotice(nil)
+        #expect(!badge.isHidden && label("Living Room", in: bar) != nil)
+    }
+
+    private func badge(in view: UIView) -> UIView? {
+        view.accessibilityLabel == String(localized: "Live") ? view : view.subviews.lazy.compactMap { badge(in: $0) }.first
+    }
+
     private func find(_ identifier: String, in view: UIView) -> UIView? {
         view.accessibilityIdentifier == identifier ? view : view.subviews.lazy.compactMap { find(identifier, in: $0) }.first
     }

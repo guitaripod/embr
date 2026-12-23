@@ -29,5 +29,7 @@ extension ChannelViewController {
         }
         miniPlayer.onGoLive = { [weak video] in video.map { $0.videoOverlayDidTapLive($0.overlay) } }
         miniPlayer.rewindChoices = { [weak video] in video.map { $0.videoOverlayRewindChoices($0.overlay) } ?? [] }
+        video.overlay.onNotice = { [weak self, weak video] in self?.miniPlayer.setNotice(video?.overlay.notice) }
+        miniPlayer.setNotice(video.overlay.notice)
     }
 }
