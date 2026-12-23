@@ -2,23 +2,37 @@ import AVKit
 import UIKit
 import EmbrCore
 
-/// The compact player above chat: the channel with play and pause, the AirPlay picker and a button back to the video.
-/// It stands in for the video while audio plays alone, or while a TV plays the stream and the page shows only chat.
+/// The compact player above chat: the channel with play and pause, ten seconds back, the AirPlay picker and a button back
+/// to the video. It stands in for the video while audio plays alone, or while a TV plays the stream and the page shows
+/// only chat.
 @MainActor
 final class MiniPlayerBarView: UIView {
     var onPlayPause: (() -> Void)?
     var onRestoreVideo: (() -> Void)?
+    var onSkipBack: (() -> Void)?
+    var onGoLive: (() -> Void)?
+    /// The farther jumps behind a long press on the skip.
+    var rewindChoices: () -> [UIMenuElement] = { [] }
 
     private let avatarView = UIImageView()
     private let nameLabel = UILabel()
     private let subtitleLabel = UILabel()
     private let liveBadge = UIImageView()
     private let playPauseButton = UIButton(type: .system)
+    private let skipButton = UIButton(type: .system)
+    /// Lies over the words while the listener is behind live, which then say so and lead back.
+    private let liveButton = UIButton(type: .custom)
     private let row = UIStackView()
     private var routePicker: AVRoutePickerView?
     private let restoreButton = UIButton(type: .system)
     private var streamTitle = ""
     private var externalRoute: ExternalRoute?
+    private var isPlaying = false
+    /// How many seconds behind live what plays is; nil while it is live.
+    private var behind: Double?
+
+    /// Where a page about the stream opens from while its picture is not there to open it over.
+    var cardSource: UIView { playPauseButton }
 
     init() {
         super.init(frame: .zero)
@@ -67,7 +81,9 @@ final class MiniPlayerBarView: UIView {
         configureButton(restoreButton, symbol: "play.rectangle.fill", label: String(localized: "Show Video"))
         restoreButton.addAction(UIAction { [weak self] _ in self?.onRestoreVideo?() }, for: .touchUpInside)
 
-        for part in [avatarView, textStack, playPauseButton, restoreButton] { row.addArrangedSubview(part) }
+        setUpSkip()
+
+        for part in [avatarView, textStack, skipButton, playPauseButton, restoreButton] { row.addArrangedSubview(part) }
         row.axis = .horizontal
         row.spacing = 8
         row.setCustomSpacing(12, after: avatarView)
@@ -77,6 +93,7 @@ final class MiniPlayerBarView: UIView {
         row.isLayoutMarginsRelativeArrangement = true
         row.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 8, leading: 14, bottom: 8, trailing: 8)
         addSubview(row)
+        setUpLiveButton(over: textStack)
 
         let separator = UIView()
         separator.backgroundColor = Theme.surfaceElevated
@@ -125,7 +142,7 @@ final class MiniPlayerBarView: UIView {
         routePicker.translatesAutoresizingMaskIntoConstraints = false
         routePicker.setContentHuggingPriority(.required, for: .horizontal)
         routePicker.setContentCompressionResistancePriority(.required, for: .horizontal)
-        row.insertArrangedSubview(routePicker, at: 3)
+        row.insertArrangedSubview(routePicker, at: 4)
         NSLayoutConstraint.activate([
             routePicker.widthAnchor.constraint(equalToConstant: 38),
             routePicker.heightAnchor.constraint(equalToConstant: 38)
@@ -161,25 +178,76 @@ final class MiniPlayerBarView: UIView {
         applySubtitle()
     }
 
+    private func setUpSkip() {
+        configureButton(skipButton, symbol: "gobackward.10", label: String(localized: "Skip Back 10 Seconds"))
+        skipButton.accessibilityIdentifier = "mini.back"
+        skipButton.isHidden = true
+        skipButton.addAction(UIAction { [weak self] _ in
+            self?.skipButton.imageView?.addSymbolEffect(.bounce)
+            self?.onSkipBack?()
+        }, for: .touchUpInside)
+        skipButton.menu = UIMenu(title: String(localized: "Go Back"), children: [UIDeferredMenuElement.uncached { [weak self] show in
+            show(self?.rewindChoices() ?? [])
+        }])
+    }
+
+    private func setUpLiveButton(over words: UIView) {
+        liveButton.accessibilityLabel = String(localized: "Go to live")
+        liveButton.accessibilityIdentifier = "mini.live"
+        liveButton.isHidden = true
+        liveButton.addAction(UIAction { [weak self] _ in self?.onGoLive?() }, for: .touchUpInside)
+        liveButton.configurationUpdateHandler = { [weak words] button in words?.alpha = button.isHighlighted ? 0.5 : 1 }
+        liveButton.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(liveButton)
+        NSLayoutConstraint.activate([
+            liveButton.topAnchor.constraint(equalTo: topAnchor),
+            liveButton.bottomAnchor.constraint(equalTo: bottomAnchor),
+            liveButton.leadingAnchor.constraint(equalTo: words.leadingAnchor),
+            liveButton.trailingAnchor.constraint(equalTo: words.trailingAnchor),
+        ])
+    }
+
+    /// Going back in what is heard: the skip once there is something to go back in, and behind live how far, with the way
+    /// back.
+    func setRewind(_ display: RewindDisplay?) {
+        let canGoBack = (display?.furthest ?? 0) >= RewindControls.least, behind = display?.behind?.rounded()
+        if skipButton.isHidden == canGoBack { skipButton.isHidden = !canGoBack }
+        guard behind != self.behind else { return }
+        self.behind = behind
+        applySubtitle()
+        applyLiveBadge()
+    }
+
     private func applySubtitle() {
-        guard let externalRoute else {
+        liveButton.isHidden = behind == nil || externalRoute != nil
+        liveButton.accessibilityValue = behind.map(RewindControls.spoken)
+        subtitleLabel.isAccessibilityElement = liveButton.isHidden
+        if let externalRoute {
+            subtitleLabel.attributedText = line(externalRoute.playingOnText, after: "airplay.video")
+            subtitleLabel.accessibilityLabel = externalRoute.playingOnText
+        } else if let behind {
+            let font = UIFont.monospacedDigitSystemFont(ofSize: subtitleLabel.font.pointSize, weight: .regular)
+            let place = NSMutableAttributedString(string: VideoOverlayView.timeBehind(behind) + "   ", attributes: [.font: font, .foregroundColor: Theme.secondaryText])
+            place.append(line(String(localized: "LIVE"), after: "forward.end.fill"))
+            subtitleLabel.attributedText = place
+        } else {
             subtitleLabel.attributedText = nil
             subtitleLabel.text = streamTitle
             subtitleLabel.textColor = Theme.secondaryText
             subtitleLabel.accessibilityLabel = nil
-            return
         }
-        let text = externalRoute.playingOnText
-        let glyph = UIImage(systemName: "airplay.video", withConfiguration: UIImage.SymbolConfiguration(font: subtitleLabel.font))
-        let subtitle = NSMutableAttributedString()
-        if let glyph {
-            subtitle.append(NSAttributedString(attachment: NSTextAttachment(image: glyph)))
-            subtitle.append(NSAttributedString(string: " "))
+    }
+
+    /// Words in the accent color with a symbol before them.
+    private func line(_ text: String, after symbol: String) -> NSAttributedString {
+        let line = NSMutableAttributedString()
+        if let glyph = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(font: subtitleLabel.font)) {
+            line.append(NSAttributedString(attachment: NSTextAttachment(image: glyph)))
+            line.append(NSAttributedString(string: " "))
         }
-        subtitle.append(NSAttributedString(string: text))
-        subtitle.addAttribute(.foregroundColor, value: Theme.accent, range: NSRange(location: 0, length: subtitle.length))
-        subtitleLabel.attributedText = subtitle
-        subtitleLabel.accessibilityLabel = text
+        line.append(NSAttributedString(string: text))
+        line.addAttribute(.foregroundColor, value: Theme.accent, range: NSRange(location: 0, length: line.length))
+        return line
     }
 
     func setAvatar(_ image: UIImage?) {
@@ -188,6 +256,7 @@ final class MiniPlayerBarView: UIView {
     }
 
     func setPlaying(_ playing: Bool) {
+        isPlaying = playing
         var config = playPauseButton.configuration ?? .plain()
         config.image = UIImage(
             systemName: playing ? "pause.fill" : "play.fill",
@@ -195,7 +264,12 @@ final class MiniPlayerBarView: UIView {
         )
         playPauseButton.configuration = config
         playPauseButton.accessibilityLabel = playing ? String(localized: "Pause") : String(localized: "Play")
-        if playing, !Motion.reduced {
+        applyLiveBadge()
+    }
+
+    private func applyLiveBadge() {
+        liveBadge.isHidden = behind != nil
+        if isPlaying, behind == nil, !Motion.reduced {
             liveBadge.addSymbolEffect(.variableColor.iterative, options: .repeating)
         } else {
             liveBadge.removeAllSymbolEffects()

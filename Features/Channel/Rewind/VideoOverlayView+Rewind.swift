@@ -161,7 +161,7 @@ extension VideoOverlayView {
         )
     }
 
-    private static func timeBehind(_ seconds: Double) -> String { "−" + formatTime(seconds) }
+    static func timeBehind(_ seconds: Double) -> String { "−" + formatTime(seconds) }
 
     func liveScrubEnded() {
         rewind.card.hide()

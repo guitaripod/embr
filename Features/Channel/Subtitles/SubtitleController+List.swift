@@ -20,7 +20,8 @@ extension SubtitleController {
             return
         }
         guard let page, page.view.window != nil, page.presentedViewController == nil else { return }
-        let card = PictureCard(content(self), beside: page.overlay.captionButton, over: page)
+        let bar = barWithoutPicture()
+        let card = PictureCard(content(self), beside: bar?.button ?? page.overlay.captionButton, under: bar?.view ?? page.view, of: page)
         self.card = card
         page.present(card, animated: true)
     }

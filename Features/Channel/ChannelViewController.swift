@@ -204,6 +204,7 @@ final class ChannelViewController: UIViewController {
                 children: fullscreenChatMenuActions
             ))
         }
+        if let whatWasSaidAction { items.append(whatWasSaidAction) }
         items.append(beamMenuAction)
         items.append(UIAction(
             title: String(localized: "Open in Chats"),

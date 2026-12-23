@@ -5,7 +5,17 @@ extension ChannelViewController {
     func wireSubtitles(of video: VideoViewController) {
         video.subtitles?.obstacles = { [weak self] in self?.subtitleObstacles ?? [] }
         video.subtitles?.streamStart = { [weak self] in self?.infoView.startedAt?.timeIntervalSince1970 }
+        video.subtitles?.barWithoutPicture = { [weak self] in
+            guard let self, self.mode.showsMiniPlayer else { return nil }
+            return SubtitleController.Bar(view: self.miniPlayer, button: self.miniPlayer.cardSource)
+        }
         noteSpokenLanguage(spokenLanguageLabel)
+    }
+
+    /// What was said, for a listener whose page has no subtitle button because it has no picture.
+    var whatWasSaidAction: UIAction? {
+        guard mode.showsMiniPlayer, let subtitles = videoController?.subtitles else { return nil }
+        return UIAction(title: SubtitleCopy.whatWasSaid, image: UIImage(systemName: "text.quote")) { [weak subtitles] _ in subtitles?.showList() }
     }
 
     /// An empty label is a page opened before Twitch was asked, which says nothing yet.

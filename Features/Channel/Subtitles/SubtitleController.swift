@@ -18,6 +18,13 @@ final class SubtitleController {
 
     /// What the hosting page lays over the picture, in the window's coordinates, for the subtitles to stay clear of.
     var obstacles: () -> [CGRect] = { [] }
+    /// What stands in for the picture on the hosting page while there is none, and the button a card opens at there.
+    struct Bar {
+        let view: UIView
+        let button: UIView
+    }
+
+    var barWithoutPicture: () -> Bar? = { nil }
     /// The name the viewer's correction of the spoken language is kept under.
     private(set) var channel: String?
     /// When the page's live stream began, on the stream's clock, as far as the hosting page knows.

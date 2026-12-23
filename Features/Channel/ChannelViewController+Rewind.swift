@@ -19,6 +19,15 @@ extension ChannelViewController {
     }
 
     func wireRewind(of video: VideoViewController) {
-        video.onRewind = { [weak self] in self?.pastChat?.update() }
+        video.onRewind = { [weak self, weak video] in
+            self?.pastChat?.update()
+            self?.miniPlayer.setRewind(video?.overlay.rewind.display)
+        }
+        miniPlayer.onSkipBack = { [weak video] in
+            Haptics.impact(.light)
+            video?.skip(by: -VideoViewController.skip, flashes: false)
+        }
+        miniPlayer.onGoLive = { [weak video] in video.map { $0.videoOverlayDidTapLive($0.overlay) } }
+        miniPlayer.rewindChoices = { [weak video] in video.map { $0.videoOverlayRewindChoices($0.overlay) } ?? [] }
     }
 }

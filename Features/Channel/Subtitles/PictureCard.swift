@@ -7,7 +7,8 @@ final class PictureCard: UINavigationController {
     private static let size = CGSize(width: 380, height: 560)
     private static let underPicture = UISheetPresentationController.Detent.Identifier("card.underPicture")
 
-    init(_ content: UIViewController, beside button: UIView, over page: VideoViewController) {
+    /// `picture` is what a sheet leaves in sight: the picture, or the bar that stands in for it in sound alone.
+    init(_ content: UIViewController, beside button: UIView, under picture: UIView, of page: VideoViewController) {
         super.init(nibName: nil, bundle: nil)
         viewControllers = [content]
         modalPresentationStyle = .popover
@@ -20,9 +21,9 @@ final class PictureCard: UINavigationController {
         popover.delegate = self
         if page.traitCollection.verticalSizeClass == .regular { popover.passthroughViews = [page.view] }
         let sheet = popover.adaptiveSheetPresentationController
-        sheet.detents = [.custom(identifier: Self.underPicture) { [weak page] context in
-            guard let page, let window = page.view.window else { return context.maximumDetentValue * 0.6 }
-            let left = window.bounds.height - page.view.convert(page.view.bounds, to: nil).maxY - window.safeAreaInsets.bottom
+        sheet.detents = [.custom(identifier: Self.underPicture) { [weak picture] context in
+            guard let picture, let window = picture.window else { return context.maximumDetentValue * 0.6 }
+            let left = window.bounds.height - picture.convert(picture.bounds, to: nil).maxY - window.safeAreaInsets.bottom
             return min(max(left, context.maximumDetentValue * 0.45), context.maximumDetentValue)
         }, .large()]
         sheet.largestUndimmedDetentIdentifier = Self.underPicture
