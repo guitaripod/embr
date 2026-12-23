@@ -192,7 +192,7 @@ final class VODViewController: UIViewController {
                 broadcasterLogin: self.channel.broadcasterLogin,
                 readOnly: true
             )
-            controller.pageToShare = { [weak self, vod = self.vod] in self?.pageAtThisMoment ?? .video(vod) }
+            controller.pageToShare = { [weak self, vod = self.vod] in .video(vod, with: $0) ?? self?.pageAtThisMoment ?? .video(vod) }
             self.chatViewModel = viewModel
             self.chat = controller
             self.addChild(controller)

@@ -13,11 +13,11 @@ import UIKit
             createdAt: Date(timeIntervalSince1970: 0), thumbnailURL: nil, url: url.flatMap(URL.init(string:)))
     }
 
-    private func video() -> VideoOnDemand {
+    private func video(type: String = "archive") -> VideoOnDemand {
         VideoOnDemand(
             id: "2345678901", userID: "1", userLogin: "streamer", userName: "Streamer", title: "Ranked all night",
             createdAt: Date(timeIntervalSince1970: 0), publishedAt: Date(timeIntervalSince1970: 0),
-            thumbnailURLTemplate: "https://static-cdn.jtvnw.net/x/%{width}x%{height}.jpg", viewCount: 0, durationSeconds: 7200, type: "archive")
+            thumbnailURLTemplate: "https://static-cdn.jtvnw.net/x/%{width}x%{height}.jpg", viewCount: 0, durationSeconds: 7200, type: type)
     }
 
     @Test func aClipLeadsToItsPageUnderItsChannel() {
@@ -30,6 +30,14 @@ import UIKit
         #expect(SharePage.video(video(), at: 3_723.4).link.url().absoluteString == "https://embr.midgarcorp.cc/videos/2345678901?t=1h2m3s")
         #expect(SharePage.video(video(), at: 2).link.url().absoluteString == "https://embr.midgarcorp.cc/videos/2345678901")
         #expect(SharePage.video(video()).title == "Ranked all night")
+    }
+
+    @Test func aMessageOfAReplayedChatLeadsToWhereItWasWritten() {
+        let message = ChatMessage(
+            id: "1", channelID: "1", timestamp: Date(timeIntervalSince1970: 3_725.4), author: ChatUser(id: "2", login: "ville", displayName: "Ville"),
+            fragments: [.text("KEKW look")])
+        #expect(SharePage.video(video(), with: message)?.link.url().absoluteString == "https://embr.midgarcorp.cc/videos/2345678901?t=1h2m3s")
+        #expect(SharePage.video(video(type: "highlight"), with: message) == nil)
     }
 
     @Test func aLiveStreamIsSharedAtAMomentOfItsRecording() {

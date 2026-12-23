@@ -934,7 +934,9 @@ final class ChannelViewController: UIViewController {
         let chat = ChatViewController(viewModel: viewModel, isAnonymous: !loggedIn, currentUserLogin: user?.login, broadcasterLogin: channel.broadcasterLogin)
         chat.delegate = self
         chat.setComposerDock(.foot)
-        chat.pageToShare = { [channel] in .channel(id: channel.id, login: channel.broadcasterLogin, name: channel.broadcasterName) }
+        chat.pageToShare = { [weak self, channel] in
+            self?.pageToShare(with: $0) ?? .channel(id: channel.id, login: channel.broadcasterLogin, name: channel.broadcasterName)
+        }
         chat.setBeam(ChatBeamStore.shared.beam(for: self))
         chat.onNewestMessage = { [weak self] message in
             self?.chatTicker.show(ChatTickerContent(message: message), animated: true)

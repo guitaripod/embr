@@ -8,6 +8,11 @@ extension ChannelViewController {
         return .channel(id: channel.id, login: channel.broadcasterLogin, name: channel.broadcasterName, artwork: shareArtwork)
     }
 
+    /// The channel a chat message was written in, or the moment it was written while the list shows what was said back then.
+    func pageToShare(with message: ChatMessage) -> SharePage? {
+        pastChat?.isBack == true ? pageToShare(at: message.timestamp.timeIntervalSince1970) : nil
+    }
+
     /// The stream at `moment`, where its streamer keeps recordings that everyone can watch.
     func pageToShare(at moment: Double) -> SharePage? {
         guard let rewinding = videoController?.rewinding, let recording = rewinding.recording, let start = rewinding.recordingStart else { return nil }

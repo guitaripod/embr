@@ -40,6 +40,14 @@ struct SharePage {
             room: Room(id: video.userID, login: video.userLogin, name: video.userName))
     }
 
+    /// A past broadcast where a message of its chat was written, which only a whole broadcast tells: a highlight begins
+    /// somewhere in the middle of one.
+    static func video(_ video: VideoOnDemand, with message: ChatMessage) -> SharePage? {
+        guard video.type == "archive" else { return nil }
+        let start = RunningRecording(id: video.id, createdAt: video.createdAt).zero
+        return .video(video, at: message.timestamp.timeIntervalSince1970 - start - runUp)
+    }
+
     /// A live stream at a moment of it, in the recording Twitch is writing.
     static func recording(_ recording: RunningRecording, at position: TimeInterval, title: String, artwork: URL?, of room: Room) -> SharePage {
         SharePage(link: .video(id: recording.id, at: mark(position)), title: title.isEmpty ? room.name : title, artwork: artwork, room: room)

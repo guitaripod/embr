@@ -9,7 +9,7 @@ extension ChatViewController {
         guard let pageToShare, message.moderation == .visible, !message.fragments.isEmpty else { return nil }
         return { [weak self] in
             guard let self else { return }
-            ChatPictureViewController.present(self.scene(endingWith: message, page: pageToShare()), from: self)
+            ChatPictureViewController.present(self.scene(endingWith: message, page: pageToShare(message)), from: self)
         }
     }
 

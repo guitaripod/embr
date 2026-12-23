@@ -32,7 +32,7 @@ final class ChatViewController: UIViewController {
     let currentUserLogin: String?
     let broadcasterLogin: String?
     /// The page a message shared from this chat leads to; without one no message is offered as a picture.
-    var pageToShare: (() -> SharePage)?
+    var pageToShare: ((ChatMessage) -> SharePage)?
     var canModerate = false {
         didSet { composerIfLoaded?.isExemptFromSlowMode = canModerate }
     }

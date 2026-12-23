@@ -79,7 +79,7 @@ final class StudioViewController: UIViewController {
         super.viewDidLoad()
         if !session.snapshot.isSample {
             let channel = session.snapshot.channel
-            chatController.pageToShare = { .channel(id: channel.id, login: channel.broadcasterLogin, name: channel.broadcasterName) }
+            chatController.pageToShare = { _ in .channel(id: channel.id, login: channel.broadcasterLogin, name: channel.broadcasterName) }
         }
         view.backgroundColor = StudioPalette.background
         navigationItem.title = String(localized: "Embr Studio", comment: "Studio screen title")
