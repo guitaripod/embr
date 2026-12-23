@@ -524,6 +524,7 @@ final class SubtitleController {
         var blocks = choice == .off ? [] : stage.blocks(of: listening.listener.ledger, at: time, setting: typesetter, rowLimit: rowLimit) { [self] in text(of: $0) }
         if !blocks.isEmpty, !hasShownLine {
             hasShownLine = true
+            MidgarSignals.noteFeature("subtitles")
             looks.visitBegan(page)
             offerWait(at: time)
         }

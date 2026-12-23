@@ -1,4 +1,5 @@
 import EmbrCore
+import MidgarCore
 import UIKit
 
 /// What the streamer said, line by line. The list follows the picture, a tap on a line takes the picture and the chat
@@ -73,6 +74,11 @@ final class SaidListViewController: UIViewController {
         super.viewWillAppear(animated)
         subtitles.setListOpen(true)
         startClock()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        MidgarSignals.noteScreen("said", feature: true)
     }
 
     override func viewDidDisappear(_ animated: Bool) {

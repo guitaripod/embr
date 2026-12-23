@@ -74,6 +74,7 @@ extension VideoViewController {
         listening?.pictureMoves()
         subtitles?.pictureMoved()
         rewinding.go(to: moment)
+        MidgarSignals.noteFeature("rewind")
         if rewinding.isBehind, currentState != .paused { player.play() }
         showRewind()
     }

@@ -180,6 +180,7 @@ final class AnswerWatch {
         for match in matches {
             let moment = ReadAloud(from: match.from, to: match.to)
             let isOwn = pending.remove(match.messageID) != nil
+            if isOwn { MidgarSignals.noteFeature("read_aloud") }
             queue.add(AnswerQueue.Answer(messageID: match.messageID, moment: moment, isOwn: isOwn))
             let lead = picture.map { moment.from - $0 } ?? 0
             MidgarLog.info(String(format: "read aloud: %@ message, %.0f%% of its words, %.1f s ahead", isOwn ? "the viewer's" : "a", match.share * 100, lead), category: .listening)
