@@ -5,7 +5,7 @@ import UIKit
 
 /// How subtitles look: their size and place, which are everyone's, and the looks a Founding Member keeps. Opened over a
 /// stream, the subtitles on the picture beside it wear whatever is chosen here; from Settings a picture of its own shows
-/// it. Anyone can try any look on, wear one for one stream a day, or keep the one on screen with the purchase (D72).
+/// it. Anyone can try any look on, wear one for one stream a day, or keep the one on screen with the purchase (D73).
 final class SubtitleLookViewController: UIViewController {
     private let looks: SubtitleLookStore
     private let store: SettingsStore

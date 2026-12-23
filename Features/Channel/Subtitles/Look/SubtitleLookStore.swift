@@ -3,7 +3,7 @@ import Foundation
 import EmbrCore
 import MidgarCore
 
-/// The look of the subtitles, and of the mark a chat message gets when the streamer reads it aloud (D72). Everyone has
+/// The look of the subtitles, and of the mark a chat message gets when the streamer reads it aloud (D73). Everyone has
 /// the standard look, in any size and at either end of the picture; a Founding Member keeps one of their own. Anyone
 /// else can try any look on while its sheet is open, on the stream behind it too, and wear it for one stream a day, as
 /// every Founding Member look is worn (D60).

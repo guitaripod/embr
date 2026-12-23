@@ -17068,100 +17068,6 @@
         }
       }
     },
-    "Contact Support": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Support kontaktieren"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contacter l'assistance"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contactar con soporte"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contatta il supporto"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "サポートに連絡"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "지원팀에 문의"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "联系支持"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "聯絡支援"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Falar com o suporte"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skontaktuj się z pomocą"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kontakt support"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ota yhteyttä tukeen"
-          }
-        },
-        "is": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hafa samband við aðstoð"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kontakt support"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kontakta support"
-          }
-        }
-      }
-    },
     "Continue as Guest": {
       "localizations": {
         "de": {
@@ -19898,100 +19804,6 @@
         }
       }
     },
-    "Email %@\n\nThe address has been copied to your clipboard.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "E-Mail an %@\n\nDie Adresse wurde in die Zwischenablage kopiert."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Écrivez à %@\n\nL'adresse a été copiée dans le presse-papiers."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escribe a %@\n\nLa dirección se ha copiado al portapapeles."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scrivi a %@\n\nL'indirizzo è stato copiato negli appunti."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 宛にメールしてください。\n\nアドレスをクリップボードにコピーしました。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@(으)로 이메일을 보내주세요.\n\n주소가 클립보드에 복사되었습니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请发送邮件至 %@\n\n地址已复制到剪贴板。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請寄信至 %@\n\n地址已拷貝到剪貼板。"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Envie um e-mail para %@\n\nO endereço foi copiado para a área de transferência."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Napisz e-mail na %@\n\nAdres został skopiowany do schowka."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "E-mail %@\n\nAdressen er kopieret til udklipsholderen."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lähetä sähköposti osoitteeseen %@\n\nOsoite on kopioitu leikepöydälle."
-          }
-        },
-        "is": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Senda tölvupóst á %@\n\nNetfangið hefur verið afritað á klippiborðið."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send e-post til %@\n\nAdressen er kopiert til utklippstavlen."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skicka e-post till %@\n\nAdressen kopierades till urklipp."
-          }
-        }
-      }
-    },
     "Embr": {
       "shouldTranslate": false
     },
@@ -20085,100 +19897,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Embr Flyer"
-          }
-        }
-      }
-    },
-    "Embr Support (%@)": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Embr Support (%@)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Assistance Embr (%@)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Soporte de Embr (%@)"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supporto Embr (%@)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Embr サポート (%@)"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Embr 지원 (%@)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Embr 支持 (%@)"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Embr 支援 (%@)"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suporte Embr (%@)"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wsparcie Embr (%@)"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Embr-support (%@)"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Embr-tuki (%@)"
-          }
-        },
-        "is": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stuðningur við Embr (%@)"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Embr-støtte (%@)"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Embr-stöd (%@)"
           }
         }
       }
@@ -79909,100 +79627,6 @@
         }
       }
     },
-    "Email": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "E-mail"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "E-Mail"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Correo electrónico"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sähköposti"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "E-mail"
-          }
-        },
-        "is": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tölvupóstur"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "E-mail"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "メール"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이메일"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "E-post"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "E-mail"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "E-mail"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "E-post"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "邮件"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "電子郵件"
-          }
-        }
-      }
-    },
     "Follow channels, join chat and get live alerts.": {
       "localizations": {
         "da": {
@@ -93493,30 +93117,140 @@
           "stringUnit": {
             "state": "translated",
             "value": "Seneste stream: %1$@ højeste antal seere, +%#@followers@, %3$@ abonnenter og gaver."
+          },
+          "substitutions": {
+            "followers": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg følger"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg følgere"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
             "value": "Viimeisin striimi: %1$@ huippukatsojaa, +%#@followers@, %3$@ tilausta ja lahjaa."
+          },
+          "substitutions": {
+            "followers": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg seuraaja"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg seuraajaa"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "is": {
           "stringUnit": {
             "state": "translated",
             "value": "Síðasta streymi: %1$@ hámarksáhorf, +%#@followers@, %3$@ áskriftir og gjafir."
+          },
+          "substitutions": {
+            "followers": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg fylgjandi"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg fylgjendur"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
             "value": "Siste stream: %1$@ toppseere, +%#@followers@, %3$@ abonnementer og gaver."
+          },
+          "substitutions": {
+            "followers": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg følger"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg følgere"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
             "value": "Senaste stream: %1$@ tittare på topp, +%#@followers@, %3$@ prenumerationer och gåvor."
+          },
+          "substitutions": {
+            "followers": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg följare"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg följare"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

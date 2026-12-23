@@ -445,6 +445,13 @@ enum ScreenshotRouter {
                     tabBar.selectedNavigationController?.pushViewController(LiveAlertsViewController(), animated: false)
                 }
             }
+        case "notices":
+            after(2) {
+                Task {
+                    let live = (try? await AppContainer.shared.api.topStreams(after: nil, first: 8).items) ?? []
+                    await LiveAlertCenter.shared.notifyForTesting(live, crowd: true)
+                }
+            }
         case "inbox":
             after(2) {
                 tabBar.select(.following)

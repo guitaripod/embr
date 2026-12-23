@@ -1,11 +1,12 @@
 import Combine
 import EmbrCore
+import MidgarBoardUI
 import MidgarCore
 import MidgarUI
 import UIKit
 
 /// The iPhone's sidebar over the first screen of each room, listing `EmbrSidebarOutline`: the channel to watch now,
-/// every room, Founding Member on its stage while it is not yours, every section the iPad's sidebar lists and Embr Studio. A swipe from the
+/// every room, Founding Member on its stage while it is not yours, every section the iPad's sidebar lists, Embr Studio and the bug board. A swipe from the
 /// leading edge or the bar button opens it; a window with the system's sidebar keeps that instead.
 @MainActor
 final class EmbrPhoneSidebar: NSObject {
@@ -126,7 +127,7 @@ final class EmbrPhoneSidebar: NSObject {
     }
 
     private func go(to id: String) {
-        guard let root else { return }
+        guard let root, !MidgarBugBoard.open(sidebarItem: id) else { return }
         if id == ID.lead, let stream = facts.live.first?.stream {
             root.openChannel(id: stream.userID, login: stream.userLogin, name: stream.userName)
         } else if id == ID.studio {

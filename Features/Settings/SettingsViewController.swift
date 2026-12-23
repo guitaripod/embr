@@ -189,12 +189,12 @@ final class SettingsViewController: SettingsPageViewController {
 
     private func rootSections() -> [SettingsSection] {
         [
+            SettingsSection(id: "root.midgar", items: [midgarCards()]),
             SettingsSection(id: "root.account", items: [accountCard()]),
-            SettingsSection(id: "root.more", items: [moreAppsCard()]),
             SettingsSection(id: "root.supporter", items: [supporterItem(), studioItem()]),
             SettingsSection(id: "root.app", items: [pageLink(.general), pageLink(.home), pageLink(.chat), pageLink(.video)] + (ListeningLanguages.isOffered ? [pageLink(.subtitles)] : []) + [pageLink(.fullscreen), pageLink(.notifications)]),
             SettingsSection(id: "root.safety", items: [pageLink(.safety)]),
-            SettingsSection(id: "root.embr", items: [bugBoardItem(), pageLink(.help), pageLink(.about)]),
+            SettingsSection(id: "root.embr", items: [pageLink(.help), pageLink(.about)]),
         ]
     }
 
@@ -250,21 +250,25 @@ final class SettingsViewController: SettingsPageViewController {
         )
     }
 
-    private func bugBoardItem() -> SettingsItem {
+    /// The way into the Midgar portal, and under it the way to write to me.
+    private func midgarCards() -> SettingsItem {
+        SettingsItem(id: "midgar", title: String(localized: "More Apps"), kind: .custom {
+            let cards = UIStackView(arrangedSubviews: [MidgarEntryView(config: EmbrMidgar.shared.portalConfig), MidgarBugBoardEntryView()])
+            cards.axis = .vertical
+            cards.spacing = 12
+            cards.isLayoutMarginsRelativeArrangement = true
+            cards.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0)
+            return cards
+        })
+    }
+
+    /// The bug board on the Help page, where search finds it too.
+    func bugBoardItem() -> SettingsItem {
         SettingsItem(
             id: "bugBoard", title: MidgarBugBoard.title,
-            icon: SettingsIcon(symbol: "ladybug.fill", color: .systemRed),
             keywords: [String(localized: "Help"), "Marcus"],
             kind: .link(value: MidgarBugBoard.detail) { MidgarBugBoard.open(from: $0) }
         )
-    }
-
-    private func moreAppsCard() -> SettingsItem {
-        SettingsItem(id: "moreApps", title: String(localized: "More Apps"), kind: .custom {
-            let container = UIView()
-            MidgarEntryView(config: EmbrMidgar.shared.portalConfig).embed(in: container, verticalInset: 8)
-            return container
-        })
     }
 
     private func generalSections() -> [SettingsSection] {

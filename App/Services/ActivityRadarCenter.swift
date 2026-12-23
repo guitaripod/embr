@@ -176,12 +176,14 @@ final class ActivityRadarCenter {
         content.title = String(localized: "\(upcoming.channel.name) is going live", comment: "Reminder notification title when a scheduled stream starts")
         content.body = upcoming.title.isEmpty ? upcoming.category : upcoming.title
         LiveAlertCenter.shared.applyPreferences(to: content, at: upcoming.start)
-        content.threadIdentifier = "live.\(upcoming.channel.id)"
+        content.threadIdentifier = NoticeAvatar.liveThread
         content.categoryIdentifier = LiveAlertCenter.category
         content.relevanceScore = 1
         content.userInfo = ["channelID": upcoming.channel.id, "login": upcoming.channel.login, "name": upcoming.channel.name]
+        let avatar = await NoticeAvatar.pictures(of: [upcoming.channel.id], api: AppContainer.shared.api)[upcoming.channel.id]
+        let dressed = NoticeAvatar.dress(content, senderID: upcoming.channel.id, avatar: avatar, stream: nil)
         let wait = max(5, upcoming.start.timeIntervalSinceNow)
-        let request = UNNotificationRequest(identifier: id, content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false))
+        let request = UNNotificationRequest(identifier: id, content: dressed, trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false))
         do {
             try await center.add(request)
             state.reminders[upcoming.id] = upcoming.start

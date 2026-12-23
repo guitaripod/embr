@@ -73,9 +73,12 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<false/>
 	</dict>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Embr saves a picture of chat to your photo library when you choose Save Image.</string>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>com.guitaripod.embr.stream</string>
+		<string>INSendMessageIntent</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

@@ -52,6 +52,7 @@ targets:
       properties:
         keychain-access-groups: *midgarKeychainGroups
         com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(CFBundleIdentifier)
+        com.apple.developer.usernotifications.communication: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.guitaripod.embr
@@ -118,6 +119,7 @@ targets:
         CADisableMinimumFrameDurationOnPhone: true
         NSUserActivityTypes:
           - com.guitaripod.embr.stream
+          - INSendMessageIntent
         LSApplicationQueriesSchemes:
           - com.guitaripod.embr
           - com.guitaripod.helia
@@ -197,6 +199,7 @@ targets:
           - "Auth/TwitchLoginCoordinator.swift"
           - "FollowedLiveService.swift"
           - "LiveAlertCenter.swift"
+          - "NoticeAvatar.swift"
           - "ActivityRadarCenter.swift"
           - "WhisperCenter.swift"
           - "LiveSidebarModel.swift"
