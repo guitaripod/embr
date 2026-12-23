@@ -18,7 +18,10 @@ extension SubtitleController {
     /// Hands the words to the player while the picture floats over the Home Screen or another app. A locked phone shows
     /// no picture, so nobody reads them then.
     func followFloatingPicture(on page: VideoViewController) {
-        guard choice != .off, let player = page.player as? HLSVideoPlayer, let captions = player.captions else { return isSeen = false }
+        guard choice != .off, let player = page.player as? HLSVideoPlayer, let captions = player.captions else {
+            landFloatingPicture()
+            return isSeen = false
+        }
         let preferences = store.current.subtitlePreferences
         let writing = FloatingSubtitles.Writing(style: style, scale: preferences.textScale, wording: wording)
         if floating?.player !== player || floating?.writing != writing {

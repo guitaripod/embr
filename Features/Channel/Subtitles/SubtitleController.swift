@@ -331,9 +331,12 @@ final class SubtitleController {
         next == .off && newsUntil == nil && !isDressing ? stopClock() : startClock()
     }
 
-    /// The stream's own captions stay for whoever has them on in iOS until there are words of ours to read.
+    /// The stream's own captions stay for whoever has them on in iOS until there are words of ours to read, and wherever
+    /// ours cannot be drawn: on a TV, in the floating bar's thumbnail, or over other apps when the player has no place for them.
     private func settleOwnCaptions() {
-        (page?.player as? HLSVideoPlayer)?.withholdsOwnCaptions = choice != .off && listening.status.value == .listening
+        guard let page, let player = page.player as? HLSVideoPlayer else { return }
+        let canDraw = page.isPiPActive ? floating?.canDraw == true : page.subtitlePicture != nil && !page.isPlayingExternally
+        player.withholdsOwnCaptions = choice != .off && listening.status.value == .listening && canDraw
     }
 
     private func contentFilter(for language: String, _ preferences: SubtitlePreferences) -> ContentFilter {
@@ -430,9 +433,10 @@ final class SubtitleController {
             pill.show(nil)
             news.show(nil)
             if page.isPiPActive { followFloatingPicture(on: page) }
-            return
+            return settleOwnCaptions()
         }
         isSeen = true
+        settleOwnCaptions()
         let preferences = store.current.subtitlePreferences
         let onTop = preferences.atTop == true, isWriting = choice != .off || isDressing
         let points = Self.typeSize(on: picture.height, style: style) * preferences.textScale

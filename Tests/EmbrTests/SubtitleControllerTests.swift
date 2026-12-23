@@ -56,6 +56,7 @@ struct SubtitleControllerTests {
     @Test func aStreamsOwnCaptionsGiveWayWhileThereAreWordsOfOurs() async throws {
         let hls = HLSVideoPlayer()
         let page = try page(speaking: "ja", player: hls)
+        let window = onScreen(page, size: CGSize(width: 390, height: 220), controls: false)
         page.listening.pose(.starting)
         page.subtitles.choose(.translated("en"))
         await settled(page)
@@ -63,9 +64,37 @@ struct SubtitleControllerTests {
         page.listening.pose(.listening)
         await settled(page)
         #expect(hls.withholdsOwnCaptions && !hls.player.appliesMediaSelectionCriteriaAutomatically)
+        page.video.view.frame.size = CGSize(width: 100, height: 56)
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(!hls.withholdsOwnCaptions)
+        page.video.view.frame.size = CGSize(width: 390, height: 220)
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(hls.withholdsOwnCaptions)
         page.subtitles.choose(.off)
         await settled(page)
         #expect(!hls.withholdsOwnCaptions && hls.player.appliesMediaSelectionCriteriaAutomatically)
+        window.isHidden = true
+    }
+
+    @Test func thePictureIsKeptBackOnlyWhileWordsCome() async throws {
+        let hls = HLSVideoPlayer()
+        for _ in 0 ..< 2 { hls.pace.look(at: 8) }
+        let page = try page(speaking: "ja", player: hls)
+        page.listening.pose(.listening)
+        page.subtitles.choose(.asSpoken)
+        page.listening.needed.send(11)
+        await settled(page)
+        #expect(hls.pace.needed == 11 && page.subtitles.delay == 3)
+        for status in [ListeningController.Status.failed, .unsure(Locale(identifier: "ja-JP")), .needsMobileData] {
+            page.listening.pose(status)
+            await settled(page)
+            #expect(hls.pace.needed == nil && page.subtitles.delay == nil)
+        }
+        page.listening.pose(.starting)
+        await settled(page)
+        #expect(hls.pace.needed == 11 && page.subtitles.delay == 3)
+        page.subtitles.setDeclinesDelay(true)
+        #expect(hls.pace.needed == nil && page.subtitles.delay == 3)
     }
 
     @Test func theShortcutBringsBackWhatWasOn() async throws {
