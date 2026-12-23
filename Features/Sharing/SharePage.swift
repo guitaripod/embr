@@ -28,15 +28,25 @@ struct SharePage {
             room: Room(id: clip.broadcasterID, login: clip.broadcasterName.lowercased(), name: clip.broadcasterName))
     }
 
+    /// How long before what the viewer shares its page opens, so the friend sees what led there.
+    static let runUp: TimeInterval = 5
+
     /// A past broadcast, at a moment of it when the viewer is somewhere inside.
     static func video(_ video: VideoOnDemand, at position: TimeInterval? = nil) -> SharePage {
-        let moment = position.map { Int($0) }.flatMap { $0 >= 5 ? $0 : nil }
-        return SharePage(
-            link: .video(id: video.id, at: moment),
+        SharePage(
+            link: .video(id: video.id, at: position.flatMap(mark)),
             title: video.title.isEmpty ? video.userName : video.title,
             artwork: MediaRowCell.thumbnailURL(video.thumbnailURLTemplate, width: 640, height: 360),
             room: Room(id: video.userID, login: video.userLogin, name: video.userName))
     }
+
+    /// A live stream at a moment of it, in the recording Twitch is writing.
+    static func recording(_ recording: RunningRecording, at position: TimeInterval, title: String, artwork: URL?, of room: Room) -> SharePage {
+        SharePage(link: .video(id: recording.id, at: mark(position)), title: title.isEmpty ? room.name : title, artwork: artwork, room: room)
+    }
+
+    /// Where a video's page opens; near its start that is the start.
+    private static func mark(_ position: TimeInterval) -> Int? { position >= 5 ? Int(position) : nil }
 
     static func category(slug: String, name: String, artwork: URL?) -> SharePage {
         SharePage(link: .category(slug), title: name, artwork: artwork)

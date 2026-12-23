@@ -36,7 +36,7 @@ extension VODViewController {
     }
 
     /// The broadcast's page at the moment on screen, a few seconds before it so the friend sees what led there.
-    var pageAtThisMoment: SharePage { .video(vod, at: max(0, video.lastProgress.current - 5)) }
+    var pageAtThisMoment: SharePage { .video(vod, at: video.lastProgress.current - SharePage.runUp) }
 
     func updateWatchLaterButton(library: LibraryStore = .shared) {
         let kept = library.isSaved(videoID: vod.id)

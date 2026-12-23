@@ -5,6 +5,7 @@ extension ChannelViewController {
     func wireSubtitles(of video: VideoViewController) {
         video.subtitles?.obstacles = { [weak self] in self?.subtitleObstacles ?? [] }
         video.subtitles?.streamStart = { [weak self] in self?.infoView.startedAt?.timeIntervalSince1970 }
+        video.subtitles?.pageToShare = { [weak self] in self?.pageToShare(at: $0) }
         video.subtitles?.barWithoutPicture = { [weak self] in
             guard let self, self.mode.showsMiniPlayer else { return nil }
             return SubtitleController.Bar(view: self.miniPlayer, button: self.miniPlayer.cardSource)

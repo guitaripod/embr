@@ -694,7 +694,7 @@ final class ChannelViewController: UIViewController {
     private var isStreamOffline = false
     private var hasConfirmedLiveStream = false
     private var tasteNotedGameID: String?
-    private var lastAppliedTitle: String?
+    private(set) var lastAppliedTitle: String?
 
     private func applyLiveStream(_ stream: LiveStream) {
         isStreamOffline = false

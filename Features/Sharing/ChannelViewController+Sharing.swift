@@ -2,8 +2,20 @@ import EmbrCore
 import UIKit
 
 extension ChannelViewController {
+    /// The channel, or the moment on the picture for a viewer who went back in the stream to it.
     var pageToShare: SharePage {
-        .channel(id: channel.id, login: channel.broadcasterLogin, name: channel.broadcasterName, artwork: shareArtwork)
+        if pastChat?.isBack == true, let moment = videoController?.pictureTime, let page = pageToShare(at: moment) { return page }
+        return .channel(id: channel.id, login: channel.broadcasterLogin, name: channel.broadcasterName, artwork: shareArtwork)
+    }
+
+    /// The stream at `moment`, where its streamer keeps recordings that everyone can watch.
+    func pageToShare(at moment: Double) -> SharePage? {
+        guard let rewinding = videoController?.rewinding, let recording = rewinding.recording, let start = rewinding.recordingStart else { return nil }
+        let name = channel.broadcasterName.isEmpty ? channel.broadcasterLogin : channel.broadcasterName
+        return .recording(
+            recording, at: moment - start - SharePage.runUp, title: lastAppliedTitle ?? channel.title, artwork: shareArtwork,
+            of: SharePage.Room(id: channel.id, login: channel.broadcasterLogin, name: name)
+        )
     }
 
     func share(from button: UIView?) {

@@ -402,7 +402,7 @@ extension SaidListViewController: UICollectionViewDelegate {
 
     func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath], point: CGPoint) -> UIContextMenuConfiguration? {
         guard let path = indexPaths.first, case .line(let id)? = dataSource.itemIdentifier(for: path), let line = line(id) else { return nil }
-        return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
+        return UIContextMenuConfiguration(actionProvider: { [weak self, weak collectionView] _ in
             guard let self else { return nil }
             let text = self.subtitles.text(of: line)
             let copy = UIAction(title: SubtitleCopy.copyLine, image: UIImage(systemName: "doc.on.doc")) { _ in
@@ -410,7 +410,8 @@ extension SaidListViewController: UICollectionViewDelegate {
                 Haptics.selection()
             }
             let back = UIAction(title: SubtitleCopy.goBackHere, image: UIImage(systemName: "gobackward")) { [weak self] _ in self?.goBack(to: line) }
-            return UIMenu(children: self.isReachable(line) ? [back, copy] : [copy])
+            let share = self.subtitles.pageToShare(line.from).map { ShareSheet.action($0, from: self, anchor: collectionView?.cellForItem(at: path)) }
+            return UIMenu(children: [self.isReachable(line) ? back : nil, copy, share].compactMap { $0 })
         })
     }
 

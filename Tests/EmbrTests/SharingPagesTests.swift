@@ -32,6 +32,15 @@ import UIKit
         #expect(SharePage.video(video()).title == "Ranked all night")
     }
 
+    @Test func aLiveStreamIsSharedAtAMomentOfItsRecording() {
+        let recording = RunningRecording(id: "2345678901", createdAt: Date(timeIntervalSince1970: 0))
+        let room = SharePage.Room(id: "1", login: "streamer", name: "Streamer")
+        let page = SharePage.recording(recording, at: 3_723.4, title: "Ranked all night", artwork: nil, of: room)
+        #expect(page.link.url().absoluteString == "https://embr.midgarcorp.cc/videos/2345678901?t=1h2m3s" && page.title == "Ranked all night")
+        let first = SharePage.recording(recording, at: -3, title: "", artwork: nil, of: room)
+        #expect(first.link.url().absoluteString == "https://embr.midgarcorp.cc/videos/2345678901" && first.title == "Streamer")
+    }
+
     @Test func aPastedLinkIsFollowedWithTheWordsItCarries() throws {
         var field = PastedLink()
         let arrived = field.arrived(in: "https://embr.midgarcorp.cc/xqc?c=Ville:KEKW%20look")

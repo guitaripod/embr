@@ -31,7 +31,8 @@ final class PastChatController {
     private let reader: RecordedChatReading
     private let settings: SettingsStore
 
-    private var isBack = false
+    /// Whether the picture is far enough back that the chat goes with it.
+    private(set) var isBack = false
     /// Whether the list shows the past.
     private var isPast = false
     private var following: Task<Void, Never>?

@@ -29,6 +29,8 @@ final class SubtitleController {
     private(set) var channel: String?
     /// When the page's live stream began, on the stream's clock, as far as the hosting page knows.
     var streamStart: () -> Double? = { nil }
+    /// What a moment of the stream is shared as; nil where nobody else can watch it.
+    var pageToShare: (Double) -> SharePage? = { _ in nil }
     private(set) var choice = SubtitleChoice.off
     /// What the words are written in: the subtitles' choice, or the list's own while they are off.
     private var written = SubtitleChoice.off

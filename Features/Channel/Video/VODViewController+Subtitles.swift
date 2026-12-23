@@ -8,6 +8,7 @@ extension VODViewController {
         guard let subtitles = video.subtitles else { return }
         subtitles.setChannel(vod.userLogin)
         subtitles.obstacles = { [weak self] in self?.subtitleObstacles ?? [] }
+        subtitles.pageToShare = { [vod] in .video(vod, at: $0 - SharePage.runUp) }
         Task { [weak self, vod] in
             let language = vod.language != nil ? vod.language : try? await TwitchAPIClient.shared.videos(ids: [vod.id]).first?.language
             self?.video.listening?.setTwitchLanguage(language ?? "other")
