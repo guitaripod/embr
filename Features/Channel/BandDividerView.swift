@@ -6,6 +6,9 @@ import UIKit
 final class BandDividerView: UIView {
     static let hitHeight: CGFloat = 18
 
+    /// A solid grey, since the grip lies half on a black picture and half on the chat's own page.
+    private static let restingGrip = UIColor.systemGray2
+
     var onAccessibilityAdjust: ((CGFloat) -> Void)?
 
     private let line = UIView()
@@ -13,10 +16,11 @@ final class BandDividerView: UIView {
 
     init() {
         super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
         backgroundColor = .clear
         line.backgroundColor = Theme.surfaceElevated
         line.translatesAutoresizingMaskIntoConstraints = false
-        grip.backgroundColor = Theme.secondaryText.withAlphaComponent(0.45)
+        grip.backgroundColor = Self.restingGrip
         grip.layer.cornerRadius = 2.5
         grip.layer.cornerCurve = .continuous
         grip.translatesAutoresizingMaskIntoConstraints = false
@@ -43,7 +47,7 @@ final class BandDividerView: UIView {
 
     func setDragging(_ dragging: Bool) {
         UIView.animate(withDuration: 0.15) {
-            self.grip.backgroundColor = dragging ? Theme.accent : Theme.secondaryText.withAlphaComponent(0.45)
+            self.grip.backgroundColor = dragging ? Theme.accent : Self.restingGrip
             self.grip.transform = dragging ? CGAffineTransform(scaleX: 1.2, y: 1.4) : .identity
         }
     }

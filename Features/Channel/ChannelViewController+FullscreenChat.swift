@@ -293,10 +293,8 @@ extension ChannelViewController {
         chat.setComposerDock(stage.layout == .glass ? .inline : .foot)
         chat.setHidesIdleComposer(stage.layout == .glass && !stage.showsComposer)
         placeEventCard(in: fullscreenStageView.chatPane)
-        placeFullscreenChatControl(
-            in: stage.layout == .ticker ? nil : fullscreenStageView.chatPane,
-            onSeam: stage.layout == .band
-        )
+        let hasPane = stage.layout != .ticker && !stage.hidesChat
+        placeFullscreenChatControl(in: hasPane ? fullscreenStageView.chatPane : nil, onSeam: hasPane && stage.layout == .band)
         fullscreenStageView.chatPane.alpha = stage.hidesChat || stage.layout == .ticker ? 0 : 1
         switch stage.layout {
         case .glass:
@@ -312,9 +310,9 @@ extension ChannelViewController {
         case .ticker:
             installTicker(chat: chat)
         case .page:
-            if stage.size.width > stage.size.height { installFullscreenDivider() }
+            if hasPane, stage.size.width > stage.size.height { installFullscreenDivider() }
         case .band:
-            installFullscreenDivider()
+            if hasPane { installFullscreenDivider() }
         }
         view.bringSubviewToFront(fullscreenChatControl)
         fullscreenStageView.setNeedsLayout()

@@ -153,7 +153,6 @@ extension ChannelViewController {
             playerChrome.trailingAnchor.constraint(equalTo: videoContainer.trailingAnchor)
         ])
 
-        dividerHandle.translatesAutoresizingMaskIntoConstraints = false
         dividerHandle.addGestureRecognizer(dividerPan)
         dividerHandle.onAccessibilityAdjust = { [weak self] delta in
             self?.adjustChatColumn(by: delta)
