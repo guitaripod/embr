@@ -120219,7 +120219,7 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Overlay-uigennemsigtighed"
+            "value": "Overlay-opacitet"
           }
         },
         "de": {
@@ -120273,7 +120273,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Overlegg-dekkevne"
+            "value": "Overlegg-opasitet"
           }
         },
         "pl": {
@@ -171830,7 +171830,7 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skift uigennemsigtighed"
+            "value": "Skift opacitet"
           }
         },
         "fi": {
@@ -171848,13 +171848,13 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Endre dekkevne"
+            "value": "Endre opasitet"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ändra ogenomskinlighet"
+            "value": "Ändra opacitet"
           }
         }
       }
@@ -174180,7 +174180,7 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Overlay-uigennemsigtighed: %@"
+            "value": "Overlay-opacitet: %@"
           }
         },
         "fi": {
@@ -174198,7 +174198,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Overlegg-dekkevne: %@"
+            "value": "Overlegg-opasitet: %@"
           }
         },
         "sv": {
@@ -174402,7 +174402,7 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Træk op eller ned for uigennemsigtighed"
+            "value": "Træk op eller ned for opacitet"
           }
         },
         "de": {
@@ -174456,7 +174456,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dra opp eller ned for dekkevne"
+            "value": "Dra opp eller ned for opasitet"
           }
         },
         "pl": {
@@ -174684,7 +174684,7 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ændrer overlayets uigennemsigtighed i trin på 10 %"
+            "value": "Ændrer overlayets opacitet i trin på 10 %"
           }
         },
         "de": {
@@ -174738,7 +174738,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Endrer overleggets dekkevne i steg på 10 %"
+            "value": "Endrer overleggets opasitet i steg på 10 %"
           }
         },
         "pl": {
@@ -183520,7 +183520,7 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uigennemsigtighed"
+            "value": "Opacitet"
           }
         },
         "de": {
@@ -183574,7 +183574,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dekkevne"
+            "value": "Opasitet"
           }
         },
         "pl": {
