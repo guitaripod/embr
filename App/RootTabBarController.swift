@@ -251,6 +251,7 @@ final class RootTabBarController: UITabBarController {
         super.viewWillTransition(to: size, with: coordinator)
         coordinator.animate(alongsideTransition: nil) { [weak self] _ in
             self?.clipGate.rotationDidSettle()
+            self?.layOutColumn()
         }
     }
 
@@ -315,6 +316,7 @@ final class RootTabBarController: UITabBarController {
     func commitRoom(_ target: UITab) {
         closePlayback(in: selectedNavigationController)
         selectedTab = target
+        layOutColumn()
     }
 
     /// Leaving a tab while a channel or video plays in it closes that page, as going back does: its stream goes on in
@@ -466,6 +468,7 @@ final class RootTabBarController: UITabBarController {
         hasBuiltTabs = true
         let tabs = assembledTabs()
         let previous = selectedTab
+        let stood = self.tabs.map(\.identifier)
         setTabs(tabs, animated: false)
         UIMenuSystem.main.setNeedsRebuild()
         if !hasChosenInitialTab {
@@ -478,6 +481,7 @@ final class RootTabBarController: UITabBarController {
         }
         updateSettingsButtons()
         showCounts()
+        if stood != tabs.map(\.identifier) || previous !== selectedTab { layOutColumn() }
         phoneSidebar.roomsChanged(roomStacks)
     }
 

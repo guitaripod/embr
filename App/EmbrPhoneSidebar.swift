@@ -197,6 +197,7 @@ extension EmbrPhoneSidebar: UINavigationControllerDelegate {
     }
 
     func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
+        root?.layOutColumn()
         guard navigationController.viewControllers.first === viewController else { return }
         roomUncovered()
         sidebar.peekWhenDue()

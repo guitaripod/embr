@@ -9,9 +9,11 @@ extension RootTabBarController {
 
     /// Writes each room's count where this window shows it in Embr's colors: a badge in the accent on the bar along a
     /// phone's edge, a plain count on the sidebar's row, and after the room's name in the bar along an iPad's top, which
-    /// draws every badge in the system's alarm red whatever color it is given.
+    /// draws every badge in the system's alarm red whatever color it is given. A count that comes while a page slides in
+    /// or out finds its place when the page has arrived.
     func showCounts() {
         let inTitle = showsTopBar
+        var moved = false
         for room in [Tab.following, .favorites, .chats] {
             guard let tab = uiTab(for: room) else { continue }
             let count = counts[room].flatMap { $0 > 0 ? "\($0)" : nil }
@@ -19,13 +21,16 @@ extension RootTabBarController {
             let title = inTitle ? [name, count].compactMap { $0 }.joined(separator: " ") : name
             let badge = inTitle ? nil : count
             if tab.title != title { tab.title = title }
-            if tab.badgeValue != badge { tab.badgeValue = badge }
+            guard tab.badgeValue != badge else { continue }
+            tab.badgeValue = badge
+            moved = true
         }
         tabBar.items?.forEach { item in
             guard item.badgeColor != NoticePalette.count else { return }
             item.badgeColor = NoticePalette.count
             item.setBadgeTextAttributes([.foregroundColor: NoticePalette.onCount], for: .normal)
         }
+        if moved, selectedNavigationController?.transitionCoordinator == nil { layOutColumn() }
     }
 
     func setCount(_ count: Int, for room: Tab) {

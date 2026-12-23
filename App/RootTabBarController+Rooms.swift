@@ -39,6 +39,7 @@ extension RootTabBarController {
         let fallback: Tab = isLoggedIn ? .following : .top
         if let target = uiTab(for: fallback), tabs.contains(where: { $0 === target }) {
             selectedTab = target
+            layOutColumn()
             phoneSidebar.leave()
         }
     }
@@ -206,6 +207,26 @@ extension RootTabBarController {
     /// iPad puts them there in every window that is not as narrow as a phone, however low it is.
     var roomsStandOnTop: Bool {
         usesSidebar || traitCollection.userInterfaceIdiom == .pad && traitCollection.horizontalSizeClass == .regular
+    }
+
+    /// Puts every room and its count in their own place on a bar that stands at the window's side, as an iPhone Duo's
+    /// does. UIKit leaves the button of a room that stays where it stood when as many rooms come as go, so signing in
+    /// drew Clips over Top and the heart over the star. Where the bar has shrunk to the one button of the room in front,
+    /// that button keeps the room before when Embr itself changes rooms, and a count that comes then, or the change
+    /// between one button and all of them, leaves the count beside another room. Taken away and put back within one
+    /// pass, the bar lays its buttons out again, and the counts are written anew because only one that comes after that
+    /// finds its place. A page that hides the bar keeps it hidden.
+    func layOutColumn() {
+        guard !isTabBarHidden, VerticalBar.isPresent(in: selectedViewController?.traitCollection ?? traitCollection),
+              selectedNavigationController?.viewControllers.contains(where: \.hidesBottomBarWhenPushed) != true else { return }
+        setTabBarHidden(true, animated: false)
+        view.layoutIfNeeded()
+        setTabBarHidden(false, animated: false)
+        for tab in tabs {
+            guard let count = tab.badgeValue else { continue }
+            tab.badgeValue = nil
+            tab.badgeValue = count
+        }
     }
 
     /// A picture in front has the whole of a window that grew until the rooms stand on top, as if it had opened there.

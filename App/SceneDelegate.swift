@@ -58,6 +58,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         root.tabs.forEach { ($0.viewController as? UINavigationController)?.popToRootViewController(animated: false) }
         if let first = root.tabs.first {
             root.selectedTab = first
+            root.layOutColumn()
         }
         window?.overrideUserInterfaceStyle = Self.interfaceStyle(for: SettingsStore.shared.current.theme)
         presentOnboardingIfNeeded(over: root, then: [])
