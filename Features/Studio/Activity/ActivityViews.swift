@@ -217,7 +217,7 @@ final class ActivityMomentCell: UICollectionViewListCell {
             card.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor),
             card.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
             row.topAnchor.constraint(equalTo: card.topAnchor, constant: 12),
-            row.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -12),
+            Self.givingWay(row.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -12)),
             row.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 12),
             row.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -12),
         ])
@@ -226,6 +226,14 @@ final class ActivityMomentCell: UICollectionViewListCell {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    /// A row's foot that gives way before its words do. A list lays out the rows it prepares at a height it has guessed, and
+    /// in one that was too low the flame beside a name was squeezed. A symbol's baseline moves with its height, so the row
+    /// it stands in never came to rest, and the app stood still.
+    private static func givingWay(_ foot: NSLayoutConstraint) -> NSLayoutConstraint {
+        foot.priority = UILayoutPriority(UILayoutPriority.defaultHigh.rawValue - 1)
+        return foot
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()
