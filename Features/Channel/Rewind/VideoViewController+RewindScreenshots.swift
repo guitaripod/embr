@@ -45,6 +45,10 @@ extension VideoViewController {
         case "sound": setAudioOnly(true)
         case "picture": setAudioOnly(false)
         case "renew": renewSession()
+        case "web": swapToWebPlayer()
+        case "past": openPastBroadcast()
+        case "back": navigationController?.popViewController(animated: true)
+        case "press": NowPlayingCoordinator.pressed(.play)
         case "end":
             resolver = EndedStream()
             renewSession()

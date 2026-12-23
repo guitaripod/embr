@@ -23,7 +23,7 @@ extension VideoViewController {
     /// Whether the picture is back in the live stream instead of at its end.
     var isBehind: Bool { rewinding?.isBehind == true }
     /// Whether the picture can be moved, with the skips, a double tap or the arrow keys.
-    var isSeekable: Bool { isSeekableSource || (rewinding?.reach?.furthest ?? 0) >= RewindControls.least }
+    var isSeekable: Bool { tellsTime && (isSeekableSource || (rewinding?.reach?.furthest ?? 0) >= RewindControls.least) }
 
     /// Puts a live stream that starts or goes on at its end. One the viewer went back in stays where they are.
     func catchUpWithLive() {
@@ -34,7 +34,7 @@ extension VideoViewController {
     /// Follows where in a live stream the picture is, for the controls.
     func bindRewind() -> [AnyCancellable] {
         guard let rewinding, case .live(let login) = source else {
-            overlay.setRewind(nil)
+            showRewind()
             return []
         }
         let moves = rewinding.rewindPublisher

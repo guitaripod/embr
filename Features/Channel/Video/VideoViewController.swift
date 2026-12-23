@@ -489,7 +489,7 @@ final class VideoViewController: UIViewController {
 
     /// Last-resort fallback: when the ad-stripped HLS path can't recover, swap to
     /// the compliant Twitch web embed (anonymous, shows ads, but resilient).
-    private func swapToWebPlayer() {
+    func swapToWebPlayer() {
         guard !(player is WebViewPlayer), !triedWebFallback else { return }
         triedWebFallback = true
         recoveryAttempts = 0
@@ -521,6 +521,7 @@ final class VideoViewController: UIViewController {
         player = web
         overlay.setHyperLatency(false)
         overlay.setCaptions(available: false)
+        overlay.setSeekable(false)
         let playerView = web.view
         playerView.frame = view.bounds
         playerView.autoresizingMask = [.flexibleWidth, .flexibleHeight]

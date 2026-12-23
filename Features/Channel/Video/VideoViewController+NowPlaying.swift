@@ -59,7 +59,7 @@ extension VideoViewController {
     }
 
     func offerSkips() {
-        nowPlaying.offerSkips(back: isSeekable, forward: isSeekableSource || isBehind)
+        nowPlaying.offerSkips(back: isSeekable, forward: isSeekable && (isSeekableSource || isBehind))
     }
 
     func registerRemoteCommands() {
