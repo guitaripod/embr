@@ -63,6 +63,16 @@ final class FloatingSubtitles {
     }
 
     var isOn: Bool { drawing == .on }
+
+    /// How many seconds before the picture gets to them words have to be there now. What the player was given stays as it
+    /// is, so that is more than the track's own lead for as long as it runs farther ahead: just after the captions came on
+    /// and after the picture stood.
+    func readAhead(at picture: Double?) -> Double {
+        guard isOn else { return 0 }
+        guard let picture, let written = feed.written else { return CaptionTrack.lead }
+        return max(CaptionTrack.lead, written - picture)
+    }
+
     /// Whether words written now can come onto the picture sooner or later.
     var canDraw: Bool { player?.offersCaptions == true && troubles < Self.mostTroubles }
 

@@ -407,7 +407,7 @@ final class ListeningController {
         tally.add(lead: lead)
         guard stream?.isLive == true else { return }
         let latency = Date().timeIntervalSince1970 - picture + readAhead
-        writing.add(latency - lead, playingAt: latency)
+        writing.add(latency - lead - max(0, readAhead - CaptionTrack.lead), playingAt: latency)
         if writing.needed != needed.value { needed.send(writing.needed) }
     }
 

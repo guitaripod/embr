@@ -60,9 +60,10 @@ extension HLSVideoPlayer {
         return (end - item.currentTime()).seconds
     }
 
-    /// How many seconds of what comes next the player has loaded.
+    /// How many seconds from the picture on the player has loaded without a hole.
     var secondsLoaded: Double {
-        guard let item = currentItem, let end = item.loadedTimeRanges.last?.timeRangeValue.end, end.isNumeric else { return 0 }
-        return max(0, (end - item.currentTime()).seconds)
+        guard let item = currentItem else { return 0 }
+        let now = item.currentTime(), ends = item.loadedTimeRanges.map(\.timeRangeValue.end).filter(\.isNumeric)
+        return ends.first { $0 > now }.map { ($0 - now).seconds } ?? 0
     }
 }

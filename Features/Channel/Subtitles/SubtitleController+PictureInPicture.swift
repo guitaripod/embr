@@ -32,7 +32,7 @@ extension SubtitleController {
         let look = looks.look(for: page), size = Self.floatingSize * preferences.textScale
         captions.wear(look.hasStandardWords ? .init(size: size) : .init(look, size: size), onTop: preferences.atTop == true)
         isSeen = floating.canDraw && UIApplication.shared.isProtectedDataAvailable
-        listening.readAhead = floating.isOn ? CaptionTrack.lead : 0
+        listening.readAhead = floating.readAhead(at: page.pictureTime)
         floating.follow(listening.listener.ledger, at: page.pictureTime, isHidden: page.adActive || !isSeen) { [self] in text(of: $0) }
     }
 
