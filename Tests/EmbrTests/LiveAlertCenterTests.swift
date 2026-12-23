@@ -1,5 +1,7 @@
 import Foundation
 import Testing
+import UIKit
+import UserNotifications
 import EmbrCore
 @testable import Embr
 
@@ -51,5 +53,39 @@ import EmbrCore
         let off = UserDefaults(suiteName: "live-alert-tests-\(UUID().uuidString)")!
         off.set("off", forKey: "embr.liveAlerts.mode")
         #expect(LiveAlertCenter(defaults: off).mode == .off)
+    }
+
+    @Test func theSubtitleSaysWhatIsKnown() {
+        #expect(LiveAlertCenter.subtitle(for: alert(game: "Chess", viewers: 0)) == "Chess")
+        #expect(LiveAlertCenter.subtitle(for: alert(game: "", viewers: 0)).isEmpty)
+        #expect(LiveAlertCenter.subtitle(for: alert(game: "Chess", viewers: 12)).hasPrefix("Chess · 12"))
+    }
+
+    @Test(arguments: 1...4) func aCrowdsFacesCoverThePictureOnce(count: Int) {
+        let size = CGSize(width: 100, height: 100)
+        let cells = NoticeAvatar.crowdCells(count, in: size)
+        #expect(cells.count == count)
+        #expect(cells.reduce(0) { $0 + $1.width * $1.height } == size.width * size.height)
+        #expect(cells.allSatisfy { CGRect(origin: .zero, size: size).contains($0) })
+    }
+
+    @Test func aDressedNotificationKeepsItsStackAndItsWords() {
+        let content = UNMutableNotificationContent()
+        content.title = "Lumen is live"
+        content.subtitle = "Chess"
+        content.body = "Endgames"
+        content.threadIdentifier = NoticeAvatar.liveThread
+        content.userInfo = ["channelID": "1"]
+        let face = UIGraphicsImageRenderer(size: CGSize(width: 30, height: 30)).image { $0.fill(CGRect(x: 0, y: 0, width: 30, height: 30)) }
+        let dressed = NoticeAvatar.dress(content, senderID: "1", avatar: face, stream: nil)
+        #expect(dressed.threadIdentifier == NoticeAvatar.liveThread)
+        #expect(dressed.title == "Lumen is live")
+        #expect(dressed.body == "Endgames")
+        #expect(dressed.userInfo["channelID"] as? String == "1")
+        #expect(NoticeAvatar.showsSenders || dressed.attachments.count == 1)
+    }
+
+    private func alert(game: String, viewers: Int) -> LiveAlert {
+        LiveAlert(id: "a", kind: .live, channelID: "1", login: "a", name: "A", streamID: "s", title: "t", gameName: game, startedAt: Date(), at: Date(), viewerCount: viewers, thumbnailURLTemplate: "")
     }
 }

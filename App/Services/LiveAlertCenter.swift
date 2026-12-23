@@ -7,13 +7,15 @@ import MidgarCore
 
 /// The viewer's live alerts: every look at the followed channels (in the app and in background refreshes) is compared
 /// with the one before, what changed goes to the inbox, and what the viewer chose to hear about goes to the lock screen
-/// with the stream's picture, a crowd folded into one notification. A tap opens the channel, or the inbox for a crowd.
+/// with the channel's picture and the stream's, all in one stack, a crowd folded into one notification. A tap opens the
+/// channel, or the inbox for a crowd; pressing and holding offers Watch and Stop Live Alerts.
 @MainActor
 final class LiveAlertCenter: NSObject {
     static let shared = LiveAlertCenter()
     static let refreshTaskID = "com.guitaripod.embr.livealerts"
     static let category = "embr.live"
     private static let watchAction = "embr.live.watch"
+    private nonisolated static let stopAction = "embr.live.stop"
     private static let modeKey = "embr.liveAlerts.mode.v2"
     private static let choicesKey = "embr.liveAlerts.channels"
     private static let legacyModeKey = "embr.liveAlerts.mode"
@@ -119,8 +121,9 @@ final class LiveAlertCenter: NSObject {
     func startAtLaunch() {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        let watch = UNNotificationAction(identifier: Self.watchAction, title: String(localized: "Watch", comment: "Live alert notification action"), options: [.foreground])
-        center.setNotificationCategories([UNNotificationCategory(identifier: Self.category, actions: [watch], intentIdentifiers: [])])
+        let watch = UNNotificationAction(identifier: Self.watchAction, title: String(localized: "Watch", comment: "Live alert notification action"), options: [.foreground], icon: UNNotificationActionIcon(systemImageName: "play.fill"))
+        let stop = UNNotificationAction(identifier: Self.stopAction, title: String(localized: "Stop Live Alerts", comment: "Channel menu"), options: [.destructive], icon: UNNotificationActionIcon(systemImageName: "bell.slash"))
+        center.setNotificationCategories([UNNotificationCategory(identifier: Self.category, actions: [watch, stop], intentIdentifiers: ["INSendMessageIntent"])])
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTaskID, using: .main) { task in
             guard let task = task as? BGAppRefreshTask else { return }
             MainActor.assumeIsolated { LiveAlertCenter.shared.runBackgroundRefresh(task) }
@@ -277,18 +280,20 @@ final class LiveAlertCenter: NSObject {
         task.expirationHandler = { work.cancel() }
     }
 
+    /// Sends the notes with the first one last, so it lies on top of the stack.
     private func post(_ notes: [LiveAlertPlan.Note], favorites: Set<String>) async {
         guard !notes.isEmpty else { return }
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
-        for note in notes {
+        let faces = await NoticeAvatar.pictures(of: Self.pictured(notes), api: api)
+        for note in notes.reversed() {
             let request: UNNotificationRequest
             switch note {
             case .single(let alert):
-                request = UNNotificationRequest(identifier: alert.id, content: await content(for: alert, favorite: favorites.contains(alert.channelID)), trigger: nil)
+                request = UNNotificationRequest(identifier: alert.id, content: await content(for: alert, avatar: faces[alert.channelID], favorite: favorites.contains(alert.channelID)), trigger: nil)
             case .digest(let crowd):
-                request = UNNotificationRequest(identifier: "digest-\(crowd.map(\.id).joined().hashValue)", content: digest(crowd), trigger: nil)
+                request = UNNotificationRequest(identifier: "digest-\(crowd.map(\.id).joined().hashValue)", content: digest(crowd, faces: crowd.compactMap { faces[$0.channelID] }), trigger: nil)
             }
             do {
                 try await center.add(request)
@@ -298,12 +303,29 @@ final class LiveAlertCenter: NSObject {
         }
     }
 
-    private func content(for alert: LiveAlert, favorite: Bool) async -> UNMutableNotificationContent {
+    /// The channels whose pictures the notes show: each single's, and the first four of a crowd.
+    private static func pictured(_ notes: [LiveAlertPlan.Note]) -> [String] {
+        notes.flatMap { note in
+            switch note {
+            case .single(let alert): [alert.channelID]
+            case .digest(let crowd): crowd.prefix(4).map(\.channelID)
+            }
+        }
+    }
+
+    /// "FINAL FANTASY X · 1.2K viewers", or whichever of the two is known.
+    static func subtitle(for alert: LiveAlert) -> String {
+        var parts = alert.gameName.isEmpty ? [] : [alert.gameName]
+        if alert.viewerCount > 0 { parts.append(String(localized: "\(ViewerFormat.string(alert.viewerCount)) viewers")) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func content(for alert: LiveAlert, avatar: UIImage?, favorite: Bool) async -> UNNotificationContent {
         let content = UNMutableNotificationContent()
         switch alert.kind {
         case .live:
             content.title = String(localized: "\(alert.displayName) is live", comment: "Live alert notification title")
-            content.subtitle = alert.gameName
+            content.subtitle = Self.subtitle(for: alert)
             content.body = alert.title.isEmpty ? String(localized: "Streaming now", comment: "Live alert notification body without a title") : alert.title
         case .category:
             content.title = String(localized: "\(alert.displayName) switched to \(alert.gameName)", comment: "Live alert notification title when a favorite changes category")
@@ -313,24 +335,24 @@ final class LiveAlertCenter: NSObject {
             content.body = alert.title
         }
         applyPreferences(to: content)
-        content.threadIdentifier = "live.\(alert.channelID)"
+        content.threadIdentifier = NoticeAvatar.liveThread
         content.categoryIdentifier = Self.category
         content.relevanceScore = favorite ? 1 : 0.5
         content.targetContentIdentifier = alert.login
         content.userInfo = ["channelID": alert.channelID, "login": alert.login, "name": alert.displayName]
-        if preferences.streamPicture, let attachment = await thumbnail(for: alert) { content.attachments = [attachment] }
-        return content
+        let stream = preferences.streamPicture ? await picture(of: alert) : nil
+        return NoticeAvatar.dress(content, senderID: alert.channelID, avatar: avatar, stream: stream)
     }
 
-    private func digest(_ crowd: [LiveAlert]) -> UNMutableNotificationContent {
+    private func digest(_ crowd: [LiveAlert], faces: [UIImage]) -> UNNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "\(crowd.count) channels you follow went live", comment: "Live alert notification title for several channels at once")
         content.body = Self.names(crowd.map(\.displayName))
         applyPreferences(to: content)
-        content.threadIdentifier = "live.digest"
+        content.threadIdentifier = NoticeAvatar.liveThread
         content.relevanceScore = 0.4
         content.userInfo = ["inbox": true]
-        return content
+        return NoticeAvatar.dress(content, senderID: "crowd", avatar: NoticeAvatar.crowd(faces), stream: nil)
     }
 
     /// "lumenfox, nightjar, kitebright and 4 more".
@@ -341,18 +363,19 @@ final class LiveAlertCenter: NSObject {
     }
 
     /// The stream's picture as it is now, which the notification shows when it is long-pressed or expanded.
-    private func thumbnail(for alert: LiveAlert) async -> UNNotificationAttachment? {
-        guard let url = alert.thumbnailURL(width: 640, height: 360) else { return nil }
-        do {
-            let (data, response) = try await URLSession.shared.data(from: url)
-            guard (response as? HTTPURLResponse)?.statusCode == 200, !data.isEmpty else { return nil }
-            let file = FileManager.default.temporaryDirectory.appendingPathComponent("live-\(alert.streamID)-\(UUID().uuidString).jpg")
-            try data.write(to: file)
-            return try UNNotificationAttachment(identifier: "thumbnail", url: file, options: [UNNotificationAttachmentOptionsTypeHintKey: "public.jpeg"])
-        } catch {
-            MidgarLog.debug("live alert picture skipped: \(error)", category: .app)
-            return nil
-        }
+    private func picture(of alert: LiveAlert) async -> UIImage? {
+        guard let url = alert.thumbnailURL(width: 1280, height: 720) else { return nil }
+        return await ImageLoader.shared.image(for: url, targetScale: 1)
+    }
+
+    /// Stops a channel's alerts from its notification and clears the ones still showing.
+    private func stopFromNotification(_ channelID: String) async {
+        setAlerting(channelID, false)
+        let center = UNUserNotificationCenter.current()
+        let shown = await center.deliveredNotifications().map(\.request)
+            .filter { $0.content.userInfo["channelID"] as? String == channelID }
+            .map(\.identifier)
+        center.removeDeliveredNotifications(withIdentifiers: shown)
     }
 
     private func open(_ info: [AnyHashable: Any]) {
@@ -413,6 +436,14 @@ final class LiveAlertCenter: NSObject {
         MidgarLog.info("live alerts replay: \(recent.count) recent stream(s) forgotten", category: .app)
     }
 
+    /// Sends real notifications for these streams, one by one or as a crowd, whatever the viewer picked.
+    func notifyForTesting(_ live: [LiveStream], crowd: Bool) async {
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: Self.authorizationOptions)
+        let alerts = LiveAlertDiff.step(ledger: LiveAlertLedger(takenAt: .distantPast), live: live, favorites: [], now: Date()).alerts
+        await post(alerts.prefix(3).map(LiveAlertPlan.Note.single) + (crowd ? [.digest(Array(alerts.dropFirst(3)))] : []), favorites: [])
+        MidgarLog.info("test notifications posted: \(alerts.count), senders \(NoticeAvatar.showsSenders)", category: .app)
+    }
+
     /// Fills the inbox in memory for a screenshot, from the demo's live channels.
     private(set) var posedLive: [LiveStream] = []
 
@@ -455,9 +486,19 @@ extension LiveAlertCenter: UNUserNotificationCenterDelegate {
             return
         }
         nonisolated(unsafe) let route = Self.route(from: response.notification.request.content.userInfo)
+        let stops = response.actionIdentifier == Self.stopAction
         DispatchQueue.main.async {
-            MainActor.assumeIsolated { LiveAlertCenter.shared.open(route) }
-            done()
+            MainActor.assumeIsolated {
+                if stops, let channelID = route["channelID"] as? String {
+                    Task {
+                        await LiveAlertCenter.shared.stopFromNotification(channelID)
+                        done()
+                    }
+                } else {
+                    LiveAlertCenter.shared.open(route)
+                    done()
+                }
+            }
         }
     }
 

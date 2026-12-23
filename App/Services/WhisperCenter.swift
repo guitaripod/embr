@@ -239,7 +239,9 @@ final class WhisperCenter {
         LiveAlertCenter.shared.applyPreferences(to: content)
         content.threadIdentifier = "whisper.\(whisper.partner.id)"
         content.userInfo = ["whisper": whisper.partner.id]
-        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "whisper-\(whisper.id)", content: content, trigger: nil))
+        let avatar = await NoticeAvatar.pictures(of: [whisper.partner.id], api: api)[whisper.partner.id]
+        let dressed = NoticeAvatar.dress(content, senderID: whisper.partner.id, avatar: avatar, stream: nil)
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "whisper-\(whisper.id)", content: dressed, trigger: nil))
     }
 
     /// Opens a new socket when nothing, not even a keepalive, has come for longer than Twitch promised.
