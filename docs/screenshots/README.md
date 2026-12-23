@@ -1,7 +1,7 @@
 # App Store screenshots
 
 Ten panels for the iPhone 6.9" (1320×2868), ten for the iPad 13" (2064×2752) and ten for the iPhone Duo over its
-four sizes, in all 24 listing languages, plus the text-free Header and Search Results image (5244×2950). Every
+four sizes, in all 24 listing languages, plus the Header (3840×1646) and the Search Results image (3840×2560). Every
 panel is the same design: a dark night with ember and violet light drifting across the whole set, a two-line
 headline whose second line glows in Embr's ember gradient, a short line under it, and the capture in its real
 device frame (`frames`). What a panel is about stands in big letters over the spot where the device shows it, and
@@ -37,7 +37,8 @@ scripts/capture-store-panels.py --sim <iPhone 17 Pro Max> --app <Debug-iphonesim
 scripts/capture-store-panels.py --sim <iPad Pro 13"> --app <…/Embr.app> --device ipad
 scripts/capture-store-panels.py --sim <iPhone Duo> --app <…/Embr.app> --device duo
 scripts/store-panels.py                 # every device and locale into store/shots/<device>/<locale>/
-scripts/store-panels.py --creative      # store/creative/<locale>/header.png
+scripts/store-panels.py --creative      # store/creative/[<locale>/]{header-3840x1646,search-3840x2560}.png
+scripts/site-pictures.py                # the pictures of midgarcorp.cc/embr
 midgar shots embr --train ios --apply   # upload
 ```
 
@@ -64,6 +65,9 @@ picture takes about 25 seconds.
 - **Layouts** (`Panel.layout`): `beside` sets the text in a column next to the whole device, on the other side in Arabic;
   `table` stands a laptop on its reflection; `pair` lays the closed Duo over the open one at its true size; `wide` and
   `stack` are for devices held sideways.
+- **The Header has no words of its own; the Search Results image has the first panel's.** iOS 27 shows the latter in search in
+  place of the screenshots, about 360 points wide, so it says one thing. `tools/store/place_creative.py` puts both on an
+  editable version.
 - **Look at every panel in every language** at full size before it is uploaded: texts are cut, broken or wrong in one
   language and fine in the next.
 

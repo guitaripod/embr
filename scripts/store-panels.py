@@ -619,7 +619,7 @@ def draw_column(base, caption, locale, canvas, brand):
     x = canvas.width - canvas.margin - room if right else canvas.margin
     title, runs = column_headline(caption, locale, canvas, room)
     sub, lines = column_sub(caption, locale, canvas, room)
-    step, sub_step = int(title.size * 1.07), int(sub.size * 1.36)
+    step, sub_step = int(title.size * (1.24 if locale == "th" else 1.07)), int(sub.size * 1.36)
     mark = int(canvas.title_size * 0.62) if brand else 0
     height = mark + (int(mark * 0.62) if brand else 0) + step * len(runs) + int(sub.size * 0.7) + sub_step * len(lines)
     y = (canvas.height - height) // 2 - int(canvas.height * 0.012)
@@ -1005,7 +1005,7 @@ def search(locale, table):
     stand = stand_of(path, device, panel.shot, x, y, scale)
     room = int(SEARCH.width * SEARCH.column)
     title, runs = column_headline(caption_for(locale, panel.key, table), locale, SEARCH, room)
-    step = int(title.size * 1.09)
+    step = int(title.size * (1.24 if locale == "th" else 1.09))
     left, line = SEARCH.width - SEARCH.margin - room if right else SEARCH.margin, (SEARCH.height - step * len(runs)) // 2 - int(title.size * 0.06)
     for run in runs:
         draw_line(base, [run], title, locale, left, line, room, 1 if right else 0)
