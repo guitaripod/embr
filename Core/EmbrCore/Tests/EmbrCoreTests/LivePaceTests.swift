@@ -4,22 +4,46 @@ import Testing
 
 @Suite("Live pace")
 struct LivePaceTests {
-    /// A stream that plays `latency` seconds behind live at the pace it is told, looked at every two seconds.
+    /// A stream that plays `latency` seconds behind live at the pace it is told. Every two seconds a piece comes in, up to
+    /// `late` seconds later than that, and is looked at where the picture is; twice a second how much is ahead of it.
     private struct Stream {
         var pace = LivePace()
         var latency = 10.0
-        var nearest = 10.0
+        /// How far behind live the newest second is that can be played as its piece comes in.
+        var nearest = 9.0
+        var late = 0.0
+        /// How long after a piece the picture is looked at.
+        var phase = 0.0
         var turns = 0
+        /// How often the picture came to the newest second at more than normal speed, which stops AVPlayer.
+        var stops = 0
+        private var ticks = 0
+        private static let tick = 0.1
+
+        init() {}
+
+        private var newest: Double {
+            let sincePiece = (Double(ticks) * Self.tick).truncatingRemainder(dividingBy: 2)
+            return nearest + sincePiece + (sincePiece < late ? 2 : 0)
+        }
 
         mutating func play(_ seconds: Double, jitter: Double = 0) {
-            for look in 0..<Int(seconds / 2) {
-                latency += (1 - pace.rate) * 2
+            for _ in 0..<Int((seconds / Self.tick).rounded()) {
+                ticks += 1
+                latency += (1 - pace.rate) * Self.tick
                 let before = pace.rate
-                pace.look(at: latency + (look.isMultiple(of: 2) ? jitter : -jitter), nearest: nearest)
+                if pace.rate > 1, latency <= newest { stops += 1 }
+                if ticks % 5 == 0 { pace.easeOff(with: latency - newest) }
+                if ticks % 20 == Int(phase / Self.tick) {
+                    pace.look(at: latency + ((ticks / 20).isMultiple(of: 2) ? jitter : -jitter), nearest: newest)
+                }
                 if pace.rate != before { turns += 1 }
             }
         }
     }
+
+    /// How much farther behind than it has to be a picture may stay on its way back.
+    private static let leftover = 2.6
 
     @Test func aStreamThatNeedsNothingPlaysAsItIs() {
         var stream = Stream()
@@ -72,43 +96,127 @@ struct LivePaceTests {
         #expect(stream.pace.added == LivePace.most)
     }
 
-    @Test func itGivesBackWhatItTook() {
+    @Test(arguments: (0..<20).map { Double($0) / 10 }) func itGivesBackWhatItTookButForTheLastPiece(phase: Double) {
         var stream = Stream()
+        stream.phase = phase
         stream.play(10)
-        stream.pace.needed = 13
-        stream.play(80)
+        stream.pace.needed = 14
+        stream.play(120)
+        #expect((13.8...14.2).contains(stream.latency))
         stream.pace.needed = nil
-        stream.play(10)
-        #expect(stream.pace.rate > 1)
+        let turns = stream.turns
+        stream.play(200)
+        #expect((10.0...10.0 + Self.leftover).contains(stream.latency), "\(stream.latency)")
         #expect(stream.pace.goal == 10)
-        stream.play(80)
-        #expect((9.8...10.1).contains(stream.latency))
+        #expect(stream.stops == 0)
+        #expect(stream.turns - turns <= 12, "\(stream.turns - turns)")
+        let there = stream.latency
+        stream.play(1200)
+        #expect(there - stream.latency < 0.2)
         #expect(stream.pace.rate == 1)
-        #expect(stream.pace.goal == nil)
     }
 
     @Test func aSmallerNeedGivesBackAPart() {
         var stream = Stream()
         stream.play(10)
-        stream.pace.needed = 14
+        stream.pace.needed = 15
+        stream.play(120)
+        stream.pace.needed = 13
         stream.play(100)
-        stream.pace.needed = 12
-        stream.play(100)
-        #expect((11.8...12.1).contains(stream.latency))
-        #expect(stream.pace.added == 2)
+        #expect((12.8...13.1).contains(stream.latency))
+        #expect(stream.pace.added == 3)
+        #expect(stream.stops == 0)
     }
 
     @Test func itDoesNotHurryPastWhereTheStreamComesInNow() {
         var stream = Stream()
         stream.play(10)
-        stream.pace.needed = 14
-        stream.play(100)
-        stream.nearest = 12.5
+        stream.pace.needed = 15
+        stream.play(120)
+        stream.nearest = 11.5
         stream.pace.needed = nil
         stream.play(200)
-        #expect((12.3...12.6).contains(stream.latency))
+        #expect((12.5...12.5 + Self.leftover).contains(stream.latency), "\(stream.latency)")
         #expect(stream.pace.rate == 1)
-        #expect(stream.pace.goal == nil)
+        #expect(stream.stops == 0)
+    }
+
+    /// A running recording or the tape with a viewer who catches up on it: a piece of `length` seconds comes in every
+    /// `length` seconds, up to `late` seconds later than that, and twice in a second of picture it is looked at how much is
+    /// ahead.
+    private func catchUp(at speed: Double, length: Double, late: Double, ahead: Double, for seconds: Double) -> (stops: Int, fast: Double, shortAfter: Double?) {
+        var pace = LivePace()
+        pace.speed = speed
+        let tick = 0.01
+        var picture = 0.0, looked = 0.0, stops = 0, fast = 0.0, shortAfter: Double?
+        for step in 1 ... Int(seconds / tick) {
+            let time = Double(step) * tick
+            picture += tick * pace.rate
+            let pieces = (time / length).rounded(.down)
+            let newest = ahead + length * (time - pieces * length < late ? max(0, pieces - 1) : pieces)
+            if pace.rate > 1 { fast += tick }
+            if pace.rate > 1, picture >= newest { stops += 1 }
+            guard picture - looked >= 0.5 else { continue }
+            looked = picture
+            pace.easeOff(with: newest - picture)
+            if pace.isShort, shortAfter == nil { shortAfter = time }
+            #expect(pace.rate == (pace.isShort ? 1 : speed))
+        }
+        return (stops, fast, shortAfter)
+    }
+
+    @Test(arguments: [1.25, 1.5, 2.0], [2.0, 10.0]) func aViewerWhoCatchesUpNeverRunsIntoTheEnd(speed: Double, length: Double) throws {
+        for late in stride(from: 0, to: length * 0.9, by: length / 7) {
+            let run = catchUp(at: speed, length: length, late: late, ahead: 25, for: 300)
+            #expect(run.stops == 0, "\(late) late")
+            let short = try #require(run.shortAfter)
+            #expect(short > (25 - 2.5 * speed - length - late) / (speed - 1))
+            #expect(run.fast >= short - 0.6)
+        }
+    }
+
+    @Test func nobodyHurriesBeforeItIsKnownHowMuchIsAhead() {
+        var pace = LivePace()
+        pace.speed = 2
+        #expect(pace.rate == 1 && !pace.isShort)
+        pace.easeOff(with: 20)
+        #expect(pace.rate == 2)
+        pace.easeOff(with: 1.5)
+        #expect(pace.rate == 1 && pace.isShort)
+        pace.rest()
+        #expect(pace.isShort)
+        pace.begin()
+        #expect(pace.rate == 1 && !pace.isShort)
+        pace.speed = 1
+        pace.easeOff(with: 0.1)
+        #expect(pace.rate == 1 && !pace.isShort)
+        pace.speed = 0.5
+        pace.easeOff(with: 20)
+        #expect(pace.rate == 0.5)
+    }
+
+    @Test func aPictureAtTheNewestDoesNotHurry() {
+        var pace = LivePace()
+        pace.look(at: 6, nearest: 6)
+        pace.look(at: 6, nearest: 6)
+        pace.needed = 9
+        pace.look(at: 6, nearest: 6)
+        #expect(pace.rate < 1)
+        pace.look(at: 6.6, nearest: 6)
+        pace.needed = nil
+        pace.look(at: 6.7, nearest: 5)
+        #expect(pace.rate == 1)
+        pace.easeOff(with: 2.6)
+        #expect(pace.rate > 1)
+        pace.easeOff(with: 0.9)
+        #expect(pace.rate > 1)
+        pace.easeOff(with: 0.7)
+        #expect(pace.rate == 1)
+        pace.easeOff(with: 2.4)
+        #expect(pace.rate == 1)
+        pace.rest()
+        pace.easeOff(with: 9)
+        #expect(pace.rate == 1)
     }
 
     @Test func aStallMovesWhereTheStreamPlaysByItself() {
@@ -132,6 +240,7 @@ struct LivePaceTests {
         stream.play(100)
         #expect((11.8...12.1).contains(stream.latency))
         #expect(stream.pace.natural == 10)
+        #expect(stream.stops == 0)
     }
 
     @Test func aPictureJustPutSomewhereIsLookedAtTwice() {
@@ -173,17 +282,21 @@ struct LivePaceTests {
         var random = SeededGenerator(seed: UInt64(seed) + 7)
         var stream = Stream()
         stream.latency = .random(in: 4...20, using: &random)
-        stream.nearest = stream.latency
+        stream.nearest = stream.latency - .random(in: 0...2, using: &random)
+        stream.phase = .random(in: 0..<2, using: &random)
         stream.play(10)
         let natural = stream.latency
         for _ in 0..<6 {
             stream.pace.needed = Bool.random(using: &random) ? .random(in: 2...30, using: &random) : nil
+            stream.late = .random(in: 0...1.5, using: &random)
             stream.play(.random(in: 4...60, using: &random))
         }
+        stream.late = 0
         stream.play(240)
         let goal = natural + min(max(0, (stream.pace.needed ?? 0) - natural), LivePace.most)
-        #expect(abs(stream.latency - goal) <= 0.31, "\(stream.latency) for \(goal)")
+        #expect((-0.31...Self.leftover).contains(stream.latency - goal), "\(stream.latency) for \(goal)")
         #expect(stream.pace.rate == 1)
+        #expect(stream.stops == 0)
     }
 }
 

@@ -368,6 +368,19 @@ private func listed(_ playlist: String) -> (sequence: Int, pieces: [(uri: String
         #expect(recorded.next(after: .init(place: .tape, moment: now - 67)) == .init(place: .recording, moment: now - 67))
     }
 
+    @Test("A viewer who catches up goes over sooner, as soon as the next place holds the moment")
+    func hurries() {
+        let both = reach(recording: 7200)
+        #expect(both.hurry(from: .init(place: .live, moment: now - 10)) == nil)
+        #expect(both.hurry(from: .init(place: .recording, moment: now - 60)) == .init(place: .tape, moment: now - 60))
+        #expect(both.hurry(from: .init(place: .tape, moment: now - 12)) == .init(place: .live, moment: now - 10))
+        #expect(reach(tape: 50, recording: 7200).hurry(from: .init(place: .recording, moment: now - 60)) == nil)
+        #expect(reach(tape: nil, recording: 7200).hurry(from: .init(place: .recording, moment: now - 60)) == nil)
+        let heldUp = RewindReach(now: now, latency: 10, tape: (now - 200)...(now - 60), recording: now - 7200)
+        #expect(heldUp.hurry(from: .init(place: .tape, moment: now - 67)) == .init(place: .recording, moment: now - 67))
+        #expect(heldUp.hurry(from: .init(place: .recording, moment: now - 52)) == nil)
+    }
+
     @Test("The scrubber gives the last ten minutes half its track however long the stream is", arguments: [60, 260, 1200, 2400, 7200, 36_000, 180_000] as [Double])
     func scale(furthest: Double) {
         #expect(RewindScale.behind(at: 1, furthest: furthest) == 0)

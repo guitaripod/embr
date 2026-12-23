@@ -16,8 +16,9 @@ extension VideoViewController {
     /// `menu` lists the farther jumps in the log, `chat` shows only the chat, `sound` and `picture` go over to sound alone
     /// and back, `renew` takes a new session as one that runs out does, `end` finds that the stream is over when it asks for
     /// one, `web` gives up on this player for Twitch's own. `past` opens a past broadcast of the channel from the list of its
-    /// videos, `back` leaves the page in front, and `press` presses play on the lock screen. Each step logs where the
-    /// picture then is (`rewind check:`).
+    /// videos, `back` leaves the page in front, and `press` presses play on the lock screen. `speed<rate>` plays at that
+    /// speed, and `need<seconds>` has something want the picture that much farther behind live than the stream plays by
+    /// itself, which `need0` takes back. Each step logs where the picture then is (`rewind check:`).
     /// `SHOT_CONTROLS=1` keeps the player's controls up.
     func poseRewindIfAsked() {
         if ScreenshotRouter.option("Controls") == "1" {
@@ -57,11 +58,18 @@ extension VideoViewController {
             renewSession()
         case "menu": MidgarLog.info("rewind check: jumps \(videoOverlayRewindChoices(overlay).map(\.title))", category: .playback)
         case _ where step.hasPrefix("scrub"): overlay.holdScrubForScreenshot(Double(step.dropFirst(5)))
+        case _ where step.hasPrefix("need"): poseNeed(Double(step.dropFirst(4)) ?? 0)
+        case _ where step.hasPrefix("speed"): applyRate(Float(step.dropFirst(5)) ?? 1)
         case _ where step.hasPrefix("+") || step.hasPrefix("-"): skip(by: Double(step) ?? 0)
         default: if let asked { goBack(to: asked) }
         }
         if let asked { Task { [weak self] in await self?.reportArrival(at: asked, of: step, since: began, within: pause) } }
         ScreenshotRouter.after(pause) { [weak self] in self?.reportRewind(step) }
+    }
+
+    private func poseNeed(_ more: Double) {
+        guard let player = player as? HLSVideoPlayer else { return }
+        player.need(more > 0 ? (player.pace.natural ?? 0) + more : nil)
     }
 
     private func openPastBroadcast() {

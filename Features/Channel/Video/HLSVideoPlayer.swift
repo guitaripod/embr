@@ -64,7 +64,6 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     private let externalRouteSubject = CurrentValueSubject<ExternalRoute?, Never>(nil)
     private let tvRouteSubject = CurrentValueSubject<Bool, Never>(HLSVideoPlayer.externalOutputName() != nil)
     private var externalPlaybackObservation: NSKeyValueObservation?
-    private var preferredRate: Float = 1.0
     /// Keeps a live picture as far behind live as its subtitles need it.
     var pace = LivePace()
     /// How far from the end of a live playlist the picture plays when nothing asks for more.
@@ -242,14 +241,17 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     }
 
     func setRate(_ rate: Float) {
-        preferredRate = rate
+        pace.speed = Double(rate)
+        easeOff()
         applyRate()
     }
 
     /// Plays at the viewer's speed, and a live picture a little slower or faster on its way to where its subtitles are in
-    /// time.
+    /// time. One that comes to the newest there is at more than normal speed after all goes on from there at normal speed
+    /// instead of stopping, as AVPlayer has it do by itself.
     func applyRate() {
-        let rate = preferredRate * Float(pace.rate)
+        let rate = Float(isGrowing ? pace.rate : pace.speed)
+        player.actionAtItemEnd = rate > 1 && isGrowing ? .none : .pause
         player.defaultRate = rate
         if player.timeControlStatus == .playing { player.rate = rate }
     }
@@ -307,7 +309,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     /// Puts `item` on in place of what plays.
     func change(to item: AVPlayerItem, playing: Bool = true) {
         applyMutePreference()
-        pace.rest()
+        pace.begin()
         applyRate()
         attach(item)
         playerView.holdPicture()
@@ -659,6 +661,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             }
             configureLiveLatencyIfNeeded(item)
             applyPendingResume()
+            easeOff()
             followRewind()
             reflectTimeControlStatus()
         case .failed:
@@ -685,6 +688,9 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             break
         }
     }
+
+    /// AVPlayer says what plays is at its end.
+    var hasEnded: Bool { stateSubject.value == .ended }
 
     private func itemDidPlayToEnd(itemID: ObjectIdentifier) {
         guard let currentItem, ObjectIdentifier(currentItem) == itemID else { return }
@@ -868,6 +874,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         adTimeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
             MainActor.assumeIsolated {
                 self?.evaluateAdBreak()
+                self?.easeOff()
                 self?.followRewind()
                 self?.emitProgress(time)
             }

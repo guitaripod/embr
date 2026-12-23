@@ -21,16 +21,29 @@ extension HLSVideoPlayer {
     /// Looks at how far behind live the picture plays, nil while that cannot be said, and sets how fast it plays until the
     /// next look.
     func keepDistance(at latency: TimeInterval?) {
-        let before = pace.rate
+        let before = pace.rate, ahead = secondsToEnd ?? 0
         if let latency, keepsDistance, player.timeControlStatus == .playing {
-            pace.look(at: latency, nearest: latency - secondsToEnd)
+            pace.look(at: latency, nearest: latency - ahead)
         } else {
             pace.rest()
         }
         guard pace.rate != before else { return }
         applyRate()
-        MidgarLog.info(String(format: "HLS pace %.2f, %.1f s behind live, needs %.1f", pace.rate, latency ?? 0, pace.needed ?? 0), category: .playback)
+        MidgarLog.info(String(format: "HLS pace %.2f, %.1f s behind live, needs %.1f, %.1f s ahead", pace.rate, latency ?? 0, pace.needed ?? 0, ahead), category: .playback)
     }
+
+    /// Runs twice a second while the picture moves, so that one that plays faster than normal eases off before the newest
+    /// there is, and plays on as fast once there is more.
+    func easeOff() {
+        guard isGrowing, let ahead = secondsToEnd else { return }
+        pace.easeOff(with: ahead)
+        guard player.defaultRate != Float(pace.rate) else { return }
+        applyRate()
+        MidgarLog.info(String(format: "HLS pace %.2f with %.1f s ahead", pace.rate, ahead), category: .playback)
+    }
+
+    /// Whether more is still being written of what plays, as of a stream and its running recording.
+    var isGrowing: Bool { currentItem?.status == .readyToPlay && currentItem?.duration.isIndefinite == true }
 
     /// Takes in that the picture goes to live, and says how many seconds before the live end of what can be played that is.
     func placeBeforeEnd() -> Double {
@@ -38,12 +51,12 @@ extension HLSVideoPlayer {
         let added = pace.place()
         applyRate()
         guard added > 0, let goal = pace.goal, let item = currentItem, let date = item.currentDate() else { return 0 }
-        return max(0, goal - (Date().timeIntervalSince(date) - secondsToEnd))
+        return max(0, goal - (Date().timeIntervalSince(date) - (secondsToEnd ?? 0)))
     }
 
-    /// How far the picture is from the live end of what can be played.
-    private var secondsToEnd: Double {
-        guard let item = currentItem, let end = item.seekableTimeRanges.last?.timeRangeValue.end, end.isNumeric else { return 0 }
+    /// How far the picture is from the live end of what can be played, nil while that is not known.
+    var secondsToEnd: Double? {
+        guard let item = currentItem, let end = item.seekableTimeRanges.last?.timeRangeValue.end, end.isNumeric else { return nil }
         return (end - item.currentTime()).seconds
     }
 }

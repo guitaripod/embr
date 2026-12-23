@@ -98,6 +98,17 @@ public nonisolated struct RewindReach: Sendable, Equatable {
         return self.stop(at: stop.moment, from: stop.place)
     }
 
+    /// Where a viewer who watches faster than normal goes on from `stop` once what plays there has too little ahead of the
+    /// picture for that: from the recording to the tape, which reaches closer to live, and from the tape to live, or to the
+    /// recording where an ad break holds the tape up. Nil until the tape holds that moment too.
+    public func hurry(from stop: Stop) -> Stop? {
+        switch stop.place {
+        case .live: nil
+        case .tape: recording?.contains(stop.moment) == true ? Stop(place: .recording, moment: stop.moment) : Stop(place: .live, moment: live)
+        case .recording: tape?.contains(stop.moment) == true ? Stop(place: .tape, moment: stop.moment) : nil
+        }
+    }
+
     /// How much picture is left when the next place is made ready.
     private static let runOut: Double = 1.5
 

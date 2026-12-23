@@ -24,7 +24,7 @@ extension HLSVideoPlayer: Rewinding {
     var placeName: String {
         let held = rewind.deck.stretch.map { $0.upperBound - $0.lowerBound } ?? 0
         let rates = (currentItem?.accessLog()?.events ?? []).map { String(format: "%.1f", $0.indicatedBitrate / 1_000_000) }.joined(separator: ", ")
-        return "\(rewind.place.rawValue) at \(rates) Mbit/s and speed \(player.rate), tape \(Int(held)) s in \(rewind.deck.quality ?? "nothing") read \(String(format: "%.1f", rewind.deck.age)) s ago"
+        return "\(rewind.place.rawValue) at \(rates) Mbit/s and speed \(player.rate) with \(Int(secondsToEnd ?? 0)) s ahead, tape \(Int(held)) s in \(rewind.deck.quality ?? "nothing") read \(String(format: "%.1f", rewind.deck.age)) s ago"
     }
     #endif
     var moment: Double? { rewind.target ?? currentItem?.currentDate()?.timeIntervalSince1970 ?? rewind.lastMoment }
@@ -105,7 +105,7 @@ extension HLSVideoPlayer: Rewinding {
     }
 
     /// Whether the item cannot go on by itself.
-    private var isBroken: Bool { currentItem?.status != .readyToPlay || player.timeControlStatus == .waitingToPlayAtSpecifiedRate }
+    private var isBroken: Bool { currentItem?.status != .readyToPlay || player.timeControlStatus == .waitingToPlayAtSpecifiedRate || hasEnded }
 
     private func open(_ stop: RewindReach.Stop) {
         guard stop.place != .live else { return goLive() }
@@ -229,7 +229,8 @@ extension HLSVideoPlayer: Rewinding {
             rewind.target = nil
         }
         rewind.lastMoment = date
-        guard playbackIntended, let next = reach?.next(after: .init(place: rewind.place, moment: date)) else { return }
+        let stop = RewindReach.Stop(place: rewind.place, moment: date)
+        guard playbackIntended, let reach, let next = reach.next(after: stop) ?? (pace.isShort ? reach.hurry(from: stop) : nil) else { return }
         MidgarLog.info("rewind: \(rewind.place.rawValue) ran out", category: .playback)
         open(next)
     }
