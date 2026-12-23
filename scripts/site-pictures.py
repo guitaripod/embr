@@ -7,6 +7,7 @@ size they have to each other. The narrower copies the site cites are made anew w
 list and the revisions.
 
 Usage:  scripts/site-pictures.py [NAME ...]        writes web/midgarcorp/public/{screenshots/embr/web-NAME,duo/embr}.webp
+        scripts/site-pictures.py readme            writes docs/screenshots/embr.webp, the English Header, for README.md
 """
 import importlib.util
 import sys
@@ -28,6 +29,8 @@ PICTURES = {"subtitles": ("iphone", "subtitles"), "readaloud": ("iphone", "reada
 DUO = "duo"
 DUO_SIZE = 1824, 1772
 NARROW = {"iphone": (480,), "ipad": (480, 960), DUO: (880,)}
+README = "readme"
+README_SIZE = 1600, 686
 
 
 def composer():
@@ -76,13 +79,15 @@ def save(image, target, widths):
     for width in widths:
         copy = image.resize((width, round(image.height * width / image.width)), Image.LANCZOS)
         copy.save(target.with_name(f"{target.stem}@{width}.webp"), quality=86, method=6)
-    print(f"{target.relative_to(SITE)} {image.width}x{image.height} {target.stat().st_size // 1024} KB")
+    print(f"{target.relative_to(APP.parent.parent)} {image.width}x{image.height} {target.stat().st_size // 1024} KB")
 
 
 def main():
     panels = composer()
-    for name in sys.argv[1:] or [*PICTURES, DUO]:
-        if name == DUO:
+    for name in sys.argv[1:] or [*PICTURES, DUO, README]:
+        if name == README:
+            save(panels.header("en-US").resize(README_SIZE, Image.LANCZOS), APP / "docs" / "screenshots" / "embr.webp", ())
+        elif name == DUO:
             save(both_displays(panels), SITE / "duo" / "embr.webp", NARROW[DUO])
         else:
             save(standing(panels, *PICTURES[name]), SITE / "screenshots" / "embr" / f"web-{name}.webp", NARROW["ipad" if name == "fullscreen" else PICTURES[name][0]])
