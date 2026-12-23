@@ -127,6 +127,30 @@
       ],
       "accent": 1,
       "sub": "Every chatter by role, with their picture, follow age and subs."
+    },
+    "styles": {
+      "title": [
+        "Every chat,",
+        "its own look."
+      ],
+      "accent": 1,
+      "sub": "Seventeen looks for Founding Members, all to try on first."
+    },
+    "library": {
+      "title": [
+        "Pick up where",
+        "you left off."
+      ],
+      "accent": 1,
+      "sub": "Half-watched broadcasts, saved clips and Watch Later in one place."
+    },
+    "unfold": {
+      "title": [
+        "Open it up.",
+        "Keep watching."
+      ],
+      "accent": 1,
+      "sub": "The stream moves to the big screen, and chat gets a page of its own."
     }
   },
   "en-AU": {
@@ -257,6 +281,30 @@
       ],
       "accent": 1,
       "sub": "Every chatter by role, with their picture, follow age and subs."
+    },
+    "styles": {
+      "title": [
+        "Every chat,",
+        "its own look."
+      ],
+      "accent": 1,
+      "sub": "Seventeen looks for Founding Members, all to try on first."
+    },
+    "library": {
+      "title": [
+        "Pick up where",
+        "you left off."
+      ],
+      "accent": 1,
+      "sub": "Half-watched broadcasts, saved clips and Watch Later in one place."
+    },
+    "unfold": {
+      "title": [
+        "Open it up.",
+        "Keep watching."
+      ],
+      "accent": 1,
+      "sub": "The stream moves to the big screen, and chat gets a page of its own."
     }
   },
   "en-GB": {
@@ -387,6 +435,30 @@
       ],
       "accent": 1,
       "sub": "Every chatter by role, with their picture, follow age and subs."
+    },
+    "styles": {
+      "title": [
+        "Every chat,",
+        "its own look."
+      ],
+      "accent": 1,
+      "sub": "Seventeen looks for Founding Members, all to try on first."
+    },
+    "library": {
+      "title": [
+        "Pick up where",
+        "you left off."
+      ],
+      "accent": 1,
+      "sub": "Half-watched broadcasts, saved clips and Watch Later in one place."
+    },
+    "unfold": {
+      "title": [
+        "Open it up.",
+        "Keep watching."
+      ],
+      "accent": 1,
+      "sub": "The stream moves to the big screen, and chat gets a page of its own."
     }
   },
   "de-DE": {
@@ -517,6 +589,30 @@
       ],
       "accent": 1,
       "sub": "Alle Chatter nach Rolle, mit Bild, Follow-Dauer und Subs."
+    },
+    "styles": {
+      "title": [
+        "Jeder Chat",
+        "mit eigenem Look."
+      ],
+      "accent": 1,
+      "sub": "Siebzehn Looks für Gründungsmitglieder. Probier sie vorher an."
+    },
+    "library": {
+      "title": [
+        "Weiter, wo du",
+        "aufgehört hast."
+      ],
+      "accent": 1,
+      "sub": "Angefangene Streams, gesicherte Clips und „Später ansehen“ an einem Ort."
+    },
+    "unfold": {
+      "title": [
+        "Aufklappen.",
+        "Weiterschauen."
+      ],
+      "accent": 1,
+      "sub": "Der Stream zieht auf das große Display, und der Chat bekommt eine eigene Seite."
     }
   },
   "es-ES": {
@@ -647,6 +743,30 @@
       ],
       "accent": 1,
       "sub": "Cada participante por rol, con su foto, antigüedad de follow y subs."
+    },
+    "styles": {
+      "title": [
+        "Cada chat,",
+        "con su estilo."
+      ],
+      "accent": 1,
+      "sub": "Diecisiete estilos para Miembros fundadores. Pruébalos antes."
+    },
+    "library": {
+      "title": [
+        "Sigue donde",
+        "lo dejaste."
+      ],
+      "accent": 1,
+      "sub": "Emisiones a medias, clips guardados y Ver más tarde en un solo lugar."
+    },
+    "unfold": {
+      "title": [
+        "Ábrelo.",
+        "Sigue viendo."
+      ],
+      "accent": 1,
+      "sub": "El directo pasa a la pantalla grande y el chat tiene su propia página."
     }
   },
   "es-MX": {
@@ -777,6 +897,30 @@
       ],
       "accent": 1,
       "sub": "Cada participante por rol, con su foto, antigüedad de follow y subs."
+    },
+    "styles": {
+      "title": [
+        "Cada chat,",
+        "con su estilo."
+      ],
+      "accent": 1,
+      "sub": "Diecisiete estilos para Miembros fundadores. Pruébalos antes."
+    },
+    "library": {
+      "title": [
+        "Sigue donde",
+        "lo dejaste."
+      ],
+      "accent": 1,
+      "sub": "Transmisiones a medias, clips guardados y Ver más tarde en un solo lugar."
+    },
+    "unfold": {
+      "title": [
+        "Ábrelo.",
+        "Sigue viendo."
+      ],
+      "accent": 1,
+      "sub": "El stream pasa a la pantalla grande y el chat tiene su propia página."
     }
   },
   "fr-FR": {
@@ -907,6 +1051,30 @@
       ],
       "accent": 1,
       "sub": "Chaque participant par rôle, avec sa photo, son ancienneté et ses subs."
+    },
+    "styles": {
+      "title": [
+        "Chaque chat,",
+        "son propre style."
+      ],
+      "accent": 1,
+      "sub": "Dix-sept styles pour les Membres fondateurs. Essaie-les avant."
+    },
+    "library": {
+      "title": [
+        "Reprends là où",
+        "tu en étais."
+      ],
+      "accent": 1,
+      "sub": "Rediffusions entamées, clips enregistrés et À regarder plus tard au même endroit."
+    },
+    "unfold": {
+      "title": [
+        "Ouvre-le.",
+        "Continue à regarder."
+      ],
+      "accent": 1,
+      "sub": "Le direct passe sur le grand écran et le chat a sa propre page."
     }
   },
   "id": {
@@ -1037,6 +1205,30 @@
       ],
       "accent": 1,
       "sub": "Setiap chatter menurut peran, dengan foto, lama follow, dan sub."
+    },
+    "styles": {
+      "title": [
+        "Setiap chat,",
+        "gayanya sendiri."
+      ],
+      "accent": 1,
+      "sub": "Tujuh belas gaya untuk Founding Member. Bisa dicoba dulu."
+    },
+    "library": {
+      "title": [
+        "Lanjutkan dari",
+        "yang tertunda."
+      ],
+      "accent": 1,
+      "sub": "Siaran yang belum selesai, klip tersimpan, dan Watch Later di satu tempat."
+    },
+    "unfold": {
+      "title": [
+        "Buka lipatannya.",
+        "Terus menonton."
+      ],
+      "accent": 1,
+      "sub": "Siaran pindah ke layar besar, dan chat mendapat halamannya sendiri."
     }
   },
   "it": {
@@ -1167,6 +1359,30 @@
       ],
       "accent": 1,
       "sub": "Ogni utente per ruolo, con foto, anzianità di follow e sub."
+    },
+    "styles": {
+      "title": [
+        "Ogni chat,",
+        "il suo stile."
+      ],
+      "accent": 1,
+      "sub": "Diciassette stili per i Membri fondatori. Provali prima."
+    },
+    "library": {
+      "title": [
+        "Riprendi da dove",
+        "avevi lasciato."
+      ],
+      "accent": 1,
+      "sub": "Dirette a metà, clip salvati e Guarda più tardi in un unico posto."
+    },
+    "unfold": {
+      "title": [
+        "Aprilo.",
+        "Continua a guardare."
+      ],
+      "accent": 1,
+      "sub": "La diretta passa sul grande schermo e la chat ha una pagina tutta sua."
     }
   },
   "ja": {
@@ -1297,6 +1513,30 @@
       ],
       "accent": 1,
       "sub": "役割ごとに全員を表示。アイコン、フォロー歴、サブ歴も。"
+    },
+    "styles": {
+      "title": [
+        "チャットごとに、",
+        "違うスタイル。"
+      ],
+      "accent": 1,
+      "sub": "創設メンバー向けの17種類。先に試せます。"
+    },
+    "library": {
+      "title": [
+        "続きから、",
+        "すぐ再生。"
+      ],
+      "accent": 1,
+      "sub": "見かけの配信、保存したクリップ、|「後で観る」をひとつの場所に。"
+    },
+    "unfold": {
+      "title": [
+        "開けば、",
+        "そのまま大画面。"
+      ],
+      "accent": 1,
+      "sub": "配信は大きな画面へ。|チャットには専用のページ。"
     }
   },
   "ko": {
@@ -1427,6 +1667,30 @@
       ],
       "accent": 1,
       "sub": "역할별 채팅 참여자와 프로필 사진, 팔로우 기간, 구독 정보."
+    },
+    "styles": {
+      "title": [
+        "채팅마다",
+        "다른 스타일."
+      ],
+      "accent": 1,
+      "sub": "창립 멤버를 위한 17가지 스타일. 먼저 체험하세요."
+    },
+    "library": {
+      "title": [
+        "보던 곳부터",
+        "이어서."
+      ],
+      "accent": 1,
+      "sub": "보다 만 방송, 저장한 클립, 나중에 볼 항목을 한곳에."
+    },
+    "unfold": {
+      "title": [
+        "펼치면",
+        "큰 화면으로."
+      ],
+      "accent": 1,
+      "sub": "방송은 큰 화면으로 옮겨 가고 채팅은 따로 한 면을 차지해요."
     }
   },
   "pl": {
@@ -1557,6 +1821,30 @@
       ],
       "accent": 1,
       "sub": "Każdy czatujący według roli, ze zdjęciem, stażem followa i subami."
+    },
+    "styles": {
+      "title": [
+        "Każdy czat",
+        "w swoim stylu."
+      ],
+      "accent": 1,
+      "sub": "Siedemnaście stylów dla Członków Założycieli. Najpierw wypróbuj."
+    },
+    "library": {
+      "title": [
+        "Oglądaj dalej",
+        "od tego miejsca."
+      ],
+      "accent": 1,
+      "sub": "Niedokończone transmisje, zapisane klipy i Obejrzę później w jednym miejscu."
+    },
+    "unfold": {
+      "title": [
+        "Rozłóż.",
+        "Oglądaj dalej."
+      ],
+      "accent": 1,
+      "sub": "Transmisja przechodzi na duży ekran, a czat dostaje własną stronę."
     }
   },
   "pt-BR": {
@@ -1687,6 +1975,30 @@
       ],
       "accent": 1,
       "sub": "Cada pessoa por função, com foto, tempo de follow e subs."
+    },
+    "styles": {
+      "title": [
+        "Cada chat",
+        "com seu estilo."
+      ],
+      "accent": 1,
+      "sub": "Dezessete estilos para Membros Fundadores. Experimente antes."
+    },
+    "library": {
+      "title": [
+        "Continue de",
+        "onde parou."
+      ],
+      "accent": 1,
+      "sub": "Transmissões pela metade, clipes salvos e Assistir mais tarde num só lugar."
+    },
+    "unfold": {
+      "title": [
+        "Abra.",
+        "Continue assistindo."
+      ],
+      "accent": 1,
+      "sub": "A transmissão vai para a tela grande e o chat ganha uma página só dele."
     }
   },
   "ru": {
@@ -1817,6 +2129,30 @@
       ],
       "accent": 1,
       "sub": "Все участники по ролям: аватар, стаж фолловера и подписки."
+    },
+    "styles": {
+      "title": [
+        "У каждого чата",
+        "свой стиль."
+      ],
+      "accent": 1,
+      "sub": "Семнадцать стилей для Founding Member. Сначала попробуй."
+    },
+    "library": {
+      "title": [
+        "Продолжи",
+        "с того же места."
+      ],
+      "accent": 1,
+      "sub": "Недосмотренные трансляции, сохранённые клипы и «Посмотреть позже» в одном месте."
+    },
+    "unfold": {
+      "title": [
+        "Раскрой.",
+        "Смотри дальше."
+      ],
+      "accent": 1,
+      "sub": "Трансляция переходит на большой экран, а чат получает свою страницу."
     }
   },
   "th": {
@@ -1947,6 +2283,30 @@
       ],
       "accent": 1,
       "sub": "ทุกคนในแชทแยกตามบทบาท พร้อมรูป อายุการติดตาม และการซับ"
+    },
+    "styles": {
+      "title": [
+        "ทุกแชต",
+        "มีสไตล์ของตัวเอง"
+      ],
+      "accent": 1,
+      "sub": "17 สไตล์สำหรับ Founding Member ลองก่อนได้ทุกแบบ"
+    },
+    "library": {
+      "title": [
+        "ดูต่อ",
+        "จากที่ค้างไว้"
+      ],
+      "accent": 1,
+      "sub": "ไลฟ์ที่ดูค้างไว้ คลิปที่บันทึก และรายการดูภายหลัง ในที่เดียว"
+    },
+    "unfold": {
+      "title": [
+        "กางออก",
+        "แล้วดูต่อ"
+      ],
+      "accent": 1,
+      "sub": "สตรีมย้ายไปจอใหญ่ และแชตได้หน้าของตัวเอง"
     }
   },
   "tr": {
@@ -2077,6 +2437,30 @@
       ],
       "accent": 1,
       "sub": "Herkes rolüne göre; profil resmi, takip süresi ve abonelikleriyle."
+    },
+    "styles": {
+      "title": [
+        "Her sohbete",
+        "kendi tarzı."
+      ],
+      "accent": 1,
+      "sub": "Founding Member için on yedi tarz. Önce dene."
+    },
+    "library": {
+      "title": [
+        "Kaldığın yerden",
+        "devam et."
+      ],
+      "accent": 1,
+      "sub": "Yarım kalan yayınlar, kayıtlı klipler ve sonra izlenecekler tek yerde."
+    },
+    "unfold": {
+      "title": [
+        "Aç.",
+        "İzlemeye devam et."
+      ],
+      "accent": 1,
+      "sub": "Yayın büyük ekrana geçer, sohbet kendi sayfasını alır."
     }
   },
   "vi": {
@@ -2207,6 +2591,30 @@
       ],
       "accent": 1,
       "sub": "Mọi người chat theo vai trò, kèm ảnh, thời gian follow và sub."
+    },
+    "styles": {
+      "title": [
+        "Mỗi khung chat",
+        "một phong cách."
+      ],
+      "accent": 1,
+      "sub": "Mười bảy kiểu cho Founding Member. Thử trước khi chọn."
+    },
+    "library": {
+      "title": [
+        "Xem tiếp từ",
+        "chỗ đang dở."
+      ],
+      "accent": 1,
+      "sub": "Buổi phát xem dở, clip đã lưu và mục Xem sau ở cùng một nơi."
+    },
+    "unfold": {
+      "title": [
+        "Mở ra.",
+        "Xem tiếp."
+      ],
+      "accent": 1,
+      "sub": "Luồng phát chuyển sang màn hình lớn, còn chat có trang riêng."
     }
   },
   "zh-Hans": {
@@ -2337,6 +2745,30 @@
       ],
       "accent": 1,
       "sub": "按身份列出每位聊天者，附头像、关注时长和订阅。"
+    },
+    "styles": {
+      "title": [
+        "每个聊天，",
+        "各有风格。"
+      ],
+      "accent": 1,
+      "sub": "创始成员专享十七款样式，|全部可先试用。"
+    },
+    "library": {
+      "title": [
+        "接着上次，",
+        "继续看。"
+      ],
+      "accent": 1,
+      "sub": "没看完的直播回放、已存储的剪辑|和稍后观看，都在一处。"
+    },
+    "unfold": {
+      "title": [
+        "展开手机，",
+        "接着看。"
+      ],
+      "accent": 1,
+      "sub": "直播移到大屏幕，|聊天独占一页。"
     }
   },
   "zh-Hant": {
@@ -2467,6 +2899,30 @@
       ],
       "accent": 1,
       "sub": "依身分列出每位聊天者，附頭像、追隨時長和訂閱。"
+    },
+    "styles": {
+      "title": [
+        "每個聊天，",
+        "各有風格。"
+      ],
+      "accent": 1,
+      "sub": "創始成員專屬十七款樣式，|全部可先試用。"
+    },
+    "library": {
+      "title": [
+        "接續上次，",
+        "繼續看。"
+      ],
+      "accent": 1,
+      "sub": "沒看完的實況重播、已儲存的剪輯|和稍後觀看，都在一處。"
+    },
+    "unfold": {
+      "title": [
+        "展開手機，",
+        "接著看。"
+      ],
+      "accent": 1,
+      "sub": "實況移到大螢幕，|聊天獨佔一頁。"
     }
   },
   "ar-SA": {
@@ -2597,6 +3053,30 @@
       ],
       "accent": 1,
       "sub": "كل مشارك حسب دوره، مع صورته ومدة متابعته واشتراكاته."
+    },
+    "styles": {
+      "title": [
+        "لكل دردشة",
+        "مظهرها الخاص."
+      ],
+      "accent": 1,
+      "sub": "سبعة عشر مظهراً لأعضاء Founding Member. جرّبها أولاً."
+    },
+    "library": {
+      "title": [
+        "أكمل من",
+        "حيث توقفت."
+      ],
+      "accent": 1,
+      "sub": "بثوث لم تكملها ومقاطع محفوظة وقائمة المشاهدة لاحقاً في مكان واحد."
+    },
+    "unfold": {
+      "title": [
+        "افتحه.",
+        "وتابع المشاهدة."
+      ],
+      "accent": 1,
+      "sub": "ينتقل البث إلى الشاشة الكبيرة وتأخذ الدردشة صفحة لها وحدها."
     }
   },
   "sv": {
@@ -2727,6 +3207,30 @@
       ],
       "accent": 1,
       "sub": "Alla chattare efter roll, med bild, följartid och subs."
+    },
+    "styles": {
+      "title": [
+        "Varje chatt,",
+        "sin egen stil."
+      ],
+      "accent": 1,
+      "sub": "Sjutton stilar för Grundande medlemmar. Prova dem först."
+    },
+    "library": {
+      "title": [
+        "Fortsätt där",
+        "du slutade."
+      ],
+      "accent": 1,
+      "sub": "Halvsedda sändningar, sparade klipp och Se senare på ett ställe."
+    },
+    "unfold": {
+      "title": [
+        "Fäll upp.",
+        "Fortsätt titta."
+      ],
+      "accent": 1,
+      "sub": "Streamen flyttar till den stora skärmen och chatten får en egen sida."
     }
   },
   "da": {
@@ -2857,6 +3361,30 @@
       ],
       "accent": 1,
       "sub": "Alle i chatten efter rolle, med billede, følgetid og subs."
+    },
+    "styles": {
+      "title": [
+        "Hver chat,",
+        "sin egen stil."
+      ],
+      "accent": 1,
+      "sub": "Sytten stilarter til Stiftende medlemmer. Prøv dem først."
+    },
+    "library": {
+      "title": [
+        "Fortsæt, hvor",
+        "du slap."
+      ],
+      "accent": 1,
+      "sub": "Halvsete udsendelser, gemte klip og Se senere samlet ét sted."
+    },
+    "unfold": {
+      "title": [
+        "Fold den ud.",
+        "Se videre."
+      ],
+      "accent": 1,
+      "sub": "Streamen flytter til den store skærm, og chatten får sin egen side."
     }
   },
   "no": {
@@ -2987,6 +3515,30 @@
       ],
       "accent": 1,
       "sub": "Alle i chatten etter rolle, med bilde, følgetid og subs."
+    },
+    "styles": {
+      "title": [
+        "Hver chat,",
+        "sin egen stil."
+      ],
+      "accent": 1,
+      "sub": "Sytten stiler for Stiftende medlemmer. Prøv dem først."
+    },
+    "library": {
+      "title": [
+        "Fortsett der",
+        "du slapp."
+      ],
+      "accent": 1,
+      "sub": "Halvsette sendinger, lagrede klipp og Se senere på ett sted."
+    },
+    "unfold": {
+      "title": [
+        "Brett den ut.",
+        "Se videre."
+      ],
+      "accent": 1,
+      "sub": "Streamen flytter til den store skjermen, og chatten får sin egen side."
     }
   },
   "fi": {
@@ -3117,6 +3669,30 @@
       ],
       "accent": 1,
       "sub": "Jokainen chattaaja roolin mukaan, kuvan, seuraamisajan ja tilausten kera."
+    },
+    "styles": {
+      "title": [
+        "Jokaiselle chatille",
+        "oma tyyli."
+      ],
+      "accent": 1,
+      "sub": "Seitsemäntoista tyyliä Perustajajäsenille. Kokeile ensin."
+    },
+    "library": {
+      "title": [
+        "Jatka siitä,",
+        "mihin jäit."
+      ],
+      "accent": 1,
+      "sub": "Kesken jääneet lähetykset, tallennetut klipit ja Katso myöhemmin yhdessä paikassa."
+    },
+    "unfold": {
+      "title": [
+        "Avaa se.",
+        "Jatka katsomista."
+      ],
+      "accent": 1,
+      "sub": "Striimi siirtyy isolle näytölle, ja chat saa oman sivunsa."
     }
   }
 }

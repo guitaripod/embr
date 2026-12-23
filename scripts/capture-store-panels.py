@@ -67,10 +67,10 @@ STATUS_BAR = ["--time", "9:41", "--dataNetwork", "wifi", "--wifiMode", "active",
 READ = ("subtitle", "news", "message")
 LIGHT_RUNS = 13
 SCALE = {"iphone": 3, "ipad": 2, "duo": 3}
-DUO_POSES = {"inner-landscape": ("subtitles", "subtitles-large", "chats"),
-             "inner-portrait": ("readaloud", "readaloud-large", "emotes", "hearth"),
-             "book-landscape": ("again",),
-             "outer-portrait": ("subtitles", "subtitles-large", "readaloud", "readaloud-large", "supporter"),
+DUO_POSES = {"book-landscape": ("subtitles", "subtitles-large", "again", "styles"),
+             "laptop-portrait": ("readaloud", "readaloud-large", "hearth"),
+             "inner-portrait": ("emotes",),
+             "outer-portrait": ("subtitles", "library", "supporter"),
              "outer-landscape": ("fullscreen-glass",)}
 SIZES = {"iphone": {(1320, 2868), (2868, 1320)}, "ipad": {(2064, 2752)}}
 
@@ -118,6 +118,8 @@ def shots(language):
         Shot("fullscreen-page", {**full, "SHOT_FULLSCREENCHAT": "page"}, 7, shows=("subtitle",), devices=("iphone",)),
         Shot("fullscreen-band", {**full, "SHOT_FULLSCREENCHAT": "band"}, 7, shows=("subtitle",), devices=("iphone",)),
         Shot("chats", {"SHOT_ROUTE": "chats"}, 12),
+        Shot("styles", {"SHOT_ROUTE": "chats", "SHOT_MEMBER": "1", "SHOT_CHATSTYLES": "sakura,synthwave,forest"}, 12),
+        Shot("library", {"SHOT_ROUTE": "library"}, 9),
         Shot("mentions", {"SHOT_ROUTE": "chats", "SHOT_SHEET": "mentions"}, 13, devices=("ipad",)),
         Shot("audio", {"SHOT_ROUTE": "channelaudio", "SHOT_CHANNEL": "quietmoth"}, 9),
         Shot("usercard", {"SHOT_ROUTE": "usercard", "SHOT_CHANNEL": "lumenfox", "SHOT_MODERATOR": "1", "SHOT_EVENTSAFTER": "600"}, 10),

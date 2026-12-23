@@ -5,7 +5,10 @@ Each panel is a dark night with ember and violet light drifting across the whole
 read as one continuous strip when the App Store scrolls them; a two-line headline whose second line
 glows in Embr's ember gradient, a short line under it, and the capture in its real device frame
 (drawn by the `frames` CLI). What a panel is about stands in big letters over the spot where the device
-shows it, and what a streamer says in a speech bubble beside their camera.
+shows it, and what a streamer says in a speech bubble beside their camera. Embers rise through the night.
+
+An iPhone Duo that was photographed half folded is shown half folded, in Apple's own book and laptop frames. On a
+sideways panel the words stand in a column beside the device, so neither has to be small.
 
 Raw captures come from scripts/capture-store-panels.py into marketing/raw/<device>/<ui>/<shot>.png,
 one set per app language, each with the places of its parts in <shot>.json. Listing languages the app does
@@ -92,7 +95,12 @@ class Speech:
 @dataclass
 class Panel:
     """One store panel: the capture it shows, how the device sits, and what stands over it. `shot` is one capture, or the
-    three a stack shows; `drop` is the room between the text and the device as a share of the canvas."""
+    several a stack or a pair shows; `drop` is the room between the text and the device as a share of the canvas.
+
+    The layouts: `portrait` hangs the device under the text and off the foot of the panel, `beside` sets the text in a
+    column next to a whole device, `table` stands a device in laptop pose on a table under the text, `wide` writes the
+    headline in one line over a sideways device, `stack` shows three sideways phones, and `pair` a closed iPhone Duo
+    before the open one."""
 
     key: str
     shot: "str | tuple"
@@ -115,6 +123,7 @@ class Canvas:
     title_top: int
     device_width: float
     landscape_width: float = 0.94
+    column: float = 0.312
 
 
 IPHONE = Canvas(1320, 2868, 64, 166, 56, 200, 0.84)
@@ -122,6 +131,7 @@ IPAD = Canvas(2064, 2752, 100, 196, 66, 210, 0.80)
 
 PHONE_CAMERA = Speech((39, 340, 303, 540), 62)
 IPAD_CAMERA = Speech((45, 308, 459, 620), 84)
+DUO_BOOK_CAMERA = (30, 408, 303, 614)
 SUBTITLE = Part("subtitle", shot="subtitles-large", inset=3, stands=True)
 PILL = Part("news", shot="readaloud-large", radius=66)
 MESSAGE = Part("message", shot="readaloud-large", radius=36, line=True)
@@ -133,9 +143,9 @@ IPHONE_PANELS = [
     Panel("again", "again"),
     Panel("hearth", "hearth"),
     Panel("fullscreen", ("fullscreen-glass", "fullscreen-page", "fullscreen-band"), layout="stack"),
-    Panel("chats", "chats", parts=(Part(box=(0, 352, 1320, 136), width=0.97, radius=50),)),
+    Panel("styles", "styles"),
+    Panel("library", "library"),
     Panel("audio", "audio", parts=(Part(box=(0, 345, 1320, 175), width=0.97, radius=50),)),
-    Panel("usercard", "usercard"),
     Panel("supporter", "supporter", drop=0.07),
 ]
 
@@ -144,19 +154,18 @@ IPAD_PANELS = [
     Panel("readaloud", "readaloud", parts=(PILL, replace(MESSAGE, grown=1.6)), device_width=0.74),
     Panel("emotes", "emotes", parts=(Part(box=(0, 1905, 1210, 240), radius=50),)),
     Panel("again", "again"),
-    Panel("sidebyside", "chats"),
+    Panel("styles", "styles"),
     Panel("hearth", "hearth"),
-    Panel("usercard", "usercard"),
-    Panel("mentions", "mentions"),
+    Panel("library", "library"),
+    Panel("sidebyside", "chats"),
     Panel("audio", "audio"),
     Panel("supporter", "supporter", drop=0.07),
 ]
 
-DUO_INNER_LANDSCAPE = Canvas(2853, 2007, 130, 150, 56, 110, 0.80, landscape_width=0.86)
+DUO_INNER_LANDSCAPE = Canvas(2853, 2007, 116, 196, 64, 110, 0.80, landscape_width=0.648)
 DUO_INNER_PORTRAIT = Canvas(2007, 2853, 90, 210, 72, 210, 0.86)
 DUO_OUTER_PORTRAIT = Canvas(1398, 2034, 60, 136, 48, 140, 0.80)
-DUO_OUTER_LANDSCAPE = Canvas(2034, 1398, 90, 110, 42, 70, 0.80, landscape_width=0.86)
-
+DUO_OUTER_LANDSCAPE = Canvas(2034, 1398, 80, 124, 46, 84, 0.80, landscape_width=0.79)
 
 
 def in_pose(part, pose, **changes):
@@ -165,22 +174,22 @@ def in_pose(part, pose, **changes):
 
 
 DUO_PANELS = [
-    Panel("subtitles", "subtitles__inner-landscape", layout="landscape", canvas=DUO_INNER_LANDSCAPE, brand=True,
-          parts=(in_pose(SUBTITLE, "inner-landscape"),), speech=Speech((37, 452, 388, 716), 66)),
-    Panel("readaloud", "readaloud__inner-portrait", canvas=DUO_INNER_PORTRAIT,
-          parts=(in_pose(PILL, "inner-portrait"), in_pose(MESSAGE, "inner-portrait", grown=1.6))),
-    Panel("again", "again__book-landscape", layout="landscape", canvas=DUO_INNER_LANDSCAPE),
-    Panel("chats", "chats__inner-landscape", layout="landscape", canvas=DUO_INNER_LANDSCAPE),
+    Panel("subtitles", "subtitles__book-landscape", layout="beside", canvas=DUO_INNER_LANDSCAPE, brand=True,
+          parts=(in_pose(SUBTITLE, "book-landscape", width=0.27),), speech=Speech(DUO_BOOK_CAMERA, 60)),
+    Panel("readaloud", "readaloud__laptop-portrait", layout="table", canvas=DUO_INNER_PORTRAIT, device_width=0.975,
+          parts=(in_pose(PILL, "laptop-portrait"), in_pose(MESSAGE, "laptop-portrait", grown=1.5))),
+    Panel("again", "again__book-landscape", layout="beside", canvas=DUO_INNER_LANDSCAPE),
+    Panel("hearth", "hearth__laptop-portrait", layout="table", canvas=DUO_INNER_PORTRAIT, device_width=0.975),
+    Panel("styles", "styles__book-landscape", layout="beside", canvas=DUO_INNER_LANDSCAPE),
     Panel("emotes", "emotes__inner-portrait", canvas=DUO_INNER_PORTRAIT),
-    Panel("hearth", "hearth__inner-portrait", canvas=DUO_INNER_PORTRAIT),
-    Panel("subtitles", "subtitles__outer-portrait", canvas=DUO_OUTER_PORTRAIT,
-          parts=(in_pose(SUBTITLE, "outer-portrait"),), speech=Speech((37, 452, 388, 716), 62)),
-    Panel("readaloud", "readaloud__outer-portrait", canvas=DUO_OUTER_PORTRAIT,
-          parts=(in_pose(PILL, "outer-portrait"), in_pose(MESSAGE, "outer-portrait"))),
+    Panel("unfold", ("subtitles__book-landscape", "subtitles__outer-portrait"), layout="pair", canvas=DUO_OUTER_PORTRAIT),
+    Panel("library", "library__outer-portrait", canvas=DUO_OUTER_PORTRAIT),
+    Panel("fullscreen", "fullscreen-glass__outer-landscape", layout="wide", canvas=DUO_OUTER_LANDSCAPE),
     Panel("supporter", "supporter__outer-portrait", canvas=DUO_OUTER_PORTRAIT, drop=0.07),
-    Panel("fullscreen", "fullscreen-glass__outer-landscape", layout="landscape", canvas=DUO_OUTER_LANDSCAPE),
 ]
 
+FOLDED = {"book-landscape": "iPhone Duo Book Pose", "laptop-portrait": "iPhone Duo Laptop Pose"}
+FOLDED_SIZES = {"book-landscape": (2853, 2007), "laptop-portrait": (2007, 2853)}
 FRAME_COLORS = {"iphone": "Black", "ipad": "default", "duo": "Night Sky"}
 
 
@@ -257,6 +266,25 @@ def background(canvas, index, lights, seed):
     grain = rng.normal(0, 2.4, (height, width, 1)).astype(np.float32)
     noisy = np.clip(np.asarray(picture, dtype=np.float32) + grain, 0, 255).astype(np.uint8)
     return Image.fromarray(noisy, "RGB").convert("RGBA")
+
+
+def embers(base, seed):
+    """Sparks rising from the foot of the panel, small and mostly low, each with a glow of its own."""
+    rng = np.random.default_rng(seed)
+    unit = min(base.size) / 1000
+    glow = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    cores = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    halos, points = ImageDraw.Draw(glow), ImageDraw.Draw(cores)
+    for _ in range(int(46 * base.width / base.height) + 26):
+        x, y = rng.uniform(0, base.width), base.height * (1 - rng.beta(1.1, 2.0))
+        size, warmth = unit * rng.uniform(0.9, 3.4), rng.uniform(0, 0.75)
+        color = tuple(int(a * (1 - warmth) + b * warmth) for a, b in zip((255, 176, 92), (255, 96, 128)))
+        strength = rng.uniform(0.25, 0.9) * (0.35 + 0.65 * y / base.height)
+        halos.ellipse((x - size * 5, y - size * 5, x + size * 5, y + size * 5), fill=color + (int(90 * strength),))
+        points.ellipse((x - size, y - size, x + size, y + size), fill=color + (int(235 * strength),))
+    base.alpha_composite(glow.filter(ImageFilter.GaussianBlur(9 * unit)))
+    base.alpha_composite(cores.filter(ImageFilter.GaussianBlur(0.8 * unit)))
+    return base
 
 
 def gradient_fill(size):
@@ -408,22 +436,34 @@ def balanced_sub(text, locale, canvas, max_width):
     return sub, lines
 
 
-def draw_brand(base, canvas, top):
-    """Embr's icon and name above the first panel's headline, and where they end."""
-    side = int(canvas.title_size * 0.86)
+def brand_mark(base, side, x, y, ends=False):
+    """Embr's icon and name, `side` pixels high, starting at `x` or ending there."""
     icon = Image.open(ICON).convert("RGBA").resize((side, side), Image.LANCZOS)
     mask = Image.new("L", (side * 4, side * 4), 0)
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, side * 4 - 1, side * 4 - 1), int(side * 4 * 0.225), fill=255)
     icon.putalpha(mask.resize((side, side), Image.LANCZOS))
+    name, gap = brand_name(side), int(side * 0.26)
+    if ends:
+        x -= brand_width(side)
+    base.alpha_composite(icon, (x, y))
+    _, upper, _, lower = name.getbbox("Embr")
+    ImageDraw.Draw(base).text((x + side + gap, y + (side - (lower - upper)) // 2 - upper), "Embr", font=name, fill=(255, 255, 255, 235))
+
+
+def brand_name(side):
     name = ImageFont.truetype(SF, int(side * 0.62), layout_engine=ImageFont.Layout.RAQM)
     name.set_variation_by_axes([100, 96, 400, 760])
-    label = "Embr"
-    gap = int(side * 0.26)
-    total = side + gap + int(name.getlength(label))
-    x = (canvas.width - total) // 2
-    base.alpha_composite(icon, (x, top))
-    left, upper, right, lower = name.getbbox(label)
-    ImageDraw.Draw(base).text((x + side + gap, top + (side - (lower - upper)) // 2 - upper), label, font=name, fill=(255, 255, 255, 235))
+    return name
+
+
+def brand_width(side):
+    return side + int(side * 0.26) + int(brand_name(side).getlength("Embr"))
+
+
+def draw_brand(base, canvas, top):
+    """Embr's icon and name above the first panel's headline, and where they end."""
+    side = int(canvas.title_size * 0.86)
+    brand_mark(base, side, (canvas.width - brand_width(side)) // 2, top)
     return top + side + int(canvas.title_size * 0.42)
 
 
@@ -457,27 +497,180 @@ def draw_text(base, caption, locale, canvas, top):
     return y
 
 
+def draw_line(base, runs, font, locale, x, y, width, side):
+    """One line of a headline, its white and its glowing words side by side, from a line's top at `y`. `side` is 0 for a
+    line that starts at `x`, 0.5 for one centred in `width` and 1 for one that ends there."""
+    space = font.size * 0.27
+    way = direction(locale)
+    lengths = [font.getlength(text, direction=way) for text, _ in runs]
+    pen = x + (width - sum(lengths) - space * (len(runs) - 1)) * side
+    pairs = list(zip(runs, lengths))
+    for (text, glows), length in reversed(pairs) if way == "rtl" else pairs:
+        image, offset = line_image(text, font, glows, way)
+        left = font.getbbox(text, direction=way)[0]
+        base.alpha_composite(image, (int(pen + left - 4), int(y + offset - 4)))
+        pen += length + space
+
+
+def wide_headline(base, caption, locale, canvas, top):
+    """The headline in one line when that leaves it large enough, otherwise in two, and where it ends."""
+    lines, accent = headline_lines(caption, locale), caption.get("accent", 1)
+    runs = [(line, number == accent) for number, line in enumerate(lines)]
+    room = canvas.width - canvas.margin * 2
+    for size in range(canvas.title_size, int(canvas.title_size * 0.66), -2):
+        title, _ = fonts(locale, size, canvas.sub_size)
+        if sum(title.getlength(line) for line in lines) + size * 0.27 <= room:
+            draw_line(base, runs, title, locale, canvas.margin, top, room, 0.5)
+            return top + int(size * 1.14)
+    title, size = fit_title(lines, locale, replace(canvas, title_size=int(canvas.title_size * 0.8)), room)
+    for run in runs:
+        draw_line(base, [run], title, locale, canvas.margin, top, room, 0.5)
+        top += int(size * 1.08)
+    return top + int(size * 0.06)
+
+
+def draw_wide(base, caption, locale, canvas, top):
+    """Paints the text of a sideways panel over its device, in as few lines as it takes, and returns where it ends."""
+    y = wide_headline(base, caption, locale, canvas, top) + int(canvas.sub_size * 0.3)
+    room = canvas.width - canvas.margin * 2
+    sub, lines = balanced_sub(caption["sub"], locale, canvas, room)
+    draw = ImageDraw.Draw(base)
+    for line in lines:
+        width = sub.getlength(line, direction=direction(locale))
+        draw.text(((canvas.width - width) / 2, y), line, font=sub, fill=(255, 255, 255, 190), direction=direction(locale))
+        y += int(sub.size * 1.3)
+    return y
+
+
+def ways_to_break(words):
+    """Every way to set a few words in lines."""
+    if len(words) == 1:
+        return [[words[0]]]
+    rest = ways_to_break(words[1:])
+    return [[words[0], *lines] for lines in rest] + [[f"{words[0]} {lines[0]}", *lines[1:]] for lines in rest]
+
+
+def column_headline(caption, locale, canvas, room):
+    """The headline broken for a narrow column: the largest size at which it takes at most four lines, none of them a
+    lone short word, with every line white or glowing as a whole. Chinese, Japanese and Thai keep their two lines."""
+    lines, accent = headline_lines(caption, locale), caption.get("accent", 1)
+    size = canvas.title_size
+    while True:
+        title, _ = fonts(locale, size, canvas.sub_size)
+        chosen = []
+        for number, line in enumerate(lines):
+            words = [line] if locale in CJK or locale == "th" else line.split()
+            fitting = [way for way in ways_to_break(words)
+                       if max(title.getlength(part) for part in way) <= room
+                       and (len(way) == 1 or min(title.getlength(part) for part in way) >= room * 0.34)]
+            if fitting:
+                way = min(fitting, key=lambda way: (len(way), np.std([title.getlength(part) for part in way])))
+                chosen.append([(part, number == accent) for part in way])
+        if len(chosen) == len(lines) and sum(map(len, chosen)) <= 4 or size < canvas.title_size * 0.4:
+            return title, [run for way in chosen for run in way]
+        size -= 3
+
+
+def column_sub(caption, locale, canvas, room):
+    """The words under a column's headline, in at most five lines of about one length."""
+    text, size = caption["sub"].replace("|", ""), canvas.sub_size
+    while True:
+        _, sub = fonts(locale, canvas.title_size, size)
+        lines = wrap(text, sub, room, locale)
+        if len(lines) <= 5 and max(sub.getlength(line) for line in lines) <= room or size <= canvas.sub_size * 0.72:
+            break
+        size -= 2
+    for narrower in range(room, room // 2, -6):
+        tried = wrap(text, sub, narrower, locale)
+        if len(tried) > len(lines) or max(sub.getlength(line) for line in tried) > narrower:
+            break
+        lines = tried
+    return sub, lines
+
+
+def draw_column(base, caption, locale, canvas, brand):
+    """Paints a panel's text in a column at the side the language starts on, in the middle of the height."""
+    room, right = int(canvas.width * canvas.column) - canvas.margin, direction(locale) == "rtl"
+    x = canvas.width - canvas.margin - room if right else canvas.margin
+    title, runs = column_headline(caption, locale, canvas, room)
+    sub, lines = column_sub(caption, locale, canvas, room)
+    step, sub_step = int(title.size * 1.07), int(sub.size * 1.36)
+    mark = int(canvas.title_size * 0.62) if brand else 0
+    height = mark + (int(mark * 0.62) if brand else 0) + step * len(runs) + int(sub.size * 0.7) + sub_step * len(lines)
+    y = (canvas.height - height) // 2 - int(canvas.height * 0.012)
+    if brand:
+        brand_mark(base, mark, x + room if right else x, y, right)
+        y += mark + int(mark * 0.62)
+    for run in runs:
+        draw_line(base, [run], title, locale, x, y, room, 1 if right else 0)
+        y += step
+    y += int(sub.size * 0.7)
+    draw = ImageDraw.Draw(base)
+    for line in lines:
+        start = x + room - sub.getlength(line, direction=direction(locale)) if right else x
+        draw.text((start, y), line, font=sub, fill=(255, 255, 255, 190), direction=direction(locale))
+        y += sub_step
+
+
+def pose_of(shot):
+    """The half-folded pose a capture was taken in, or nothing for a flat or a closed device."""
+    pose = shot.partition("__")[2]
+    return pose if pose in FOLDED else ""
+
+
+def in_frame(raw, color, target, *arguments):
+    """Draws the capture in its device frame with the `frames` CLI."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as scratch:
+        command = ["frames", "--json", "-c", color, *arguments, "-o", scratch, str(raw)]
+        result = subprocess.run(command, capture_output=True, text=True)
+        if result.returncode != 0:
+            sys.exit(f"frames failed for {raw}: {result.stderr.strip()}")
+        Image.open(json.loads(result.stdout)["output"]).save(target)
+
+
 def framed(raw, device, ui, shot, color):
     """The capture in its device frame, cached until the capture changes."""
     target = FRAMED / device / ui / f"{shot}.png"
     if target.exists() and target.stat().st_mtime >= raw.stat().st_mtime:
         return Image.open(target).convert("RGBA")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as scratch:
-        command = ["frames", "--json", "-c", color, "-o", scratch, str(raw)]
-        result = subprocess.run(command, capture_output=True, text=True)
-        if result.returncode != 0:
-            sys.exit(f"frames failed for {raw}: {result.stderr.strip()}")
-        output = json.loads(result.stdout)["output"]
-        Image.open(output).save(target)
+    in_frame(raw, color, target, *(["-d", FOLDED[pose_of(shot)]] if pose_of(shot) else []))
     return Image.open(target).convert("RGBA")
+
+
+def fold_map(pose):
+    """For every fourth pixel of a folded frame, the pixel of the capture it shows. The frame bends and shades what it is
+    given, so it is given a ramp in each direction and a black picture: what is left of the ramps without the black
+    one, against a channel that is full everywhere, is the place. Kept beside the framed captures."""
+    kept = FRAMED / "duo" / f"{pose}.npy"
+    if not kept.exists():
+        width, height = FOLDED_SIZES[pose]
+        ramps = np.zeros((height, width, 3), dtype=np.uint8)
+        ramps[..., 0] = np.linspace(0, 255, width)[None, :]
+        ramps[..., 1] = 255
+        ramps[..., 2] = np.linspace(0, 255, height)[:, None]
+        shown = []
+        with tempfile.TemporaryDirectory() as scratch:
+            for name, pixels in (("ramps", ramps), ("black", np.zeros_like(ramps))):
+                raw, target = Path(scratch) / f"{name}.png", Path(scratch) / f"{name}-framed.png"
+                Image.fromarray(pixels, "RGB").save(raw)
+                in_frame(raw, FRAME_COLORS["duo"], target, "-d", FOLDED[pose])
+                shown.append(np.asarray(Image.open(target).convert("RGB"), dtype=np.float32))
+        light = shown[0] - shown[1]
+        full = light[..., 1]
+        there = full > 60
+        full = np.where(there, full, 1)
+        found = np.stack([light[..., 0] / full * width, light[..., 2] / full * height], axis=-1)
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        np.save(kept, np.where(there[..., None], found, np.inf)[::4, ::4])
+    return np.load(kept)
 
 
 def shadowed(base, device, position, halo):
     """Places the device with a soft shadow under it and a coloured halo around it."""
     alpha = device.split()[3]
     x, y = position
-    pad = 160
+    pad = 380
     field_size = (device.width + pad * 2, device.height + pad * 2)
     shadow = Image.new("L", field_size, 0)
     shadow.paste(alpha, (pad, pad + 40))
@@ -515,6 +708,18 @@ class Stand:
 
     def of(self, point):
         return self.x + point[0] * self.scale, self.y + point[1] * self.scale
+
+
+@dataclass
+class FoldedStand(Stand):
+    """Where a half-folded device stands, whose screen is bent: `shows` says what each part of its picture shows."""
+
+    shows: np.ndarray = None
+
+    def of(self, point):
+        away = np.abs(self.shows[..., 0] - point[0]) + np.abs(self.shows[..., 1] - point[1])
+        row, column = np.unravel_index(int(np.argmin(away)), away.shape)
+        return self.x + column * 4 * self.scale, self.y + row * 4 * self.scale
 
 
 def rounded(image, radius):
@@ -639,36 +844,82 @@ def stacked(base, panel, device, ui, canvas, top, halo):
         y += height + gap
 
 
-def standing(base, panel, device, ui, canvas, top, halo):
-    """The device with its capture under the text, and where the capture's pixels are on the canvas then."""
+def stand_of(raw_path, image, shot, x, y, scale):
+    """Where a framed capture's pixels are on the canvas, once the device stands at a corner in a size."""
+    if pose_of(shot):
+        return FoldedStand(x, y, scale, shows=fold_map(pose_of(shot)))
+    raw = Image.open(raw_path)
+    return Stand(x + (image.width - raw.width) / 2 * scale, y + (image.height - raw.height) / 2 * scale, scale)
+
+
+def reflected(base, device, x, foot):
+    """The table under a device in laptop pose: a dark contact shadow, and the front edge mirrored in it, fading."""
+    depth = int(device.height * 0.13)
+    front = device.crop((0, device.height - depth, device.width, device.height)).transpose(Image.FLIP_TOP_BOTTOM)
+    fade = np.linspace(0.34, 0, depth, dtype=np.float32)[:, None] ** 1.3
+    front.putalpha(Image.fromarray((np.asarray(front.split()[3], dtype=np.float32) * fade).astype(np.uint8), "L"))
+    paste_clipped(base, front.filter(ImageFilter.GaussianBlur(5)), (x, foot))
+    contact = Image.new("RGBA", (device.width, 160), (0, 0, 0, 0))
+    ImageDraw.Draw(contact).ellipse((int(device.width * 0.03), 62, int(device.width * 0.97), 98), fill=(0, 0, 0, 210))
+    paste_clipped(base, contact.filter(ImageFilter.GaussianBlur(16)), (x, foot - 84))
+
+
+def paired(base, panel, device, ui, canvas, top, halo):
+    """A closed iPhone Duo before the open one, both in the size they have to each other in the hand. The closed one
+    stands where the open one has least to show, under its picture, and hangs off the foot of the panel."""
+    (open_path, open_image), (closed_path, closed_image) = (
+        (path, framed(path, device, ui, shot, FRAME_COLORS[device]))
+        for shot, path in ((shot, raw_for(device, ui, shot)) for shot in panel.shot))
+    width = int(canvas.width * 0.965)
+    opened = open_image.resize((width, round(open_image.height * width / open_image.width)), Image.LANCZOS)
+    scale = opened.height / closed_image.height
+    closed = closed_image.resize((round(closed_image.width * scale), opened.height), Image.LANCZOS)
+    shadowed(base, opened, ((canvas.width - width) // 2, top), VIOLET)
+    x, y = int(canvas.width * 0.018), top + int(opened.height * 0.5)
+    shadowed(base, closed, (x, y), ORANGE)
+    return stand_of(closed_path, closed_image, panel.shot[1], x, y, scale)
+
+
+def standing(base, panel, device, ui, canvas, top, halo, right_to_left=False):
+    """The device with its capture, and where the capture's pixels are on the canvas then."""
     raw_path = raw_for(device, ui, panel.shot)
     image = framed(raw_path, device, ui, panel.shot, FRAME_COLORS[device])
-    if panel.layout == "landscape":
-        room = canvas.height - top + int(canvas.height * 0.05)
-        width = min(int(canvas.width * canvas.landscape_width), int(room * image.width / image.height))
+    if panel.layout in ("beside", "wide"):
+        width = int(canvas.width * canvas.landscape_width)
     else:
         width = int(canvas.width * (panel.device_width or canvas.device_width))
     scale = width / image.width
     height = int(image.height * scale)
-    y = top + max(0, (canvas.height - top - height) // 2) if panel.layout == "landscape" else top
-    x = (canvas.width - width) // 2
-    shadowed(base, image.resize((width, height), Image.LANCZOS), (x, y), halo)
-    raw = Image.open(raw_path)
-    return Stand(x + (image.width - raw.width) / 2 * scale, y + (image.height - raw.height) / 2 * scale, scale)
+    x, y = (canvas.width - width) // 2, top
+    if panel.layout == "beside":
+        edge = int(canvas.width * 0.016)
+        x, y = edge if right_to_left else canvas.width - edge - width, (canvas.height - height) // 2
+    sized = image.resize((width, height), Image.LANCZOS)
+    if panel.layout == "table":
+        y = max(top, canvas.height - height - int(canvas.height * 0.085))
+        reflected(base, sized, x, y + height)
+    shadowed(base, sized, (x, y), halo)
+    return stand_of(raw_path, image, panel.shot, x, y, scale)
 
 
 def compose(panel, number, total, locale, device, canvas, table):
     ui = UI_LANGUAGE.get(locale, "en")
     canvas = panel.canvas or canvas
     base = background(canvas, number, strip_glows(total, canvas.width, canvas.height), seed=number * 31 + 7)
+    embers(base, seed=number * 17 + 3)
     caption = for_device(caption_for(locale, panel.key, table), device)
-    top = draw_brand(base, canvas, canvas.title_top - 40) if panel.brand else canvas.title_top
-    top = draw_text(base, caption, locale, canvas, top) + int(canvas.height * panel.drop)
     halo = VIOLET if number % 2 == 0 else ORANGE
-    if panel.layout == "stack":
-        stacked(base, panel, device, ui, canvas, top, halo)
-        return base.convert("RGB")
-    stand = standing(base, panel, device, ui, canvas, top, halo)
+    words, stand = Image.new("RGBA", base.size, (255, 255, 255, 0)), None
+    if panel.layout == "beside":
+        draw_column(words, caption, locale, canvas, panel.brand)
+        stand = standing(base, panel, device, ui, canvas, 0, halo, direction(locale) == "rtl")
+    else:
+        top = draw_brand(words, canvas, canvas.title_top - 40) if panel.brand else canvas.title_top
+        write = draw_wide if panel.layout == "wide" else draw_text
+        top = write(words, caption, locale, canvas, top) + int(canvas.height * panel.drop)
+        place = {"stack": stacked, "pair": paired}.get(panel.layout, standing)
+        stand = place(base, panel, device, ui, canvas, top, halo)
+    base.alpha_composite(words)
     if panel.speech:
         speak(base, panel.speech, stand, ui)
     for part in panel.parts:

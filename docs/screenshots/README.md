@@ -14,17 +14,18 @@ how it reads in 20 languages in `DemoSpeech+Readings`.
 
 | Panel | Capture | iPhone | iPad | Duo |
 |---|---|---|---|---|
-| subtitles | a Spanish stream (for Spanish pictures a Japanese one) read in the picture's language | 1 | 1 | 1 inner sideways, 7 outer upright |
-| readaloud | the streamer reads the viewer's own message aloud | 2 | 2 | 2 inner upright, 8 outer upright |
-| emotes | the emote keyboard over the Chats room | 3 | 3 | 5 inner upright |
-| again | What Was Said over a stream gone back in, on a Duo in book pose | 4 | 4 | 3 inner sideways |
-| hearth | Favorites | 5 | 6 | 6 inner upright |
-| fullscreen | full screen with chat, on the iPhone in three layouts | 6 | | 10 outer sideways |
-| chats, sidebyside | the Chats room | 7 | 5 | 4 inner sideways |
-| audio | sound alone | 8 | 9 | |
-| usercard | a chatter's card, as a moderator sees it | 9 | 7 | |
-| mentions | who mentioned the viewer, over the Chats room | | 8 | |
-| supporter | the Founding Member fitting room | 10 | 10 | 9 outer upright |
+| subtitles | a Spanish stream (for Spanish pictures a Japanese one) read in the picture's language | 1 | 1 | 1 book pose |
+| readaloud | the streamer reads the viewer's own message aloud | 2 | 2 | 2 laptop pose |
+| emotes | the emote keyboard over the Chats room | 3 | 3 | 6 inner upright |
+| again | What Was Said over a stream gone back in | 4 | 4 | 3 book pose |
+| hearth | Favorites | 5 | 6 | 4 laptop pose |
+| styles | the Chats room, every chat in a style of its own | 7 | 5 | 5 book pose |
+| unfold | the first capture on the open phone and on the closed one | | | 7 both, outer upright |
+| library | the Library room | 8 | 7 | 8 outer upright |
+| fullscreen | full screen with chat, on the iPhone in three layouts | 6 | | 9 outer sideways |
+| sidebyside | three chats next to each other | | 8 | |
+| audio | sound alone | 9 | 9 | |
+| supporter | the Founding Member fitting room | 10 | 10 | 10 outer upright |
 
 `scripts/capture-store-panels.py` holds the switches that pose each of them.
 
@@ -55,6 +56,14 @@ picture takes about 25 seconds.
   that simulator's Settings › Multitasking & Gestures first, or every picture has the window's resizing corner.
 - **iPhone Duo captures** need `duoctl` and the `iphone-duo` skill, whose `capture.py` knows the poses. The App Store takes
   ten pictures per language over all four sizes.
+- **A folded iPhone Duo is `frames`' own picture of it** (`iPhone Duo Book Pose`, `iPhone Duo Laptop Pose`), never a flat one
+  bent here. Its screen is not a rectangle there, so `store-panels.py` measures once where each pixel of a capture ends up, by
+  framing pictures whose colors are coordinates (`fold_map`, kept in `marketing/framed/duo/<pose>.npy`), and stands the
+  speech bubble and the large words by that. What belongs above the fold goes in laptop pose, what has two columns in book
+  pose: a screen of one column runs across the crease there.
+- **Layouts** (`Panel.layout`): `beside` sets the text in a column next to the whole device, on the other side in Arabic;
+  `table` stands a laptop on its reflection; `pair` lays the closed Duo over the open one at its true size; `wide` and
+  `stack` are for devices held sideways.
 - **Look at every panel in every language** at full size before it is uploaded: texts are cut, broken or wrong in one
   language and fine in the next.
 
