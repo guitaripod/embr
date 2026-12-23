@@ -10,6 +10,8 @@ private struct FakeStream {
     var start = 1_797_937_000.0
     var ads: [ClosedRange<Double>] = []
     var isFragmented = false
+    /// How much later than before Twitch dates the pieces now, as it does some time after an ad.
+    var shift = 0.0
 
     func list(at now: Double, quality: String = "480p") -> DatedPlaylist {
         let last = Int(((now - start - 3) / 2).rounded(.down))
@@ -19,7 +21,7 @@ private struct FakeStream {
             let from = start + Double(index) * 2
             let isAd = ads.contains { $0.contains(from) }
             if isAd { lines.append("#EXT-X-DATERANGE:ID=\"stitched-ad-1\",CLASS=\"twitch-stitched-ad\"") }
-            lines.append("#EXT-X-PROGRAM-DATE-TIME:" + LivePlaylistRewriter.format(Date(timeIntervalSince1970: from)))
+            lines.append("#EXT-X-PROGRAM-DATE-TIME:" + LivePlaylistRewriter.format(Date(timeIntervalSince1970: from + shift)))
             lines.append("#EXTINF:2.000," + (isAd ? "Amazon|1" : "live"))
             lines.append("\(quality)/\(index).ts?token=\(quality)")
         }
@@ -191,6 +193,22 @@ private func listed(_ playlist: String) -> (sequence: Int, pieces: [(uri: String
         for step in 230..<300 { tape.watch(stream, at: stream.start + 40 + Double(step) * 2) }
         #expect(try #require(tape.stretch).lowerBound >= stream.start + 600)
         #expect(tape.pieces.allSatisfy { !$0.isSeam })
+    }
+
+    @Test("A piece Twitch dates anew after an ad is held once, and none is lost")
+    func knowsAPieceByItsAddress() throws {
+        var stream = FakeStream()
+        stream.ads = [(stream.start + 60)...(stream.start + 209)]
+        var tape = LiveTape()
+        for step in 0..<100 { tape.watch(stream, at: stream.start + 40 + Double(step) * 2) }
+        let before = tape.pieces.count
+        stream.shift = 8.83
+        for step in 100..<110 { tape.watch(stream, at: stream.start + 40 + Double(step) * 2) }
+        let addresses = tape.pieces.map(\.segment.url)
+        #expect(Set(addresses).count == addresses.count)
+        #expect(addresses.count == before + 10)
+        #expect(tape.pieces.filter(\.isSeam).count == 2)
+        for (piece, next) in zip(tape.pieces, tape.pieces.dropFirst()) { #expect(next.segment.start > piece.segment.end - LiveTape.tolerance) }
     }
 
     @Test("An ad break adds nothing, and an empty tape reaches nowhere")

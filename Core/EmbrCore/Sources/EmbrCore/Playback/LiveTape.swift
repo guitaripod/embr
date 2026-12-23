@@ -65,6 +65,9 @@ public nonisolated struct LiveTape: Sendable, Equatable {
     /// Takes in what `playlist`, a reload of the live playlist of `quality` without its ads and without the segments
     /// Twitch is still writing, lists beyond what the tape already holds at `now` by the device's clock.
     ///
+    /// A piece is known by its address as well as by its date: some time after an ad Twitch dates the pieces it lists anew,
+    /// 1.77 seconds later for every ad, and up to nine seconds would be shown twice (measured 2026-12-23).
+    ///
     /// A tape nobody plays can go over to a better quality at once and take the pieces they both have from it
     /// (`replacing`): a stream starts in a low quality for a few seconds, and going back to its first half minute would
     /// show just that. A tape that plays keeps every piece at its address, or AVPlayer stops.
@@ -79,6 +82,7 @@ public nonisolated struct LiveTape: Sendable, Equatable {
         for segment in playlist.segments {
             let last = pieces.last
             if let last, segment.start <= last.segment.end - Self.tolerance { continue }
+            if pieces.contains(where: { $0.segment.url == segment.url }) { continue }
             let follows = last.map {
                 segment.start - $0.segment.end < Self.tolerance && $0.quality == quality && $0.segment.initialization == segment.initialization
             } ?? true
