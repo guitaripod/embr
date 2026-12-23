@@ -73,6 +73,19 @@ final class EmbrTVStudioTests: XCTestCase {
         XCTAssertTrue(app.buttons["Restore Purchases"].waitForExistence(timeout: 5))
     }
 
+    func testTheCodeToShareLeavesForSettingsOnMenu() {
+        app.launchArguments += ["-tvRoute", "share"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["embr.midgarcorp.cc/lumenfox"].waitForExistence(timeout: 15))
+        pause(1)
+        snap("40-share")
+        remote.press(.menu)
+        pause(2)
+        snap("41-back-in-settings")
+        XCTAssertFalse(app.staticTexts["embr.midgarcorp.cc/lumenfox"].exists)
+        XCTAssertTrue(app.staticTexts["Terms of Use"].waitForExistence(timeout: 5) || app.cells.count > 0)
+    }
+
     private func pause(_ seconds: TimeInterval) {
         Thread.sleep(forTimeInterval: seconds)
     }

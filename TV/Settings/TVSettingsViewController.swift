@@ -27,6 +27,7 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
         case studioPro
         case restore
         case channel
+        case share
         case permissions
         case sample
         case chatTextSize
@@ -123,7 +124,7 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
     }
 
     func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
-        let ownTitle = viewController is TVSettingsPageViewController || viewController is TVTextViewController
+        let ownTitle = viewController is TVSettingsPageViewController || viewController is TVTextViewController || viewController is TVShareViewController
         navigationController.setNavigationBarHidden(ownTitle, animated: animated)
     }
 
@@ -168,7 +169,7 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
                 title: String(localized: "Your Channel", comment: "Settings section"),
                 detail: String(localized: "Studio shows your own channel, or one you moderate. Permissions decide what Studio may read and do on Twitch.", comment: "Settings section"),
                 picture: .symbol("person.crop.square.fill"),
-                rows: user == nil ? [.sample] : [.channel, .permissions, .sample]
+                rows: user == nil ? [.sample] : [.channel, .share, .permissions, .sample]
             ),
             Section(
                 title: String(localized: "Screen", comment: "Settings section"),
@@ -288,6 +289,9 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
             content.secondaryText = studio.role == .moderator
                 ? String(localized: "Moderating \(studio.moderatedChannelName ?? studio.moderatedChannelLogin ?? "")", comment: "Studio settings row")
                 : String(localized: "My Channel", comment: "Studio settings row")
+            cell.accessoryType = .disclosureIndicator
+        case .share:
+            content.text = String(localized: "Share This Channel", comment: "Apple TV settings row and page: a code to scan with a phone")
             cell.accessoryType = .disclosureIndicator
         case .permissions:
             content.text = String(localized: "Permissions", comment: "Studio settings row")
@@ -431,6 +435,8 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
             }
         case .channel:
             coordinator?.chooseChannel(from: self)
+        case .share:
+            shareChannel()
         case .permissions:
             coordinator?.changePermissions(from: self)
         case .sample:
@@ -550,6 +556,15 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
             choose(options[index])
         }
         navigationController?.pushViewController(picker, animated: true)
+    }
+
+    /// Opens the code of the channel Studio runs here: the one being moderated, or one's own.
+    private func shareChannel() {
+        let studio = StudioSettingsStore.shared.current
+        let moderated = studio.role == .moderator ? studio.moderatedChannelLogin : nil
+        guard let login = moderated ?? user?.login else { return }
+        let name = moderated == nil ? user?.displayName : studio.moderatedChannelName
+        navigationController?.pushViewController(TVShareViewController(login: login, name: name ?? login), animated: true)
     }
 
     private func confirmSignOut() {
