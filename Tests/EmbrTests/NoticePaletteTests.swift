@@ -24,6 +24,20 @@ import UIKit
         }
     }
 
+    @Test(arguments: looks) func theReadAloudMarkReadsOnItsRowInEveryAccent(theme: SupporterTheme, style: UIUserInterfaceStyle) {
+        let traits = UITraitCollection {
+            $0.userInterfaceStyle = style
+            $0[SupporterThemeTrait.self] = theme
+        }
+        let page = ChatStyle.Ink(Theme.background, traits: traits)
+        for accent in SupporterAccent.allCases.map(\.color) {
+            let mark = ChatStyle.Ink(Theme.accentOnRow(accent), traits: traits)
+            for wash in [0.16, 0.24] {
+                #expect(mark.contrast(with: page.mixed(with: ChatStyle.Ink(accent, traits: traits), amount: wash)) >= 4.49)
+            }
+        }
+    }
+
     @Test func aToneOverVideoStaysPastelInLightMode() {
         let light = UITraitCollection(userInterfaceStyle: .light)
         let dark = UITraitCollection(userInterfaceStyle: .dark)

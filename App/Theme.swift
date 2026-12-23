@@ -63,7 +63,8 @@ enum Theme {
 
     static let liveDot = UIColor.systemRed
     static var highlightedMessage: UIColor { accent.withAlphaComponent(0.16) }
-    static var mentionBackground: UIColor { accent.withAlphaComponent(0.24) }
+    static var mentionBackground: UIColor { accent.withAlphaComponent(mentionWash) }
+    private static let mentionWash = 0.24
 
     static let emoteOnly = UIColor.systemYellow
     static let followersOnly = UIColor.systemTeal
@@ -115,6 +116,15 @@ enum Theme {
     /// A Founding Supporter's flame color as their name color, kept readable on the page like a Twitch color.
     static func readableNameColor(_ color: UIColor) -> UIColor {
         UIColor { traits in readable(color, dark: traits.userInterfaceStyle == .dark) }
+    }
+
+    /// The accent for small type on the row of a message that names the viewer or was read aloud, lightened or darkened
+    /// only as far as it needs to read there.
+    static func accentOnRow(_ accent: UIColor = Theme.accent) -> UIColor {
+        UIColor { traits in
+            let page = ChatStyle.Ink(background, traits: traits), accent = ChatStyle.Ink(accent, traits: traits)
+            return accent.readable(on: page.mixed(with: accent, amount: mentionWash), contrast: 4.5).uiColor
+        }
     }
 
     private static func readable(_ color: UIColor, dark: Bool) -> UIColor {

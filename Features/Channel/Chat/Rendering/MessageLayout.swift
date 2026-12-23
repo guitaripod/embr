@@ -242,7 +242,7 @@ struct MessageLayout {
         let gap = text.string.hasSuffix(" ") ? " " : "  "
         return NSAttributedString(string: gap + mark.text + "\u{00A0}" + Self.readAloud.replacingOccurrences(of: " ", with: "\u{00A0}"), attributes: [
             .font: usernameFont.withSize(max(11, font.pointSize - 2)),
-            .foregroundColor: ink.accent ?? Theme.accent,
+            .foregroundColor: ink.accent ?? Theme.accentOnRow(),
         ])
     }
 
