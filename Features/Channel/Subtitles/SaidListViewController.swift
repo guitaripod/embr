@@ -64,6 +64,7 @@ final class SaidListViewController: UIViewController {
         navigationItem.standardAppearance = bar
         navigationItem.compactAppearance = bar
         navigationItem.scrollEdgeAppearance = bar
+        if #available(iOS 27.0, *) { navigationItem.navigationBarMinimization.minimizationBehavior = .never }
         setUpSearch()
         setUpList()
         setUpJump()
@@ -116,7 +117,12 @@ final class SaidListViewController: UIViewController {
         var configuration = UICollectionLayoutListConfiguration(appearance: .plain)
         configuration.showsSeparators = false
         configuration.backgroundColor = .clear
-        collectionView = UICollectionView(frame: view.bounds, collectionViewLayout: UICollectionViewCompositionalLayout.list(using: configuration))
+        let layout = UICollectionViewCompositionalLayout { _, environment in
+            let section = NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: environment)
+            section.contentInsetsReference = .safeArea
+            return section
+        }
+        collectionView = UICollectionView(frame: view.bounds, collectionViewLayout: layout)
         collectionView.backgroundColor = .clear
         collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         collectionView.keyboardDismissMode = .onDrag
