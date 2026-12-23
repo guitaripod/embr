@@ -7,6 +7,24 @@ protocol PlaybackPage: AnyObject {}
 extension ChannelViewController: PlaybackPage {}
 extension VideoViewController: PlaybackPage {}
 
+/// A page that may give its picture the whole window, which the app's own bars then leave to it.
+@MainActor
+protocol WindowTaking: AnyObject {
+    var takesWindow: Bool { get }
+}
+
+extension ChannelViewController: WindowTaking {
+    var takesWindow: Bool { currentLayout.arrangement != .sideBySide }
+}
+
+extension VideoViewController: WindowTaking {
+    var takesWindow: Bool { isStandalone }
+}
+
+extension VODViewController: WindowTaking {
+    var takesWindow: Bool { isFullscreenApplied }
+}
+
 @MainActor
 protocol ScrollsToTop: AnyObject {
     func scrollToTop()

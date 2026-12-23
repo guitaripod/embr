@@ -133,6 +133,7 @@ final class RootTabBarController: UITabBarController {
         }
         registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: RootTabBarController, _) in
             controller.updateLiveRefresh()
+            controller.giveWindowToPicture()
         }
     }
 
@@ -281,6 +282,7 @@ final class RootTabBarController: UITabBarController {
             select(.settings)
         }
         if !first { updateLiveRefresh() }
+        giveWindowToPicture()
     }
 
     /// Which room a tab stands for, so a window that changes shape can stay in it.
@@ -316,11 +318,13 @@ final class RootTabBarController: UITabBarController {
         selectedTab = target
     }
 
-    /// Leaving a tab while a channel or video plays in it closes that page, so its stream does
-    /// not go on playing out of sight and the tab bar it hid comes back.
+    /// Leaving a tab while a channel or video plays in it closes that page, as going back does: its stream goes on in
+    /// the floating bar and the tab bar it hid comes back. The pop is laid out at once, since a page still waiting to
+    /// leave when the room changes is dropped without a word.
     func closePlayback(in navigation: UINavigationController?) {
-        guard let navigation, navigation.viewControllers.contains(where: { $0 is PlaybackPage }) else { return }
+        guard let navigation, navigation.viewControllers.contains(where: { $0 is PlaybackPage || ($0 as? WindowTaking)?.takesWindow == true }) else { return }
         navigation.popToRootViewController(animated: false)
+        navigation.view.layoutIfNeeded()
     }
 
     /// The room the viewer was in before this one, so the Clips room can hand the window back
@@ -335,7 +339,7 @@ final class RootTabBarController: UITabBarController {
     /// to the order: hiding the sidebar before the tab bar leaves a phantom bottom bar in the
     /// safe area, and showing the tab bar before the sidebar leaves the sidebar's inset behind.
     func beginPlayback(keepsRails: Bool = false) {
-        guard usesSidebar, !hidesChromeForPlayback, !keepsRails else { return }
+        guard roomsStandOnTop, !hidesChromeForPlayback, !keepsRails else { return }
         hidesChromeForPlayback = true
         restoresSidebar = !sidebar.isHidden
         setTabBarHidden(true, animated: false)

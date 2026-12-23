@@ -203,6 +203,18 @@ extension RootTabBarController {
         }
     }
 
+    /// Whether the rooms stand at the top of the window, over the page in front, where a push does not take them away. An
+    /// iPad puts them there in every window that is not as narrow as a phone, however low it is.
+    var roomsStandOnTop: Bool {
+        usesSidebar || traitCollection.userInterfaceIdiom == .pad && traitCollection.horizontalSizeClass == .regular
+    }
+
+    /// A picture in front has the whole of a window that grew until the rooms stand on top, as if it had opened there.
+    func giveWindowToPicture() {
+        guard (selectedNavigationController?.topViewController as? WindowTaking)?.takesWindow == true else { return }
+        beginPlayback()
+    }
+
     /// Hides the navigation chrome while the Clips room plays its tape: a sidebar gives its room back to the
     /// player, while every other phone-shaped window keeps the room's existing bar and turns the tape sideways.
     func setClipsRoomBarHidden(_ hidden: Bool, animated: Bool) {
