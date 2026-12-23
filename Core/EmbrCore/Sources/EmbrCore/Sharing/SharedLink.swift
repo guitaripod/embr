@@ -33,10 +33,16 @@ public nonisolated enum SharedLink: Sendable, Hashable {
             self = .channel(bare)
             return
         }
-        guard trimmed.contains("."), !trimmed.contains(where: \.isWhitespace) else { return nil }
-        let isWhole = trimmed.lowercased().hasPrefix("https://") || trimmed.lowercased().hasPrefix("http://")
-        guard let url = URL(string: isWhole ? trimmed : "https://\(trimmed)") else { return nil }
+        guard let url = Self.address(in: trimmed) else { return nil }
         self.init(url)
+    }
+
+    /// The web address somebody pasted, with or without its https, or nil for anything that is only words.
+    public static func address(in text: String) -> URL? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.contains("."), trimmed.contains("/"), !trimmed.contains(where: \.isWhitespace) else { return nil }
+        let isWhole = trimmed.lowercased().hasPrefix("https://") || trimmed.lowercased().hasPrefix("http://")
+        return URL(string: isWhole ? trimmed : "https://\(trimmed)")
     }
 
     /// Reads a link: one of the site's pages, any address of Twitch's that names something, or `embr://`.

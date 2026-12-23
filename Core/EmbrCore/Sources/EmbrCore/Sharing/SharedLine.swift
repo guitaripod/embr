@@ -27,6 +27,16 @@ public nonisolated struct SharedLine: Sendable, Hashable {
         self.text = Self.tidy(text)
     }
 
+    /// The chat a link of the site carries, oldest first, without the lines its page would leave out.
+    public static func lines(in url: URL) -> [SharedLine] {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedQueryItems ?? []
+        return items.filter { $0.name == "c" }.suffix(limit).compactMap { item in
+            guard let value = item.value?.replacingOccurrences(of: "+", with: "%20").removingPercentEncoding,
+                  let split = value.firstIndex(of: ":") else { return nil }
+            return SharedLine(name: String(value[..<split]), text: String(value[value.index(after: split)...]))
+        }
+    }
+
     public static func refusal(of text: String) -> Refusal? {
         let words = tidy(text)
         if words.isEmpty { return .empty }

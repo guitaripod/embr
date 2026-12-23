@@ -88,6 +88,7 @@ import Testing
         #expect(items.map(\.name) == ["t", "c", "c"])
         #expect(items.compactMap(\.value) == ["1m30s", "Mika:KEKW 100% + more", ":é 🔥"])
         #expect(!url.absoluteString.contains("+"))
+        #expect(SharedLine.lines(in: url) == lines)
     }
 }
 
@@ -106,10 +107,72 @@ import Testing
         #expect(SharedLine(name: "Mika", text: text) == nil)
     }
 
+    @Test func readsTheSitesOwnAddressesAndDropsWhatItWouldNotShow() throws {
+        let url = try #require(URL(string: "https://embr.midgarcorp.cc/lumenfox?c=Mika:that+was+insane&c=nobody&c=X:see%20evil.com&c=:KEKW"))
+        #expect(SharedLine.lines(in: url) == [SharedLine(name: "Mika", text: "that was insane"), SharedLine(name: nil, text: "KEKW")])
+    }
+
     @Test func aNameIsLettersOrNothing() {
         #expect(SharedLine.name("Мика 2") == "Мика 2")
         #expect(SharedLine.name("free<b>") == nil)
         #expect(SharedLine.name(String(repeating: "a", count: 21)) == nil)
         #expect(SharedLine(name: "x.com", text: "hi")?.name == nil)
+    }
+}
+
+@Suite struct NamelessChatTests {
+    private func message(_ login: String, _ name: String, _ fragments: [ChatFragment], reply: ReplyContext? = nil, notice: ChannelNotice? = nil) -> ChatMessage {
+        ChatMessage(id: UUID().uuidString, channelID: "1", timestamp: Date(timeIntervalSince1970: 0), author: ChatUser(id: "u-\(login)", login: login, displayName: name), fragments: fragments, reply: reply, notice: notice)
+    }
+
+    private func hidden(_ messages: [ChatMessage]) -> [ChatMessage] {
+        NamelessChat.hiding(messages, streamer: "LumenFox") { "Chatter \($0)" }
+    }
+
+    @Test func aPersonKeepsOneLetterAndTheStreamerTheirName() {
+        let chat = hidden([
+            message("mika", "Mika", [.text("gg @LumenFox and @rex")]),
+            message("rex", "Rex", [.text("thanks mika, Also "), .mention(MentionRef(userID: "u-mika", login: "mika", displayName: "Mika"))]),
+            message("lumenfox", "LumenFox", [.text("love you all")]),
+        ])
+        #expect(chat.map(\.author.displayName) == ["Chatter A", "Chatter B", "LumenFox"])
+        #expect(chat.map(\.plainText) == ["gg @LumenFox and @Chatter B", "thanks Chatter A, Also @Chatter A", "love you all"])
+        #expect(!chat.contains { $0.author.id == "u-mika" })
+    }
+
+    @Test func repliesAndNoticesLoseTheNamesToo() {
+        let reply = ReplyContext(parentMessageID: "p", parentUserID: "u-zoe", parentLogin: "zoe_quartz", parentDisplayName: "Zoe_Quartz", parentText: "rex is right")
+        let chat = hidden([
+            message("rexplays", "RexPlays", [.text("yes")], reply: reply),
+            message("mika", "Mika", [], notice: ChannelNotice(kind: .sub, systemMessage: "Mika subscribed at Tier 1.")),
+        ])
+        #expect(chat[0].reply?.parentDisplayName == "Chatter A")
+        #expect(chat[0].reply?.parentLogin == "nameless")
+        #expect(chat[1].notice?.systemMessage == "Chatter C subscribed at Tier 1.")
+    }
+}
+
+@Suite struct LegibleNamesTests {
+    private func message(_ color: ChatColor?) -> ChatMessage {
+        ChatMessage(
+            id: "1", channelID: "1", timestamp: Date(timeIntervalSince1970: 0),
+            author: ChatUser(id: "1", login: "vyxlls", displayName: "Vyxlls", color: color), fragments: [.text("kick it")])
+    }
+
+    @Test(arguments: [ChatColor(red: 0, green: 0, blue: 255), ChatColor(red: 0, green: 0, blue: 0), ChatColor(red: 139, green: 0, blue: 0)])
+    func aDarkNameReadsOnADarkPicture(color: ChatColor) throws {
+        let page = ChatStyle.Ink(0x0D0A14)
+        let legible = message(color).legible(on: page)
+        let shown = try #require(legible.author.color)
+        #expect(ChatStyle.Ink(shown).contrast(with: page) >= 4.9)
+        #expect(legible.author.displayName == "Vyxlls")
+        #expect(legible.plainText == "kick it")
+    }
+
+    @Test func aBrightNameKeepsItsColorAndNoColorStaysNone() {
+        let page = ChatStyle.Ink(0x0D0A14)
+        let coral = ChatColor(red: 255, green: 127, blue: 80)
+        #expect(message(coral).legible(on: page).author.color == coral)
+        #expect(message(nil).legible(on: page).author.color == nil)
     }
 }

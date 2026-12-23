@@ -4,7 +4,7 @@ public struct ChatMessage: Sendable, Equatable, Identifiable {
     public let id: String
     public let channelID: String
     public let timestamp: Date
-    public let author: ChatUser
+    public var author: ChatUser
     public let fragments: [ChatFragment]
     public let badges: [MessageBadge]
     public let messageType: MessageType
