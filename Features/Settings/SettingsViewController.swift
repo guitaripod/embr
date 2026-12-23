@@ -132,7 +132,7 @@ final class SettingsViewController: SettingsPageViewController {
             case .video: SettingsIcon(symbol: "play.rectangle.fill", color: .systemRed)
             case .fullscreen: SettingsIcon(symbol: "arrow.up.left.and.arrow.down.right", color: .systemOrange)
             case .gestures: SettingsIcon(symbol: "hand.draw.fill", color: .systemPink)
-            case .notifications: SettingsIcon(symbol: "bell.badge.fill", color: .systemRed)
+            case .notifications: SettingsIcon(symbol: "bell.badge.fill", color: NoticePalette.tile)
             case .safety: SettingsIcon(symbol: "hand.raised.fill", color: .systemIndigo)
             case .help: SettingsIcon(symbol: "questionmark.circle.fill", color: .systemTeal)
             case .about: SettingsIcon(symbol: "info.circle.fill", color: .systemGray)

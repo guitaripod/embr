@@ -241,7 +241,7 @@ final class VideoOverlayView: UIView {
         playPauseButton.isUserInteractionEnabled = visible
     }
 
-    func showError(_ message: String, symbol: String, canRetry: Bool, actionTitle: String = String(localized: "Try Again"), tint: UIColor = .systemOrange) {
+    func showError(_ message: String, symbol: String, canRetry: Bool, actionTitle: String = String(localized: "Try Again"), tint: UIColor = NoticePalette.caution.onDark) {
         presentNotice(message: message, symbol: symbol, tint: tint, actionTitle: canRetry ? actionTitle : nil)
     }
 

@@ -15,7 +15,7 @@ enum StudioPalette {
     static let rose = UIColor(red: 1.0, green: 0.31, blue: 0.529, alpha: 1)
     static let violet = UIColor(red: 0.69, green: 0.44, blue: 1.0, alpha: 1)
     static let live = UIColor.systemRed
-    static let good = UIColor(red: 0.239, green: 0.863, blue: 0.592, alpha: 1)
+    static let good = NoticePalette.good.onDark
     static let gradient = [emberLight, rose, violet]
 }
 

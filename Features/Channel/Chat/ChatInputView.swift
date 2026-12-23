@@ -673,16 +673,16 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
         let color: UIColor
         if let dropReason {
             text = dropReason
-            color = Self.errorText
+            color = NoticePalette.problem.color
         } else if remaining < 0 {
             text = String(localized: "Over the limit: \(-remaining)")
-            color = Self.errorText
+            color = NoticePalette.problem.color
         } else if remaining <= ChatMetrics.counterThreshold {
             text = String(localized: "Characters left: \(remaining)")
             color = Theme.secondaryText
         } else if cooldownRemaining > 0 {
             text = String(localized: "Slow mode: you can send again in \(cooldownRemaining)s")
-            color = Self.slowModeText
+            color = NoticePalette.caution.color
         } else {
             text = nil
             color = Theme.secondaryText
@@ -693,10 +693,6 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
             setArrangedHidden(statusRow, text == nil)
         }
     }
-
-    /// Status colors deep enough to read as small text on the light theme, the system hues on the dark one.
-    private static let errorText = Theme.dynamic(light: UIColor(red: 0.77, green: 0.12, blue: 0.10, alpha: 1), dark: .systemRed)
-    private static let slowModeText = Theme.dynamic(light: UIColor(red: 0.66, green: 0.33, blue: 0.0, alpha: 1), dark: .systemOrange)
 
     private var cooldownRemaining: Int {
         guard let cooldownEnds else { return 0 }

@@ -127,7 +127,7 @@ final class StudioTopMomentView: UIView {
         switch style {
         case .ember: gradient.colors = [StudioPalette.emberLight.cgColor, StudioPalette.rose.cgColor]
         case .violet: gradient.colors = [StudioPalette.violet.cgColor, StudioPalette.rose.cgColor]
-        case .alarm: gradient.colors = [UIColor.systemRed.cgColor, StudioPalette.rose.cgColor]
+        case .alarm: gradient.colors = [NoticePalette.problem.onDark.cgColor, StudioPalette.rose.cgColor]
         case .glass: break
         }
         let dark = style == .glass

@@ -200,7 +200,7 @@ final class LiveAlertsViewController: UIViewController {
             default: self.statusContent()
             }
             var background = UIBackgroundConfiguration.listCell()
-            background.backgroundColor = item == .twitch ? UIColor.systemOrange.withAlphaComponent(0.16) : Theme.surface
+            background.backgroundColor = item == .twitch ? NoticePalette.caution.card : Theme.surface
             background.cornerRadius = 14
             background.backgroundInsets = NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
             cell.backgroundConfiguration = background
@@ -370,7 +370,7 @@ final class LiveAlertsViewController: UIViewController {
     private func twitchContent() -> UIListContentConfiguration {
         var content = UIListContentConfiguration.subtitleCell()
         content.image = UIImage(systemName: "exclamationmark.triangle.fill")
-        content.imageProperties.tintColor = .systemOrange
+        content.imageProperties.tintColor = NoticePalette.caution.color
         content.textProperties.font = UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 16, weight: .semibold))
         content.secondaryTextProperties.color = Theme.secondaryText
         content.secondaryTextProperties.numberOfLines = 0
@@ -568,7 +568,7 @@ final class LiveAlertsViewController: UIViewController {
             done(true)
         }
         mute.image = UIImage(systemName: alerting ? "bell.slash" : "bell.badge")
-        mute.backgroundColor = .systemIndigo
+        mute.backgroundColor = NoticePalette.tile
         return UISwipeActionsConfiguration(actions: [delete, mute])
     }
 

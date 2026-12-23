@@ -52,7 +52,7 @@ final class ComingUpCell: UICollectionViewCell {
             eyebrow.text = upcoming.isCanceled
                 ? String(localized: "Canceled", comment: "Activity, a scheduled stream the channel called off")
                 : Self.when(upcoming.start, now: now)
-            eyebrow.textColor = upcoming.isCanceled ? .systemRed : Theme.accent
+            eyebrow.textColor = upcoming.isCanceled ? NoticePalette.problem.color : Theme.accent
             let words = upcoming.title.isEmpty ? upcoming.category : upcoming.title
             title.attributedText = NSAttributedString(string: words, attributes: upcoming.isCanceled ? [.strikethroughStyle: NSUnderlineStyle.single.rawValue] : [:])
             footer.text = upcoming.title.isEmpty ? nil : upcoming.category
@@ -71,7 +71,7 @@ final class ComingUpCell: UICollectionViewCell {
             load(URL(string: release.coverURL), avatar: false)
             name.text = release.name
             eyebrow.text = Self.releaseDay(release.date, now: now)
-            eyebrow.textColor = .systemGreen
+            eyebrow.textColor = NoticePalette.good.color
             title.attributedText = NSAttributedString(string: release.parentName.isEmpty
                 ? String(localized: "New game", comment: "Activity, a game coming out that is not an expansion")
                 : String(localized: "Expansion for \(release.parentName)", comment: "Activity, a game coming out that expands another"))
@@ -256,8 +256,8 @@ final class WhisperCardCell: UICollectionViewCell {
         name.textColor = Theme.primaryText
         name.adjustsFontForContentSizeCategory = true
         badge.font = .monospacedDigitSystemFont(ofSize: 12, weight: .bold)
-        badge.textColor = .white
-        badge.backgroundColor = Theme.accent
+        badge.textColor = NoticePalette.onCount
+        badge.backgroundColor = NoticePalette.count
         badge.layer.cornerRadius = 9
         badge.clipsToBounds = true
         badge.textAlignment = .center

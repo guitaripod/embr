@@ -95,7 +95,7 @@ final class FollowingViewController: UIViewController {
         alertsItem.accessibilityLabel = String(localized: "Activity", comment: "The viewer's activity page title: live alerts, whispers, schedules and channel news")
         alertsItem.accessibilityValue = count > 0 ? String(localized: "\(count) new", comment: "Live alerts bell, VoiceOver") : nil
         if #available(iOS 26.0, *) {
-            alertsItem.badge = count > 0 ? .count(count) : nil
+            alertsItem.badge = NoticePalette.barBadge(count)
         } else {
             alertsItem.image = UIImage(systemName: count > 0 ? "bell.badge" : "bell")
         }

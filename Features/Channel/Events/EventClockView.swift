@@ -76,7 +76,7 @@ final class EventClockView: UIView {
     func show(_ tally: EventTally, now: Double) {
         let seconds = tally.secondsLeft(now: now)
         let urgent = tally.phase == .open && seconds <= 10
-        let tint: UIColor = urgent ? .systemRed : (tally.phase.isFinal || tally.phase == .locked ? Theme.secondaryText : Theme.accent)
+        let tint: UIColor = urgent ? NoticePalette.problem.color : (tally.phase.isFinal || tally.phase == .locked ? Theme.secondaryText : Theme.accent)
         label.textColor = tint
         ring.strokeColor = tint.cgColor
         track.strokeColor = tint.withAlphaComponent(0.22).cgColor
