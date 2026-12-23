@@ -273,6 +273,19 @@ enum DemoTransport {
         "Full run, start to finish", "Highlights: the comeback", "Community night, part 2",
         "Learning the new patch live", "Chill stream with requests", "The long one: 7 hours, no breaks"
     ]
+    /// The past broadcasts the posed Library holds, each with a name and a length of its own, since they stand side by side.
+    private static let libraryVideos: [String: (title: String, duration: String)] = [
+        "vod-orbitalnora-0": ("The Cistern skip, all night long", "3h41m12s"),
+        "vod-rookery-2": ("Blitz with viewers, then an endgame clinic", "2h5m33s"),
+        "vod-kitsunetea-3": ("お茶と雑談、リクエスト回", "1h17m20s"),
+        "vod-crimsoncarto-0": ("The siege of the northern pass", "3h8m40s"),
+        "vod-thunderpanda-0": ("940,000 points on one coin", "1h54m27s"),
+        "vod-cobaltcove-0": ("Cartridge 31: the one that would not save", "2h47m19s"),
+        "vod-marigoldfm-0": ("Sunday shed radio, side B", "5h2m33s"),
+        "vod-copperlark-0": ("A whole track out of kitchen sounds", "2h26m51s"),
+        "vod-tinkerwick-1": ("Der Prototyp läuft, fast ohne Rauch", "42m8s"),
+        "vod-bramblejack-2": ("Day 97: raising the harbour wall", "4h12m6s"),
+    ]
     private static let clipTitles = [
         "That was not supposed to work", "Chat called it", "Cleanest finish of the week", "The cat joins the stream",
         "Perfect timing", "How is that even possible", "Chat goes quiet", "One more try"
@@ -305,17 +318,18 @@ enum DemoTransport {
         let durations = ["3h41m12s", "42m8s", "2h5m33s", "1h17m20s", "4h2m9s", "7h11m48s"]
         let kinds = ["archive", "highlight", "archive", "archive", "upload", "archive"]
         let created = DemoWorld.pastBegan(index)
+        let id = "vod-\(channel.login)-\(index)"
         return [
-            "id": "vod-\(channel.login)-\(index)",
+            "id": id,
             "user_id": channel.id,
             "user_login": channel.login,
             "user_name": channel.name,
-            "title": vodTitles[index],
+            "title": libraryVideos[id]?.title ?? vodTitles[index],
             "created_at": iso(created),
             "published_at": iso(created),
             "thumbnail_url": "https://\(DemoWorld.host)/vod/\(channel.login)\(index)/%{width}x%{height}",
             "view_count": 38000 / (index + 2) + 211 * index,
-            "duration": durations[index],
+            "duration": libraryVideos[id]?.duration ?? durations[index],
             "type": kinds[index]
         ]
     }
