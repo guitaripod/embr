@@ -85,6 +85,7 @@ final class StudioViewController: UIViewController {
         navigationItem.title = String(localized: "Embr Studio", comment: "Studio screen title")
         navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self] _ in self?.close() })
         navigationItem.rightBarButtonItems = [UIBarButtonItem(image: UIImage(systemName: "ellipsis.circle"), menu: makeMenu()), activityItem]
+        keepTitleWhole()
         build()
         bind()
         Task { [weak self] in await self?.activity.load() }
@@ -298,6 +299,7 @@ final class StudioViewController: UIViewController {
         navigationItem.title = snapshot.isSample
             ? String(localized: "Sample Stream", comment: "Studio screen title on the sample stream")
             : String(localized: "Embr Studio", comment: "Studio screen title")
+        fitTitle()
         let live = snapshot.isLive || snapshot.isSample
         rail.isHidden = adClock.isHidden && wide == false
         offlineLabel.isHidden = live

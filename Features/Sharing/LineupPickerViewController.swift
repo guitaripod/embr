@@ -58,6 +58,7 @@ final class LineupPickerViewController: UIViewController {
         share.style = .done
         share.accessibilityIdentifier = "lineup.share"
         navigationItem.rightBarButtonItem = share
+        keepTitleWhole()
         setUpList()
         apply()
         loadTask = Task { [weak self] in await self?.loadPictures() }

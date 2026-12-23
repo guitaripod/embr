@@ -76,6 +76,7 @@ final class ChatsViewController: UIViewController {
             ),
             styleItem,
         ]
+        keepTitleWhole()
         setUpStrip()
         setUpColumns()
         setUpEmptyState()
