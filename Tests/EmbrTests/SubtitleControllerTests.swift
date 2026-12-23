@@ -304,9 +304,14 @@ struct SubtitleControllerTests {
         let table = try #require(list.view.subviews.compactMap { $0 as? UICollectionView }.first)
         #expect(table.numberOfItems(inSection: 0) == 1 + 21)
         #expect(list.contentUnavailableConfiguration == nil)
+        let wayBack = try #require(list.navigationItem.leftBarButtonItem)
+        #expect(wayBack.isHidden)
+        if #available(iOS 26.0, *) { #expect(list.navigationItem.subtitle == SubtitleCopy.listHint) }
         page.video.goBack(to: live - 50)
         list.updateSearchResults(for: { let search = UISearchController(); search.searchBar.text = "line 1"; return search }())
         #expect(table.numberOfItems(inSection: 0) == 11)
+        #expect(!wayBack.isHidden)
+        if #available(iOS 26.0, *) { #expect(list.navigationItem.subtitle == nil) }
         list.updateSearchResults(for: { let search = UISearchController(); search.searchBar.text = "nobody said this"; return search }())
         #expect(table.numberOfItems(inSection: 0) == 0)
     }

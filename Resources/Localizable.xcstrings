@@ -175966,7 +175966,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Napisy i wiadomości czytane na głos\nEmbr słucha dźwięku transmisji na twoim urządzeniu i zapisuje to, co zostało powiedziane, gdy napisy są włączone, gdy otwarta jest lista „Co zostało powiedziane” oraz przez około minutę po tym, jak napiszesz coś na czacie, aby oznaczać wiadomości czytane na głos przez streamera i zawibrować tuż przed twoją. Oznaczenia możesz wyłączyć w Ustawienia › Napisy. Dźwięk i słowa są tylko w pamięci operacyjnej, nigdy nie opuszczają urządzenia i znikają, gdy wyjdziesz z transmisji. Embr nigdy nie używa mikrofonu. Modele mowy i tłumaczeń pochodzą od Apple i działają na urządzeniu."
+            "value": "Napisy i wiadomości czytane na głos\nEmbr słucha dźwięku transmisji na twoim urządzeniu i zapisuje to, co zostało powiedziane, gdy napisy są włączone, gdy otwarta jest lista „Co powiedziano” oraz przez około minutę po tym, jak napiszesz coś na czacie, aby oznaczać wiadomości czytane na głos przez streamera i zawibrować tuż przed twoją. Oznaczenia możesz wyłączyć w Ustawienia › Napisy. Dźwięk i słowa są tylko w pamięci operacyjnej, nigdy nie opuszczają urządzenia i znikają, gdy wyjdziesz z transmisji. Embr nigdy nie używa mikrofonu. Modele mowy i tłumaczeń pochodzą od Apple i działają na urządzeniu."
           }
         },
         "pt-BR": {
@@ -179256,7 +179256,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Co zostało powiedziane"
+            "value": "Co powiedziano"
           }
         },
         "pt-BR": {
@@ -179290,25 +179290,25 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tryk på en linje for at gå tilbage til den"
+            "value": "Tryk på en linje og gå tilbage"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeile antippen, um dorthin zu springen"
+            "value": "Zeile antippen zum Zurückgehen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toca una línea para volver a ella"
+            "value": "Toca una línea para volver ahí"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Napauta riviä palataksesi siihen"
+            "value": "Napauta riviä palataksesi"
           }
         },
         "fr": {
@@ -179320,7 +179320,7 @@
         "is": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pikkaðu á línu til að fara aftur í hana"
+            "value": "Pikkaðu á línu til að fara aftur"
           }
         },
         "it": {
@@ -179332,7 +179332,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "行をタップするとその場面に戻ります"
+            "value": "行をタップしてその場面へ"
           }
         },
         "ko": {
@@ -179344,25 +179344,25 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trykk på en linje for å gå tilbake dit"
+            "value": "Trykk på en linje og gå tilbake"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stuknij linijkę, aby do niej wrócić"
+            "value": "Stuknij linijkę, aby wrócić"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toque numa linha para voltar a ela"
+            "value": "Toque numa linha para voltar"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tryck på en rad för att gå tillbaka dit"
+            "value": "Tryck på en rad för att gå dit"
           }
         },
         "zh-Hans": {

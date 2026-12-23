@@ -193,6 +193,14 @@ final class SaidListViewController: UIViewController {
         clock = timer
     }
 
+    /// The way back to live takes the place of the hint: whoever has gone back knows what a tap on a line does, and a phone
+    /// has no room for both beside the search.
+    private func showWayBack(_ isBehind: Bool) {
+        guard liveItem.isHidden == isBehind else { return }
+        liveItem.isHidden = !isBehind
+        if #available(iOS 26.0, *) { navigationItem.subtitle = isBehind ? nil : SubtitleCopy.listHint }
+    }
+
     /// Four times a second: the lines heard since, the one the picture is at, and what is missing.
     private func refresh() {
         guard let page = subtitles.page else { return }
@@ -205,7 +213,7 @@ final class SaidListViewController: UIViewController {
         let changes = shown != lines || notice != self.notice || isRetold
         current = list.current
         start = subtitles.start
-        liveItem.isHidden = !page.isBehind
+        showWayBack(page.isBehind)
         let fillsGap = changes && !shown.starts(with: lines, by: { $0.id == $1.id })
         if changes {
             let change = { self.show(shown, notice: notice, isRetold: isRetold) }
