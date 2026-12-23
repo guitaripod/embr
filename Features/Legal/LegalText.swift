@@ -94,10 +94,12 @@ enum LegalText {
 
     private static let privacyListening = String(localized: """
     Subtitles and messages read aloud
-    When you turn on subtitles, or ask to feel a buzz before a streamer reads your message, Embr listens \
-    to the stream's sound on your device and writes down what is said. The sound and the words are kept \
-    in memory only, never leave your device and are gone when you leave the stream. Embr never uses your \
-    microphone. The speech and translation models are Apple's and run on your device.
+    Embr listens to the stream's sound on your device and writes down what is said while subtitles are \
+    on, while What Was Said is open and for about a minute after you write in chat, so it can mark the \
+    messages a streamer reads aloud and buzz just before yours. You can turn those marks off in \
+    Settings › Subtitles. The sound and the words are kept in memory only, never leave your device and \
+    are gone when you leave the stream. Embr never uses your microphone. The speech and translation \
+    models are Apple's and run on your device.
     """)
 
     private static let privacyMidgarID = String(localized: """

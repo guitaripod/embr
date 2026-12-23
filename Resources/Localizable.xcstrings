@@ -176262,96 +176262,96 @@
         }
       }
     },
-    "Subtitles and messages read aloud\nWhen you turn on subtitles, or ask to feel a buzz before a streamer reads your message, Embr listens to the stream's sound on your device and writes down what is said. The sound and the words are kept in memory only, never leave your device and are gone when you leave the stream. Embr never uses your microphone. The speech and translation models are Apple's and run on your device.": {
+    "Subtitles and messages read aloud\nEmbr listens to the stream's sound on your device and writes down what is said while subtitles are on, while What Was Said is open and for about a minute after you write in chat, so it can mark the messages a streamer reads aloud and buzz just before yours. You can turn those marks off in Settings › Subtitles. The sound and the words are kept in memory only, never leave your device and are gone when you leave the stream. Embr never uses your microphone. The speech and translation models are Apple's and run on your device.": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Undertekster og oplæste beskeder\nNår du tænder for undertekster, eller beder om at mærke en vibration, før en streamer læser din besked op, lytter Embr til streamens lyd på din enhed og skriver ned, hvad der bliver sagt. Lyden og ordene ligger kun i arbejdshukommelsen, forlader aldrig din enhed og er væk, når du forlader streamen. Embr bruger aldrig din mikrofon. Tale- og oversættelsesmodellerne er Apples og kører på din enhed."
+            "value": "Undertekster og oplæste beskeder\nEmbr lytter til streamens lyd på din enhed og skriver ned, hvad der bliver sagt, mens undertekster er slået til, mens ”Hvad der blev sagt” er åben, og i cirka et minut efter, at du har skrevet i chatten, så appen kan markere de beskeder, en streamer læser op, og vibrere lige før din. Du kan slå markeringerne fra under Indstillinger › Undertekster. Lyden og ordene ligger kun i arbejdshukommelsen, forlader aldrig din enhed og er væk, når du forlader streamen. Embr bruger aldrig din mikrofon. Tale- og oversættelsesmodellerne er Apples og kører på din enhed."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Untertitel und vorgelesene Nachrichten\nWenn du Untertitel einschaltest oder vor dem Vorlesen deiner Nachricht eine Vibration spüren möchtest, hört Embr auf dem Gerät den Ton des Streams mit und schreibt mit, was gesagt wird. Ton und Worte bleiben nur im Arbeitsspeicher, verlassen dein Gerät nie und sind weg, sobald du den Stream verlässt. Embr nutzt nie dein Mikrofon. Die Modelle für Sprache und Übersetzung stammen von Apple und laufen auf deinem Gerät."
+            "value": "Untertitel und vorgelesene Nachrichten\nEmbr hört auf dem Gerät den Ton des Streams mit und schreibt mit, was gesagt wird, solange Untertitel eingeschaltet sind, solange „Was gesagt wurde“ geöffnet ist und etwa eine Minute lang, nachdem du im Chat geschrieben hast. So kann es Nachrichten markieren, die ein Streamer vorliest, und kurz vor deiner vibrieren. Die Markierungen kannst du unter Einstellungen › Untertitel ausschalten. Ton und Worte bleiben nur im Arbeitsspeicher, verlassen dein Gerät nie und sind weg, sobald du den Stream verlässt. Embr nutzt nie dein Mikrofon. Die Modelle für Sprache und Übersetzung stammen von Apple und laufen auf deinem Gerät."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subtítulos y mensajes leídos en voz alta\nCuando activas los subtítulos, o pides sentir una vibración antes de que un streamer lea tu mensaje, Embr escucha el sonido del directo en tu dispositivo y transcribe lo que se dice. El sonido y las palabras permanecen solo en la memoria temporal, nunca salen de tu dispositivo y desaparecen al salir del directo. Embr nunca usa tu micrófono. Los modelos de voz y de traducción son de Apple y funcionan en tu dispositivo."
+            "value": "Subtítulos y mensajes leídos en voz alta\nEmbr escucha el sonido del directo en tu dispositivo y transcribe lo que se dice mientras los subtítulos están activados, mientras «Lo que se dijo» está abierto y durante un minuto aproximadamente después de que escribas en el chat, para marcar los mensajes que un streamer lee en voz alta y vibrar justo antes del tuyo. Puedes desactivar esas marcas en Ajustes › Subtítulos. El sonido y las palabras permanecen solo en la memoria temporal, nunca salen de tu dispositivo y desaparecen al salir del directo. Embr nunca usa tu micrófono. Los modelos de voz y de traducción son de Apple y funcionan en tu dispositivo."
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tekstitykset ja ääneen luetut viestit\nKun kytket tekstitykset päälle tai pyydät värinää ennen kuin striimaaja lukee viestisi ääneen, Embr kuuntelee lähetyksen ääntä laitteellasi ja muuttaa puheen tekstiksi. Ääni ja sanat ovat vain laitteen käyttömuistissa, eivät koskaan poistu laitteeltasi ja katoavat, kun poistut lähetyksestä. Embr ei koskaan käytä mikrofoniasi. Puhe- ja käännösmallit ovat Applen ja toimivat laitteellasi."
+            "value": "Tekstitykset ja ääneen luetut viestit\nEmbr kuuntelee lähetyksen ääntä laitteellasi ja muuttaa puheen tekstiksi, kun tekstitykset ovat päällä, kun ”Mitä sanottiin” on auki ja noin minuutin ajan sen jälkeen, kun kirjoitat chattiin. Näin se voi merkitä viestit, jotka striimaaja lukee ääneen, ja väristä juuri ennen omaasi. Voit kytkeä merkinnät pois kohdassa Asetukset › Tekstitykset. Ääni ja sanat ovat vain laitteen käyttömuistissa, eivät koskaan poistu laitteeltasi ja katoavat, kun poistut lähetyksestä. Embr ei koskaan käytä mikrofoniasi. Puhe- ja käännösmallit ovat Applen ja toimivat laitteellasi."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sous-titres et messages lus à voix haute\nLorsque vous activez les sous-titres, ou demandez à sentir une vibration avant qu’un streamer lise votre message, Embr écoute le son du direct sur votre appareil et note ce qui est dit. Le son et les mots restent uniquement en mémoire vive, ne quittent jamais votre appareil et disparaissent lorsque vous quittez le direct. Embr n’utilise jamais votre micro. Les modèles de reconnaissance vocale et de traduction sont ceux d’Apple et fonctionnent sur votre appareil."
+            "value": "Sous-titres et messages lus à voix haute\nEmbr écoute le son du direct sur votre appareil et note ce qui est dit tant que les sous-titres sont activés, tant que « Ce qui a été dit » est ouvert et pendant environ une minute après que vous avez écrit dans le chat, afin de marquer les messages qu’un streamer lit à voix haute et de vibrer juste avant le vôtre. Vous pouvez désactiver ces marques dans Réglages › Sous-titres. Le son et les mots restent uniquement en mémoire vive, ne quittent jamais votre appareil et disparaissent lorsque vous quittez le direct. Embr n’utilise jamais votre micro. Les modèles de reconnaissance vocale et de traduction sont ceux d’Apple et fonctionnent sur votre appareil."
           }
         },
         "is": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skjátextar og skilaboð lesin upphátt\nÞegar þú kveikir á skjátextum, eða biður um titring áður en streymari les skilaboðin þín upphátt, hlustar Embr á hljóð streymisins í tækinu þínu og skrifar niður það sem er sagt. Hljóðið og orðin eru aðeins í vinnsluminni, fara aldrei úr tækinu þínu og hverfa þegar þú yfirgefur streymið. Embr notar aldrei hljóðnemann þinn. Tal- og þýðingarlíkönin eru frá Apple og keyra í tækinu þínu."
+            "value": "Skjátextar og skilaboð lesin upphátt\nEmbr hlustar á hljóð streymisins í tækinu þínu og skrifar niður það sem er sagt á meðan kveikt er á skjátextum, á meðan „Það sem var sagt“ er opið og í um eina mínútu eftir að þú skrifar í spjallið, svo það geti merkt skilaboð sem streymari les upphátt og titrað rétt á undan þínum. Þú getur slökkt á merkingunum undir Stillingar › Skjátextar. Hljóðið og orðin eru aðeins í vinnsluminni, fara aldrei úr tækinu þínu og hverfa þegar þú yfirgefur streymið. Embr notar aldrei hljóðnemann þinn. Tal- og þýðingarlíkönin eru frá Apple og keyra í tækinu þínu."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sottotitoli e messaggi letti ad alta voce\nQuando attivi i sottotitoli, o chiedi di sentire una vibrazione prima che uno streamer legga il tuo messaggio, Embr ascolta l’audio della diretta sul tuo dispositivo e trascrive ciò che viene detto. Audio e parole restano solo nella memoria temporanea, non lasciano mai il dispositivo e scompaiono quando esci dalla diretta. Embr non usa mai il microfono. I modelli di riconoscimento vocale e di traduzione sono di Apple e funzionano sul tuo dispositivo."
+            "value": "Sottotitoli e messaggi letti ad alta voce\nEmbr ascolta l’audio della diretta sul tuo dispositivo e trascrive ciò che viene detto mentre i sottotitoli sono attivi, mentre “Cosa è stato detto” è aperto e per circa un minuto dopo che hai scritto in chat, così può segnare i messaggi che uno streamer legge ad alta voce e vibrare appena prima del tuo. Puoi disattivare questi segni in Impostazioni › Sottotitoli. Audio e parole restano solo nella memoria temporanea, non lasciano mai il dispositivo e scompaiono quando esci dalla diretta. Embr non usa mai il microfono. I modelli di riconoscimento vocale e di traduzione sono di Apple e funzionano sul tuo dispositivo."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "字幕と読み上げられるメッセージ\n字幕をオンにしたとき、または配信者があなたのメッセージを読み上げる直前に振動で知らせる設定にしたとき、Embrはデバイス上で配信の音を聞き、話された内容を書き起こします。音声と言葉はメモリ内にのみ保持され、デバイスの外に出ることはなく、配信を離れると消えます。Embrがマイクを使うことはありません。音声認識と翻訳のモデルはAppleのもので、デバイス上で動作します。"
+            "value": "字幕と読み上げられるメッセージ\nEmbrは、字幕がオンの間、「発言一覧」を開いている間、そしてチャットに書き込んでから約1分間、デバイス上で配信の音を聞き、話された内容を書き起こします。配信者が読み上げるメッセージに印を付け、あなたのメッセージの直前に振動で知らせるためです。この印は「設定 › 字幕」でオフにできます。音声と言葉はメモリ内にのみ保持され、デバイスの外に出ることはなく、配信を離れると消えます。Embrがマイクを使うことはありません。音声認識と翻訳のモデルはAppleのもので、デバイス上で動作します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "자막과 읽히는 메시지\n자막을 켜거나, 스트리머가 내 메시지를 읽기 직전에 진동으로 알림 받기를 선택하면, Embr은 이 기기에서 스트림의 소리를 듣고 말한 내용을 받아 적어요. 소리와 말은 메모리에만 머물고, 기기 밖으로 나가지 않으며, 스트림을 떠나면 사라져요. Embr은 마이크를 사용하지 않아요. 음성 인식과 번역 모델은 Apple의 것이며 기기에서 실행돼요."
+            "value": "자막과 읽히는 메시지\nEmbr은 자막이 켜져 있는 동안, ‘말한 내용’이 열려 있는 동안, 그리고 채팅에 글을 쓴 뒤 약 1분 동안 이 기기에서 스트림의 소리를 듣고 말한 내용을 받아 적어요. 스트리머가 소리 내어 읽는 메시지에 표시를 남기고, 내 메시지를 읽기 직전에 진동으로 알려 주기 위해서예요. 이 표시는 설정 › 자막에서 끌 수 있어요. 소리와 말은 메모리에만 머물고, 기기 밖으로 나가지 않으며, 스트림을 떠나면 사라져요. Embr은 마이크를 사용하지 않아요. 음성 인식과 번역 모델은 Apple의 것이며 기기에서 실행돼요."
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Undertekster og oppleste meldinger\nNår du slår på undertekster, eller ber om å kjenne en vibrasjon før en streamer leser meldingen din opp, lytter Embr til lyden fra strømmen på enheten din og skriver ned det som blir sagt. Lyden og ordene ligger bare i arbeidsminnet, forlater aldri enheten din og er borte når du forlater strømmen. Embr bruker aldri mikrofonen din. Tale- og oversettelsesmodellene er Apples og kjører på enheten din."
+            "value": "Undertekster og oppleste meldinger\nEmbr lytter til lyden fra strømmen på enheten din og skriver ned det som blir sagt, mens undertekster er på, mens «Det som ble sagt» er åpen, og i omtrent ett minutt etter at du har skrevet i chatten, slik at appen kan merke meldinger en streamer leser opp, og vibrere rett før din. Du kan slå av merkene under Innstillinger › Undertekster. Lyden og ordene ligger bare i arbeidsminnet, forlater aldri enheten din og er borte når du forlater strømmen. Embr bruker aldri mikrofonen din. Tale- og oversettelsesmodellene er Apples og kjører på enheten din."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Napisy i wiadomości czytane na głos\nGdy włączasz napisy albo prosisz o wibrację, zanim streamer przeczyta twoją wiadomość na głos, Embr słucha dźwięku transmisji na twoim urządzeniu i zapisuje to, co zostało powiedziane. Dźwięk i słowa są tylko w pamięci operacyjnej, nigdy nie opuszczają urządzenia i znikają, gdy wyjdziesz z transmisji. Embr nigdy nie używa mikrofonu. Modele mowy i tłumaczeń pochodzą od Apple i działają na urządzeniu."
+            "value": "Napisy i wiadomości czytane na głos\nEmbr słucha dźwięku transmisji na twoim urządzeniu i zapisuje to, co zostało powiedziane, gdy napisy są włączone, gdy otwarta jest lista „Co zostało powiedziane” oraz przez około minutę po tym, jak napiszesz coś na czacie, aby oznaczać wiadomości czytane na głos przez streamera i zawibrować tuż przed twoją. Oznaczenia możesz wyłączyć w Ustawienia › Napisy. Dźwięk i słowa są tylko w pamięci operacyjnej, nigdy nie opuszczają urządzenia i znikają, gdy wyjdziesz z transmisji. Embr nigdy nie używa mikrofonu. Modele mowy i tłumaczeń pochodzą od Apple i działają na urządzeniu."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legendas e mensagens lidas em voz alta\nQuando você ativa as legendas, ou pede para sentir uma vibração antes de um streamer ler sua mensagem, o Embr escuta o áudio da transmissão no seu aparelho e transcreve o que é dito. O áudio e as palavras ficam só na memória temporária, nunca saem do seu aparelho e somem quando você sai da transmissão. O Embr nunca usa o microfone. Os modelos de reconhecimento de voz e de tradução são da Apple e funcionam no seu aparelho."
+            "value": "Legendas e mensagens lidas em voz alta\nO Embr escuta o áudio da transmissão no seu aparelho e transcreve o que é dito enquanto as legendas estão ativadas, enquanto “O que foi dito” está aberto e por cerca de um minuto depois que você escreve no chat, para marcar as mensagens que um streamer lê em voz alta e vibrar pouco antes da sua. Você pode desativar essas marcas em Ajustes › Legendas. O áudio e as palavras ficam só na memória temporária, nunca saem do seu aparelho e somem quando você sai da transmissão. O Embr nunca usa o microfone. Os modelos de reconhecimento de voz e de tradução são da Apple e funcionam no seu aparelho."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Undertexter och upplästa meddelanden\nNär du slår på undertexter, eller vill känna en vibration innan en streamer läser upp ditt meddelande, lyssnar Embr på streamens ljud på din enhet och skriver ner vad som sägs. Ljudet och orden finns bara i arbetsminnet, lämnar aldrig din enhet och är borta när du lämnar streamen. Embr använder aldrig din mikrofon. Tal- och översättningsmodellerna är Apples och körs på din enhet."
+            "value": "Undertexter och upplästa meddelanden\nEmbr lyssnar på streamens ljud på din enhet och skriver ner vad som sägs medan undertexter är på, medan ”Vad som sades” är öppen och i ungefär en minut efter att du har skrivit i chatten, så att appen kan markera meddelanden som en streamer läser upp och vibrera precis före ditt. Du kan stänga av markeringarna under Inställningar › Undertexter. Ljudet och orden finns bara i arbetsminnet, lämnar aldrig din enhet och är borta när du lämnar streamen. Embr använder aldrig din mikrofon. Tal- och översättningsmodellerna är Apples och körs på din enhet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "字幕与朗读的消息\n当你开启字幕，或希望在主播朗读你的消息前感受到振动时，Embr 会在本设备上收听直播的声音并记录所说的内容。声音和文字仅保存在内存中，不会离开你的设备，离开直播后即被清除。Embr 从不使用你的麦克风。语音识别和翻译模型来自 Apple，并在本设备上运行。"
+            "value": "字幕与朗读的消息\n在字幕开启时、“说过的内容”打开时，以及你在聊天中发言后的约一分钟内，Embr 会在本设备上收听直播的声音并记录所说的内容，以便标记主播朗读的消息，并在读到你的消息前振动提醒。你可以在“设置 › 字幕”中关闭这些标记。声音和文字仅保存在内存中，不会离开你的设备，离开直播后即被清除。Embr 从不使用你的麦克风。语音识别和翻译模型来自 Apple，并在本设备上运行。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "字幕與朗讀的訊息\n當你開啟字幕，或希望在實況主朗讀你的訊息前感受到震動時，Embr 會在這台裝置上收聽直播的聲音，並記錄所說的內容。聲音和文字只保存在記憶體中，不會離開你的裝置，離開直播後即被清除。Embr 從不使用你的麥克風。語音辨識和翻譯模型來自 Apple，並在這台裝置上執行。"
+            "value": "字幕與朗讀的訊息\n在字幕開啟時、「說過的內容」開啟時，以及你在聊天室發言後的約一分鐘內，Embr 會在這台裝置上收聽直播的聲音，並記錄所說的內容，以便標記實況主朗讀的訊息，並在讀到你的訊息前以震動提醒。你可以在「設定 › 字幕」中關閉這些標記。聲音和文字只保存在記憶體中，不會離開你的裝置，離開直播後即被清除。Embr 從不使用你的麥克風。語音辨識和翻譯模型來自 Apple，並在這台裝置上執行。"
           }
         }
       }
