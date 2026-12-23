@@ -35,6 +35,7 @@ final class SearchViewController: UIViewController {
     private let widthWatch = LayoutWidthWatch()
     private var keyboardFocus: ListKeyboardFocus?
     private let recents = RecentSearches()
+    private var pasted = PastedLink()
 
     private var typedQuery: String {
         (searchController.searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -712,6 +713,10 @@ final class SearchViewController: UIViewController {
 extension SearchViewController: UISearchResultsUpdating {
     func updateSearchResults(for searchController: UISearchController) {
         let text = searchController.searchBar.text ?? ""
+        if let link = pasted.arrived(in: text) {
+            openLink(link)
+            return
+        }
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             debounce?.cancel()
             performSearch("")
@@ -729,7 +734,19 @@ extension SearchViewController: UISearchResultsUpdating {
 }
 
 extension SearchViewController: UISearchBarDelegate {
+    /// A Twitch or Embr link in the field leads to what it names instead of being searched for.
+    private func openLink(_ link: PastedLink.Found) {
+        debounce?.cancel()
+        searchController.searchBar.text = ""
+        searchController.searchBar.resignFirstResponder()
+        DeepLinkRouter.open(link.page, saying: link.lines, from: self)
+    }
+
     func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
+        if let link = PastedLink.Found(searchBar.text ?? "") {
+            openLink(link)
+            return
+        }
         recents.record(searchBar.text ?? "")
         searchBar.resignFirstResponder()
     }

@@ -3,7 +3,7 @@ import EmbrCore
 import MidgarCore
 
 final class DeepLinkRouter {
-    private let api: TwitchAPIProviding
+    let api: TwitchAPIProviding
 
     @MainActor
     init(api: TwitchAPIProviding = AppContainer.shared.api) {
@@ -33,23 +33,25 @@ final class DeepLinkRouter {
             covering.dismiss(animated: false) { StudioLauncher.openSample(from: root) }
             return
         }
-        guard let login = channelLogin(from: url) else {
-            MidgarLog.debug("ignored deep link \(url.absoluteString)", category: .app)
+        guard let link = SharedLink(url) else {
+            MidgarLog.debug("ignored deep link \(url.host ?? "") \(url.path)", category: .app)
             return
         }
-        MidgarLog.info("resolving deep link channel \(login)", category: .app)
-        await open(login: login, from: root)
+        MidgarLog.info("deep link opens \(link.path)", category: .app)
+        await open(link, saying: SharedLine.lines(in: url), from: root)
     }
 
     @MainActor
-    private func open(login: String, from root: RootTabBarController) async {
+    func open(login: String, saying lines: [SharedLine] = [], from root: RootTabBarController) async {
         do {
             guard let user = try await api.user(login: login),
                   let channel = try await api.channelInfo(broadcasterID: user.id) else {
                 presentNotFound(login: login, from: root)
                 return
             }
-            push(channel, from: root)
+            let page = ChannelViewController(channel: channel)
+            push(page, from: root)
+            SharedNoteView.show(lines, on: .channel(id: channel.id, login: login, name: channel.broadcasterName, artwork: user.profileImageURL), over: page)
         } catch {
             MidgarLog.notice("deep link resolution failed for \(login): \(error)", category: .app)
             presentNotFound(login: login, from: root)
@@ -57,8 +59,7 @@ final class DeepLinkRouter {
     }
 
     @MainActor
-    private func push(_ channel: ChannelInfo, from root: RootTabBarController) {
-        let destination = ChannelViewController(channel: channel)
+    func push(_ destination: UIViewController, from root: RootTabBarController) {
         guard let navigation = navigationStack(in: root) else {
             root.present(destination, animated: true)
             return
@@ -88,32 +89,6 @@ final class DeepLinkRouter {
     /// which needs no account and no live channel.
     private func isStudioLink(_ url: URL) -> Bool {
         url.scheme?.lowercased() == "embr" && url.host?.lowercased() == "studio"
-    }
-
-    private func channelLogin(from url: URL) -> String? {
-        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
-        let scheme = components.scheme?.lowercased()
-        let host = components.host?.lowercased()
-
-        if scheme == "embr" {
-            guard host == "channel" else { return nil }
-            return firstPathComponent(components)
-        }
-
-        if scheme == "https" || scheme == "http" {
-            guard host == "twitch.tv" || host == "www.twitch.tv" || host == "m.twitch.tv" else { return nil }
-            return firstPathComponent(components)
-        }
-
-        return nil
-    }
-
-    private func firstPathComponent(_ components: URLComponents) -> String? {
-        let segments = components.path
-            .split(separator: "/", omittingEmptySubsequences: true)
-            .map(String.init)
-        guard let candidate = segments.first, !candidate.isEmpty else { return nil }
-        return candidate.lowercased()
     }
 
     @MainActor

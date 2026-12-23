@@ -1,5 +1,4 @@
 import UIKit
-import CoreImage.CIFilterBuiltins
 import EmbrCore
 import MidgarCore
 
@@ -199,7 +198,7 @@ final class TVSignInViewController: UIViewController {
 
     private func show(_ start: DeviceAuthorization.Start) {
         spinner.stopAnimating()
-        qrView.image = Self.qrCode(for: start.verificationURI)
+        qrView.image = TVQRCode.image(of: start.verificationURI)
         qrView.accessibilityLabel = String(localized: "QR code that opens Twitch's activation page")
         let code = DeviceAuthorization.displayCode(start.userCode)
         codeLabel.text = code
@@ -225,14 +224,5 @@ final class TVSignInViewController: UIViewController {
         } else {
             dismiss(animated: true)
         }
-    }
-
-    private static func qrCode(for url: URL) -> UIImage? {
-        let filter = CIFilter.qrCodeGenerator()
-        filter.message = Data(url.absoluteString.utf8)
-        filter.correctionLevel = "M"
-        guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 12, y: 12)),
-              let cgImage = CIContext().createCGImage(output, from: output.extent) else { return nil }
-        return UIImage(cgImage: cgImage)
     }
 }

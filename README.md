@@ -14,6 +14,7 @@ Inspired by [chatsen](https://github.com/chatsen/chatsen) and [frosty](https://g
 - **Moderator Tools** (opt-in): AutoMod's held messages, unban requests, the moderation log, and delete, time out or ban from a user card.
 - **Safety:** a content filter, report and block on every message.
 - **Following and favorites**, with favorites synced between iPhone and iPad through iCloud; search; browse by category.
+- **Sharing:** a clip, a channel, a moment in a broadcast, a category or a lineup of favorites as a page anyone can open at embr.midgarcorp.cc, with a line of chat and its emotes along; or a chat message as a picture.
 - **Settings** laid out like the Settings app, with search.
 - **Sidebar on iPhone.** A swipe from the left, or the button on each tab's first screen, brings the iPad's sidebar to the iPhone: a live channel to watch now, Following, Favorites, Top, Chats, Search, Settings, every channel live now, the channel on screen, your open chats, offline favorites, what you watched last, and Embr Studio.
 - **Founding Member:** themes, accent colors, chat fonts, app icons, and a flame badge with a founding number that other Embr viewers see. Every look can be tried on first.
@@ -26,6 +27,7 @@ Inspired by [chatsen](https://github.com/chatsen/chatsen) and [frosty](https://g
 | `Cli` (`embr` command line) | Swift 6 (SwiftPM) | ✅ 30 tests on Linux/macOS |
 | `Embr` (iPhone and iPad) | Swift 6 / UIKit | ✅ Swift Testing on macOS (`scripts/ios-build.sh`) |
 | `EmbrTV` (Apple TV, TestFlight only) | Swift 6 / UIKit | ✅ `scripts/tv-build.sh` |
+| `services/embr-link` (Midgar monorepo), embr.midgarcorp.cc | TypeScript | ✅ `tsc` + `vitest` |
 | `services/embr` (Midgar monorepo) | TypeScript (Hono) | ✅ `tsc` + `vitest` |
 
 `EmbrCore` holds the platform-agnostic logic (parsing, emote merge, HLS handling, Helix request specs) and compiles and tests on Linux and macOS. The app layers are Darwin-only. The Worker handles OAuth and stream resolution.

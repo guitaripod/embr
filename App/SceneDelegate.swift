@@ -41,7 +41,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         #endif
 
-        let pending = connectionOptions.urlContexts
+        let pending = connectionOptions.urlContexts.map(\.url) + connectionOptions.userActivities.compactMap(Self.webPage)
         if !presentOnboardingIfNeeded(over: tabBar, then: pending) {
             handle(pending)
         }
@@ -91,7 +91,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-        handle(URLContexts)
+        handle(URLContexts.map(\.url))
     }
 
     /// The one quick action on the app's Home Screen icon opens the bug board.
@@ -117,15 +117,16 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
-        guard userActivity.activityType == NSUserActivityTypeBrowsingWeb,
-              let url = userActivity.webpageURL else { return }
-        route(url)
+        Self.webPage(userActivity).map(route)
     }
 
-    private func handle(_ contexts: Set<UIOpenURLContext>) {
-        for context in contexts {
-            route(context.url)
-        }
+    /// The web page a link outside Embr stood for, which arrives in the launch itself when Embr was not running.
+    private static func webPage(_ activity: NSUserActivity) -> URL? {
+        activity.activityType == NSUserActivityTypeBrowsingWeb ? activity.webpageURL : nil
+    }
+
+    private func handle(_ links: [URL]) {
+        links.forEach(route)
     }
 
     private func route(_ url: URL) {
@@ -142,7 +143,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     @discardableResult
-    private func presentOnboardingIfNeeded(over presenter: UIViewController, then pending: Set<UIOpenURLContext>) -> Bool {
+    private func presentOnboardingIfNeeded(over presenter: UIViewController, then pending: [URL]) -> Bool {
         guard !UserDefaults.standard.bool(forKey: completedOnboardingKey) else { return false }
         let onboarding = OnboardingViewController { [weak self, weak presenter] in
             UserDefaults.standard.set(true, forKey: self?.completedOnboardingKey ?? "completedOnboarding")

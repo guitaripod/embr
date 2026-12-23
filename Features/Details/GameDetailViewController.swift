@@ -66,6 +66,19 @@ final class GameDetailViewController: UIViewController {
         data = next
         renderHero()
         page.setBlocks(blocks())
+        offerShare()
+    }
+
+    /// The category's page goes by a word only Twitch knows, so sharing waits for Twitch's answer.
+    private func offerShare() {
+        guard navigationItem.rightBarButtonItem == nil, let slug = data.twitch?.slug, !slug.isEmpty else { return }
+        let item = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"))
+        item.accessibilityLabel = String(localized: "Share", comment: "Clip feed button")
+        item.primaryAction = UIAction(image: UIImage(systemName: "square.and.arrow.up")) { [weak self, weak item] _ in
+            guard let self else { return }
+            ShareSheet.present(.category(slug: slug, name: self.data.name, artwork: self.posterURL), from: self, anchor: item)
+        }
+        navigationItem.rightBarButtonItem = item
     }
 
     private func renderHero() {

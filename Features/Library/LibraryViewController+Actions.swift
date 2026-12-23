@@ -66,10 +66,7 @@ extension LibraryViewController: UICollectionViewDelegate {
         let channel = UIAction(title: String(localized: "Open Channel"), image: UIImage(systemName: "person.crop.square")) { [weak self] _ in
             self?.openChannel(id: clip.broadcasterID, name: clip.broadcasterName, login: nil)
         }
-        let links = [
-            LibraryActions.shareAction(LibraryActions.link(of: clip), from: self, sourceView: source),
-            LibraryActions.copyLinkAction(LibraryActions.link(of: clip)),
-        ].compactMap { $0 }
+        let links = [ShareSheet.action(.clip(clip), from: self, anchor: source), ShareSheet.copyAction(.clip(clip))]
         var remove = LibraryActions.saveAction(clip, library: library)
         remove = UIAction(title: remove.title, image: remove.image, attributes: .destructive) { [weak library] _ in
             guard let library else { return }
@@ -101,10 +98,7 @@ extension LibraryViewController: UICollectionViewDelegate {
         opening.append(UIAction(title: String(localized: "Open Channel"), image: UIImage(systemName: "person.crop.square")) { [weak self] _ in
             self?.openChannel(id: video.userID, name: video.userName, login: video.userLogin)
         })
-        let links = [
-            LibraryActions.shareAction(LibraryActions.link(of: video), from: self, sourceView: source),
-            LibraryActions.copyLinkAction(LibraryActions.link(of: video)),
-        ].compactMap { $0 }
+        let links = [ShareSheet.action(.video(video), from: self, anchor: source), ShareSheet.copyAction(.video(video))]
         var keeping: [UIMenuElement] = [LibraryActions.watchLaterAction(video, library: library)]
         if inProgress {
             keeping.append(UIAction(

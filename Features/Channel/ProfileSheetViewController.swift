@@ -190,8 +190,29 @@ final class StreamerProfileViewController: UIViewController {
         let row = UIStackView(arrangedSubviews: showsWatch ? [watchButton, videosButton] : [videosButton])
         row.spacing = 10
         row.distribution = .fillEqually
-        row.isHidden = data.id == nil || navigator == nil
-        return row
+        row.isHidden = navigator == nil
+        let actions = UIStackView(arrangedSubviews: [row, shareButton()])
+        actions.spacing = 10
+        actions.isHidden = data.id == nil
+        return actions
+    }
+
+    private func shareButton() -> UIView {
+        var share = UIButton.Configuration.gray()
+        share.image = UIImage(systemName: "square.and.arrow.up")
+        share.cornerStyle = .large
+        share.buttonSize = .large
+        share.baseForegroundColor = Theme.primaryText
+        let button = UIButton(configuration: share)
+        button.accessibilityLabel = String(localized: "Share", comment: "Clip feed button")
+        button.setContentHuggingPriority(.required, for: .horizontal)
+        button.setContentCompressionResistancePriority(.required, for: .horizontal)
+        button.addAction(UIAction { [weak self, weak button] _ in
+            guard let self, let id = self.data.id else { return }
+            let page = SharePage.channel(id: id, login: self.login, name: self.data.displayName, artwork: self.data.profile?.avatarURL ?? self.data.user?.profileImageURL)
+            ShareSheet.present(page, from: self, anchor: button)
+        }, for: .touchUpInside)
+        return button
     }
 
     /// Whether the page behind the sheet is someone else's: on their own channel page the button would only close the sheet.

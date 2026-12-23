@@ -77,6 +77,10 @@ final class StudioViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        if !session.snapshot.isSample {
+            let channel = session.snapshot.channel
+            chatController.pageToShare = { .channel(id: channel.id, login: channel.broadcasterLogin, name: channel.broadcasterName) }
+        }
         view.backgroundColor = StudioPalette.background
         navigationItem.title = String(localized: "Embr Studio", comment: "Studio screen title")
         navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self] _ in self?.close() })
@@ -347,10 +351,21 @@ final class StudioViewController: UIViewController {
                 attributes: snapshot.shieldMode ? [] : .destructive
             ) { [weak self] _ in self?.setShield(!snapshot.shieldMode) })
         }
+        if !snapshot.isSample { items.append(shareAction(for: snapshot.channel)) }
         items.append(UIAction(title: String(localized: "Studio Settings", comment: "Studio menu"), image: UIImage(systemName: "gearshape")) { [weak self] _ in
             self?.navigationController?.pushViewController(StudioSettingsViewController(), animated: true)
         })
         return items
+    }
+
+    /// The streamer's own page for everyone they want in the stream: live picture, chat running, no app needed.
+    private func shareAction(for channel: ChannelInfo) -> UIAction {
+        UIAction(title: String(localized: "Share My Stream", comment: "Studio menu: sends the page of the streamer's own channel"), image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in
+            guard let self else { return }
+            ShareSheet.present(
+                .channel(id: channel.id, login: channel.broadcasterLogin, name: channel.broadcasterName), from: self,
+                anchor: self.navigationItem.rightBarButtonItem)
+        }
     }
 
     /// A quick message beyond the first shows a lock without Studio Pro and opens the paywall instead of sending.

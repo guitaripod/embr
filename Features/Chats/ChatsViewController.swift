@@ -524,6 +524,8 @@ final class ChatsViewController: UIViewController {
                 broadcasterLogin: session.entry.login
             )
             chat.delegate = self
+            let entry = session.entry
+            chat.pageToShare = { .channel(id: entry.id, login: entry.login, name: entry.name) }
             if foldsComposerIntoTabBar {
                 chat.setComposerDock(.tabAccessory)
                 chat.onComposerSummaryChanged = { [weak self, weak chat] in

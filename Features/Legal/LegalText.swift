@@ -2,7 +2,7 @@ import Foundation
 
 enum LegalText {
     static let supportEmail = "marcus@midgarcorp.cc"
-    static let lastUpdated = String(localized: "22 December 2026")
+    static let lastUpdated = String(localized: "23 December 2026")
 
     static let termsURL = URL(string: "https://midgarcorp.cc/legal/embr/terms")!
 
@@ -74,6 +74,7 @@ enum LegalText {
             privacyReports,
             privacyServices,
             privacyChatterDetails,
+            privacySharing,
             privacyFullPolicy,
             privacyContact,
         ].joined(separator: "\n\n")
@@ -184,6 +185,14 @@ enum LegalText {
     what they said there before (logs.ivr.fi). They receive the Twitch names involved and your IP address. The \
     answers stay in memory on your device for ten minutes and are never saved. You can turn this off in Settings \
     › Chat › Chatter Details.
+    """)
+
+    private static let privacySharing = String(localized: """
+    Shared pages
+    When you share a channel, clip, broadcast, category or lineup, Embr makes a link to its page at \
+    embr.midgarcorp.cc. A chat message you add, and the name you sign it with, are written in the link itself, so \
+    anyone who has the link can read them. Midgar's server shows the page and keeps neither the words nor a log of \
+    the links opened. A chat message shared as a picture is drawn on your device.
     """)
 
     private static let privacyFullPolicy = String(localized: """

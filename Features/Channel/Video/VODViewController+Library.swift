@@ -25,9 +25,18 @@ extension VODViewController {
             LibraryActions.toggle(self.vod)
             self.updateWatchLaterButton()
         })
-        navigationItem.rightBarButtonItem = button
+        let share = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"))
+        share.accessibilityLabel = String(localized: "Share", comment: "Clip feed button")
+        share.primaryAction = UIAction(image: UIImage(systemName: "square.and.arrow.up")) { [weak self, weak share] _ in
+            guard let self else { return }
+            ShareSheet.present(self.pageAtThisMoment, from: self, anchor: share)
+        }
+        navigationItem.rightBarButtonItems = [button, share]
         updateWatchLaterButton()
     }
+
+    /// The broadcast's page at the moment on screen, a few seconds before it so the friend sees what led there.
+    var pageAtThisMoment: SharePage { .video(vod, at: max(0, video.lastProgress.current - 5)) }
 
     func updateWatchLaterButton(library: LibraryStore = .shared) {
         let kept = library.isSaved(videoID: vod.id)

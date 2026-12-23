@@ -6,6 +6,7 @@ import EmbrCore
 /// the sample stream, optionally at one of its moments (`-tvMoment raid|gift|hype|poll|prediction|adsoon|adrun|offline|actions`)
 /// and posed for the App Store with `-tvStoreCapture`. `settings` takes `-tvSettingsSection <index>` to show one section,
 /// and `supporter` and `supporterowned` open the Founding Member screen before and after the purchase.
+/// `share` opens the code that leads to a channel's page, of `-tvChannel <login>` and `-tvName <name>`.
 /// DEBUG only.
 @MainActor
 enum TVScreenshotRoute {
@@ -54,6 +55,15 @@ enum TVScreenshotRoute {
             let navigation = UINavigationController(rootViewController: TVSupporterViewController())
             navigation.modalPresentationStyle = .fullScreen
             root.present(navigation, animated: false)
+        case "share":
+            root.openSample()
+            try? await Task.sleep(for: .seconds(1))
+            let navigation = UINavigationController(rootViewController: TVSettingsViewController(coordinator: root))
+            navigation.modalPresentationStyle = .fullScreen
+            root.present(navigation, animated: false)
+            try? await Task.sleep(for: .seconds(0.5))
+            navigation.pushViewController(
+                TVShareViewController(login: argument("-tvChannel") ?? "lumenfox", name: argument("-tvName") ?? "LumenFox"), animated: false)
         default:
             break
         }

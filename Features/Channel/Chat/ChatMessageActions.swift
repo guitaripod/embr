@@ -19,6 +19,8 @@ struct ChatMessageActions {
     var onViewThread: (() -> Void)?
     /// Set when the streamer read the message aloud on a page that can go back to it.
     var onHearAgain: (() -> Void)?
+    /// Set where the message can leave as a picture with a link to the stream it was said in.
+    var onShare: (() -> Void)?
 
     func menu(from host: UIViewController) -> UIMenu {
         let sections = grouped(items(host: host))
@@ -54,6 +56,9 @@ struct ChatMessageActions {
             UIPasteboard.general.string = text
             Haptics.selection()
         })
+        if let onShare {
+            items.append(Item(String(localized: "Share Message", comment: "Title of the page that turns a chat message into a picture"), symbol: "square.and.arrow.up") { onShare() })
+        }
         if let translate = translateItem(host: host) {
             items.append(translate)
         }

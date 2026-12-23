@@ -59,35 +59,6 @@ enum LibraryActions {
         }
     }
 
-    static func link(of clip: Clip) -> URL? {
-        clip.url ?? URL(string: "https://clips.twitch.tv/\(clip.id)")
-    }
-
-    static func link(of video: VideoOnDemand) -> URL? {
-        URL(string: "https://www.twitch.tv/videos/\(video.id)")
-    }
-
-    static func copyLinkAction(_ url: URL?) -> UIAction? {
-        guard let url else { return nil }
-        return UIAction(title: String(localized: "Copy Link", comment: "Clip feed menu"), image: UIImage(systemName: "link")) { _ in
-            UIPasteboard.general.url = url
-            Haptics.notify(.success)
-        }
-    }
-
-    static func shareAction(_ url: URL?, from controller: UIViewController, sourceView: UIView?) -> UIAction? {
-        guard let url else { return nil }
-        return UIAction(title: String(localized: "Share", comment: "Clip feed button"), image: UIImage(systemName: "square.and.arrow.up")) { [weak controller] _ in
-            guard let controller else { return }
-            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-            sheet.popoverPresentationController?.sourceView = sourceView ?? controller.view
-            if sourceView == nil {
-                sheet.popoverPresentationController?.sourceRect = CGRect(x: controller.view.bounds.midX, y: controller.view.bounds.midY, width: 1, height: 1)
-            }
-            controller.present(sheet, animated: true)
-        }
-    }
-
     /// What the left time of a video reads as on its card: "1 hr 12 min left".
     static func remaining(_ seconds: TimeInterval) -> String {
         let formatter = DateComponentsFormatter()
