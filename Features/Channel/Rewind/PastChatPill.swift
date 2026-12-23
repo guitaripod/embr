@@ -49,7 +49,7 @@ final class PastChatPill: UIButton {
             let isPast = shown == .past
             configuration?.title = isPast ? String(localized: "Chat Replay") : String(localized: "Live Chat")
             configuration?.image = UIImage(systemName: isPast ? "clock.arrow.circlepath" : "dot.radiowaves.left.and.right")?
-                .withTintColor(isPast ? Theme.accent : .systemRed, renderingMode: .alwaysOriginal)
+                .withTintColor(isPast ? Theme.accent : Theme.liveDot, renderingMode: .alwaysOriginal)
             menu = choices(from: shown)
         }
         render()

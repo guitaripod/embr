@@ -101,7 +101,7 @@ extension VideoOverlayView {
     /// the speed to catch up with, and a badge that no longer says live.
     private func applyBehind() {
         let behind = isBehind
-        rewind.live.configuration?.imageColorTransformer = UIConfigurationColorTransformer { _ in behind ? UIColor.white.withAlphaComponent(0.55) : .systemRed }
+        rewind.live.configuration?.imageColorTransformer = UIConfigurationColorTransformer { _ in behind ? UIColor.white.withAlphaComponent(0.55) : Theme.liveDot }
         rewind.live.configuration?.background.backgroundColor = behind ? UIColor.white.withAlphaComponent(0.2) : .clear
         rewind.live.isUserInteractionEnabled = behind
         rewind.live.accessibilityLabel = behind ? String(localized: "Go to live") : String(localized: "Live")
