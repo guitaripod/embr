@@ -21,8 +21,10 @@ CANVASES = {"iphone": (735, 1500), "ipad": (1100, 1435)}
 PICTURES = {"subtitles": ("iphone", "subtitles"), "readaloud": ("iphone", "readaloud"), "said": ("iphone", "again"),
             "emotes": ("iphone", "emotes"), "chats": ("iphone", "chats"), "fullscreen": ("iphone", "fullscreen-glass"),
             "hearth": ("iphone", "hearth"), "usercard": ("iphone", "usercard"),
+            "mentions": ("iphone", "site-mentions"), "inchat": ("iphone", "site-chatters"),
+            "moderate": ("iphone", "site-moderation"),
             "styles": ("iphone", "styles"), "library": ("iphone", "library"), "supporter": ("iphone", "supporter"),
-            "ipad-said": ("ipad", "again"), "ipad-chats": ("ipad", "chats"), "ipad-hearth": ("ipad", "hearth")}
+            "ipad-said": ("ipad", "again"), "ipad-chats": ("ipad", "styles"), "ipad-hearth": ("ipad", "hearth")}
 DUO = "duo"
 DUO_SIZE = 1824, 1772
 NARROW = {"iphone": (480,), "ipad": (480, 960), DUO: (880,)}

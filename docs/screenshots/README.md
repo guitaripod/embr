@@ -39,6 +39,7 @@ scripts/capture-store-panels.py --sim <iPhone Duo> --app <…/Embr.app> --device
 scripts/store-panels.py                 # every device and locale into store/shots/<device>/<locale>/
 scripts/store-panels.py --creative      # store/creative/[<locale>/]{header-3840x1646,search-3840x2560}.png
 scripts/site-pictures.py                # the pictures of midgarcorp.cc/embr
+scripts/site-hero.py take.mov 7.95 8    # its moving phone: a recording, where the loop starts, how long it is
 midgar shots embr --train ios --apply   # upload
 ```
 
@@ -57,6 +58,10 @@ picture takes about 25 seconds.
   that simulator's Settings › Multitasking & Gestures first, or every picture has the window's resizing corner.
 - **iPhone Duo captures** need `duoctl` and the `iphone-duo` skill, whose `capture.py` knows the poses. The App Store takes
   ten pictures per language over all four sizes.
+- **The page's pictures** need three English captures of their own (`site-mentions`, `site-chatters`,
+  `site-moderation`), which `capture-store-panels.py` takes with the iPhone's others. After either site script run
+  `node scripts/generate-screenshot-variants.mjs` and `node scripts/generate-picture-revisions.mjs` in `web/midgarcorp`,
+  or its build stops at the first new picture.
 - **A folded iPhone Duo is `frames`' own picture of it** (`iPhone Duo Book Pose`, `iPhone Duo Laptop Pose`), never a flat one
   bent here. Its screen is not a rectangle there, so `store-panels.py` measures once where each pixel of a capture ends up, by
   framing pictures whose colors are coordinates (`fold_map`, kept in `marketing/framed/duo/<pose>.npy`), and stands the

@@ -78,8 +78,9 @@ SIZES = {"iphone": {(1320, 2868), (2868, 1320)}, "ipad": {(2064, 2752)}}
 @dataclass
 class Shot:
     """One screen: the switches that pose it, the seconds it gets, the parts that must be on it, the seconds they get once
-    they are, whether iOS's own text size is turned up for it, and whether the parts have to hold still, which a stream
-    that goes on under its list of lines does not do."""
+    they are, whether iOS's own text size is turned up for it, whether the parts have to hold still, which a stream that
+    goes on under its list of lines does not do, whether only the site shows it, which is in English, and what is said
+    to the app at launch besides the switches."""
 
     name: str
     switches: dict
@@ -89,6 +90,8 @@ class Shot:
     settles: float = 2
     large: bool = False
     still: bool = True
+    site: bool = False
+    arguments: tuple = ()
 
 
 def foreign_stream(language):
@@ -124,6 +127,11 @@ def shots(language):
         Shot("audio", {"SHOT_ROUTE": "channelaudio", "SHOT_CHANNEL": "quietmoth"}, 9),
         Shot("usercard", {"SHOT_ROUTE": "usercard", "SHOT_CHANNEL": "lumenfox", "SHOT_MODERATOR": "1", "SHOT_EVENTSAFTER": "600"}, 10),
         Shot("supporter", {"SHOT_ROUTE": "supporter"}, 7),
+        Shot("site-mentions", {"SHOT_ROUTE": "chats", "SHOT_SHEET": "mentions"}, 13, devices=("iphone",), site=True),
+        Shot("site-chatters", {"SHOT_ROUTE": "chatters", "SHOT_CHANNEL": "lumenfox", "SHOT_EVENTSAFTER": "600"}, 12,
+             devices=("iphone",), site=True),
+        Shot("site-moderation", {"SHOT_ROUTE": "modqueue", "SHOT_CHANNEL": "lumenfox", "SHOT_EVENTSAFTER": "600"}, 12,
+             devices=("iphone",), site=True, arguments=("-screenshotModerator", "1")),
     ]
 
 
@@ -237,7 +245,7 @@ def shoot(sim, device, language, shot, pose, path, notes):
         notes.unlink(missing_ok=True)
         sizes = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"] if shot.large else []
         simctl("launch", sim, BUNDLE, "-AppleLanguages", f"({interface})", "-AppleLocale", LANGUAGES[interface], *sizes,
-               environment={**COMMON, **shot.switches})
+               *shot.arguments, environment={**COMMON, **shot.switches})
         time.sleep(shot.seconds)
         image, parts = catch(camera(sim, device), notes, shot)
         if image is None:
@@ -261,6 +269,7 @@ def pictures(args, language, pose):
         path = args.out / args.device / language / f"{shot.name}{'__' + pose.name if pose.name else ''}.png"
         skipped = shot.name not in pose.shots if pose.shots else args.device not in shot.devices
         skipped = skipped or (args.shot and shot.name not in args.shot)
+        skipped = skipped or (shot.site and language != "en")
         skipped = skipped or (language in READ_ONLY and shot.name not in IN_READ_ONLY)
         if not skipped and not (args.missing and path.exists()):
             yield shot, path
