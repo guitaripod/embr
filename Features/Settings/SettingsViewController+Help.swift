@@ -2,15 +2,13 @@ import UIKit
 import MidgarKit
 import MidgarUI
 
-/// The Help & Feedback and About pages and their actions: the support email, sharing the logs and the app, the
-/// source code. Each action presents from the page the row was tapped on, which is the one on screen.
+/// The Help & Feedback and About pages and their actions: the bug board, sharing the logs and the app, the source
+/// code. Each action presents from the page the row was tapped on, which is the one on screen.
 extension SettingsViewController {
     func helpSections() -> [SettingsSection] {
         [
             SettingsSection(id: "help.contact", items: [
-                SettingsItem(id: "contactSupport", title: String(localized: "Contact Support"), keywords: [String(localized: "Email"), String(localized: "Help")], kind: .action(role: .accent) { [weak self] presenter, _ in
-                    self?.openSupportEmail(from: presenter)
-                }),
+                bugBoardItem(),
                 SettingsItem(id: "shareLogs", title: String(localized: "Share Diagnostic Logs"), kind: .action(role: .accent) { [weak self] presenter, source in
                     self?.shareLogs(from: presenter, source: source)
                 }),
@@ -76,32 +74,5 @@ extension SettingsViewController {
             popover.sourceRect = (sourceView ?? presenter.view).bounds
         }
         presenter.present(activity, animated: true)
-    }
-
-    func openSupportEmail(from presenter: UIViewController) {
-        let subject = String(localized: "Embr Support (\(Self.versionString))")
-        var components = URLComponents()
-        components.scheme = "mailto"
-        components.path = LegalText.supportEmail
-        components.queryItems = [URLQueryItem(name: "subject", value: subject)]
-        guard let url = components.url else {
-            presentSupportFallback(from: presenter)
-            return
-        }
-        UIApplication.shared.open(url) { [weak self, weak presenter] success in
-            guard !success, let presenter else { return }
-            self?.presentSupportFallback(from: presenter)
-        }
-    }
-
-    private func presentSupportFallback(from presenter: UIViewController) {
-        UIPasteboard.general.string = LegalText.supportEmail
-        let alert = UIAlertController(
-            title: String(localized: "Contact Support"),
-            message: String(localized: "Email \(LegalText.supportEmail)\n\nThe address has been copied to your clipboard."),
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
-        presenter.present(alert, animated: true)
     }
 }

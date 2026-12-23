@@ -1,6 +1,7 @@
 import UIKit
 import Combine
 import EmbrCore
+import MidgarBoardUI
 
 @MainActor
 final class RootTabBarController: UITabBarController {
@@ -128,6 +129,7 @@ final class RootTabBarController: UITabBarController {
         sidebarSections.start()
         updateSidebarHeader()
         updateSidebarFooter()
+        sidebar.bottomBarView = MidgarBugBoard.sidebarFoot()
         VerticalBar.observe(self) { controller in
             controller.applyWindowShape(force: true)
             controller.updateLiveRefresh()
@@ -948,12 +950,13 @@ extension RootTabBarController {
             isMember: SupporterStore.shared.isSupporter,
             memberPrice: SupporterStore.shared.product?.displayPrice,
             memberAccent: SupporterStore.shared.accent,
-            showsClips: settings.current.showsClipsTabEnabled
+            showsClips: settings.current.showsClipsTabEnabled,
+            board: MidgarBugBoard.sidebarItem()
         )
     }
 
     /// Every change to what the sidebars list: the live channels, the sections, the chats' badges, the favorites'
-    /// and the follows' live counts, and who is signed in.
+    /// and the follows' live counts, who is signed in, and an answer on the bug board.
     private var sidebarChanges: AnyPublisher<Void, Never> {
         Publishers.MergeMany(
             liveSidebar.changes.eraseToAnyPublisher(),
@@ -961,7 +964,8 @@ extension RootTabBarController {
             ChatsModel.shared.changes.eraseToAnyPublisher(),
             FavoritesLiveMonitor.shared.changes.eraseToAnyPublisher(),
             FollowedLiveService.shared.changes.eraseToAnyPublisher(),
-            auth.statePublisher.map { _ in () }.eraseToAnyPublisher()
+            auth.statePublisher.map { _ in () }.eraseToAnyPublisher(),
+            NotificationCenter.default.publisher(for: MidgarBugBoard.didChange).map { _ in () }.eraseToAnyPublisher()
         )
         .eraseToAnyPublisher()
     }

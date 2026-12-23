@@ -87,6 +87,13 @@ struct SidebarOutlineTests {
         #expect(content.item(EmbrSidebarOutline.Identifier.studio)?.access.isLocked == false)
     }
 
+    @Test func theBugBoardClosesTheListing() {
+        let board = MidgarSidebarItem.row("board.row", title: "Report a Bug", symbol: "ladybug")
+        let facts = EmbrSidebarOutline.Facts(user: Self.viewer, live: Self.live, groups: Self.groups, board: board)
+        #expect(EmbrSidebarOutline.content(facts).sections.last?.items.map(\.id) == ["board.row"])
+        #expect(!EmbrSidebarOutline.listedIDs(facts).contains("board.row"))
+    }
+
     /// Founding Member stands on its stage (the sidebar fuses it into its top), priced once StoreKit says, with a flame
     /// of every color for its hand; a member never sees it, and their sidebar's floor glows in the color they wear.
     @Test func foundingMemberStandsUnderTheRoomsOnlyForSomeoneWithoutIt() throws {

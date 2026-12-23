@@ -62,7 +62,9 @@ private func freshStore() -> SettingsStore {
         #expect(muted?.path == String(localized: "Safety & Moderation"))
         #expect(entries.contains { $0.item.id == "haptics" })
         #expect(entries.contains { $0.item.id == "page.chat" })
-        #expect(!entries.contains { $0.item.id == "moreApps" })
+        #expect(!entries.contains { $0.item.id == "midgar" })
+        #expect(entries.contains { $0.item.id == "bugBoard" })
+        #expect(!entries.contains { $0.item.id == "contactSupport" })
         #expect(!entries.contains { $0.item.id.hasPrefix("account.") && $0.item.id != "account.card" })
     }
 

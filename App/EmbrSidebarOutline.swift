@@ -6,8 +6,8 @@ import UIKit
 /// What the side of the window lists and in what order, read by the iPad's tab sidebar and the iPhone's sidebar alike,
 /// so the phone never lists less than the iPad, nor in another order or other words: the rooms, the channels live now,
 /// then the channel on screen, the open chats, the offline favorites and what was watched last. The phone adds the
-/// channel to watch now, Founding Member on its stage under the rooms, and Embr Studio, which the iPad reaches through
-/// Settings.
+/// channel to watch now, Founding Member on its stage under the rooms, Embr Studio, which the iPad reaches through
+/// Settings, and the way to the bug board, which stands at the foot of the iPad's.
 @MainActor
 enum EmbrSidebarOutline {
     typealias Tab = RootTabBarController.Tab
@@ -20,6 +20,7 @@ enum EmbrSidebarOutline {
         static let studio = "studio"
         static let cards = "cards"
         static let member = "card.member"
+        static let board = "board"
         /// The flames the Founding Member stage hangs, one per color: `flame.ember`.
         static let flameArt = "flame."
         static let avatarArt = "avatar."
@@ -41,6 +42,8 @@ enum EmbrSidebarOutline {
         /// The color a member wears, which their sidebar's floor glows in.
         var memberAccent = SupporterAccent.ember
         var showsClips = true
+        /// The way to the bug board, which says so when an answer waits there.
+        var board: MidgarSidebarItem?
     }
 
     /// The sections under Live Now, in the order the sidebar shows them.
@@ -124,7 +127,7 @@ enum EmbrSidebarOutline {
     }
 
     /// The channel to watch now, every room, Founding Member on its stage at the top while it is not yours, then every
-    /// section the iPad lists and Embr Studio; a member's floor glows in the color they wear.
+    /// section the iPad lists, Embr Studio and the way to the bug board; a member's floor glows in the color they wear.
     static func content(_ facts: Facts) -> MidgarSidebarContent {
         var result: [MidgarSidebarSection] = []
         if let first = facts.live.first {
@@ -150,6 +153,9 @@ enum EmbrSidebarOutline {
             Identifier.studio, title: String(localized: "Embr Studio", comment: "Settings row"), symbol: "sparkles.tv.fill",
             tint: MidgarColor(hex: 0x9146FF), symbolStyle: .tile)
         result.append(MidgarSidebarSection(id: Identifier.more, items: [studio]))
+        if let board = facts.board {
+            result.append(MidgarSidebarSection(id: Identifier.board, items: [board]))
+        }
         let header = MidgarSidebarHeader(name: accountName(facts.user), subtitle: accountLine(facts.user))
         let footer = MidgarSidebarFooter(text: liveLine(facts.live.count), symbol: liveSymbol)
         let floor = facts.isMember ? SupporterHeroStage.look(for: facts.memberAccent) : nil
@@ -159,7 +165,7 @@ enum EmbrSidebarOutline {
     /// The ids the iPhone lists from the outline, in order, without what only the phone adds: what a test holds to the
     /// iPad's.
     static func listedIDs(_ facts: Facts) -> [String] {
-        let cards: Set<String> = [Identifier.lead, Identifier.more, Identifier.cards]
+        let cards: Set<String> = [Identifier.lead, Identifier.more, Identifier.cards, Identifier.board]
         return content(facts).sections.filter { !cards.contains($0.id) }.flatMap(\.items).map(\.id)
     }
 

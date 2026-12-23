@@ -18,8 +18,8 @@ protocol TVStudioCoordinating: AnyObject {
     func didSignOut()
 }
 
-/// Settings on the Apple TV: Studio Pro, which channel Studio shows and what it may do, how the screen and alerts
-/// behave, chat, the Twitch account, Founding Member, safety, Midgar's other apps and the legal pages.
+/// Settings on the Apple TV: Midgar's other apps and the bug board, Studio Pro, which channel Studio shows and what it may do, how the screen and alerts
+/// behave, chat, the Twitch account, Founding Member, safety and the legal pages.
 /// Laid out like the Apple TV's own Settings: the list on the right, and on the left a picture, name and description of
 /// the section in focus.
 final class TVSettingsViewController: TVSettingsPageViewController, UITableViewDataSource, UITableViewDelegate, UINavigationControllerDelegate {
@@ -56,7 +56,6 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
         case bugBoard
         case terms
         case privacy
-        case support
         case version
     }
 
@@ -164,6 +163,8 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
             return String(localized: "Snooze and run ad breaks, alert sounds, the stream recap, moderator mode and quick messages, on every device.", comment: "Studio Pro settings")
         }()
         return [
+            Section(title: nil, detail: nil, picture: .symbol("square.grid.2x2.fill"), rows: [.moreApps]),
+            Section(title: nil, detail: MidgarBugBoard.invitation, picture: .symbol("ladybug.fill"), rows: [.bugBoard]),
             Section(title: String(localized: "Studio Pro", comment: "Settings section"), detail: proDetail, picture: .symbol("sparkles.tv.fill"), rows: pro.isSubscriber ? [.studioPro] : [.studioPro, .restore]),
             Section(
                 title: String(localized: "Your Channel", comment: "Settings section"),
@@ -210,9 +211,7 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
                 picture: .symbol("hand.raised.fill"),
                 rows: [.filter, .blocked]
             ),
-            Section(title: nil, detail: nil, picture: .symbol("square.grid.2x2.fill"), rows: [.moreApps]),
-            Section(title: nil, detail: nil, picture: .symbol("ladybug.fill"), rows: [.bugBoard]),
-            Section(title: String(localized: "About"), detail: nil, picture: .symbol("info.circle.fill"), rows: [.terms, .privacy, .support, .version]),
+            Section(title: String(localized: "About"), detail: nil, picture: .symbol("info.circle.fill"), rows: [.terms, .privacy, .version]),
         ]
     }
 
@@ -387,9 +386,6 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
         case .privacy:
             content.text = LegalText.privacyTitle
             cell.accessoryType = .disclosureIndicator
-        case .support:
-            content.text = String(localized: "Contact Support")
-            content.secondaryText = LegalText.supportEmail
         case .version:
             content.text = String(localized: "Version")
             content.secondaryText = MidgarVersionInfo().display
@@ -539,7 +535,7 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
             navigationController?.pushViewController(TVTextViewController(title: LegalText.termsTitle, text: LegalText.terms), animated: true)
         case .privacy:
             navigationController?.pushViewController(TVTextViewController(title: LegalText.privacyTitle, text: LegalText.privacy), animated: true)
-        case .support, .version:
+        case .version:
             break
         }
     }
