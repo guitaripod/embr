@@ -96,6 +96,9 @@ final class SubtitleController {
     /// A picture lower than this has room for fewer rows.
     private static let lowPicture: CGFloat = 260
     private static let pillInset: CGFloat = 10
+    /// Over the player's controls a notice stands in the clear edge they have above them, which leaves the buttons in the
+    /// middle of a low picture room over it.
+    private static let pillInsetOverControls: CGFloat = -6
     /// How long what is missing is said over the picture before it waits for the player's controls.
     private static let pillStay: TimeInterval = 9
     /// How long an answer to the viewer's own choice may take to be one.
@@ -450,20 +453,23 @@ final class SubtitleController {
         let taken = taken(in: page), controls = page.overlay.controlFrames.map { page.view.convert($0, from: page.overlay) }
         let raised = room(on: picture, in: page, clearOf: taken + controls)
         let room = page.overlay.controlsVisible ? raised : room(on: picture, in: page, clearOf: taken)
-        let written = isWriting ? written(in: raised, onTop: onTop, points: points, picture: picture) : newsUntil == nil ? nil : frame(of: news, in: raised, onTop: !onTop)
+        let notice = isWriting && !isDressing && !page.overlay.isScrubbing ? pillContent : nil
+        pill.show(notice)
+        let written: CGRect? = if notice != nil {
+            frame(of: pill, in: raised, onTop: onTop, overControls: true)
+        } else if isWriting {
+            written(in: raised, onTop: onTop, points: points, picture: picture)
+        } else {
+            newsUntil == nil ? nil : frame(of: news, in: raised, onTop: !onTop, overControls: true)
+        }
         page.overlay.keepMiddleClear(of: written.map { page.view.convert($0, to: page.overlay) })
         followNews(at: page.pictureTime, in: room, onTop: !onTop, besides: isWriting ? written?.height ?? 0 : 0)
-        guard isWriting, !page.overlay.isScrubbing else {
-            view.isHidden = true
-            return pill.show(nil)
-        }
-        if isDressing || listening.status.value == .listening || pillContent == nil {
+        view.isHidden = !isWriting || page.overlay.isScrubbing || notice != nil
+        guard isWriting, !page.overlay.isScrubbing else { return }
+        if listening.status.value == .listening || notice == nil {
             drawLines(at: page.pictureTime, points: points, in: room, onTop: onTop, picture: picture, page: page)
         }
-        let content = isDressing ? nil : pillContent
-        view.isHidden = content != nil
-        pill.show(content)
-        if content != nil { place(pill, in: room, onTop: onTop) }
+        if notice != nil { place(pill, in: room, onTop: onTop) }
         getReadyToFloat(from: page)
     }
 
@@ -552,12 +558,12 @@ final class SubtitleController {
     }
 
     private func place(_ pill: PlayerPill, in room: CGRect, onTop: Bool) {
-        move(pill, to: frame(of: pill, in: room, onTop: onTop), gently: true)
+        move(pill, to: frame(of: pill, in: room, onTop: onTop, overControls: page?.overlay.controlsVisible == true), gently: true)
     }
 
-    private func frame(of pill: PlayerPill, in room: CGRect, onTop: Bool) -> CGRect {
+    private func frame(of pill: PlayerPill, in room: CGRect, onTop: Bool, overControls: Bool) -> CGRect {
         let size = pill.fitted(in: room.width - 24)
-        let y = onTop ? room.minY + Self.pillInset : room.maxY - Self.pillInset - size.height
+        let y = onTop ? room.minY + Self.pillInset : room.maxY - (overControls ? Self.pillInsetOverControls : Self.pillInset) - size.height
         return CGRect(x: (room.midX - size.width / 2).rounded(), y: y.rounded(), width: size.width, height: size.height)
     }
 

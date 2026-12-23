@@ -18,6 +18,9 @@ final class PlayerPill: UIButton {
         let type: UIContentSizeCategory
     }
 
+    /// The clear edge over and under the words, on one line and on several.
+    private static let edge: (oneLine: CGFloat, lines: CGFloat) = (9, 6)
+
     private(set) var content: Content?
     private let bar = UIView()
     private var fit: (room: Room, size: CGSize)?
@@ -29,7 +32,7 @@ final class PlayerPill: UIButton {
         configuration.baseBackgroundColor = UIColor.black.withAlphaComponent(0.72)
         configuration.baseForegroundColor = .white
         configuration.imagePadding = 7
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 9, leading: 14, bottom: 9, trailing: 16)
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: Self.edge.oneLine, leading: 14, bottom: Self.edge.oneLine, trailing: 16)
         configuration.titleLineBreakMode = .byTruncatingTail
         configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
         configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
@@ -75,10 +78,10 @@ final class PlayerPill: UIButton {
     func fitted(in width: CGFloat) -> CGSize {
         let room = Room(content: content, width: width, type: traitCollection.preferredContentSizeCategory)
         if let fit, fit.room == room { return fit.size }
-        configuration?.titleLineBreakMode = .byTruncatingTail
+        wrap(false)
         var size = size(within: .greatestFiniteMagnitude)
         if size.width > width {
-            configuration?.titleLineBreakMode = .byWordWrapping
+            wrap(true)
             size = self.size(within: width)
             var narrow = width / 2, wide = width
             while wide - narrow > 4 {
@@ -90,6 +93,12 @@ final class PlayerPill: UIButton {
         }
         fit = (room, size)
         return size
+    }
+
+    private func wrap(_ wraps: Bool) {
+        configuration?.titleLineBreakMode = wraps ? .byWordWrapping : .byTruncatingTail
+        configuration?.contentInsets.top = wraps ? Self.edge.lines : Self.edge.oneLine
+        configuration?.contentInsets.bottom = wraps ? Self.edge.lines : Self.edge.oneLine
     }
 
     private func size(within width: CGFloat) -> CGSize {
