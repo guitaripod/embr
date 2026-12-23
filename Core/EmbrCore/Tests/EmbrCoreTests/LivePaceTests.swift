@@ -4,8 +4,9 @@ import Testing
 
 @Suite("Live pace")
 struct LivePaceTests {
-    /// A stream that plays `latency` seconds behind live at the pace it is told. Every two seconds a piece comes in, up to
-    /// `late` seconds later than that, and is looked at where the picture is; twice a second how much is ahead of it.
+    /// A stream that plays `latency` seconds behind live at the pace it is told, and loses `cost` seconds with every change
+    /// of it. Every two seconds a piece comes in, up to `late` seconds later than that, and is looked at where the picture
+    /// is; twice a second how much is ahead of it.
     private struct Stream {
         var pace = LivePace()
         var latency = 10.0
@@ -19,6 +20,7 @@ struct LivePaceTests {
         var stops = 0
         private var ticks = 0
         private static let tick = 0.1
+        private static let cost = 0.07
 
         init() {}
 
@@ -37,13 +39,17 @@ struct LivePaceTests {
                 if ticks % 20 == Int(phase / Self.tick) {
                     pace.look(at: latency + ((ticks / 20).isMultiple(of: 2) ? jitter : -jitter), nearest: newest)
                 }
-                if pace.rate != before { turns += 1 }
+                if pace.rate != before {
+                    turns += 1
+                    latency += Self.cost
+                }
             }
         }
     }
 
-    /// How much farther behind than it has to be a picture may stay on its way back.
-    private static let leftover = 2.6
+    /// With less stream than this ahead of it as a piece comes in a picture on its way back stays where it is, and a moment
+    /// more for the changes of speed.
+    private static let leftover = 3.6
 
     @Test func aStreamThatNeedsNothingPlaysAsItIs() {
         var stream = Stream()
@@ -106,14 +112,30 @@ struct LivePaceTests {
         stream.pace.needed = nil
         let turns = stream.turns
         stream.play(200)
-        #expect((10.0...10.0 + Self.leftover).contains(stream.latency), "\(stream.latency)")
+        #expect((10.0...stream.nearest + Self.leftover).contains(stream.latency), "\(stream.latency)")
         #expect(stream.pace.goal == 10)
         #expect(stream.stops == 0)
-        #expect(stream.turns - turns <= 12, "\(stream.turns - turns)")
+        #expect(stream.turns - turns <= 3, "\(stream.turns - turns)")
         let there = stream.latency
         stream.play(1200)
         #expect(there - stream.latency < 0.2)
         #expect(stream.pace.rate == 1)
+    }
+
+    /// Hurrying from one piece to the next and easing off in between costs more than it wins, and is heard.
+    @Test(arguments: (0..<20).map { Double($0) / 10 }) func aHurryThatWouldBeShortIsNotBegun(phase: Double) {
+        for start in stride(from: 10.5, through: 20, by: 0.5) {
+            var stream = Stream()
+            stream.phase = phase
+            stream.play(10)
+            stream.pace.needed = start
+            stream.play(120)
+            stream.pace.needed = nil
+            let from = stream.latency, turns = stream.turns
+            stream.play(400)
+            #expect(stream.turns == turns || from - stream.latency > 0.3, "\(from) to \(stream.latency) with \(stream.turns - turns) turns")
+            #expect(stream.turns - turns <= 3)
+        }
     }
 
     @Test func aSmallerNeedGivesBackAPart() {
@@ -136,7 +158,7 @@ struct LivePaceTests {
         stream.nearest = 11.5
         stream.pace.needed = nil
         stream.play(200)
-        #expect((12.5...12.5 + Self.leftover).contains(stream.latency), "\(stream.latency)")
+        #expect((12.5...stream.nearest + Self.leftover).contains(stream.latency), "\(stream.latency)")
         #expect(stream.pace.rate == 1)
         #expect(stream.stops == 0)
     }
@@ -206,13 +228,13 @@ struct LivePaceTests {
         pace.needed = nil
         pace.look(at: 6.7, nearest: 5)
         #expect(pace.rate == 1)
-        pace.easeOff(with: 2.6)
+        pace.easeOff(with: 3.6)
         #expect(pace.rate > 1)
         pace.easeOff(with: 0.9)
         #expect(pace.rate > 1)
         pace.easeOff(with: 0.7)
         #expect(pace.rate == 1)
-        pace.easeOff(with: 2.4)
+        pace.easeOff(with: 3.4)
         #expect(pace.rate == 1)
         pace.rest()
         pace.easeOff(with: 9)

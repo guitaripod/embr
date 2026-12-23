@@ -5,8 +5,10 @@ import Foundation
 ///
 /// AVPlayer takes a picture that comes to the newest second it may play at more than normal speed for one at its end and
 /// stops it (measured on iOS 27.3, December 2026). That second moves on by a piece at a time, so a picture on its way back,
-/// and one of a viewer who catches up at twice the speed, eases off before it. It may stay a second or two behind where the
-/// stream plays by itself.
+/// and one of a viewer who catches up at twice the speed, eases off before it. Every change of speed also costs the picture
+/// up to a tenth of a second (measured on an iPad Pro, December 2026), which takes two seconds at the faster pace to win
+/// back, so it hurries only when it can for longer than that. It may stay a few seconds behind where the stream plays by
+/// itself.
 public struct LivePace: Sendable, Equatable {
     /// How many seconds behind live something on the page needs the picture at least, or nil.
     public var needed: Double?
@@ -45,10 +47,11 @@ public struct LivePace: Sendable, Equatable {
     /// A picture that moved by more than this between two looks was put somewhere else or stood still, so it is looked
     /// at once more before anything is made of where it is.
     private static let jump = 1.0
-    /// With less than this many seconds ahead of it the picture eases off, and it hurries only with more than the second.
-    /// At a viewer's speed they go by that much faster.
+    /// With less than this many seconds ahead of it the picture eases off, and it hurries only with more than the second:
+    /// the two that go by until the next piece comes in, and enough for a quarter of a minute's hurry. At a viewer's speed
+    /// they go by that much faster.
     private static let close = 0.8
-    private static let clear = 2.5
+    private static let clear = 3.5
 
     public init() {}
 
