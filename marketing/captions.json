@@ -1,5 +1,29 @@
 {
   "en-US": {
+    "subtitles": {
+      "title": [
+        "Subtitles in",
+        "your language."
+      ],
+      "accent": 1,
+      "sub": "Written on your iPhone as the streamer speaks."
+    },
+    "readaloud": {
+      "title": [
+        "They read",
+        "your message."
+      ],
+      "accent": 1,
+      "sub": "Embr tells you a few seconds before you hear it."
+    },
+    "again": {
+      "title": [
+        "Missed a line?",
+        "Hear it again."
+      ],
+      "accent": 1,
+      "sub": "Tap what was said, and the stream goes back to it, chat and all."
+    },
     "watch": {
       "title": [
         "Watch live.",
@@ -106,6 +130,30 @@
     }
   },
   "en-AU": {
+    "subtitles": {
+      "title": [
+        "Subtitles in",
+        "your language."
+      ],
+      "accent": 1,
+      "sub": "Written on your iPhone as the streamer speaks."
+    },
+    "readaloud": {
+      "title": [
+        "They read",
+        "your message."
+      ],
+      "accent": 1,
+      "sub": "Embr tells you a few seconds before you hear it."
+    },
+    "again": {
+      "title": [
+        "Missed a line?",
+        "Hear it again."
+      ],
+      "accent": 1,
+      "sub": "Tap what was said, and the stream goes back to it, chat and all."
+    },
     "watch": {
       "title": [
         "Watch live.",
@@ -212,6 +260,30 @@
     }
   },
   "en-GB": {
+    "subtitles": {
+      "title": [
+        "Subtitles in",
+        "your language."
+      ],
+      "accent": 1,
+      "sub": "Written on your iPhone as the streamer speaks."
+    },
+    "readaloud": {
+      "title": [
+        "They read",
+        "your message."
+      ],
+      "accent": 1,
+      "sub": "Embr tells you a few seconds before you hear it."
+    },
+    "again": {
+      "title": [
+        "Missed a line?",
+        "Hear it again."
+      ],
+      "accent": 1,
+      "sub": "Tap what was said, and the stream goes back to it, chat and all."
+    },
     "watch": {
       "title": [
         "Watch live.",
@@ -318,6 +390,30 @@
     }
   },
   "de-DE": {
+    "subtitles": {
+      "title": [
+        "Untertitel in",
+        "deiner Sprache."
+      ],
+      "accent": 1,
+      "sub": "Auf deinem iPhone geschrieben, während der Streamer spricht."
+    },
+    "readaloud": {
+      "title": [
+        "Deine Nachricht",
+        "wird vorgelesen."
+      ],
+      "accent": 1,
+      "sub": "Embr meldet sich ein paar Sekunden, bevor du sie hörst."
+    },
+    "again": {
+      "title": [
+        "Satz verpasst?",
+        "Noch mal hören."
+      ],
+      "accent": 1,
+      "sub": "Tippe ihn an, und der Stream springt mitsamt Chat dorthin zurück."
+    },
     "watch": {
       "title": [
         "Live schauen.",
@@ -424,6 +520,30 @@
     }
   },
   "es-ES": {
+    "subtitles": {
+      "title": [
+        "Subtítulos en",
+        "tu idioma."
+      ],
+      "accent": 1,
+      "sub": "Se escriben en tu iPhone mientras el streamer habla."
+    },
+    "readaloud": {
+      "title": [
+        "Leen",
+        "tu mensaje."
+      ],
+      "accent": 1,
+      "sub": "Embr te avisa unos segundos antes de que lo oigas."
+    },
+    "again": {
+      "title": [
+        "¿Te perdiste",
+        "una frase?"
+      ],
+      "accent": 1,
+      "sub": "Toca lo que se dijo y el directo vuelve a ese momento, con su chat."
+    },
     "watch": {
       "title": [
         "Mira en directo.",
@@ -530,6 +650,30 @@
     }
   },
   "es-MX": {
+    "subtitles": {
+      "title": [
+        "Subtítulos en",
+        "tu idioma."
+      ],
+      "accent": 1,
+      "sub": "Se escriben en tu iPhone mientras el streamer habla."
+    },
+    "readaloud": {
+      "title": [
+        "Leen",
+        "tu mensaje."
+      ],
+      "accent": 1,
+      "sub": "Embr te avisa unos segundos antes de que lo escuches."
+    },
+    "again": {
+      "title": [
+        "¿Te perdiste",
+        "una frase?"
+      ],
+      "accent": 1,
+      "sub": "Toca lo que se dijo y la transmisión vuelve a ese momento, con su chat."
+    },
     "watch": {
       "title": [
         "Mira en vivo.",
@@ -636,6 +780,30 @@
     }
   },
   "fr-FR": {
+    "subtitles": {
+      "title": [
+        "Sous-titres dans",
+        "ta langue."
+      ],
+      "accent": 1,
+      "sub": "Écrits sur ton iPhone pendant que le streamer parle."
+    },
+    "readaloud": {
+      "title": [
+        "Ils lisent",
+        "ton message."
+      ],
+      "accent": 1,
+      "sub": "Embr te prévient quelques secondes avant que tu l'entendes."
+    },
+    "again": {
+      "title": [
+        "Réplique manquée ?",
+        "Réécoute-la."
+      ],
+      "accent": 1,
+      "sub": "Touche ce qui a été dit, et le stream revient à ce moment, chat compris."
+    },
     "watch": {
       "title": [
         "Regarde en direct.",
@@ -742,6 +910,30 @@
     }
   },
   "id": {
+    "subtitles": {
+      "title": [
+        "Subtitel dalam",
+        "bahasamu."
+      ],
+      "accent": 1,
+      "sub": "Ditulis di iPhone-mu saat streamer berbicara."
+    },
+    "readaloud": {
+      "title": [
+        "Pesanmu",
+        "dibacakan."
+      ],
+      "accent": 1,
+      "sub": "Embr memberi tahu beberapa detik sebelum kamu mendengarnya."
+    },
+    "again": {
+      "title": [
+        "Ada kalimat",
+        "yang terlewat?"
+      ],
+      "accent": 1,
+      "sub": "Ketuk apa yang dikatakan, dan siaran kembali ke sana beserta chatnya."
+    },
     "watch": {
       "title": [
         "Tonton langsung.",
@@ -848,6 +1040,30 @@
     }
   },
   "it": {
+    "subtitles": {
+      "title": [
+        "Sottotitoli nella",
+        "tua lingua."
+      ],
+      "accent": 1,
+      "sub": "Scritti sul tuo iPhone mentre lo streamer parla."
+    },
+    "readaloud": {
+      "title": [
+        "Leggono",
+        "il tuo messaggio."
+      ],
+      "accent": 1,
+      "sub": "Embr ti avvisa qualche secondo prima che tu lo senta."
+    },
+    "again": {
+      "title": [
+        "Hai perso",
+        "una frase?"
+      ],
+      "accent": 1,
+      "sub": "Tocca cosa è stato detto e la diretta torna a quel momento, con la chat."
+    },
     "watch": {
       "title": [
         "Guarda in diretta.",
@@ -954,6 +1170,30 @@
     }
   },
   "ja": {
+    "subtitles": {
+      "title": [
+        "字幕を、",
+        "あなたの言語で。"
+      ],
+      "accent": 1,
+      "sub": "配信者が話すのに合わせて、iPhoneで書き起こされます。"
+    },
+    "readaloud": {
+      "title": [
+        "あなたのメッセージが、",
+        "読み上げられます。"
+      ],
+      "accent": 1,
+      "sub": "声が聞こえる数秒前に、Embrがお知らせします。"
+    },
+    "again": {
+      "title": [
+        "聞き逃した一言も、",
+        "もう一度。"
+      ],
+      "accent": 1,
+      "sub": "タップすると、配信がその場面に戻ります。チャットも一緒です。"
+    },
     "watch": {
       "title": [
         "ライブ視聴。",
@@ -1060,6 +1300,30 @@
     }
   },
   "ko": {
+    "subtitles": {
+      "title": [
+        "내 언어로 보는",
+        "자막."
+      ],
+      "accent": 1,
+      "sub": "스트리머가 말하는 동안 iPhone에서 받아쓰기됩니다."
+    },
+    "readaloud": {
+      "title": [
+        "스트리머가",
+        "내 메시지를 읽어요."
+      ],
+      "accent": 1,
+      "sub": "들리기 몇 초 전에 Embr가 알려 줍니다."
+    },
+    "again": {
+      "title": [
+        "놓친 말은",
+        "다시 듣기."
+      ],
+      "accent": 1,
+      "sub": "탭하면 그 장면으로 돌아가고, 채팅도 함께 돌아갑니다."
+    },
     "watch": {
       "title": [
         "라이브 시청.",
@@ -1166,6 +1430,30 @@
     }
   },
   "pl": {
+    "subtitles": {
+      "title": [
+        "Napisy w",
+        "twoim języku."
+      ],
+      "accent": 1,
+      "sub": "Zapisywane na twoim urządzeniu, gdy streamer mówi."
+    },
+    "readaloud": {
+      "title": [
+        "Czytają",
+        "twoją wiadomość."
+      ],
+      "accent": 1,
+      "sub": "Embr da ci znać kilka sekund, zanim to usłyszysz."
+    },
+    "again": {
+      "title": [
+        "Coś cię ominęło?",
+        "Usłysz to ponownie."
+      ],
+      "accent": 1,
+      "sub": "Stuknij to, co zostało powiedziane, a transmisja cofnie się razem z czatem."
+    },
     "watch": {
       "title": [
         "Oglądaj na żywo.",
@@ -1272,6 +1560,30 @@
     }
   },
   "pt-BR": {
+    "subtitles": {
+      "title": [
+        "Legendas no",
+        "seu idioma."
+      ],
+      "accent": 1,
+      "sub": "Escritas no seu iPhone enquanto o streamer fala."
+    },
+    "readaloud": {
+      "title": [
+        "Leem",
+        "sua mensagem."
+      ],
+      "accent": 1,
+      "sub": "O Embr avisa alguns segundos antes de você ouvir."
+    },
+    "again": {
+      "title": [
+        "Perdeu uma",
+        "frase?"
+      ],
+      "accent": 1,
+      "sub": "Toque no que foi dito e a transmissão volta para aquele momento, com o chat."
+    },
     "watch": {
       "title": [
         "Assista ao vivo.",
@@ -1378,6 +1690,30 @@
     }
   },
   "ru": {
+    "subtitles": {
+      "title": [
+        "Субтитры на",
+        "твоём языке."
+      ],
+      "accent": 1,
+      "sub": "Пишутся на твоём iPhone, пока стример говорит."
+    },
+    "readaloud": {
+      "title": [
+        "Зачитывают",
+        "твоё сообщение."
+      ],
+      "accent": 1,
+      "sub": "Embr предупредит за несколько секунд до того, как ты это услышишь."
+    },
+    "again": {
+      "title": [
+        "Пропущена фраза?",
+        "Услышь её снова."
+      ],
+      "accent": 1,
+      "sub": "Нажми на фразу, и трансляция вернётся к ней вместе с чатом."
+    },
     "watch": {
       "title": [
         "Смотри в эфире.",
@@ -1484,6 +1820,30 @@
     }
   },
   "th": {
+    "subtitles": {
+      "title": [
+        "คำบรรยาย",
+        "ในภาษาของคุณ"
+      ],
+      "accent": 1,
+      "sub": "ถอดเป็นข้อความบน iPhone ขณะสตรีมเมอร์กำลังพูด"
+    },
+    "readaloud": {
+      "title": [
+        "สตรีมเมอร์อ่าน",
+        "ข้อความของคุณ"
+      ],
+      "accent": 1,
+      "sub": "Embr จะบอกคุณก่อนได้ยินไม่กี่วินาที"
+    },
+    "again": {
+      "title": [
+        "พลาดประโยคไหน",
+        "ฟังอีกครั้งได้"
+      ],
+      "accent": 1,
+      "sub": "แตะที่สิ่งที่พูด สตรีมจะย้อนกลับไปพร้อมแชตทั้งหมด"
+    },
     "watch": {
       "title": [
         "ดูสด",
@@ -1590,6 +1950,30 @@
     }
   },
   "tr": {
+    "subtitles": {
+      "title": [
+        "Kendi dilinde",
+        "altyazılar."
+      ],
+      "accent": 1,
+      "sub": "Yayıncı konuştukça cihazında yazılır."
+    },
+    "readaloud": {
+      "title": [
+        "Mesajını",
+        "sesli okurlar."
+      ],
+      "accent": 1,
+      "sub": "Embr, sen duymadan birkaç saniye önce haber verir."
+    },
+    "again": {
+      "title": [
+        "Bir cümleyi mi",
+        "kaçırdın?"
+      ],
+      "accent": 1,
+      "sub": "Dokun, yayın o ana sohbetiyle birlikte dönsün."
+    },
     "watch": {
       "title": [
         "Canlı izle.",
@@ -1696,6 +2080,30 @@
     }
   },
   "vi": {
+    "subtitles": {
+      "title": [
+        "Phụ đề bằng",
+        "ngôn ngữ của bạn."
+      ],
+      "accent": 1,
+      "sub": "Ghi ngay trên iPhone của bạn khi streamer đang nói."
+    },
+    "readaloud": {
+      "title": [
+        "Streamer đọc",
+        "tin nhắn của bạn."
+      ],
+      "accent": 1,
+      "sub": "Embr báo trước vài giây trước khi bạn nghe thấy."
+    },
+    "again": {
+      "title": [
+        "Lỡ một câu?",
+        "Nghe lại."
+      ],
+      "accent": 1,
+      "sub": "Chạm vào điều đã nói, luồng sẽ quay lại đó cùng chat."
+    },
     "watch": {
       "title": [
         "Xem trực tiếp.",
@@ -1758,7 +2166,7 @@
         "tắt màn hình."
       ],
       "accent": 1,
-      "sub": "Âm thanh nền và chế độ chỉ âm thanh giữ cho luồng phát tiếp tục."
+      "sub": "Âm thanh nền và chế độ chỉ âm thanh|giữ cho luồng phát tiếp tục."
     },
     "moderate": {
       "title": [
@@ -1802,6 +2210,30 @@
     }
   },
   "zh-Hans": {
+    "subtitles": {
+      "title": [
+        "用你的语言",
+        "看字幕。"
+      ],
+      "accent": 1,
+      "sub": "主播一开口，你的 iPhone 就写出字幕。"
+    },
+    "readaloud": {
+      "title": [
+        "主播念到",
+        "你的消息了。"
+      ],
+      "accent": 1,
+      "sub": "Embr 会在你听到前几秒提醒你。"
+    },
+    "again": {
+      "title": [
+        "漏听一句？",
+        "再听一遍。"
+      ],
+      "accent": 1,
+      "sub": "点一下说过的内容，直播会连同聊天一起回到那一刻。"
+    },
     "watch": {
       "title": [
         "直播观看。",
@@ -1880,7 +2312,7 @@
         "只属于你。"
       ],
       "accent": 1,
-      "sub": "主题、聊天字体，以及 Embr 中所有人都能看到的徽章。可先试用。"
+      "sub": "主题、聊天字体，以及 Embr 中|所有人都能看到的徽章。可先试用。"
     },
     "sidebyside": {
       "title": [
@@ -1908,6 +2340,30 @@
     }
   },
   "zh-Hant": {
+    "subtitles": {
+      "title": [
+        "用你的語言",
+        "看字幕。"
+      ],
+      "accent": 1,
+      "sub": "實況主一開口，你的 iPhone 就寫出字幕。"
+    },
+    "readaloud": {
+      "title": [
+        "實況主念到",
+        "你的訊息了。"
+      ],
+      "accent": 1,
+      "sub": "Embr 會在你聽見前幾秒先提醒你。"
+    },
+    "again": {
+      "title": [
+        "漏聽一句？",
+        "再聽一遍。"
+      ],
+      "accent": 1,
+      "sub": "點一下說過的內容，直播會連同聊天室一起回到那一刻。"
+    },
     "watch": {
       "title": [
         "直播觀看。",
@@ -1986,7 +2442,7 @@
         "只屬於你。"
       ],
       "accent": 1,
-      "sub": "主題、聊天字型，以及 Embr 中所有人都看得到的徽章。可先試用。"
+      "sub": "主題、聊天字型，以及 Embr 中|所有人都看得到的徽章。可先試用。"
     },
     "sidebyside": {
       "title": [
@@ -2014,6 +2470,30 @@
     }
   },
   "ar-SA": {
+    "subtitles": {
+      "title": [
+        "ترجمات بلغتك",
+        "مع الصوت."
+      ],
+      "accent": 1,
+      "sub": "تُكتب على iPhone لحظة ينطق المذيع بها."
+    },
+    "readaloud": {
+      "title": [
+        "المذيع يقرأ",
+        "رسالتك."
+      ],
+      "accent": 1,
+      "sub": "Embr ينبّهك قبل ثوانٍ من أن تسمعها."
+    },
+    "again": {
+      "title": [
+        "فاتتك جملة؟",
+        "اسمعها مجدداً."
+      ],
+      "accent": 1,
+      "sub": "اضغط على ما قيل، ويعود البث إلى تلك اللحظة مع الدردشة."
+    },
     "watch": {
       "title": [
         "شاهد مباشرة.",
@@ -2120,6 +2600,30 @@
     }
   },
   "sv": {
+    "subtitles": {
+      "title": [
+        "Undertexter på",
+        "ditt språk."
+      ],
+      "accent": 1,
+      "sub": "Skrivna på din iPhone medan streamaren pratar."
+    },
+    "readaloud": {
+      "title": [
+        "Ditt meddelande",
+        "läses upp."
+      ],
+      "accent": 1,
+      "sub": "Embr ger dig en signal några sekunder innan du hör det."
+    },
+    "again": {
+      "title": [
+        "Missade du något?",
+        "Hör det igen."
+      ],
+      "accent": 1,
+      "sub": "Tryck på det som sades, så går sändningen tillbaka dit med chatten."
+    },
     "watch": {
       "title": [
         "Titta live.",
@@ -2226,6 +2730,30 @@
     }
   },
   "da": {
+    "subtitles": {
+      "title": [
+        "Undertekster på",
+        "dit sprog."
+      ],
+      "accent": 1,
+      "sub": "Skrevet på din iPhone, mens streameren taler."
+    },
+    "readaloud": {
+      "title": [
+        "Din besked",
+        "bliver læst op."
+      ],
+      "accent": 1,
+      "sub": "Embr sender et signal et par sekunder, før du hører den."
+    },
+    "again": {
+      "title": [
+        "Gik du glip af noget?",
+        "Hør det igen."
+      ],
+      "accent": 1,
+      "sub": "Tryk på det, der blev sagt, og streamen går tilbage dertil med chatten."
+    },
     "watch": {
       "title": [
         "Se live.",
@@ -2312,7 +2840,7 @@
         "Side om side."
       ],
       "accent": 1,
-      "sub": "Hold op til tre chats åbne samtidig på iPad."
+      "sub": "Hav op til tre chats åbne samtidig på iPad."
     },
     "hearth": {
       "title": [
@@ -2332,6 +2860,30 @@
     }
   },
   "no": {
+    "subtitles": {
+      "title": [
+        "Undertekster på",
+        "ditt språk."
+      ],
+      "accent": 1,
+      "sub": "Skrevet på enheten din mens streameren snakker."
+    },
+    "readaloud": {
+      "title": [
+        "Meldingen din",
+        "leses opp."
+      ],
+      "accent": 1,
+      "sub": "Embr gir deg et signal noen sekunder før du hører den."
+    },
+    "again": {
+      "title": [
+        "Gikk du glipp av",
+        "noe? Hør igjen."
+      ],
+      "accent": 1,
+      "sub": "Trykk på det som ble sagt, så går sendingen tilbake dit, med chatten."
+    },
     "watch": {
       "title": [
         "Se direkte.",
@@ -2438,6 +2990,30 @@
     }
   },
   "fi": {
+    "subtitles": {
+      "title": [
+        "Tekstitykset",
+        "omalla kielelläsi."
+      ],
+      "accent": 1,
+      "sub": "Kirjoitetaan laitteellasi, kun striimaaja puhuu."
+    },
+    "readaloud": {
+      "title": [
+        "Viestisi luetaan",
+        "ääneen."
+      ],
+      "accent": 1,
+      "sub": "Embr kertoo siitä muutamaa sekuntia ennen kuin kuulet sen."
+    },
+    "again": {
+      "title": [
+        "Menikö jokin ohi?",
+        "Kuule se uudelleen."
+      ],
+      "accent": 1,
+      "sub": "Napauta sanottua lausetta, niin striimi palaa siihen chatteineen."
+    },
     "watch": {
       "title": [
         "Katso suorana.",

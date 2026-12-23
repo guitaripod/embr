@@ -4,11 +4,13 @@
 Each panel is a dark night with ember and violet light drifting across the whole set, so the panels
 read as one continuous strip when the App Store scrolls them; a two-line headline whose second line
 glows in Embr's ember gradient, a short line under it, and the capture in its real device frame
-(drawn by the `frames` CLI), sometimes with one part of the screen lifted out and enlarged beside it.
+(drawn by the `frames` CLI). What a panel is about stands in big letters over the spot where the device
+shows it, and what a streamer says in a speech bubble beside their camera.
 
 Raw captures come from scripts/capture-store-panels.py into marketing/raw/<device>/<ui>/<shot>.png,
-one set per app language; listing languages the app does not speak use the English captures with
-their own captions. Captions live in marketing/captions.json as two title lines, the index of the
+one set per app language, each with the places of its parts in <shot>.json. Listing languages the app does
+not speak have the pictures with subtitles in their own language and use the English captures for the rest,
+all with their own captions. Captions live in marketing/captions.json as two title lines, the index of the
 line that glows, and the line under it.
 
 Output: store/shots/<device>/<locale>/NN-<panel>.png, opaque sRGB at the store sizes, which
@@ -19,10 +21,11 @@ Usage:  scripts/store-panels.py [--device iphone|ipad|duo] [--locale ja] [--pane
 """
 import argparse
 import json
+import re
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -40,7 +43,7 @@ LOCALES = ["en-US", "en-AU", "en-GB", "ar-SA", "de-DE", "es-ES", "es-MX", "fr-FR
            "pl", "pt-BR", "ru", "th", "tr", "vi", "zh-Hans", "zh-Hant", "sv", "da", "no", "fi"]
 UI_LANGUAGE = {"de-DE": "de", "es-ES": "es", "es-MX": "es", "fr-FR": "fr", "it": "it", "ja": "ja", "ko": "ko",
                "pl": "pl", "pt-BR": "pt-BR", "zh-Hans": "zh-Hans", "zh-Hant": "zh-Hant", "sv": "sv", "da": "da",
-               "no": "nb", "fi": "fi"}
+               "no": "nb", "fi": "fi", "ar-SA": "ar", "id": "id", "ru": "ru", "th": "th", "tr": "tr", "vi": "vi"}
 
 NIGHT_TOP = np.array([14, 9, 24], dtype=np.float32)
 NIGHT_BOTTOM = np.array([6, 4, 11], dtype=np.float32)
@@ -61,27 +64,45 @@ FONTS = {
 
 
 @dataclass
-class Callout:
-    """A part of the capture lifted out and enlarged: `crop` in capture pixels, `width` and `center` as
-    fractions of the canvas."""
+class Part:
+    """A part of the screen in big letters over the spot where the device shows it: a `place` the capture names, or a
+    `box` in its pixels, cut out of `shot` where that has it larger, `inset` points inside its edges. It takes `width`
+    of the canvas at most and is `grown` at most, `line` cuts a chat message to its card and its last word, and
+    `stands` sets it on the foot of what it covers instead of in its middle."""
 
-    crop: tuple
-    width: float
-    center: tuple
+    place: str = ""
+    box: tuple = ()
+    shot: str = ""
+    width: float = 0.93
+    radius: int = 40
+    inset: int = 0
+    grown: float = 1.25
+    line: bool = False
+    stands: bool = False
+
+
+@dataclass
+class Speech:
+    """What the streamer says, in a speech bubble beside their `camera`, a box in the capture's pixels."""
+
+    camera: tuple
+    size: int
 
 
 @dataclass
 class Panel:
-    """One store panel: which capture it shows, how the device sits, and an optional callout."""
+    """One store panel: the capture it shows, how the device sits, and what stands over it. `shot` is one capture, or the
+    three a stack shows; `drop` is the room between the text and the device as a share of the canvas."""
 
     key: str
-    shot: str
+    shot: "str | tuple"
     layout: str = "portrait"
-    callout: "Callout | None" = None
-    caption: "str | None" = None
+    parts: tuple = ()
+    speech: "Speech | None" = None
     brand: bool = False
     canvas: "Canvas | None" = None
-
+    device_width: float = 0
+    drop: float = 0.035
 
 
 @dataclass
@@ -94,55 +115,73 @@ class Canvas:
     title_top: int
     device_width: float
     landscape_width: float = 0.94
-    glows: list = field(default_factory=list)
 
 
 IPHONE = Canvas(1320, 2868, 64, 166, 56, 200, 0.84)
 IPAD = Canvas(2064, 2752, 100, 196, 66, 210, 0.80)
 
+PHONE_CAMERA = Speech((39, 340, 303, 540), 62)
+IPAD_CAMERA = Speech((45, 308, 459, 620), 84)
+SUBTITLE = Part("subtitle", shot="subtitles-large", inset=3, stands=True)
+PILL = Part("news", shot="readaloud-large", radius=66)
+MESSAGE = Part("message", shot="readaloud-large", radius=36, line=True)
+
 IPHONE_PANELS = [
-    Panel("watch", "channel", brand=True),
-    Panel("hearth", "favorites"),
-    Panel("emotes", "chats-emotes", callout=Callout((0, 1850, 1320, 300), 0.95, (0.5, 0.72))),
-    Panel("chats", "chats", callout=Callout((0, 385, 1320, 95), 0.97, (0.5, 0.43))),
-    Panel("fullscreen", "fullchat", layout="turned", callout=Callout((1712, 40, 1000, 1150), 0.7, (0.5, 0.775))),
-    Panel("inchat", "chatters"),
-    Panel("usercard", "usercard", callout=Callout((60, 2215, 1200, 390), 0.93, (0.5, 0.80))),
-    Panel("audio", "audio", callout=Callout((0, 335, 1320, 120), 0.97, (0.5, 0.47))),
-    Panel("moderate", "moderate", callout=Callout((40, 1660, 1240, 560), 0.93, (0.5, 0.76))),
-    Panel("supporter", "supporter"),
+    Panel("subtitles", "subtitles", parts=(SUBTITLE,), speech=PHONE_CAMERA, brand=True),
+    Panel("readaloud", "readaloud", parts=(PILL, MESSAGE)),
+    Panel("emotes", "emotes", parts=(Part(box=(0, 1850, 1320, 330), width=0.95, radius=50),)),
+    Panel("again", "again"),
+    Panel("hearth", "hearth"),
+    Panel("fullscreen", ("fullscreen-glass", "fullscreen-page", "fullscreen-band"), layout="stack"),
+    Panel("chats", "chats", parts=(Part(box=(0, 352, 1320, 136), width=0.97, radius=50),)),
+    Panel("audio", "audio", parts=(Part(box=(0, 345, 1320, 175), width=0.97, radius=50),)),
+    Panel("usercard", "usercard"),
+    Panel("supporter", "supporter", drop=0.07),
+]
+
+IPAD_PANELS = [
+    Panel("subtitles", "subtitles", parts=(SUBTITLE,), speech=IPAD_CAMERA, brand=True),
+    Panel("readaloud", "readaloud", parts=(PILL, replace(MESSAGE, grown=1.6)), device_width=0.74),
+    Panel("emotes", "emotes", parts=(Part(box=(0, 1905, 1210, 240), radius=50),)),
+    Panel("again", "again"),
+    Panel("sidebyside", "chats"),
+    Panel("hearth", "hearth"),
+    Panel("usercard", "usercard"),
+    Panel("mentions", "mentions"),
+    Panel("audio", "audio"),
+    Panel("supporter", "supporter", drop=0.07),
 ]
 
 DUO_INNER_LANDSCAPE = Canvas(2853, 2007, 130, 150, 56, 110, 0.80, landscape_width=0.86)
 DUO_INNER_PORTRAIT = Canvas(2007, 2853, 90, 210, 72, 210, 0.86)
 DUO_OUTER_PORTRAIT = Canvas(1398, 2034, 60, 136, 48, 140, 0.80)
+DUO_OUTER_LANDSCAPE = Canvas(2034, 1398, 90, 110, 42, 70, 0.80, landscape_width=0.86)
+
+
+
+def in_pose(part, pose, **changes):
+    """A part cut out of the capture a Duo took in this pose."""
+    return replace(part, shot=f"{part.shot}__{pose}", **changes)
+
 
 DUO_PANELS = [
-    Panel("watch", "channel__inner-landscape", layout="landscape", canvas=DUO_INNER_LANDSCAPE, brand=True),
+    Panel("subtitles", "subtitles__inner-landscape", layout="landscape", canvas=DUO_INNER_LANDSCAPE, brand=True,
+          parts=(in_pose(SUBTITLE, "inner-landscape"),), speech=Speech((37, 452, 388, 716), 66)),
+    Panel("readaloud", "readaloud__inner-portrait", canvas=DUO_INNER_PORTRAIT,
+          parts=(in_pose(PILL, "inner-portrait"), in_pose(MESSAGE, "inner-portrait", grown=1.6))),
+    Panel("again", "again__book-landscape", layout="landscape", canvas=DUO_INNER_LANDSCAPE),
     Panel("chats", "chats__inner-landscape", layout="landscape", canvas=DUO_INNER_LANDSCAPE),
-    Panel("moderate", "moderate__book-landscape", layout="landscape", canvas=DUO_INNER_LANDSCAPE),
-    Panel("emotes", "chats-emotes__inner-portrait", canvas=DUO_INNER_PORTRAIT),
-    Panel("mentions", "mentions__inner-portrait", canvas=DUO_INNER_PORTRAIT),
-    Panel("usercard", "usercard__laptop-portrait", canvas=DUO_INNER_PORTRAIT),
-    Panel("favorites", "favorites__inner-portrait", canvas=DUO_INNER_PORTRAIT),
-    Panel("audio", "audio__outer-portrait", canvas=DUO_OUTER_PORTRAIT),
-    Panel("supporter", "supporter__outer-portrait", canvas=DUO_OUTER_PORTRAIT),
+    Panel("emotes", "emotes__inner-portrait", canvas=DUO_INNER_PORTRAIT),
+    Panel("hearth", "hearth__inner-portrait", canvas=DUO_INNER_PORTRAIT),
+    Panel("subtitles", "subtitles__outer-portrait", canvas=DUO_OUTER_PORTRAIT,
+          parts=(in_pose(SUBTITLE, "outer-portrait"),), speech=Speech((37, 452, 388, 716), 62)),
+    Panel("readaloud", "readaloud__outer-portrait", canvas=DUO_OUTER_PORTRAIT,
+          parts=(in_pose(PILL, "outer-portrait"), in_pose(MESSAGE, "outer-portrait"))),
+    Panel("supporter", "supporter__outer-portrait", canvas=DUO_OUTER_PORTRAIT, drop=0.07),
+    Panel("fullscreen", "fullscreen-glass__outer-landscape", layout="landscape", canvas=DUO_OUTER_LANDSCAPE),
 ]
 
 FRAME_COLORS = {"iphone": "Black", "ipad": "default", "duo": "Night Sky"}
-
-IPAD_PANELS = [
-    Panel("watch", "channel", brand=True),
-    Panel("hearth", "favorites"),
-    Panel("sidebyside", "chats"),
-    Panel("emotes", "chats-emotes"),
-    Panel("inchat", "chatters"),
-    Panel("usercard", "usercard"),
-    Panel("mentions", "mentions"),
-    Panel("audio", "audio"),
-    Panel("moderate", "moderate"),
-    Panel("supporter", "supporter"),
-]
 
 
 def captions():
@@ -233,12 +272,18 @@ def gradient_fill(size):
     return Image.fromarray(block, "RGB")
 
 
-def line_image(text, font, accent):
+def direction(locale):
+    """Which way a caption's line runs. Said outright, because an Arabic line that opens with a Latin name is otherwise
+    taken for one that runs from left to right."""
+    return "rtl" if locale == "ar-SA" else None
+
+
+def line_image(text, font, accent, way):
     """One headline line as an RGBA image, white or filled with the ember gradient."""
-    left, top, right, bottom = font.getbbox(text)
+    left, top, right, bottom = font.getbbox(text, direction=way)
     width, height = right - left + 8, bottom - top + 8
     mask = Image.new("L", (width, height), 0)
-    ImageDraw.Draw(mask).text((4 - left, 4 - top), text, font=font, fill=255)
+    ImageDraw.Draw(mask).text((4 - left, 4 - top), text, font=font, fill=255, direction=way)
     if accent:
         fill = gradient_fill((width, height)).convert("RGBA")
     else:
@@ -260,22 +305,17 @@ def fit_title(lines, locale, canvas, max_width):
 
 CJK = ("ja", "zh-Hans", "zh-Hant")
 NO_LINE_START = set("。、，．,.!?！？）」』】〕ー・：；%")
+PAUSES = set("。、，．,.!?！？：；")
 
 
 def tokens(text):
-    """Text cut where a line may break: Latin words and numbers stay whole, every other character stands alone."""
-    pieces, word = [], ""
-    for character in text:
-        if character.isascii() and (character.isalnum() or character in "-'"):
-            word += character
-            continue
-        if word:
-            pieces.append(word)
-            word = ""
-        pieces.append(character)
-    if word:
-        pieces.append(word)
-    return pieces
+    """Text cut where a line may break: Latin words, numbers and Japanese's borrowed words in katakana stay whole, every
+    other character stands alone."""
+    return re.findall(r"[A-Za-z0-9'-]+|[ァ-ヺー]+|.", text)
+
+
+def is_hiragana(character):
+    return "ぁ" <= character <= "ゖ"
 
 
 def wrap(text, font, max_width, locale):
@@ -311,8 +351,17 @@ def wrap(text, font, max_width, locale):
     return lines
 
 
+def break_cost(before, after, max_width):
+    """What a line break between two characters costs, in the pixels of difference between the two lines it is worth:
+    nothing after a pause, little where a Japanese phrase ends, which is where hiragana meets anything else, and much
+    inside one."""
+    if before in PAUSES:
+        return 0
+    return max_width * (0.25 if is_hiragana(before) and not is_hiragana(after) else 0.5)
+
+
 def balanced_cjk(text, font, max_width):
-    """Two lines of nearly equal width for a Chinese or Japanese line that needs two."""
+    """Two lines of nearly equal width for a Chinese or Japanese line that needs two, cut where a reader pauses."""
     pieces = tokens(text)
     best = None
     for cut in range(1, len(pieces)):
@@ -322,14 +371,16 @@ def balanced_cjk(text, font, max_width):
         widths = (font.getlength(first), font.getlength(second))
         if max(widths) > max_width:
             continue
-        score = abs(widths[0] - widths[1])
+        score = abs(widths[0] - widths[1]) + break_cost(first[-1], second[0], max_width)
         if best is None or score < best[0]:
             best = (score, [first, second])
     return best[1] if best else None
 
 
 def balanced_sub(text, locale, canvas, max_width):
-    """The line under the headline in at most two balanced lines, shrinking the size when it would need three."""
+    """The line under the headline in at most two balanced lines, shrinking the size when it would need three. A caption
+    may say with a bar where it wants to be cut, for the words a rule cannot know."""
+    wished, text = text.split("|"), text.replace("|", "")
     size = canvas.sub_size
     while True:
         _, sub = fonts(locale, canvas.title_size, size)
@@ -337,7 +388,9 @@ def balanced_sub(text, locale, canvas, max_width):
         if len(lines) <= 2 or size <= canvas.sub_size * 0.72:
             break
         size -= 2
-    if len(lines) == 2 and locale in CJK:
+    if len(lines) == 2 and len(wished) == 2 and all(sub.getlength(line) <= max_width for line in wished):
+        lines = [line.strip() for line in wished]
+    elif len(lines) == 2 and locale in CJK:
         lines = balanced_cjk(text, sub, max_width) or lines
     elif len(lines) == 2:
         words = text.split()
@@ -390,7 +443,7 @@ def draw_text(base, caption, locale, canvas, top):
     y = top
     step = int(size * 1.08)
     for number, line in enumerate(lines):
-        image, offset = line_image(line, title, number == caption.get("accent", 1))
+        image, offset = line_image(line, title, number == caption.get("accent", 1), direction(locale))
         x = (canvas.width - image.width) // 2
         base.alpha_composite(image, (x, y + offset - 4))
         y += step
@@ -399,7 +452,7 @@ def draw_text(base, caption, locale, canvas, top):
     draw = ImageDraw.Draw(base)
     for line in lines:
         width = sub.getlength(line)
-        draw.text(((canvas.width - width) / 2, y), line, font=sub, fill=(255, 255, 255, 178))
+        draw.text(((canvas.width - width) / 2, y), line, font=sub, fill=(255, 255, 255, 178), direction=direction(locale))
         y += int(sub.size * 1.3)
     return y
 
@@ -452,33 +505,118 @@ def paste_clipped(base, layer, position):
     base.alpha_composite(layer.crop((left, top, right, bottom)), (x + left, y + top))
 
 
-def callout_card(raw, callout, canvas):
-    """A part of the capture, enlarged on a rounded glass card with a thin light edge and a deep shadow."""
-    crop = raw.crop((callout.crop[0], callout.crop[1], callout.crop[0] + callout.crop[2], callout.crop[1] + callout.crop[3]))
-    width = int(canvas.width * callout.width)
-    height = int(crop.height * width / crop.width)
-    card = crop.resize((width, height), Image.LANCZOS).convert("RGBA")
-    radius = int(min(height, 120) * 0.42)
-    mask = Image.new("L", card.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, width - 1, height - 1), radius, fill=255)
-    card.putalpha(mask)
-    edge = Image.new("RGBA", card.size, (0, 0, 0, 0))
-    ImageDraw.Draw(edge).rounded_rectangle((1, 1, width - 2, height - 2), radius, outline=(255, 255, 255, 70), width=3)
-    card.alpha_composite(edge)
+@dataclass
+class Stand:
+    """Where a framed capture stands on the canvas: its corner, and how large one of the capture's pixels is there."""
+
+    x: float
+    y: float
+    scale: float
+
+    def of(self, point):
+        return self.x + point[0] * self.scale, self.y + point[1] * self.scale
+
+
+def rounded(image, radius):
+    """The image with round corners, a thin light edge along them."""
+    big = Image.new("L", (image.width * 4, image.height * 4), 0)
+    ImageDraw.Draw(big).rounded_rectangle((0, 0, big.width - 1, big.height - 1), radius * 4, fill=255)
+    card = image.convert("RGBA")
+    card.putalpha(big.resize(image.size, Image.LANCZOS))
+    edge = Image.new("RGBA", big.size, (0, 0, 0, 0))
+    ImageDraw.Draw(edge).rounded_rectangle((2, 2, big.width - 3, big.height - 3), radius * 4, outline=(255, 255, 255, 80), width=12)
+    card.alpha_composite(edge.resize(image.size, Image.LANCZOS))
     return card
 
 
-def place_callout(base, card, callout, canvas):
-    x = int(canvas.width * callout.center[0] - card.width / 2)
-    y = int(canvas.height * callout.center[1] - card.height / 2)
-    pad = 120
+def lay(base, card, position, depth=1.0):
+    """Lays a card over the panel with a deep soft shadow."""
+    x, y = position
+    pad = 140
     shadow = Image.new("L", (card.width + pad * 2, card.height + pad * 2), 0)
-    shadow.paste(card.split()[3], (pad, pad + 30))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(45))
+    shadow.paste(card.split()[3], (pad, pad + int(34 * depth)))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(44 * depth))
     layer = Image.new("RGBA", shadow.size, (0, 0, 0, 0))
-    layer.putalpha(shadow.point(lambda value: int(value * 0.8)))
+    layer.putalpha(shadow.point(lambda value: int(value * 0.82)))
     paste_clipped(base, layer, (x - pad, y - pad))
     paste_clipped(base, card, (x, y))
+
+
+def pixels_a_point(device):
+    return 2 if device == "ipad" else 3
+
+
+def message_card(raw, box, device):
+    """The box of a chat message's card, from its first letter to its last: the row runs across the whole chat."""
+    unit = pixels_a_point(device)
+    x, y, width, height = box[0] + 4 * unit, box[1] + unit, box[2] - 8 * unit, box[3] - 2 * unit
+    row = np.asarray(raw.crop((x, y, x + width, y + height)), dtype=np.int16)
+    ground = row[height // 2, width - 12 * unit]
+    written = np.where((np.abs(row - ground).max(axis=2) > 70).any(axis=0))[0]
+    return x, y, min(width, int(written.max()) + 10 * unit), height
+
+
+def places(raw_path):
+    path = raw_path.with_suffix(".json")
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def box_of(part, raw_path, raw, device):
+    """Where the part is in a capture, in its pixels."""
+    box = part.box or places(raw_path).get(part.place)
+    if not box:
+        sys.exit(f"{raw_path} does not say where its {part.place} is")
+    if part.line:
+        return message_card(raw, box, device)
+    edge = part.inset * pixels_a_point(device)
+    return box[0] + edge, box[1] + edge, box[2] - 2 * edge, box[3] - 2 * edge
+
+
+def enlarge(base, part, panel, stand, device, ui, canvas):
+    """Lays a part of the screen over the spot where the device shows it, inside the panel's edges."""
+    small_path = raw_for(device, ui, panel.shot)
+    large_path = raw_for(device, ui, part.shot or panel.shot)
+    small, large = (Image.open(path).convert("RGB") for path in (small_path, large_path))
+    here, (x, y, width, height) = box_of(part, small_path, small, device), box_of(part, large_path, large, device)
+    grown = min(canvas.width * part.width / width, part.grown)
+    card = large.crop((x, y, x + width, y + height)).resize((round(width * grown), round(height * grown)), Image.LANCZOS)
+    card = rounded(card, int(min(part.radius * grown * (2 / 3 if device == "ipad" else 1), card.height / 2)))
+    middle, foot = stand.of((here[0] + here[2] / 2, here[1] + here[3] / 2)), stand.of((0, here[1] + here[3]))[1]
+    side, floor = int(canvas.width * 0.03), canvas.height - int(canvas.height * 0.02)
+    left = min(max(int(middle[0] - card.width / 2), side), canvas.width - side - card.width)
+    top = int(foot + 8 - card.height) if part.stands else int(middle[1] - card.height / 2)
+    lay(base, card, (left, min(top, floor - card.height)))
+
+
+SPOKEN = {"es": ("ja", ["わあ、香りが", "もう全然違う。"])}
+SPOKEN_ELSEWHERE = ("es-ES", ["¡Miren ese color!"])
+
+
+def speak(base, speech, stand, ui):
+    """The streamer's own words in a white speech bubble, its tail towards their camera."""
+    language, lines = SPOKEN.get(ui, SPOKEN_ELSEWHERE)
+    _, face = fonts(language, speech.size, speech.size)
+    if language == "ja":
+        face = load(FONTS["ja"][0][0], 0, int(speech.size * 0.86))
+    else:
+        face.set_variation_by_axes([100, 28, 400, 640])
+    step, pad = int(face.size * 1.28), int(speech.size * 0.62)
+    width = int(max(face.getlength(line) for line in lines)) + pad * 2
+    height = step * len(lines) + int(pad * 1.15)
+    tail = int(speech.size * 0.62)
+    x0, y0, x1, y1 = speech.camera
+    edge, middle = stand.of((x1, (y0 + y1) / 2))
+    bubble = Image.new("RGBA", ((width + tail) * 4, height * 4), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(bubble)
+    draw.rounded_rectangle((tail * 4, 0, bubble.width - 1, bubble.height - 1), int(speech.size * 0.62 * 4), fill=(255, 255, 255, 255))
+    foot = bubble.height * 0.62
+    draw.polygon([(0, foot + tail * 1.9), (tail * 4 + 8, foot - tail * 1.5), (tail * 4 + 8, foot + tail * 1.5)], fill=(255, 255, 255, 255))
+    bubble = bubble.resize((width + tail, height), Image.LANCZOS)
+    pen, y = ImageDraw.Draw(bubble), int(pad * 0.5)
+    for line in lines:
+        pen.text((tail + (width - face.getlength(line)) / 2, y), line, font=face, fill=(22, 16, 30, 255))
+        y += step
+    lay(base, bubble, (int(edge + speech.size * 0.22), int(middle - height * 0.6)), depth=0.6)
 
 
 def raw_for(device, ui, shot):
@@ -490,34 +628,51 @@ def raw_for(device, ui, shot):
     sys.exit(f"missing capture {RAW / device / ui / (shot + '.png')}")
 
 
+def stacked(base, panel, device, ui, canvas, top, halo):
+    """Three phones held sideways, one under the other, in what room the text left."""
+    width, gap = int(canvas.width * canvas.landscape_width), int(canvas.height * 0.014)
+    phones = [framed(raw_for(device, ui, shot), device, ui, shot, FRAME_COLORS[device]) for shot in panel.shot]
+    height = round(phones[0].height * width / phones[0].width)
+    y = top + max(0, (canvas.height - int(canvas.height * 0.03) - top - height * len(phones) - gap * (len(phones) - 1)) // 2)
+    for number, phone in enumerate(phones):
+        shadowed(base, phone.resize((width, height), Image.LANCZOS), ((canvas.width - width) // 2, y), halo if number % 2 == 0 else VIOLET)
+        y += height + gap
+
+
+def standing(base, panel, device, ui, canvas, top, halo):
+    """The device with its capture under the text, and where the capture's pixels are on the canvas then."""
+    raw_path = raw_for(device, ui, panel.shot)
+    image = framed(raw_path, device, ui, panel.shot, FRAME_COLORS[device])
+    if panel.layout == "landscape":
+        room = canvas.height - top + int(canvas.height * 0.05)
+        width = min(int(canvas.width * canvas.landscape_width), int(room * image.width / image.height))
+    else:
+        width = int(canvas.width * (panel.device_width or canvas.device_width))
+    scale = width / image.width
+    height = int(image.height * scale)
+    y = top + max(0, (canvas.height - top - height) // 2) if panel.layout == "landscape" else top
+    x = (canvas.width - width) // 2
+    shadowed(base, image.resize((width, height), Image.LANCZOS), (x, y), halo)
+    raw = Image.open(raw_path)
+    return Stand(x + (image.width - raw.width) / 2 * scale, y + (image.height - raw.height) / 2 * scale, scale)
+
+
 def compose(panel, number, total, locale, device, canvas, table):
     ui = UI_LANGUAGE.get(locale, "en")
-    raw_path = raw_for(device, ui, panel.shot)
-    raw = Image.open(raw_path).convert("RGB")
     canvas = panel.canvas or canvas
-    lights = canvas.glows or strip_glows(total, canvas.width, canvas.height)
-    base = background(canvas, number, lights, seed=number * 31 + 7)
-    caption = for_device(caption_for(locale, panel.caption or panel.key, table), device)
+    base = background(canvas, number, strip_glows(total, canvas.width, canvas.height), seed=number * 31 + 7)
+    caption = for_device(caption_for(locale, panel.key, table), device)
     top = draw_brand(base, canvas, canvas.title_top - 40) if panel.brand else canvas.title_top
-    text_bottom = draw_text(base, caption, locale, canvas, top)
-    device_image = framed(raw_path, device, ui, panel.shot, FRAME_COLORS[device])
+    top = draw_text(base, caption, locale, canvas, top) + int(canvas.height * panel.drop)
     halo = VIOLET if number % 2 == 0 else ORANGE
-    if panel.layout == "turned":
-        device_image = device_image.rotate(-90, expand=True)
-    if panel.layout == "landscape":
-        room_top = text_bottom + int(canvas.height * 0.03)
-        room = canvas.height - room_top + int(canvas.height * 0.05)
-        width = min(int(canvas.width * canvas.landscape_width), int(room * device_image.width / device_image.height))
-        scaled = device_image.resize((width, int(device_image.height * width / device_image.width)), Image.LANCZOS)
-        y = room_top + max(0, (canvas.height - room_top - scaled.height) // 2)
-        shadowed(base, scaled, ((canvas.width - width) // 2, y), halo)
-    else:
-        width = int(canvas.width * canvas.device_width)
-        scaled = device_image.resize((width, int(device_image.height * width / device_image.width)), Image.LANCZOS)
-        y = text_bottom + int(canvas.height * 0.035)
-        shadowed(base, scaled, ((canvas.width - width) // 2, y), halo)
-    if panel.callout:
-        place_callout(base, callout_card(raw, panel.callout, canvas), panel.callout, canvas)
+    if panel.layout == "stack":
+        stacked(base, panel, device, ui, canvas, top, halo)
+        return base.convert("RGB")
+    stand = standing(base, panel, device, ui, canvas, top, halo)
+    if panel.speech:
+        speak(base, panel.speech, stand, ui)
+    for part in panel.parts:
+        enlarge(base, part, panel, stand, device, ui, canvas)
     return base.convert("RGB")
 
 
@@ -531,7 +686,7 @@ def creative(locale):
               (5244 * 0.5, 2950 * 0.55, 1900, MAGENTA, 0.45)]
     base = background(canvas, 0, lights, seed=1709)
     height = int(2950 * 0.66)
-    for shot, center, angle, scale in (("chats-emotes", 0.31, 7, 0.86), ("mentions", 0.69, -7, 0.86), ("channel", 0.5, 0, 1.0)):
+    for shot, center, angle, scale in (("emotes", 0.31, 7, 0.86), ("again", 0.69, -7, 0.86), ("subtitles", 0.5, 0, 1.0)):
         device = framed(raw_for("iphone", ui, shot), "iphone", ui, shot, FRAME_COLORS["iphone"])
         tall = int(height * scale)
         scaled = device.resize((int(device.width * tall / device.height), tall), Image.LANCZOS)
