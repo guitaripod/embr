@@ -48,6 +48,15 @@ struct TapeDeckTests {
         #expect(!deck.isGoingOn)
     }
 
+    @Test func soundAloneTellsWhetherTheStreamGoesOn() {
+        deck.learn([large, small, sound])
+        deck.note(playlist(upTo: 30), from: sound.url)
+        #expect(deck.isGoingOn)
+        #expect(deck.stretch == nil)
+        deck.note(playlist(upTo: 32) + "#EXT-X-ENDLIST\n", from: sound.url)
+        #expect(!deck.isGoingOn)
+    }
+
     @Test func aListenersTapeGoesOnInTheSmallestPicture() throws {
         deck.learn([large, small, sound])
         deck.note(playlist(upTo: 30), from: large.url)
