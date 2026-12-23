@@ -126,7 +126,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ a ajouté %lld nouveaux emotes"
+            "value": "%@ a ajouté %lld nouvelles emotes"
           }
         },
         "is": {
@@ -221,7 +221,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ a ajouté un nouvel emote"
+            "value": "%@ a ajouté une nouvelle emote"
           }
         },
         "is": {
@@ -8744,7 +8744,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un abonnement soutient toujours ton streamer et débloque ses emotes et ses badges, même s'il ne peut pas supprimer les publicités dans Embr. Si tu veux regarder sans publicité, l'application Twitch officielle prend en compte ton abonnement Turbo."
+            "value": "Un abonnement soutient toujours votre streamer et débloque ses emotes et ses badges, même s'il ne peut pas supprimer les publicités dans Embr. Si vous voulez regarder sans publicité, l'application Twitch officielle prend en compte votre abonnement Turbo."
           }
         },
         "es": {
@@ -13926,7 +13926,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les chaînes que tu suis sur Twitch apparaissent ici."
+            "value": "Les chaînes que vous suivez sur Twitch apparaissent ici."
           }
         },
         "es": {
@@ -18403,7 +18403,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Impossible de charger les chaînes que tu suis. Réessaie dans un instant."
+            "value": "Impossible de charger les chaînes que vous suivez. Réessayez dans un instant."
           }
         },
         "es": {
@@ -21418,7 +21418,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque chaîne reste silencieuse tant que tu ne la choisis pas. Touche pour choisir, ou appuie longuement sur une chaîne et sélectionne « Me prévenir en direct »."
+            "value": "Chaque chaîne reste silencieuse tant que vous ne la choisissez pas. Touchez pour choisir, ou appuyez longuement sur une chaîne et sélectionnez « Me prévenir en direct »."
           }
         },
         "es": {
@@ -21513,7 +21513,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque chaîne que tu suis te prévient quand elle passe en direct, sauf si tu la désactives ici."
+            "value": "Chaque chaîne que vous suivez vous prévient quand elle passe en direct, sauf si vous la désactivez ici."
           }
         },
         "es": {
@@ -24250,7 +24250,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reçois une notification quand une chaîne que tu choisis passe en direct. Chaque chaîne reste silencieuse tant que tu n'actives pas sa cloche."
+            "value": "Recevez une notification quand une chaîne que vous choisissez passe en direct. Chaque chaîne reste silencieuse tant que vous n'activez pas sa cloche."
           }
         },
         "es": {
@@ -25758,7 +25758,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les alertes en direct sont désactivées. Activer une chaîne les réactive pour les chaînes que tu choisis."
+            "value": "Les alertes en direct sont désactivées. Activer une chaîne les réactive pour les chaînes que vous choisissez."
           }
         },
         "es": {
@@ -27839,7 +27839,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune des chaînes que tu suis ne correspond."
+            "value": "Aucune des chaînes que vous suivez ne correspond."
           }
         },
         "es": {
@@ -29350,7 +29350,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seules les chaînes que tu actives ici te préviennent quand elles passent en direct. Chaque chaîne apparaît tout de même dans Activité."
+            "value": "Seules les chaînes que vous activez ici vous préviennent quand elles passent en direct. Chaque chaîne apparaît tout de même dans Activité."
           }
         },
         "es": {
@@ -30389,7 +30389,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisis les chaînes dont tu veux recevoir des nouvelles"
+            "value": "Choisissez les chaînes dont vous voulez recevoir des nouvelles"
           }
         },
         "es": {
@@ -33221,7 +33221,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connecte-toi à Twitch pour choisir les chaînes que tu suis et qui envoient des alertes en direct."
+            "value": "Connectez-vous à Twitch pour choisir les chaînes que vous suivez et qui envoient des alertes en direct."
           }
         },
         "es": {
@@ -52061,7 +52061,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Soutenir ton streamer compte toujours"
+            "value": "Soutenir votre streamer compte toujours"
           }
         },
         "es": {
@@ -57626,7 +57626,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tes favoris et les chaînes que tu actives ici te préviennent quand elles passent en direct. Chaque chaîne apparaît tout de même dans Activité."
+            "value": "Vos chaînes favorites et celles que vous activez ici vous préviennent quand elles passent en direct. Chaque chaîne apparaît tout de même dans Activité."
           }
         },
         "es": {
@@ -61779,7 +61779,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Emotes animés"
+            "value": "Emotes animées"
           }
         },
         "is": {
@@ -68072,7 +68072,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Twitch et autres services\nLa vidéo et le chat proviennent de Twitch, dont la politique de confidentialité régit les données collectées lorsque son lecteur intégré et ses services sont utilisés. Les émotes proviennent de 7TV, BetterTTV et FrankerFaceZ, et le chat récent de recent-messages.robotty.de ; ces services reçoivent le nom de la chaîne et votre adresse IP."
+            "value": "Twitch et autres services\nLa vidéo et le chat proviennent de Twitch, dont la politique de confidentialité régit les données collectées lorsque son lecteur intégré et ses services sont utilisés. Les emotes proviennent de 7TV, BetterTTV et FrankerFaceZ, et le chat récent de recent-messages.robotty.de ; ces services reçoivent le nom de la chaîne et votre adresse IP."
           }
         },
         "it": {
@@ -84304,13 +84304,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld émote pour les abonnés"
+                  "value": "%lld emote pour les abonnés"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld émotes pour les abonnés"
+                  "value": "%lld emotes pour les abonnés"
                 }
               }
             }
@@ -90900,7 +90900,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mode émotes désactivé"
+            "value": "Mode emotes désactivé"
           }
         },
         "is": {
@@ -90994,7 +90994,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mode émotes activé"
+            "value": "Mode emotes activé"
           }
         },
         "is": {
@@ -107933,7 +107933,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Désactiver le mode émotes"
+            "value": "Désactiver le mode emotes"
           }
         },
         "is": {
@@ -108594,7 +108594,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activer le mode émotes"
+            "value": "Activer le mode emotes"
           }
         },
         "is": {
@@ -124783,7 +124783,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto lit jusqu’à 480p le temps que ton %@ refroidisse."
+            "value": "Auto lit jusqu’à 480p le temps que votre %@ refroidisse."
           }
         },
         "is": {
@@ -124877,7 +124877,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto lit jusqu’à 720p le temps que ton %@ refroidisse."
+            "value": "Auto lit jusqu’à 720p le temps que votre %@ refroidisse."
           }
         },
         "is": {
@@ -125441,7 +125441,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce message est déjà dans ta langue."
+            "value": "Ce message est déjà dans votre langue."
           }
         },
         "is": {
@@ -125817,7 +125817,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traduire le chat affiche ta langue sous les messages écrits dans une autre, traduits sur ton appareil, pour chaque langue téléchargée dans Réglages › Apps › Traduire."
+            "value": "Traduire le chat affiche votre langue sous les messages écrits dans une autre, traduits sur votre appareil, pour chaque langue téléchargée dans Réglages › Apps › Traduire."
           }
         },
         "is": {
@@ -127520,7 +127520,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Émotes préférés"
+            "value": "Emotes préférées"
           }
         },
         "is": {
@@ -135042,7 +135042,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu portes %@ aujourd'hui. Garde-le."
+            "value": "Vous portez %@ aujourd'hui. Gardez-le."
           }
         },
         "is": {
@@ -142063,7 +142063,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu portes %@ dans cette discussion jusqu'à ce que tu quittes Chats."
+            "value": "Vous portez %@ dans cette discussion jusqu'à ce que vous quittiez Chats."
           }
         },
         "is": {
@@ -142158,7 +142158,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu portes %@ dans une autre discussion jusqu'à ce que tu quittes Chats."
+            "value": "Vous portez %@ dans une autre discussion jusqu'à ce que vous quittiez Chats."
           }
         },
         "is": {
@@ -142252,7 +142252,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu as porté un style aujourd'hui. Ton prochain essai est demain."
+            "value": "Vous avez porté un style aujourd'hui. Prochain essai demain."
           }
         },
         "is": {
@@ -149264,7 +149264,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Émotes d'abonné"
+            "value": "Emotes d'abonné"
           }
         },
         "is": {
@@ -158366,7 +158366,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucun élément de ta bibliothèque ne correspond."
+            "value": "Aucun élément de votre bibliothèque ne correspond."
           }
         },
         "is": {
@@ -159789,7 +159789,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rechercher dans ta bibliothèque"
+            "value": "Rechercher dans votre bibliothèque"
           }
         },
         "is": {
@@ -160168,7 +160168,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enregistre un clip pour le garder ici, et garde les diffusions passées pour les regarder plus tard. Une diffusion que tu quittes en cours de route attend aussi ici, sur chacun de tes appareils."
+            "value": "Enregistrez un clip pour le garder ici, et gardez les diffusions passées pour les regarder plus tard. Une diffusion que vous quittez en cours de route attend aussi ici, sur chacun de vos appareils."
           }
         },
         "is": {
@@ -161038,7 +161038,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ sera sur le prochain live que tu ouvriras."
+            "value": "%@ sera sur le prochain stream que vous ouvrirez."
           }
         },
         "is": {
@@ -162652,7 +162652,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tape deux fois pour voir le faisceau accueillir un nouvel abonné."
+            "value": "Touchez deux fois pour voir le faisceau accueillir un nouvel abonné."
           }
         },
         "is": {
@@ -163127,7 +163127,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Membre fondateur garde ton faisceau de chat, ainsi que les styles de chat, les thèmes, les icônes d'app et un badge flamme que tout le monde dans Embr voit. Un seul achat."
+            "value": "Membre fondateur garde votre faisceau de chat, ainsi que les styles de chat, les thèmes, les icônes d'app et un badge flamme que tout le monde dans Embr voit. Un seul achat."
           }
         },
         "is": {
@@ -165024,7 +165024,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Porter sur ton prochain live"
+            "value": "Porter sur votre prochain stream"
           }
         },
         "is": {
@@ -165119,7 +165119,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu as porté un faisceau aujourd'hui. Ton prochain essai est demain."
+            "value": "Vous avez porté un faisceau aujourd'hui. Prochain essai demain."
           }
         },
         "is": {
@@ -165214,7 +165214,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu portes %@ sur ce live."
+            "value": "Vous portez %@ sur ce stream."
           }
         },
         "is": {
@@ -174802,7 +174802,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Écoute, ton message est le suivant"
+            "value": "Écoutez, votre message est le suivant"
           }
         },
         "is": {
@@ -174896,7 +174896,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sache quand ton message est lu"
+            "value": "Sachez quand votre message est lu"
           }
         },
         "is": {
@@ -174990,7 +174990,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "C’est prêt. Tu sentiras une vibration juste avant."
+            "value": "C’est prêt. Vous sentirez une vibration juste avant."
           }
         },
         "is": {
@@ -175084,7 +175084,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le téléchargement s’est arrêté. Réessaie"
+            "value": "Le téléchargement s’est arrêté. Réessayez"
           }
         },
         "is": {
@@ -175178,7 +175178,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ lit ton message"
+            "value": "%@ lit votre message"
           }
         },
         "is": {
@@ -175272,7 +175272,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Embr peut écouter sur cet appareil et faire vibrer juste avant que %@ lise ton message à voix haute."
+            "value": "Embr peut écouter sur cet appareil et vous prévenir d’une vibration juste avant que %@ lise votre message à voix haute."
           }
         },
         "is": {
@@ -176682,7 +176682,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ces messages datent du moment que tu regardes."
+            "value": "Ces messages datent du moment que vous regardez."
           }
         },
         "is": {
@@ -176776,7 +176776,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ces messages sont plus récents que le moment que tu regardes."
+            "value": "Ces messages sont plus récents que le moment que vous regardez."
           }
         },
         "is": {
@@ -177246,7 +177246,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mes langues sont celles des Réglages iOS : %@. Le bouton des sous-titres sur un direct modifie les mêmes choix. Embr note tout sur cet appareil et l’oublie quand tu quittes le direct."
+            "value": "Mes langues sont celles des Réglages iOS : %@. Le bouton des sous-titres sur un direct modifie les mêmes choix. Embr note tout sur cet appareil et l’oublie quand vous quittez le direct."
           }
         },
         "is": {
@@ -177904,7 +177904,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tes messages"
+            "value": "Vos messages"
           }
         },
         "is": {
@@ -177998,7 +177998,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quand le streamer lit à voix haute un message du chat, Embr le marque dans le chat. Embr entend le direct quelques secondes avant toi, il peut donc vibrer juste avant que le tien soit lu. Sans sous-titres, il écoute pendant une minute après que tu as écrit."
+            "value": "Quand le streamer lit à voix haute un message du chat, Embr le marque dans le chat. Embr entend le direct quelques secondes avant vous, il peut donc vibrer juste avant que le vôtre soit lu. Sans sous-titres, il écoute pendant une minute après que vous avez écrit."
           }
         },
         "is": {
@@ -179126,7 +179126,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les sous-titres arrivent en retard en Hyper. Attends-les"
+            "value": "Les sous-titres arrivent en retard en Hyper. Attendez-les"
           }
         },
         "is": {
@@ -179314,7 +179314,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touche une ligne pour y revenir"
+            "value": "Touchez une ligne pour y revenir"
           }
         },
         "is": {
@@ -179408,7 +179408,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Embr note cela sur ton appareil et l’oublie quand tu quittes le direct."
+            "value": "Embr note cela sur votre appareil et l’oublie quand vous quittez le direct."
           }
         },
         "is": {
@@ -179502,7 +179502,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Embr peut noter ce que dit le streamer, sur ton appareil, pour que tu puisses le relire et revenir à n’importe quelle ligne."
+            "value": "Embr peut noter ce que dit le streamer, sur votre appareil, pour que vous puissiez le relire et revenir à n’importe quelle ligne."
           }
         },
         "is": {
@@ -181758,7 +181758,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les sous-titres se sont arrêtés. Réessaie"
+            "value": "Les sous-titres se sont arrêtés. Réessayez"
           }
         },
         "is": {
@@ -184484,7 +184484,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La taille et la position du texte sont gratuites pour tout le monde. Membre fondateur garde ton style de sous-titres, plus les styles de chat, les thèmes, les icônes d’app et un badge flamme que tout le monde sur Embr voit. Un seul achat."
+            "value": "La taille et la position du texte sont gratuites pour tout le monde. Membre fondateur garde votre style de sous-titres, plus les styles de chat, les thèmes, les icônes d’app et un badge flamme que tout le monde sur Embr voit. Un seul achat."
           }
         },
         "is": {
@@ -184578,7 +184578,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu as porté un style de sous-titres aujourd’hui. Ton prochain essai est demain."
+            "value": "Vous avez porté un style de sous-titres aujourd’hui. Prochain essai demain."
           }
         },
         "is": {
@@ -184766,7 +184766,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thèmes, couleurs d’accent, polices de chat, un style à toi pour chaque chat et pour les sous-titres, icônes d’app et un badge flamme que tout le monde sur Embr voit à côté de ton nom, avec un numéro de fondateur qui reste le tien, plus Hyper faible latence en version expérimentale. Essaie les looks ci-dessous ; regarder reste gratuit."
+            "value": "Thèmes, couleurs d’accent, polices de chat, un style à vous pour chaque chat et pour les sous-titres, icônes d’app et un badge flamme que tout le monde sur Embr voit à côté de votre nom, avec un numéro de fondateur qui reste le vôtre, plus Hyper faible latence en version expérimentale. Essayez les looks ci-dessous ; regarder reste gratuit."
           }
         },
         "is": {
@@ -185048,7 +185048,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu as manqué %@. Regarde ce passage"
+            "value": "Vous avez manqué %@. Revoir"
           }
         },
         "is": {
@@ -186845,7 +186845,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ton ami le verra sur la page, emotes comprises."
+            "value": "Votre ami le verra sur la page, emotes comprises."
           }
         },
         "is": {
@@ -186940,7 +186940,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dis quelque chose"
+            "value": "Dites quelque chose"
           }
         },
         "is": {
@@ -187035,7 +187035,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ton nom, si tu veux"
+            "value": "Votre nom, si vous voulez"
           }
         },
         "is": {
@@ -188270,7 +188270,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scanne le code avec un téléphone et envoie la page à qui tu veux. Le stream s'y lit avec le chat en direct, sans app ni compte."
+            "value": "Scannez le code avec un téléphone et envoyez la page à qui vous voulez. Le stream s'y lit avec le chat en direct, sans app ni compte."
           }
         },
         "is": {
@@ -188364,7 +188364,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pages partagées\nQuand tu partages une chaîne, un clip, une diffusion, une catégorie ou une sélection de chaînes, Embr crée un lien vers sa page sur embr.midgarcorp.cc. Le message de chat que tu ajoutes et le nom dont tu le signes sont écrits dans le lien lui-même : toute personne qui a le lien peut donc les lire. Le serveur de Midgar affiche la page et ne conserve ni les mots ni un journal des liens ouverts. Un message de chat partagé en image est dessiné sur ton appareil."
+            "value": "Pages partagées\nQuand vous partagez une chaîne, un clip, une diffusion, une catégorie ou une sélection de chaînes, Embr crée un lien vers sa page sur embr.midgarcorp.cc. Le message de chat que vous ajoutez et le nom dont vous le signez sont écrits dans le lien lui-même : toute personne qui a le lien peut donc les lire. Le serveur de Midgar affiche la page et ne conserve ni les mots ni un journal des liens ouverts. Un message de chat partagé en image est dessiné sur votre appareil."
           }
         },
         "is": {
