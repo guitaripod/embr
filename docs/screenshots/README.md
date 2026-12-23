@@ -62,6 +62,10 @@ picture takes about 25 seconds.
   `site-moderation`), which `capture-store-panels.py` takes with the iPhone's others. After either site script run
   `node scripts/generate-screenshot-variants.mjs` and `node scripts/generate-picture-revisions.mjs` in `web/midgarcorp`,
   or its build stops at the first new picture.
+- **The App Preview** (`store/previews/ios/IPHONE_67.mp4`, gitignored) is cut from five takes of the demo world by the method
+  in `ops/runbooks/screenshots-and-previews.md`. Its takes, taps and cut list stay in `~/Videos/previews/embr/` on the Mac; the
+  page's moving phone is one of the same takes. Pin the simulator's status bar with `--batteryState discharging`, or the
+  battery is green.
 - **A folded iPhone Duo is `frames`' own picture of it** (`iPhone Duo Book Pose`, `iPhone Duo Laptop Pose`), never a flat one
   bent here. Its screen is not a rectangle there, so `store-panels.py` measures once where each pixel of a capture ends up, by
   framing pictures whose colors are coordinates (`fold_map`, kept in `marketing/framed/duo/<pose>.npy`), and stands the
