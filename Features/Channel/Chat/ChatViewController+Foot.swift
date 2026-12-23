@@ -55,10 +55,11 @@ extension ChatViewController {
     func applyComposerPlacement(animated: Bool) {
         guard !isReadOnly else { return }
         if isAnonymous {
-            let hidesBar = composerDock == .tabAccessory || hidesIdleComposer
+            let hidesBar = composerDock == .tabAccessory || hidesIdleComposer || beamRunsForCheck
             guestBar.isHidden = hidesBar
             dockedBottom?.isActive = !hidesBar
             foldedBottom?.isActive = hidesBar
+            updateBeam()
             return
         }
         if animated, composerDock == .foot, view.window != nil {

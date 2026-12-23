@@ -8,12 +8,27 @@ extension ListeningController {
     /// logs every line's lead and once a minute what the device pays for it: heat, battery, processor time and memory.
     /// `-screenshotHearPlain 1` leaves the lines untranslated. `-screenshotHearOn <minutes>` with
     /// `-screenshotHearOff <minutes>` takes turns, so both halves of a run meet the same stream and the same air.
+    /// `-screenshotHearMuted 1` plays the stream without its sound, for a device in a room with people, and
+    /// `-screenshotHearBeam 1` has the chat beam run as it does for a viewer who is signed in. `-screenshotHearRead
+    /// spoken|<language>` turns subtitles on as a viewer does in the menu, which is saved as their choice.
     func beginCheckIfAsked() {
         guard let language = ScreenshotRouter.option("Hear") else { return }
+        if ScreenshotRouter.option("HearMuted") == "1" {
+            page?.isMuted = true
+            page?.applyMute()
+        }
         setChosenLanguage(language)
         allowModel()
         setTarget(ScreenshotRouter.option("HearPlain") == "1" ? nil : ChatTranslator.viewerLanguage())
+        readForCheck(true)
         ListeningCheck.shared.begin(with: self)
+        Task { await ListeningCheck.noteTranslations() }
+    }
+
+    /// Turns the subtitles the check reads on or off.
+    func readForCheck(_ reads: Bool) {
+        guard let read = ScreenshotRouter.option("HearRead") else { return }
+        page?.subtitles?.choose(!reads ? .off : read == "spoken" ? .asSpoken : .translated(read))
     }
 }
 
@@ -42,6 +57,21 @@ final class ListeningCheck {
         MidgarLog.info("listening check: begins, battery \(Self.battery), \(UIDevice.current.systemVersion)", category: .listening)
     }
 
+    /// Which translations into the viewer's language this device has already.
+    static func noteTranslations() async {
+        let read = ChatTranslator.viewerLanguage()
+        var ready: [String] = [], missing: [String] = []
+        for locale in await ListeningLanguages.shared.spokenLanguages() {
+            let name = locale.language.languageCode?.identifier ?? locale.identifier
+            switch await ListeningLanguages.shared.translationReadiness(from: locale, to: read) {
+            case .ready: ready.append(name)
+            case .needsDownload: missing.append(name)
+            case .unsupported: break
+            }
+        }
+        MidgarLog.info("listening check: into \(read.minimalIdentifier) from \(ready.joined(separator: " ")), with a download from \(missing.joined(separator: " "))", category: .listening)
+    }
+
     private func note(_ line: SpokenLine) {
         guard let picture = line.ready, let lead = line.lead else {
             MidgarLog.info("listening check: line before the picture is there", category: .listening)
@@ -68,8 +98,9 @@ final class ListeningCheck {
     private func takeTurns() {
         guard let on = ScreenshotRouter.option("HearOn").flatMap(Int.init), let off = ScreenshotRouter.option("HearOff").flatMap(Int.init), on + off > 0 else { return }
         let listens = minute % (on + off) < on
-        controller?.need(.check, listens)
         if minute % (on + off) == 0 || minute % (on + off) == on {
+            controller?.need(.check, listens)
+            controller?.readForCheck(listens)
             MidgarLog.info("listening check: turn \(listens ? "on" : "off") at minute \(minute), battery \(Self.battery)", category: .listening)
         }
     }
