@@ -359,15 +359,38 @@ struct WritingTimeTests {
         #expect(time(Array(repeating: 25, count: 60)).needed == nil)
     }
 
+    @Test func wordsReadAheadAreNeededThatMuchSoonerAtOnce() {
+        var writing = time(Array(repeating: 6, count: 12))
+        writing.readAhead = CaptionTrack.lead
+        #expect(writing.needed == 6.5 + CaptionTrack.lead)
+        for _ in 0..<60 { writing.add(6, playingAt: 10) }
+        #expect(writing.needed == 6.5 + CaptionTrack.lead)
+        writing.readAhead = 0
+        #expect(writing.needed == 6.5)
+        var unknown = WritingTime()
+        unknown.readAhead = CaptionTrack.lead
+        #expect(unknown.needed == nil)
+    }
+
+    @Test func aLineReadAheadThatNoWaitWouldSaveDoesNotCount() {
+        var writing = time(Array(repeating: 6, count: 20))
+        writing.readAhead = CaptionTrack.lead
+        for _ in 0..<20 { writing.add(13, playingAt: 10) }
+        #expect(writing.needed == 6.5 + CaptionTrack.lead)
+        for _ in 0..<20 { writing.add(12, playingAt: 10) }
+        #expect(writing.needed == 12.5 + CaptionTrack.lead)
+    }
+
     @Test(arguments: 0..<30) func nearlyEveryLineIsInTimeForWhatIsAsked(seed: Int) {
         var random = SeededGenerator(seed: UInt64(seed) + 99)
         var writing = WritingTime(), newest: [Double] = []
+        writing.readAhead = Double(seed % 3)
         for _ in 0..<200 {
-            let time = Double.random(in: 2...14, using: &random)
+            let time = Double.random(in: 2...12, using: &random)
             writing.add(time, playingAt: 10)
             newest = newest.suffix(WritingTime.window - 1) + [time]
             guard newest.count >= WritingTime.fewest, let needed = writing.needed else { continue }
-            #expect(Double(newest.count { $0 <= needed }) >= 0.9 * Double(newest.count))
+            #expect(Double(newest.count { $0 + writing.readAhead <= needed }) >= 0.9 * Double(newest.count))
         }
     }
 }

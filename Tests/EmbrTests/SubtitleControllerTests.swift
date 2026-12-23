@@ -97,6 +97,27 @@ struct SubtitleControllerTests {
         #expect(hls.pace.needed == nil && page.subtitles.delay == 3)
     }
 
+    @Test func aFloatingPictureIsKeptBackForItsWordsRightAway() async throws {
+        let hls = HLSVideoPlayer()
+        for _ in 0 ..< 2 { hls.pace.look(at: 8) }
+        let page = try page(speaking: "ja", player: hls)
+        let master = try #require(URL(string: "https://test.ttvnw.net/master.m3u8"))
+        page.listening.streamLoaded(PlaybackResolution(masterPlaylistURL: master), isLive: true)
+        page.listening.pose(.listening)
+        page.subtitles.choose(.asSpoken)
+        let now = Date().timeIntervalSince1970
+        for id in 0 ..< 14 {
+            let picture = id == 0 ? now - 30 : now - 8
+            page.listening.listener.lines.send(SpokenLine(id: id, from: now - 6, to: now - 4, spoken: "", translation: nil, ready: picture))
+        }
+        await settled(page)
+        #expect(hls.pace.needed == 6.5 && page.subtitles.delay == nil)
+        page.listening.isFloating = true
+        #expect(page.listening.needed.value == 6.5 + CaptionTrack.lead && page.subtitles.delay == 2)
+        page.subtitles.landFloatingPicture()
+        #expect(page.listening.needed.value == 6.5 && page.subtitles.delay == nil)
+    }
+
     @Test func turningHyperOnAgainEndsTheWaitForWords() async throws {
         let page = try page(speaking: "ja")
         page.subtitles.choose(.asSpoken)

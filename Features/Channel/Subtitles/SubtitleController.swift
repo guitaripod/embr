@@ -172,7 +172,7 @@ final class SubtitleController {
 
     private func dress() {
         style = .dressed(in: looks.look(for: page))
-        landFloatingPicture()
+        endFloatingWords()
     }
 
     /// Writes what the viewer picked on this stream, and on every one of its kind.

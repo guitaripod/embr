@@ -25,10 +25,11 @@ extension SubtitleController {
         let preferences = store.current.subtitlePreferences
         let writing = FloatingSubtitles.Writing(style: style, scale: preferences.textScale, wording: wording)
         if floating?.player !== player || floating?.writing != writing {
-            landFloatingPicture()
+            endFloatingWords()
             floating = FloatingSubtitles(on: player, writing: writing)
         }
         guard let floating else { return isSeen = false }
+        listening.isFloating = true
         let look = looks.look(for: page), size = Self.floatingSize * preferences.textScale
         captions.wear(look.hasStandardWords ? .init(size: size) : .init(look, size: size), onTop: preferences.atTop == true)
         isSeen = floating.canDraw && UIApplication.shared.isProtectedDataAvailable
@@ -37,6 +38,12 @@ extension SubtitleController {
     }
 
     func landFloatingPicture() {
+        listening.isFloating = false
+        endFloatingWords()
+    }
+
+    /// Takes the words off the floating picture. They are written on it again with the next look at it.
+    func endFloatingWords() {
         guard let floating else { return }
         floating.end()
         self.floating = nil

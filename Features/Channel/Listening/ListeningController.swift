@@ -70,6 +70,15 @@ final class ListeningController {
     var isRead: () -> Bool = { true }
     /// How many seconds before the picture gets to them words have to be there to be read, where the player draws them.
     var readAhead = 0.0
+    /// The player draws the words while its picture floats, so they are needed sooner there, and the picture makes for
+    /// where they are in time right away instead of once lines have come late.
+    var isFloating = false {
+        didSet {
+            guard isFloating != oldValue else { return }
+            writing.readAhead = isFloating ? CaptionTrack.lead : 0
+            sayWhatIsNeeded()
+        }
+    }
 
     private let languages: ListeningLanguages
     private let store: SettingsStore
@@ -407,7 +416,11 @@ final class ListeningController {
         tally.add(lead: lead)
         guard stream?.isLive == true else { return }
         let latency = Date().timeIntervalSince1970 - picture + readAhead
-        writing.add(latency - lead - max(0, readAhead - CaptionTrack.lead), playingAt: latency)
+        writing.add(latency - lead - readAhead, playingAt: latency)
+        sayWhatIsNeeded()
+    }
+
+    private func sayWhatIsNeeded() {
         if writing.needed != needed.value { needed.send(writing.needed) }
     }
 

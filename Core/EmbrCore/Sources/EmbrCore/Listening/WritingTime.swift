@@ -4,7 +4,11 @@ import Foundation
 /// live as the picture has to play for nearly every line to be there when it is heard.
 public struct WritingTime: Sendable, Equatable {
     /// Nil until enough lines have come to say.
-    public private(set) var needed: Double?
+    public var needed: Double? { known.map { $0 + readAhead } }
+    /// How many seconds before the picture gets to them words have to be there: some where the player draws them. What the
+    /// device needs to write them stays the same, so what is needed changes with this at once.
+    public var readAhead = 0.0
+    private var known: Double?
     private var times: [Double] = []
 
     /// A few minutes of someone who talks.
@@ -22,12 +26,12 @@ public struct WritingTime: Sendable, Equatable {
     /// Takes in a line that could be read `seconds` after its first word was said, while the picture played `latency`
     /// seconds behind live. One that came later than any wait would help says nothing.
     public mutating func add(_ seconds: Double, playingAt latency: Double) {
-        guard seconds <= latency + LivePace.most else { return }
+        guard seconds + readAhead <= latency + LivePace.most else { return }
         times = times.suffix(Self.window - 1) + [seconds]
         guard times.count >= Self.fewest else { return }
         let nearly = times.sorted()[Int(Double(times.count) * Self.nearlyAll) - 1]
         let found = ((nearly + Self.margin) * 2).rounded(.up) / 2
-        guard let needed else { return self.needed = found }
-        if found > needed || (times.count == Self.window && found <= needed - Self.less) { self.needed = found }
+        guard let known else { return self.known = found }
+        if found > known || (times.count == Self.window && found <= known - Self.less) { self.known = found }
     }
 }
