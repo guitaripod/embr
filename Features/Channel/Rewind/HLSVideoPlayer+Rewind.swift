@@ -2,6 +2,7 @@ import AVFoundation
 import Combine
 import EmbrCore
 import MidgarCore
+import QuartzCore
 
 /// Going back in a live stream. One player shows one of three items: the live playlist, the tape of the last minutes, or
 /// the recording Twitch is writing where the streamer keeps recordings. All three carry the stream's program dates, so
@@ -27,7 +28,7 @@ extension HLSVideoPlayer: Rewinding {
         return "\(rewind.place.rawValue) at \(rates) Mbit/s and speed \(player.rate) with \(Int(secondsToEnd ?? 0)) s ahead, tape \(Int(held)) s in \(rewind.deck.quality ?? "nothing") read \(String(format: "%.1f", rewind.deck.age)) s ago"
     }
     #endif
-    var moment: Double? { rewind.target ?? currentItem?.currentDate()?.timeIntervalSince1970 ?? rewind.lastMoment }
+    var moment: Double? { rewind.target ?? pictureDate?.timeIntervalSince1970 ?? rewind.lastMoment }
     var recording: RunningRecording? { rewind.recording?.recording }
     var openRecording: OpenRecording? { rewind.recording }
     var recordingStart: Double? { rewind.recording.map { rewind.deck.recordingStart ?? $0.recording.zero } }
@@ -140,10 +141,12 @@ extension HLSVideoPlayer: Rewinding {
         guard let item = currentItem else { return }
         rewind.isSeeking = true
         item.cancelPendingSeeks()
+        clock.settle(from: CACurrentMediaTime())
         item.seek(to: Date(timeIntervalSince1970: moment)) { [weak self] finished in
             Task { @MainActor in
                 guard let self, item === self.currentItem, self.rewind.target == moment else { return }
                 self.rewind.isSeeking = false
+                self.clock.forget()
                 if finished { self.rewind.target = nil }
             }
         }
@@ -222,7 +225,7 @@ extension HLSVideoPlayer: Rewinding {
     func followRewind() {
         if rewind.place != .tape { keepTape() }
         if keepsTape, ListeningLanguages.isSupported, ListeningController.mayUseData() { rewind.deck.sounds.keep() }
-        guard isBehind, let item = currentItem, item.status == .readyToPlay, let date = item.currentDate()?.timeIntervalSince1970 else { return }
+        guard isBehind, let date = pictureDate?.timeIntervalSince1970 else { return }
         if let target = rewind.target {
             guard !rewind.isSeeking else { return }
             guard abs(date - target) <= 1 else { return seekItem(to: target) }

@@ -50,7 +50,7 @@ extension HLSVideoPlayer {
         guard keepsDistance else { return 0 }
         let added = pace.place()
         applyRate()
-        guard added > 0, let goal = pace.goal, let item = currentItem, let date = item.currentDate() else { return 0 }
+        guard added > 0, let goal = pace.goal, let date = pictureDate else { return 0 }
         return max(0, goal - (Date().timeIntervalSince(date) - (secondsToEnd ?? 0)))
     }
 

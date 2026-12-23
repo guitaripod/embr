@@ -66,6 +66,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     private var externalPlaybackObservation: NSKeyValueObservation?
     /// Keeps a live picture as far behind live as its subtitles need it.
     var pace = LivePace()
+    var clock = PictureClock()
     /// How far from the end of a live playlist the picture plays when nothing asks for more.
     private(set) var ownOffset: TimeInterval = 6
 
@@ -231,13 +232,12 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         guard let item = currentItem,
               let range = item.seekableTimeRanges.last?.timeRangeValue,
               range.duration.seconds > 0 else { return }
-        let target = range.end - CMTime(seconds: min(placeBeforeEnd(), range.duration.seconds), preferredTimescale: 600)
-        player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+        jump(to: range.end - CMTime(seconds: min(placeBeforeEnd(), range.duration.seconds), preferredTimescale: 600))
     }
 
     func seek(to seconds: TimeInterval) {
         guard seconds.isFinite, seconds >= 0 else { return }
-        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        jump(to: CMTime(seconds: seconds, preferredTimescale: 600))
     }
 
     func setRate(_ rate: Float) {
@@ -601,6 +601,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     private func attach(_ item: AVPlayerItem) {
         detachObservers()
         currentItem = item
+        clock = PictureClock()
         itemConfigurator?(item)
         liveLatencyConfigured = false
         item.preferredPeakBitRate = peakBitRate(for: currentQuality)
@@ -752,7 +753,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     /// Nil off a live stream, without a date, and for the nonsense an ad segment's date gives around a discontinuity.
     private func sampleLatency() {
         followRewind()
-        guard !isBehind, let item = currentItem, item.duration.isIndefinite, let date = item.currentDate() else {
+        guard !isBehind, let item = currentItem, item.duration.isIndefinite, let date = pictureDate else {
             latencySubject.send(nil)
             keepDistance(at: nil)
             return
@@ -803,7 +804,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         self.pendingResume = nil
         switch pendingResume {
         case .time(let time):
-            player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
+            jump(to: time)
         case .liveEdge:
             seekToLive()
         }
@@ -893,7 +894,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     }
 
     private func evaluateAdBreak() {
-        guard let item = currentItem, let now = item.currentDate() else {
+        guard let now = pictureDate else {
             adBreakSubject.send(nil)
             return
         }
