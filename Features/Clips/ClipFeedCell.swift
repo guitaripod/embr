@@ -711,7 +711,7 @@ final class ClipFeedCell: UICollectionViewCell {
         errorWidth.priority = UILayoutPriority(749)
 
         let columnWidth = column.widthAnchor.constraint(equalTo: contentView.widthAnchor)
-        columnWidth.priority = .defaultHigh
+        columnWidth.priority = .required - 1
         columnMaxWidth = column.widthAnchor.constraint(lessThanOrEqualToConstant: Self.columnWidth)
         let guide = column.safeAreaLayoutGuide
         let pinned: [NSLayoutConstraint] = [backdrop, backdropBlur].flatMap { view in

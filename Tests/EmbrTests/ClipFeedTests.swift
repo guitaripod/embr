@@ -526,6 +526,21 @@ struct ClipFeedChromeTests {
         #expect(collection.isPagingEnabled)
     }
 
+    @Test(arguments: [375, 402, 440]) func aPhoneKeepsAClipsWordsAndButtonsInsideItsEdges(width: Double) throws {
+        let feed = Self.feed()
+        feed.loadViewIfNeeded()
+        feed.view.frame = CGRect(x: 0, y: 0, width: width, height: 844)
+        feed.view.setNeedsLayout()
+        feed.view.layoutIfNeeded()
+        let collection = try #require(feed.view.descendants(of: UICollectionView.self).first)
+        let cell = try #require(collection.cellForItem(at: IndexPath(item: 0, section: 0)) as? ClipFeedCell)
+        cell.layoutIfNeeded()
+        let title = try #require(cell.contentView.descendants(of: UILabel.self).first { $0.text == "A clip" })
+        let share = try #require(cell.contentView.descendants(of: ClipRailButton.self).first { $0.accessibilityLabel == "Share" })
+        #expect(abs(Self.frame(of: title, in: cell.contentView).minX - 16) < 0.5)
+        #expect(abs(Self.frame(of: share, in: cell.contentView).maxX - (width - 16)) < 0.5)
+    }
+
     @Test func aRoomPageOpensItsChannelAndSaysWhenItIsLive() throws {
         let feed = Self.feed()
         let opened = LockedBox<[String]>([])
