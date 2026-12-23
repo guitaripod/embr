@@ -15,4 +15,10 @@ nonisolated struct ChannelPlaybackMode: Equatable, Sendable {
 
     /// The compact player above chat: audio playing alone, or a TV playing the stream while the page shows only chat.
     var showsMiniPlayer: Bool { audioOnly || (chatOnly && externalRoute != nil) }
+
+    /// Sound alone plays in place of chat only, which had stopped the stream, and the picture comes back from it.
+    mutating func setAudioOnly(_ on: Bool) {
+        audioOnly = on
+        if on { chatOnly = false }
+    }
 }

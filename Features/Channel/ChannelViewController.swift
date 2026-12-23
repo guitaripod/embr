@@ -739,7 +739,7 @@ final class ChannelViewController: UIViewController {
         setChatOnly(!mode.chatOnly)
     }
 
-    private func updateChatOnlyButton() {
+    func updateChatOnlyButton() {
         let showingChatOnly = mode.chatOnly
         chatOnlyItem.image = UIImage(systemName: showingChatOnly ? "tv" : "bubble.left.and.bubble.right")
         chatOnlyItem.title = showingChatOnly
@@ -904,11 +904,7 @@ final class ChannelViewController: UIViewController {
         videoController = video
         if adopted == nil, let openingPicture { video.setPoster(openingPicture) }
         video.setSuppressedMute(clipsSuppressed)
-        if !mode.streamPlays {
-            video.setStreamActive(false)
-        } else if video.isAudioOnly {
-            video.setAudioOnly(false)
-        }
+        takeOver(video)
         video.setBackButtonHidden(!currentLayout.showsOverlayBackButton)
         video.setTopInset(currentLayout.showsPlayerChrome ? PlayerChromeView.bandHeight : 0)
         wireSubtitles(of: video)

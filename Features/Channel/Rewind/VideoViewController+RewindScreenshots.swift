@@ -13,9 +13,11 @@ extension VideoViewController {
     /// Goes through a live stream without hands. `SHOT_REWIND=<step>,<step>…` takes one step every `SHOT_REWINDSTEP`
     /// seconds from `SHOT_REWINDAT` on: a number goes to that many seconds behind live, `live` back to live, `+10` and
     /// `-10` skip, `pause` and `play` do what they say, `scrub<seconds>` holds the scrub bar there and `drop` lets it go,
-    /// `menu` lists the farther jumps in the log, `sound` and `picture` go over to sound alone and back, `renew` takes a new
-    /// session as one that runs out does and `end` finds that the stream is over when it asks for one. Each step logs where
-    /// the picture then is (`rewind check:`).
+    /// `menu` lists the farther jumps in the log, `chat` shows only the chat, `sound` and `picture` go over to sound alone
+    /// and back, `renew` takes a new session as one that runs out does, `end` finds that the stream is over when it asks for
+    /// one, `web` gives up on this player for Twitch's own. `past` opens a past broadcast of the channel from the list of its
+    /// videos, `back` leaves the page in front, and `press` presses play on the lock screen. Each step logs where the
+    /// picture then is (`rewind check:`).
     /// `SHOT_CONTROLS=1` keeps the player's controls up.
     func poseRewindIfAsked() {
         if ScreenshotRouter.option("Controls") == "1" {
@@ -42,6 +44,7 @@ extension VideoViewController {
         case "play": videoOverlayDidTapPlayPause(overlay)
         case "watch": videoOverlayDidTapMissed(overlay)
         case "drop": overlay.holdScrubForScreenshot(nil)
+        case "chat": (parent as? ChannelViewController)?.setChatOnly(true)
         case "sound": setAudioOnly(true)
         case "picture": setAudioOnly(false)
         case "renew": renewSession()

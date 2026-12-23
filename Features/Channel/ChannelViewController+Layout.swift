@@ -403,11 +403,22 @@ extension ChannelViewController {
     func applyAudioOnly(_ on: Bool) {
         guard on != mode.audioOnly else { return }
         prefersFullscreen = false
-        mode.audioOnly = on
+        mode.setAudioOnly(on)
+        updateChatOnlyButton()
+        videoController?.setStreamActive(mode.streamPlays)
         Haptics.selection(store)
         applyLayoutAnimated()
     }
 
+    /// Takes over the stream the page opens with. One that went on in sound alone while the viewer browsed goes on so where
+    /// only the chat would show, and gets its picture back on any other page.
+    func takeOver(_ video: VideoViewController) {
+        guard video.isAudioOnly else { return video.setStreamActive(mode.streamPlays) }
+        guard !mode.streamPlays else { return video.setAudioOnly(false) }
+        mode.setAudioOnly(true)
+        updateChatOnlyButton()
+        miniPlayer.setPlaying(video.isPlaying)
+    }
 
     func installDivider() {
         guard dividerHandle.superview == nil else { return }

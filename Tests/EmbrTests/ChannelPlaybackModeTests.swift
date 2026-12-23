@@ -34,6 +34,14 @@ struct ChannelPlaybackModeTests {
         #expect(mode.showsMiniPlayer)
     }
 
+    @Test func soundAlonePlaysInPlaceOfChatOnlyAndThePictureComesBackFromIt() {
+        var mode = ChannelPlaybackMode(chatOnly: true)
+        mode.setAudioOnly(true)
+        #expect(mode.streamPlays && mode.showsMiniPlayer && !mode.showsVideo)
+        mode.setAudioOnly(false)
+        #expect(mode.streamPlays && mode.showsVideo)
+    }
+
     @Test func theRouteNamesTheTVOrSaysAnotherScreen() {
         #expect(Self.livingRoom.playingOnText == "Playing on Living Room")
         #expect(ExternalRoute(deviceName: nil).playingOnText == "Playing on another screen")
