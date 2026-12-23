@@ -72,6 +72,8 @@ final class RewindState {
     /// The moment the recording was put on again at after the stream was over.
     var rescuedAt: Double?
     var isReading = false
+    /// The quality the tape was in before its viewer went over to sound alone.
+    var pictureQuality: String?
     /// When the viewer paused, for how long the tape is read on without a picture.
     var pausedAt: Date?
     /// The loader behind the item that plays, which AVFoundation does not hold on to.

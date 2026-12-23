@@ -27,6 +27,10 @@ nonisolated final class TwitchPlaylistLoader: NSObject, AVAssetResourceLoaderDel
             case .recording: "recording"
             }
         }
+
+        var isRecording: Bool {
+            if case .recording = self { true } else { false }
+        }
     }
 
     static let scheme = "embr-hls"
@@ -147,7 +151,8 @@ nonisolated final class TwitchPlaylistLoader: NSObject, AVAssetResourceLoaderDel
 
     private func rewritten(_ text: String, upstream: URL) -> String {
         if LivePlaylistRewriter.isMaster(text) {
-            return LivePlaylistRewriter.master(text, playlistURL: upstream, captions: captions == nil ? nil : Self.captionsAddress, route: Self.wrapped)
+            let master = reading.isRecording ? LivePlaylistRewriter.picturesOnly(text) : text
+            return LivePlaylistRewriter.master(master, playlistURL: upstream, captions: captions == nil ? nil : Self.captionsAddress, route: Self.wrapped)
         }
         let out = media(text, upstream: upstream)
         newest = (out, upstream)

@@ -48,17 +48,19 @@ nonisolated final class TapeDeck: Sendable {
     }
 
     /// The addresses the stream's qualities have in this session. The ones of the session before still count, for reloads
-    /// that are under way.
+    /// that are under way. The sound-only track is left out, so what a listener's player reads never gets on the tape:
+    /// AVPlayer stands still when it goes back over a seam between sound alone and pictures.
     func learn(_ qualities: [StreamQuality]) {
         sounds.follow(qualities.first { $0.isAudioOnly && $0.url.host?.hasSuffix(".ttvnw.net") == true }?.url)
-        guard !qualities.isEmpty else { return }
+        let pictures = qualities.filter { !$0.isAudioOnly }
+        guard !pictures.isEmpty else { return }
         state.withLock { state in
-            let names = Dictionary(qualities.map { ($0.url, $0.name) }) { first, _ in first }
+            let names = Dictionary(pictures.map { ($0.url, $0.name) }) { first, _ in first }
             guard names != state.names else { return }
             state.formerNames = state.names
             state.names = names
-            state.bandwidths = Dictionary(qualities.map { ($0.name, $0.bandwidth ?? 0) }) { first, _ in first }
-            if let followed = state.followed, let renewed = qualities.first(where: { $0.name == followed.quality }) {
+            state.bandwidths = Dictionary(pictures.map { ($0.name, $0.bandwidth ?? 0) }) { first, _ in first }
+            if let followed = state.followed, let renewed = pictures.first(where: { $0.name == followed.quality }) {
                 state.followed = Followed(url: renewed.url, quality: renewed.name)
             }
         }

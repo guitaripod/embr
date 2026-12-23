@@ -56,6 +56,23 @@ public nonisolated struct LivePlaylistRewriter: Sendable {
         return (captions.map { offering($0, in: out) } ?? out).joined(separator: "\n")
     }
 
+    /// A master playlist without its sound-only track, unless it lists nothing else. AVPlayer goes over to that track by
+    /// itself on a poor network, which leaves the picture black, and once in it stands still when it is sent to a date
+    /// (iOS 18.7, iOS and macOS 27.3). In a recording it takes as much data as the smallest picture.
+    public static func picturesOnly(_ master: String) -> String {
+        var kept: [String] = [], leavesOut = false
+        for line in lines(master) {
+            if line.hasPrefix("#EXT-X-STREAM-INF:") { leavesOut = line.contains("\"audio_only\"") }
+            if leavesOut || line.hasPrefix("#EXT-X-MEDIA:") && line.contains("\"audio_only\"") {
+                if !line.hasPrefix("#") { leavesOut = false }
+                continue
+            }
+            kept.append(line)
+        }
+        let pictures = kept.joined(separator: "\n")
+        return isMaster(pictures) ? pictures : master
+    }
+
     /// Adds a caption rendition to every variant of a master. A master with a caption group of its own no longer has the
     /// player find captions inside the picture by itself, so those are named too where Twitch does not name them.
     private static func offering(_ captions: URL, in master: [String]) -> [String] {

@@ -194,6 +194,24 @@ struct LivePlaylistRewriterTests {
         #expect(out.last == "")
     }
 
+    @Test("A recording's master leaves out the sound-only track and nothing else, unless it is all there is")
+    func masterWithPicturesOnly() {
+        let picture = [
+            "#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID=\"160p30\",NAME=\"160p\",AUTOSELECT=YES,DEFAULT=YES",
+            "#EXT-X-STREAM-INF:BANDWIDTH=230000,CODECS=\"avc1.4D400C,mp4a.40.2\",RESOLUTION=284x160,VIDEO=\"160p30\",FRAME-RATE=30.000",
+            "https://vod.ttvnw.net/160p30/index-dvr.m3u8",
+        ]
+        let sound = [
+            "#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID=\"audio_only\",NAME=\"Audio Only\",AUTOSELECT=NO,DEFAULT=NO",
+            "#EXT-X-STREAM-INF:BANDWIDTH=218080,CODECS=\"mp4a.40.2\",VIDEO=\"audio_only\"",
+            "https://vod.ttvnw.net/audio_only/index-dvr.m3u8",
+        ]
+        func pictures(_ rows: [String]) -> [String] { lines(LivePlaylistRewriter.picturesOnly((["#EXTM3U"] + rows).joined(separator: "\n"))) }
+        #expect(pictures(picture + sound) == ["#EXTM3U"] + picture)
+        #expect(pictures(sound + picture) == ["#EXTM3U"] + picture)
+        #expect(pictures(sound) == ["#EXTM3U"] + sound)
+    }
+
     @Test("A master offers the app's captions on every variant, and names the ones inside the picture once it does")
     func masterOffersCaptions() {
         let base = URL(string: "https://usher.ttvnw.net/a.m3u8")!, captions = URL(string: "embr-hls://captions")!

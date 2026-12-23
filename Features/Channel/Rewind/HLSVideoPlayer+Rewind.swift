@@ -159,6 +159,21 @@ extension HLSVideoPlayer: Rewinding {
         }
     }
 
+    /// The tape holds pictures and nothing else, so for a listener it goes on in the smallest of them. With the picture its
+    /// former quality comes back, or Auto's for a viewer who has only listened so far.
+    func tapeFollowsSound(_ isAlone: Bool) {
+        let pictures = availableQualities.filter { !$0.isAudioOnly && ($0.bandwidth ?? 0) > 0 }
+        if isAlone {
+            guard let smallest = pictures.min(by: { ($0.bandwidth ?? 0) < ($1.bandwidth ?? 0) }) else { return }
+            rewind.pictureQuality = rewind.pictureQuality ?? rewind.deck.quality
+            rewind.deck.follow(smallest)
+        } else {
+            let former = rewind.pictureQuality
+            rewind.pictureQuality = nil
+            if let quality = LiveLatency.hyperQuality(from: pictures, preferredName: former) { rewind.deck.follow(quality) }
+        }
+    }
+
     /// Takes over a new session's addresses while the viewer is back in the stream. What plays goes on; the tape reads on
     /// and live will start at the new ones. A picture that had failed is put on again where it was.
     func renew(with resolution: PlaybackResolution) {

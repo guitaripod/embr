@@ -476,6 +476,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
                 return
             }
             isAudioOnly = false
+            tapeFollowsSound(false)
             if let previousName = previous?.name, !wasAuto,
                let match = availableQualities.first(where: { $0.name == previousName }) {
                 preferredQualityName = match.name
@@ -497,6 +498,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         appliedAudioOnlyName = audio.name
         preferredQualityName = audio.name
         currentQuality = audio
+        tapeFollowsSound(true)
         swapVariant(to: audio)
         MidgarLog.info("HLS audio-only variant applied", category: .playback)
     }
@@ -516,7 +518,8 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             swapVariant(to: pinned)
             return
         }
-        guard !isBehind, let url = resolution?.masterPlaylistURL else { return }
+        guard !isBehind else { return followPicked(nil) }
+        guard let url = resolution?.masterPlaylistURL else { return }
         let progress = progressSubject.value
         pendingResume = progress.current > 0 ? (progress.isLive ? .liveEdge : .time(player.currentTime())) : nil
         change(to: directMaster.map { makeItem($0.url, seed: $0.text) } ?? makeItem(url))

@@ -41,8 +41,8 @@ extension VideoViewController {
             .merge(with: player.latencyPublisher.map { _ in () }, player.progressPublisher.map { _ in () })
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.showRewind() }
-        let find = player.pictureReadyPublisher
-            .filter { $0 }
+        let find = player.statePublisher
+            .filter { $0 == .playing }
             .delay(for: .seconds(Self.findsRecordingAfter), scheduler: DispatchQueue.main)
             .sink { [weak rewinding] _ in rewinding?.findRecording(of: login) }
         return [AnyCancellable(moves), AnyCancellable(find)]
