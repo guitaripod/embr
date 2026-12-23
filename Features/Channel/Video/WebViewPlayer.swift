@@ -30,6 +30,8 @@ final class WebViewPlayer: NSObject, VideoPlaying {
     private let workerBaseURL: URL
     private let parentHost: String
     private var muted = false
+    /// Twitch's player starts by itself as soon as it is there, which a viewer who paused it meanwhile does not want.
+    private(set) var playbackIntended = true
 
     private let messageProxy = WeakScriptMessageHandler()
 
@@ -83,6 +85,7 @@ final class WebViewPlayer: NSObject, VideoPlaying {
     func load(_ resolution: PlaybackResolution) {
         availableQualities = resolution.qualities
         currentQuality = nil
+        playbackIntended = true
         stateSubject.send(.loading)
 
         if let channel = channelLogin(from: resolution.masterPlaylistURL) {
@@ -95,15 +98,18 @@ final class WebViewPlayer: NSObject, VideoPlaying {
     func loadChannel(_ login: String) {
         availableQualities = []
         currentQuality = nil
+        playbackIntended = true
         stateSubject.send(.loading)
         loadEmbed(channel: login)
     }
 
     func play() {
+        playbackIntended = true
         evaluate("if (window.embrPlayer) { window.embrPlayer.play(); }")
     }
 
     func pause() {
+        playbackIntended = false
         evaluate("if (window.embrPlayer) { window.embrPlayer.pause(); }")
     }
 
@@ -204,9 +210,14 @@ final class WebViewPlayer: NSObject, VideoPlaying {
 extension WebViewPlayer: WKScriptMessageHandler {
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == "embrPlayer", let body = message.body as? String else { return }
-        MidgarLog.info("WebView player state: \(body)", category: .playback)
-        switch body {
-        case "playing": stateSubject.send(.playing)
+        hear(body)
+    }
+
+    /// Takes in what the page says of Twitch's player.
+    func hear(_ word: String) {
+        MidgarLog.info("WebView player state: \(word)", category: .playback)
+        switch word {
+        case "playing": playbackIntended ? stateSubject.send(.playing) : pause()
         case "paused": stateSubject.send(.paused)
         case "buffering": stateSubject.send(.buffering)
         case "ended": stateSubject.send(.ended)

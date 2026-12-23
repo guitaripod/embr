@@ -17,6 +17,7 @@ struct StreamSessionTests {
         private(set) var forgets = 0
         var outlives = false
         var isBehind = false
+        var playbackIntended = true
 
         var statePublisher: AnyPublisher<VideoState, Never> { states.eraseToAnyPublisher() }
         var latencyPublisher: AnyPublisher<TimeInterval?, Never> { Empty().eraseToAnyPublisher() }
@@ -49,9 +50,11 @@ struct StreamSessionTests {
 
     private struct Resolver: PlaybackResolving {
         let error: APIError?
+        var pause = Duration.zero
 
         func resolveLive(channelLogin: String, hyper: HyperPass?) async throws -> PlaybackResolution {
             if let error { throw error }
+            if pause > .zero { try await Task.sleep(for: pause) }
             return PlaybackResolution(masterPlaylistURL: URL(string: "https://example.com/master.m3u8")!, qualities: [], expiresAt: nil)
         }
 
@@ -86,6 +89,23 @@ struct StreamSessionTests {
         await settled()
         player.states.send(.playing)
         await settled()
+        #expect(player.loads == before + 1)
+    }
+
+    @Test func aPauseWhileTheNewSessionComesIsKept() async {
+        let player = Player(), video = await page(player)
+        let before = player.loads
+        player.states.send(.playing)
+        await settled()
+        video.resolver = Resolver(error: nil, pause: .milliseconds(300))
+        video.renewSession()
+        player.playbackIntended = false
+        player.states.send(.paused)
+        try? await Task.sleep(for: .milliseconds(600))
+        #expect(player.loads == before)
+        player.playbackIntended = true
+        player.states.send(.playing)
+        try? await Task.sleep(for: .milliseconds(600))
         #expect(player.loads == before + 1)
     }
 

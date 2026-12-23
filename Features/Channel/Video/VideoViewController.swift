@@ -862,7 +862,7 @@ final class VideoViewController: UIViewController {
         }
         isResolving = true
         resolveGeneration += 1
-        let generation = resolveGeneration
+        let generation = resolveGeneration, isWaitedFor = player.playbackIntended
         let wantsHyperLink = wantsHyperLink
         resolveTask = Task { [weak self] in
             guard let self else { return }
@@ -871,6 +871,7 @@ final class VideoViewController: UIViewController {
                 let resolved = try await self.resolve(hyper: pass)
                 if Task.isCancelled || generation != self.resolveGeneration { return }
                 self.isResolving = false
+                guard !isWaitedFor || self.player.playbackIntended else { return self.keepPaused() }
                 let current = self.effectiveLatency(for: resolved)
                 let resolution = self.inLatency(resolved, current)
                 self.lastResolution = resolution
@@ -891,6 +892,12 @@ final class VideoViewController: UIViewController {
                 self.handleResolveFailure(error)
             }
         }
+    }
+
+    /// The viewer paused while a new session was on its way, so it is taken when they play on.
+    private func keepPaused() {
+        sessionIsOld = true
+        overlay.setBuffering(false)
     }
 
     private func handleResolveFailure(_ error: Error) {

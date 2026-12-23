@@ -50,17 +50,21 @@ extension HLSVideoPlayer: Rewinding {
 
     func goLive() {
         guard isBehind else { return seekToLive() }
+        putOnLive(playing: true)
+    }
+
+    private func putOnLive(playing: Bool) {
         rewind.leave()
         setRate(1)
         MidgarLog.info("rewind: back to live", category: .playback)
         if pinsVariant, let pinnedQuality {
-            change(to: makeItem(pinnedQuality.url))
+            change(to: makeItem(pinnedQuality.url), playing: playing)
         } else if let audio = currentQuality, audio.isAudioOnly {
-            change(to: makeItem(audio.url))
+            change(to: makeItem(audio.url), playing: playing)
         } else if let directMaster {
-            change(to: makeItem(directMaster.url, seed: directMaster.text))
+            change(to: makeItem(directMaster.url, seed: directMaster.text), playing: playing)
         } else if let resolution {
-            load(resolution)
+            load(resolution, playing: playing)
         }
         rewind.changes.send()
     }
@@ -202,7 +206,7 @@ extension HLSVideoPlayer: Rewinding {
             guard isBroken, let moment = self.rewind.target ?? self.rewind.lastMoment, let stop = self.reach?.stop(at: moment, from: .live) else {
                 return self.reflectTimeControlStatus()
             }
-            guard stop.place != .live else { return self.goLive() }
+            guard stop.place != .live else { return self.putOnLive(playing: self.playbackIntended) }
             self.rewind.target = stop.moment
             self.put(on: stop)
         }

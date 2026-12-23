@@ -256,6 +256,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             rewind.changes.send()
         }
         loadGeneration += 1
+        playbackIntended = playing
         self.resolution = resolution
         availableQualities = resolution.qualities
         if let saved = preferredQualityName, let match = availableQualities.first(where: { $0.name == saved }) {
@@ -273,19 +274,20 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         playsDirect = false
 
         if pinsVariant, currentQuality == nil {
-            loadPinnedVariant(of: resolution, generation: loadGeneration, playing: playing)
+            loadPinnedVariant(of: resolution, generation: loadGeneration)
             return
         }
         if let upstream = directMasterURL(for: resolution) {
             playsDirect = true
-            loadDirectMaster(upstream, of: resolution, generation: loadGeneration, playing: playing)
+            loadDirectMaster(upstream, of: resolution, generation: loadGeneration)
             return
         }
-        start(currentQuality?.url ?? resolution.masterPlaylistURL, playing: playing)
+        start(currentQuality?.url ?? resolution.masterPlaylistURL)
     }
 
-    private func start(_ url: URL, playing: Bool, seed: String? = nil) {
-        change(to: makeItem(url, seed: seed), playing: playing)
+    /// Plays `url`, or only gets it ready for someone who paused while it was on its way.
+    private func start(_ url: URL, seed: String? = nil) {
+        change(to: makeItem(url, seed: seed), playing: playbackIntended)
         MidgarLog.info("HLS load qualities=\(availableQualities.count) playlists=\(playlistLoader == nil ? "as linked" : "on device")", category: .playback)
     }
 
@@ -310,7 +312,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     /// Reads Twitch's own master for the session and plays it through `TwitchPlaylistLoader`, which rewrites every
     /// variant's reloads on the device, and lists its variants as the qualities. The worker's master plays when Twitch's
     /// cannot be read.
-    private func loadDirectMaster(_ upstream: URL, of resolution: PlaybackResolution, generation: Int, playing: Bool) {
+    private func loadDirectMaster(_ upstream: URL, of resolution: PlaybackResolution, generation: Int) {
         Task { [weak self] in
             let text = await HLSPlaylistClient().playlist(at: upstream)
             guard let self, self.loadGeneration == generation else { return }
@@ -318,12 +320,12 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             guard let text, !parsed.isEmpty else {
                 self.playsDirect = false
                 MidgarLog.notice("HLS Twitch master unreadable on the device, playing through the worker", category: .playback)
-                self.start(resolution.masterPlaylistURL, playing: playing)
+                self.start(resolution.masterPlaylistURL)
                 return
             }
             self.availableQualities = parsed
             self.directMaster = (upstream, text)
-            self.start(upstream, playing: playing, seed: text)
+            self.start(upstream, seed: text)
             self.reapplyPreferredQuality()
             self.applyAudioOnlyVariantIfAvailable()
         }
@@ -343,7 +345,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     /// Reads Twitch's own master for the session and plays the variant Hyper Low Latency picks, on its own and through
     /// `TwitchPlaylistLoader`, so the worker serves none of its playlists. The standard master plays when Twitch's cannot
     /// be read or offers no video.
-    private func loadPinnedVariant(of resolution: PlaybackResolution, generation: Int, playing: Bool) {
+    private func loadPinnedVariant(of resolution: PlaybackResolution, generation: Int) {
         Task { [weak self] in
             var text: String?
             if let upstream = resolution.upstreamMasterURL {
@@ -356,7 +358,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             if let pinned, pinned.name == self.preferredQualityName { self.currentQuality = pinned }
             self.pinnedQuality = pinned
             MidgarLog.info("HLS hyper pins \(pinned?.name ?? "the standard master")", category: .playback)
-            self.start(pinned?.url ?? resolution.standardPlaylistURL, playing: playing)
+            self.start(pinned?.url ?? resolution.standardPlaylistURL)
             self.applyAudioOnlyVariantIfAvailable()
         }
     }
@@ -522,7 +524,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         guard let url = resolution?.masterPlaylistURL else { return }
         let progress = progressSubject.value
         pendingResume = progress.current > 0 ? (progress.isLive ? .liveEdge : .time(player.currentTime())) : nil
-        change(to: directMaster.map { makeItem($0.url, seed: $0.text) } ?? makeItem(url))
+        change(to: directMaster.map { makeItem($0.url, seed: $0.text) } ?? makeItem(url), playing: playbackIntended)
         MidgarLog.info("HLS restore master after audio-only", category: .playback)
     }
 
@@ -573,7 +575,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         } else {
             pendingResume = nil
         }
-        change(to: makeItem(quality.url))
+        change(to: makeItem(quality.url), playing: playbackIntended)
         MidgarLog.info("HLS quality swap variant -> \(quality.name)", category: .playback)
     }
 
