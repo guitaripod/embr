@@ -331,8 +331,8 @@ final class ChatViewController: UIViewController {
 
         NSLayoutConstraint.activate([
             collectionView.topAnchor.constraint(equalTo: view.topAnchor),
-            collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+            collectionView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            collectionView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor)
         ])
     }
 
@@ -477,11 +477,11 @@ final class ChatViewController: UIViewController {
         composerKeyboardBottom = keyboardBottom
         composerUnderKeyboard = composer.topAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
         NSLayoutConstraint.activate([
-            composer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            composer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            composer.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            composer.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             keyboardBottom,
-            moderationBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            moderationBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            moderationBar.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            moderationBar.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             docked,
             barHeight,
             aboveBar,
@@ -569,7 +569,7 @@ final class ChatViewController: UIViewController {
         NSLayoutConstraint.activate([
             guestBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             guestBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            guestBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            guestBar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             aboveBar
         ])
         pinPills(above: collectionView.bottomAnchor)

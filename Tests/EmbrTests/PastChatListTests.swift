@@ -169,6 +169,31 @@ struct PastChatListTests {
         past.stop()
     }
 
+    @Test(arguments: [true, false])
+    func theWordsStayClearOfTheCameraAtTheSide(isSignedIn: Bool) throws {
+        let channel = ChannelInfo(id: "c", broadcasterLogin: "lumenfox", broadcasterName: "LumenFox", gameID: "", gameName: "", title: "", language: "en")
+        let room = AppContainer.shared.makeChatRoom(channel: channel, loggedIn: isSignedIn, mode: .sample)
+        let chat = ChatViewController(viewModel: ChatViewModel(room: room, currentUserLogin: "me"), isAnonymous: !isSignedIn)
+        chat.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: 62, bottom: 21, right: 62)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 874, height: 230))
+        window.rootViewController = chat
+        window.isHidden = false
+        defer { window.isHidden = true }
+        window.layoutIfNeeded()
+        let list = try #require(chat.view.subviews.compactMap { $0 as? UICollectionView }.first)
+        #expect(list.frame.minX == chat.view.safeAreaInsets.left && list.frame.minX >= 62)
+        #expect(list.frame.maxX == 874 - chat.view.safeAreaInsets.right)
+        guard !isSignedIn else {
+            let composer = try #require(chat.view.subviews.first { $0 is ChatInputView })
+            #expect(composer.frame.minX == list.frame.minX && composer.frame.maxX == list.frame.maxX)
+            return
+        }
+        let bar = try #require(chat.view.subviews.first { $0 is GuestChatBar }), row = try #require(bar.subviews.first)
+        #expect(bar.frame.minX == 0 && bar.frame.maxX == 874 && bar.frame.maxY == 230)
+        #expect(row.frame.minX == list.frame.minX && row.frame.maxX == list.frame.maxX)
+        #expect(bar.frame.minY + row.frame.maxY == 230 - chat.view.safeAreaInsets.bottom)
+    }
+
     @Test func thePillSaysWhichChatIsShownAndGivesWay() {
         let pill = PastChatPill()
         pill.show(.past)

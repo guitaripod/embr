@@ -32,12 +32,13 @@ extension ChannelViewController {
         host.addSubview(eventBackdrop)
         host.addSubview(eventCard)
         let trailing: CGFloat = host === fullscreenStageView.chatPane ? -56 : -8
-        let fill = eventCard.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: trailing)
+        let sides = host.safeAreaLayoutGuide
+        let fill = eventCard.trailingAnchor.constraint(equalTo: sides.trailingAnchor, constant: trailing)
         fill.priority = Self.cardFill
         eventCardConstraints = [
-            eventCard.topAnchor.constraint(equalTo: host.safeAreaLayoutGuide.topAnchor, constant: 8),
-            eventCard.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 8),
-            eventCard.trailingAnchor.constraint(lessThanOrEqualTo: host.trailingAnchor, constant: trailing),
+            eventCard.topAnchor.constraint(equalTo: sides.topAnchor, constant: 8),
+            eventCard.leadingAnchor.constraint(equalTo: sides.leadingAnchor, constant: 8),
+            eventCard.trailingAnchor.constraint(lessThanOrEqualTo: sides.trailingAnchor, constant: trailing),
             fill,
             width,
             eventBackdrop.topAnchor.constraint(equalTo: host.topAnchor),

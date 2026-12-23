@@ -368,9 +368,7 @@ extension ChannelViewController {
         let vertical: NSLayoutConstraint = onSeam
             ? fullscreenChatControl.centerYAnchor.constraint(equalTo: target.topAnchor)
             : fullscreenChatControl.topAnchor.constraint(equalTo: target.safeAreaLayoutGuide.topAnchor, constant: 10)
-        let trailing = host == nil
-            ? fullscreenChatControl.trailingAnchor.constraint(equalTo: target.safeAreaLayoutGuide.trailingAnchor, constant: -10)
-            : fullscreenChatControl.trailingAnchor.constraint(equalTo: target.trailingAnchor, constant: -10)
+        let trailing = fullscreenChatControl.trailingAnchor.constraint(equalTo: target.safeAreaLayoutGuide.trailingAnchor, constant: -10)
         fullscreenChatControlConstraints = [vertical, trailing]
         NSLayoutConstraint.activate(fullscreenChatControlConstraints)
     }
