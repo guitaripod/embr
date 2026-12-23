@@ -358,9 +358,11 @@ final class SubtitleLookControls: UIStackView {
         return scroll
     }
 
+    /// A choice as wide as its name: a stack makes all of them as wide as the longest when a name may take a second line.
     private static func chip(title: String, font: SupporterChatFont? = nil) -> UIButton {
         var configuration = UIButton.Configuration.gray()
         configuration.title = title
+        configuration.titleLineBreakMode = .byTruncatingTail
         configuration.cornerStyle = .capsule
         configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var updated = attributes

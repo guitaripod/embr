@@ -21,6 +21,7 @@ final class SaidListViewController: UIViewController {
     private let subtitles: SubtitleController
     private let searchController = UISearchController(searchResultsController: nil)
     private let jumpButton = UIButton(configuration: SaidListViewController.jumpConfiguration)
+    private let headline = SaidListViewController.makeHeadline()
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
     private lazy var liveItem = UIBarButtonItem(title: String(localized: "Live"), primaryAction: UIAction(title: String(localized: "Live")) { [weak self] _ in self?.goLive() })
@@ -171,6 +172,22 @@ final class SaidListViewController: UIViewController {
         return configuration
     }
 
+    /// The title for beside the way back to live, where the smallest iPhone has too little room for it in some languages:
+    /// a title of the bar's own is cut there, and this one gets smaller. It stands in a view of its own because the bar
+    /// takes that from a label it is given.
+    private static func makeHeadline() -> UIView {
+        let label = UILabel()
+        label.text = SubtitleCopy.whatWasSaid
+        label.font = .preferredFont(forTextStyle: .headline)
+        label.adjustsFontForContentSizeCategory = true
+        label.maximumContentSizeCategory = .extraExtraExtraLarge
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.6
+        label.textAlignment = .center
+        label.accessibilityTraits.insert(.header)
+        return UIStackView(arrangedSubviews: [label])
+    }
+
     private func setUpJump() {
         jumpButton.isHidden = true
         jumpButton.accessibilityLabel = SubtitleCopy.listJump
@@ -198,6 +215,7 @@ final class SaidListViewController: UIViewController {
     private func showWayBack(_ isBehind: Bool) {
         guard liveItem.isHidden == isBehind else { return }
         liveItem.isHidden = !isBehind
+        navigationItem.titleView = isBehind ? headline : nil
         if #available(iOS 26.0, *) { navigationItem.subtitle = isBehind ? nil : SubtitleCopy.listHint }
     }
 

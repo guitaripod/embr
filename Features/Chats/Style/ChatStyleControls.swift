@@ -330,9 +330,11 @@ final class ChatStyleControls: UIStackView {
         return scroll
     }
 
+    /// A pill button as wide as its name, which a stack leaves it only when the name keeps to one line.
     private static func chip(title: String?, image: UIImage? = nil, chatFont: SupporterChatFont? = nil) -> UIButton {
         var configuration = UIButton.Configuration.gray()
         configuration.title = title
+        configuration.titleLineBreakMode = .byTruncatingTail
         configuration.image = image
         configuration.imagePadding = 6
         configuration.cornerStyle = .capsule

@@ -242,10 +242,12 @@ final class SupporterLookControls: UIStackView {
         }
     }
 
-    /// A pill button; a chat font's chip shows its name in that font, at the current text size.
+    /// A pill button as wide as its name, which a stack leaves it only when the name keeps to one line; a chat font's chip
+    /// shows its name in that font, at the current text size.
     private static func chip(title: String, image: UIImage? = nil, chatFont: SupporterChatFont? = nil) -> UIButton {
         var configuration = UIButton.Configuration.gray()
         configuration.title = title
+        configuration.titleLineBreakMode = .byTruncatingTail
         configuration.image = image
         configuration.imagePadding = 8
         configuration.cornerStyle = .capsule
