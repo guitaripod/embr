@@ -144,8 +144,10 @@ public nonisolated struct TwitchGameStats: Sendable, Equatable {
     public let tags: [String]
     public let description: String
     public let topClipIDs: [String]
+    /// The word the category's page on Twitch goes by, empty when Twitch did not say.
+    public let slug: String
 
-    public init(id: String, name: String, viewers: Int, channels: Int, followers: Int, tags: [String] = [], description: String = "", topClipIDs: [String] = []) {
+    public init(id: String, name: String, viewers: Int, channels: Int, followers: Int, tags: [String] = [], description: String = "", topClipIDs: [String] = [], slug: String = "") {
         self.id = id
         self.name = name
         self.viewers = viewers
@@ -154,6 +156,7 @@ public nonisolated struct TwitchGameStats: Sendable, Equatable {
         self.tags = tags
         self.description = description
         self.topClipIDs = topClipIDs
+        self.slug = slug
     }
 }
 
@@ -170,9 +173,17 @@ public nonisolated enum TwitchDetailGQL {
     """
 
     static let gameQuery = """
-    query EmbrGame($id: ID!) { game(id: $id) { id name viewersCount broadcastersCount followersCount \
+    query EmbrGame($id: ID!) { game(id: $id) { id name slug viewersCount broadcastersCount followersCount \
     tags(tagType: CONTENT) { localizedName } description \
     clips(first: 12, criteria: { period: LAST_WEEK, sort: VIEWS_DESC }) { edges { node { slug } } } } }
+    """
+
+    static let categoryQuery = """
+    query EmbrCategory($slug: String!) { game(slug: $slug) { id name } }
+    """
+
+    static let slugQuery = """
+    query EmbrSlug($id: ID!) { game(id: $id) { id name slug } }
     """
 
     public static func profileRequest(login: String) -> HTTPRequest {
@@ -181,6 +192,16 @@ public nonisolated enum TwitchDetailGQL {
 
     public static func gameRequest(id: String) -> HTTPRequest {
         request(name: "EmbrGame", query: gameQuery, variables: ["id": id])
+    }
+
+    /// The category a link names by its address word.
+    public static func categoryRequest(slug: String) -> HTTPRequest {
+        request(name: "EmbrCategory", query: categoryQuery, variables: ["slug": slug])
+    }
+
+    /// The address word of a category, for a link to it.
+    public static func slugRequest(id: String) -> HTTPRequest {
+        request(name: "EmbrSlug", query: slugQuery, variables: ["id": id])
     }
 
     private static func request(name: String, query: String, variables: [String: String]) -> HTTPRequest {
@@ -260,7 +281,8 @@ public nonisolated enum TwitchDetailGQL {
             followers: game.followersCount ?? 0,
             tags: (game.tags ?? []).compactMap(\.localizedName),
             description: (game.description ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
-            topClipIDs: (game.clips?.edges ?? []).compactMap { $0.node?.slug }
+            topClipIDs: (game.clips?.edges ?? []).compactMap { $0.node?.slug },
+            slug: game.slug ?? ""
         )
     }
 
@@ -342,6 +364,7 @@ public nonisolated enum TwitchDetailGQL {
         nonisolated struct Game: Decodable {
             let id: String?
             let name: String?
+            let slug: String?
             let viewersCount: Int?
             let broadcastersCount: Int?
             let followersCount: Int?
