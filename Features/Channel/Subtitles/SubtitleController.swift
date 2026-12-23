@@ -143,6 +143,11 @@ final class SubtitleController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.settle() }
             .store(in: &cancellables)
+        store.changes.map(\.hyperLowLatencyEnabled)
+            .prepend(store.current.hyperLowLatencyEnabled)
+            .removeDuplicates().dropFirst().filter { $0 }
+            .sink { [weak self] _ in self?.waitsForWords = false }
+            .store(in: &cancellables)
         listening.status
             .removeDuplicates()
             .receive(on: DispatchQueue.main)

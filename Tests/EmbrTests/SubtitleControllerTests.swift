@@ -97,6 +97,16 @@ struct SubtitleControllerTests {
         #expect(hls.pace.needed == nil && page.subtitles.delay == 3)
     }
 
+    @Test func turningHyperOnAgainEndsTheWaitForWords() async throws {
+        let page = try page(speaking: "ja")
+        page.subtitles.choose(.asSpoken)
+        page.subtitles.setWaitsForWords(true)
+        page.store.update { $0.hyperLowLatency = false }
+        #expect(page.subtitles.waitsForWords)
+        page.store.update { $0.hyperLowLatency = true }
+        #expect(!page.subtitles.waitsForWords)
+    }
+
     @Test func theShortcutBringsBackWhatWasOn() async throws {
         let page = try page(speaking: "ja")
         await settled(page)
