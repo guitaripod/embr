@@ -341,13 +341,14 @@ final class SearchViewController: UIViewController {
         view.addSubview(emptyView)
         loadingIndicator.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(loadingIndicator)
+        let room = view.messageRoom()
         NSLayoutConstraint.activate([
-            emptyView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            emptyView.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-            emptyView.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 32),
-            emptyView.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -32),
-            loadingIndicator.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            loadingIndicator.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+            emptyView.centerXAnchor.constraint(equalTo: room.centerXAnchor),
+            emptyView.centerYAnchor.constraint(equalTo: room.centerYAnchor),
+            emptyView.leadingAnchor.constraint(greaterThanOrEqualTo: room.leadingAnchor, constant: 32),
+            emptyView.trailingAnchor.constraint(lessThanOrEqualTo: room.trailingAnchor, constant: -32),
+            loadingIndicator.centerXAnchor.constraint(equalTo: room.centerXAnchor),
+            loadingIndicator.centerYAnchor.constraint(equalTo: room.centerYAnchor)
         ])
     }
 

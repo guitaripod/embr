@@ -20,6 +20,7 @@ final class ChatPickerViewController: UIViewController {
     private let api: TwitchAPIProviding
     private let choose: (ChatsModel.Entry) -> Void
     private let searchController = UISearchController(searchResultsController: nil)
+    private let emptyView = EmptyStateView(symbol: "magnifyingglass", message: "")
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
     private var results: [Item] = []
@@ -48,7 +49,27 @@ final class ChatPickerViewController: UIViewController {
         navigationItem.searchController = searchController
         navigationItem.hidesSearchBarWhenScrolling = false
         setUpList()
+        setUpEmptiness()
         apply()
+    }
+
+    private func setUpEmptiness() {
+        note(nil)
+        emptyView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(emptyView)
+        let room = view.messageRoom()
+        NSLayoutConstraint.activate([
+            emptyView.centerXAnchor.constraint(equalTo: room.centerXAnchor),
+            emptyView.centerYAnchor.constraint(equalTo: room.centerYAnchor),
+            emptyView.leadingAnchor.constraint(greaterThanOrEqualTo: room.leadingAnchor, constant: 32),
+            emptyView.trailingAnchor.constraint(lessThanOrEqualTo: room.trailingAnchor, constant: -32),
+        ])
+    }
+
+    /// Says why a search has no channel to list, where the page used to stay blank.
+    private func note(_ message: String?) {
+        emptyView.setMessage(message ?? "")
+        emptyView.isHidden = message == nil
     }
 
     private func setUpList() {
@@ -132,6 +153,7 @@ final class ChatPickerViewController: UIViewController {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else {
             results = []
+            note(nil)
             apply()
             return
         }
@@ -148,9 +170,14 @@ final class ChatPickerViewController: UIViewController {
                         detail: channel.isLive ? String(localized: "Live") + (channel.gameName.isEmpty ? "" : " · \(channel.gameName)") : nil
                     )
                 }
+                self.note(self.results.isEmpty ? String(localized: "No results for \"\(trimmed)\".") : nil)
                 self.apply()
             } catch {
+                guard !Task.isCancelled else { return }
                 MidgarLog.notice("chat picker search failed: \(error)", category: .api)
+                self.results = []
+                self.note(String(localized: "Couldn't search — check your connection."))
+                self.apply()
             }
         }
     }

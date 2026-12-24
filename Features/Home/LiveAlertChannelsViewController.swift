@@ -128,7 +128,7 @@ final class LiveAlertChannelsViewController: UIViewController {
         stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor),
+            stack.centerYAnchor.constraint(equalTo: view.messageRoom().centerYAnchor),
             stack.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor, constant: 16),
             stack.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor, constant: -16),
         ])

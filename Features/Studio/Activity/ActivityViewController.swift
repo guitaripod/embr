@@ -132,7 +132,7 @@ final class ActivityViewController: UIViewController {
             collection.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             collection.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             collection.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            emptyLabel.centerYAnchor.constraint(equalTo: collection.centerYAnchor, constant: -40),
+            emptyLabel.centerYAnchor.constraint(equalTo: view.messageRoom(under: filterBar.bottomAnchor).centerYAnchor),
             emptyLabel.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor, constant: 24),
             emptyLabel.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor, constant: -24),
             loading.topAnchor.constraint(equalTo: filterBar.bottomAnchor, constant: 12),

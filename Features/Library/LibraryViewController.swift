@@ -191,16 +191,17 @@ final class LibraryViewController: UIViewController {
     }
 
     private func setUpStates() {
+        let room = view.messageRoom()
         for state in [emptyView, noMatchView] {
             state.translatesAutoresizingMaskIntoConstraints = false
             state.isHidden = true
             view.addSubview(state)
             NSLayoutConstraint.activate([
-                state.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
-                state.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor),
+                state.centerXAnchor.constraint(equalTo: room.centerXAnchor),
+                state.centerYAnchor.constraint(equalTo: room.centerYAnchor),
                 state.widthAnchor.constraint(lessThanOrEqualToConstant: 360),
-                state.leadingAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 32),
-                state.trailingAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -32),
+                state.leadingAnchor.constraint(greaterThanOrEqualTo: room.leadingAnchor, constant: 32),
+                state.trailingAnchor.constraint(lessThanOrEqualTo: room.trailingAnchor, constant: -32),
             ])
         }
     }
