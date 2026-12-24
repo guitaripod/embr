@@ -12,4 +12,9 @@ nonisolated enum ShortNumber {
         if count >= 1_000 { return String(format: "%.1fK", locale: locale, Double(count) / 1_000) }
         return String(count)
     }
+
+    /// "56%", with the space some languages set before the sign: "56 %" in German, French and the Nordic ones.
+    static func percent(_ whole: Int, locale: Locale = .autoupdatingCurrent) -> String {
+        whole.formatted(.percent.locale(locale))
+    }
 }

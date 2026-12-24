@@ -23,7 +23,7 @@ final class EventRaceChartView: UIView {
         for (index, label) in labels.enumerated() {
             label.font = .monospacedDigitSystemFont(ofSize: 10, weight: .medium)
             label.textColor = Theme.secondaryText
-            label.text = ["100%", "50%", "0%"][index]
+            label.text = ShortNumber.percent([100, 50, 0][index])
             label.textAlignment = .right
             addSubview(label)
         }
@@ -54,7 +54,7 @@ final class EventRaceChartView: UIView {
             layer.addSublayer(dot)
             dots.append(dot)
         }
-        accessibilityValue = tally.rows.map { "\($0.title) \($0.percent)%" }.joined(separator: ", ")
+        accessibilityValue = tally.rows.map { "\($0.title) \(ShortNumber.percent($0.percent))" }.joined(separator: ", ")
         setNeedsLayout()
     }
 

@@ -7,6 +7,12 @@ enum StudioFormat {
         let symbol: String
         let title: String
         let detail: String?
+
+        init(symbol: String, title: String, detail: String?) {
+            self.symbol = symbol
+            self.title = title.holdingNumbers
+            self.detail = detail
+        }
     }
 
     static func alert(_ item: StudioFeedItem) -> AlertText {

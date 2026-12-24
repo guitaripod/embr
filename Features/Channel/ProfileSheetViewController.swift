@@ -309,7 +309,7 @@ final class StreamerProfileViewController: UIViewController {
                 let percent = Int((category.share * 100).rounded())
                 let row = BarRow(
                     title: category.name,
-                    value: [DetailStyle.hours(category.hours * 3600), "\(percent)%"].dotted,
+                    value: [DetailStyle.hours(category.hours * 3600), ShortNumber.percent(percent)].dotted,
                     fraction: CGFloat(category.share / max(top, 0.0001)),
                     onTap: category.id.isEmpty ? nil : { [weak self] in self?.openGame(id: category.id, name: category.name) }
                 )

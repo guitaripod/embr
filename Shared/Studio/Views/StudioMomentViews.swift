@@ -103,7 +103,7 @@ final class StudioTopMomentView: UIView {
     private func fill(_ event: StudioEvent) {
         switch event {
         case .raid(let raid):
-            titleLabel.text = String(localized: "\(raid.raiderName) is raiding with \(raid.viewers.formatted())", comment: "Studio raid banner")
+            titleLabel.text = String(localized: "\(raid.raiderName) is raiding with \(raid.viewers.formatted())", comment: "Studio raid banner").holdingNumbers
             subtitleLabel.text = String(localized: "Say hi to the new people in chat.", comment: "Studio raid banner")
             if let url = raid.profileImageURL {
                 avatar.isHidden = false
@@ -304,7 +304,7 @@ final class StudioLiveMomentView: UIView {
         label.font = scale.font(scale.body * 0.95, winner ? .bold : .regular, style: .body)
         label.textColor = StudioPalette.text
         let percent = UILabel()
-        percent.text = "\(Int((value * 100).rounded()))%"
+        percent.text = ShortNumber.percent(Int((value * 100).rounded()))
         percent.font = scale.digits(scale.body * 0.95, .semibold)
         percent.textColor = StudioPalette.text
         percent.setContentHuggingPriority(.required, for: .horizontal)

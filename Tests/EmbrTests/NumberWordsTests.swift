@@ -59,6 +59,19 @@ import UIKit
         #expect(sunday.formatted(style.atLineStart).hasPrefix(letter))
     }
 
+    @Test(arguments: languages)
+    func aPercentageLooksTheSameInASentenceAsAlone(language: String) throws {
+        let bundle = try #require(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
+        let alone = ShortNumber.percent(62, locale: Locale(identifier: language)).replacingOccurrences(of: "\u{202F}", with: "\u{00A0}")
+        for (key, values) in [
+            ("%@ leads · %lld%%", ["Ann", 62]), ("%@ wins with %lld%%", ["Ann", 62]), ("Tied at %lld%%", [62]), ("%lld%% to level %lld", [62, 4]),
+            ("Save %lld%%", [62]), ("Save %lld%% against monthly", [62]),
+        ] as [(String, [any CVarArg])] {
+            let sentence = String(format: bundle.localizedString(forKey: key, value: nil, table: nil), arguments: values)
+            #expect(sentence.contains(alone), "\(language): \(sentence)")
+        }
+    }
+
     @Test func aSpeedIsWrittenWithATimesSign() {
         let comma = Locale.current.decimalSeparator ?? "."
         #expect(TimesText.text(2) == "2×")

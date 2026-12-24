@@ -74,7 +74,7 @@ enum EventStyle {
 
     /// The value on a row's right: its share, and for a prediction what a point returns.
     static func value(_ row: EventTally.Row) -> String {
-        "\(row.percent)%"
+        ShortNumber.percent(row.percent)
     }
 
     /// The smaller line under a row's title: votes and voters, or points, predictors and the return.

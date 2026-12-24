@@ -391,7 +391,7 @@ final class GameDetailViewController: UIViewController {
             if steam.isFree {
                 facts.append((String(localized: "Price on Steam"), String(localized: "Free to Play")))
             } else if let price = steam.price {
-                let text = price.discountPercent > 0 ? "\(price.formatted) (−\(price.discountPercent)%)" : price.formatted
+                let text = price.discountPercent > 0 ? "\(price.formatted) (−\(ShortNumber.percent(price.discountPercent)))" : price.formatted
                 facts.append((String(localized: "Price on Steam"), text))
             }
             if steam.achievements > 0 { facts.append((String(localized: "Achievements"), "\(steam.achievements)")) }

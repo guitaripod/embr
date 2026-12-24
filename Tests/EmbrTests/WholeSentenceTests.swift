@@ -32,6 +32,20 @@ import Testing
         }
     }
 
+    @Test(arguments: [
+        ("en", "62% to level 4"), ("de", "62\u{00A0}% bis Level 4"), ("ja", "レベル 4 まで 62%"), ("ko", "레벨 4까지 62%"), ("zh-Hans", "62% 至 4 级"), ("zh-Hant", "62% 到等級 4"),
+    ])
+    func theHypeTrainsShareAndLevelKeepTheirPlaces(language: String, text: String) throws {
+        let bundle = try #require(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
+        #expect(String(format: bundle.localizedString(forKey: "%lld%% to level %lld", value: nil, table: nil), 62, 4) == text)
+    }
+
+    @Test(arguments: [("en", "Donated $5 to Oxfam"), ("ja", "$5 を Oxfam に寄付"), ("zh-Hans", "向 Oxfam 捐赠了 $5"), ("zh-Hant", "向 Oxfam 捐贈了 $5")])
+    func aDonationNamesTheMoneyAndTheCharityInTheirPlaces(language: String, text: String) throws {
+        let bundle = try #require(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
+        #expect(String(format: bundle.localizedString(forKey: "Donated %@ to %@", value: nil, table: nil), "$5", "Oxfam") == text)
+    }
+
     @Test(arguments: [("en", "2h\u{00A0}5m"), ("ja", "2時間5分"), ("zh-Hans", "2小时5分钟"), ("zh-Hant", "2小時5分鐘"), ("zh-TW", "2小時5分鐘")])
     func aLengthOfTimeNeverReadsAsATimeOfDay(locale: String, text: String) {
         #expect(ShortDuration.text(7_500, in: [.hour, .minute], locale: Locale(identifier: locale)) == text)
