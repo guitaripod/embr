@@ -8,6 +8,7 @@ final class StreamOpeningUITests: XCTestCase {
     private var app: XCUIApplication!
 
     override func setUp() async throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "on an iPad a swipe from the edge brings the rooms over the page")
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchEnvironment = ["EMBR_DEMO": "1", "SHOT_ROUTE": "top"]
