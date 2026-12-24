@@ -510,10 +510,25 @@ def draw_brand(base, canvas, top):
 
 def headline_lines(caption, locale):
     """The two headline lines, without the full stop or comma a Chinese or Japanese line ends on, which in a
-    centred headline only pushes the words off centre."""
+    centred headline only pushes the words off centre, and without the bars that say where a narrow column may cut one."""
+    return ["".join(parts) for parts in headline_parts(caption, locale)]
+
+
+def headline_parts(caption, locale):
+    """The two headline lines in the parts a narrow column may set under each other: words, and in Chinese, Japanese and Thai
+    what a bar in the caption divides."""
     if locale in ("ja", "zh-Hans", "zh-Hant"):
-        return [line.rstrip("。，、") for line in caption["title"]]
-    return caption["title"]
+        return [line.rstrip("。，、").split("|") for line in caption["title"]]
+    return [line.split("|") for line in caption["title"]]
+
+
+def openings(lines, locale):
+    """The headline as it is written, and with the short word its white line ends on, an "in" or a "nella", at the head of the
+    glowing line instead, where it belongs."""
+    first = lines[0].split()
+    if locale in CJK or len(first) < 2 or len(first[-1]) > 5 or not first[-1].islower():
+        return [lines]
+    return [lines, [" ".join(first[:-1]), f"{first[-1]} {lines[1]}"]]
 
 
 def draw_text(base, caption, locale, canvas, top):
@@ -589,38 +604,43 @@ def draw_wide(base, caption, locale, canvas, top):
     return y
 
 
-def ways_to_break(words):
+def ways_to_break(words, glue=" "):
     """Every way to set a few words in lines."""
     if len(words) == 1:
         return [[words[0]]]
-    rest = ways_to_break(words[1:])
-    return [[words[0], *lines] for lines in rest] + [[f"{words[0]} {lines[0]}", *lines[1:]] for lines in rest]
+    rest = ways_to_break(words[1:], glue)
+    return [[words[0], *lines] for lines in rest] + [[f"{words[0]}{glue}{lines[0]}", *lines[1:]] for lines in rest]
 
 
 WORTH_A_LINE = 0.8
+WORTH_A_LINE_ALONE = 0.88
 WORTH_SIZE = 2.4
 
 
-def column_headline(caption, locale, canvas, room):
+def column_headline(caption, locale, canvas, room, alone=False):
     """The headline broken for a narrow column: as large as it can be in at most four lines, none of them a lone short word,
-    with every line white or glowing as a whole. A line fewer is worth letters a little smaller. Chinese, Japanese and Thai
-    keep their two lines."""
-    lines, accent = headline_lines(caption, locale), caption.get("accent", 1)
+    with every line white or glowing as a whole. A line fewer is worth letters a little smaller, except where the headline is
+    `alone` and has nothing under it to make room for: there the size counts for more, and the lines may open on the short
+    word that ends the white one. Chinese, Japanese and Thai are cut only at a bar in the caption."""
+    whole = locale in CJK or locale == "th"
+    accent, worth = caption.get("accent", 1), WORTH_A_LINE_ALONE if alone else WORTH_A_LINE
     size, best = canvas.title_size, None
     while size >= canvas.title_size * 0.4:
         title, _ = fonts(locale, size, canvas.sub_size)
-        chosen = []
-        for number, line in enumerate(lines):
-            words = [line] if locale in CJK or locale == "th" else line.split()
-            fitting = [way for way in ways_to_break(words)
-                       if max(title.getlength(part) for part in way) <= room
-                       and (len(way) == 1 or min(title.getlength(part) for part in way) >= room * 0.34)]
-            if fitting:
-                way = min(fitting, key=lambda way: (len(way), np.std([title.getlength(part) for part in way])))
-                chosen.append([(part, number == accent) for part in way])
-        count, score = sum(map(len, chosen)), size * WORTH_A_LINE ** sum(map(len, chosen))
-        if len(chosen) == len(lines) and count <= 4 and (best is None or score > best[0]):
-            best = (score, title, [run for way in chosen for run in way])
+        for lines in openings(headline_lines(caption, locale), locale) if alone else [headline_lines(caption, locale)]:
+            chosen = []
+            for number, line in enumerate(lines):
+                words = (headline_parts(caption, locale)[number] if alone else [line]) if whole else line.split()
+                fitting = [way for way in ways_to_break(words, "" if whole else " ")
+                           if max(title.getlength(part) for part in way) <= room
+                           and (len(way) == 1 or min(title.getlength(part) for part in way) >= room * 0.34)]
+                if fitting:
+                    way = min(fitting, key=lambda way: (len(way), np.std([title.getlength(part) for part in way])))
+                    chosen.append([(part, number == accent) for part in way])
+            count = sum(map(len, chosen))
+            score = size * worth ** count
+            if len(chosen) == len(lines) and count <= 4 and (best is None or score > best[0]):
+                best = (score, title, [run for way in chosen for run in way])
         size -= 3
     return best[1:]
 
@@ -1059,7 +1079,7 @@ def search(locale, table):
     shadowed(base, device.resize((width, round(device.height * scale)), Image.LANCZOS), (x, y), VIOLET)
     stand = stand_of(path, device, panel.shot, x, y, scale)
     room = int(SEARCH.width * SEARCH.column)
-    title, runs = column_headline(caption_for(locale, panel.key, table), locale, SEARCH, room)
+    title, runs = column_headline(caption_for(locale, panel.key, table), locale, SEARCH, room, alone=True)
     step = line_step(title.size, locale, 1.09)
     left, line = SEARCH.width - SEARCH.margin - room if right else SEARCH.margin, (SEARCH.height - step * len(runs)) // 2 - int(title.size * 0.06)
     for run in runs:
