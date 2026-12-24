@@ -129,7 +129,7 @@ final class LineupPickerViewController: UIViewController {
             collectionView.topAnchor.constraint(equalTo: view.topAnchor),
             collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            collectionView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         let rows = UICollectionView.CellRegistration<UICollectionViewListCell, String> { [weak self] cell, _, id in
             self?.configure(cell, for: id)
