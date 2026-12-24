@@ -63,6 +63,12 @@ enum SupporterTheme: String, CaseIterable, Sendable {
         let surfaceElevated: UIColor
     }
 
+    /// What the themes are headed with where one is picked. The setting for light and dark is called a theme in English too,
+    /// but German and Polish have a word of its own for that.
+    static var heading: String {
+        String(localized: "Theme (look)", defaultValue: "Theme", comment: "Heading over the color themes Founding Members pick from, singular; not the light and dark setting")
+    }
+
     var title: String {
         switch self {
         case .standard: String(localized: "Standard", comment: "Theme name")

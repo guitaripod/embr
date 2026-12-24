@@ -88,7 +88,7 @@ final class TVSupporterViewController: UIViewController {
             styleButtons[style] = button
             return button
         }))
-        addSection(String(localized: "Theme"), footnote: nil)
+        addSection(SupporterTheme.heading, footnote: nil)
         column.addArrangedSubview(row(SupporterTheme.allCases.map { theme in
             let button = Self.chip(theme.title)
             button.addAction(UIAction { [weak self] _ in self?.change { $0.theme = theme } }, for: .primaryActionTriggered)

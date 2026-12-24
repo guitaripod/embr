@@ -78,7 +78,7 @@ final class SupporterLookControls: UIStackView {
             nameStyle.apportionsSegmentWidthsByContent = true
             addArrangedSubview(nameStyle)
         case .theme:
-            addSection(String(localized: "Theme"), footnote: nil)
+            addSection(SupporterTheme.heading, footnote: nil)
             addArrangedSubview(scrollingRow(SupporterTheme.allCases.map { theme in
                 let button = Self.chip(title: theme.title)
                 button.addAction(UIAction { [weak self] _ in self?.change { $0.theme = theme } }, for: .primaryActionTriggered)
