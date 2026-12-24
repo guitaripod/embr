@@ -61228,13 +61228,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "1. Code mit der Kamera deines iPhones scannen oder twitch.tv/activate aufrufen\n2. Prüfen, ob der Code mit diesem übereinstimmt\n3. „Autorisieren“ wählen"
+            "value": "1. Code mit der Kamera deines Smartphones scannen oder twitch.tv/activate aufrufen\n2. Prüfen, ob der Code mit diesem übereinstimmt\n3. „Autorisieren“ wählen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "1. Escanea el código con la cámara del iPhone o ve a twitch.tv/activate\n2. Comprueba que el código coincide con este\n3. Elige Autorizar"
+            "value": "1. Escanea el código con la cámara del teléfono o ve a twitch.tv/activate\n2. Comprueba que el código coincide con este\n3. Elige Autorizar"
           }
         },
         "fi": {
@@ -61246,7 +61246,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "1. Scannez le code avec l’appareil photo de votre iPhone ou rendez-vous sur twitch.tv/activate\n2. Vérifiez que le code correspond à celui-ci\n3. Choisissez Autoriser"
+            "value": "1. Scannez le code avec l’appareil photo de votre téléphone ou rendez-vous sur twitch.tv/activate\n2. Vérifiez que le code correspond à celui-ci\n3. Choisissez Autoriser"
           }
         },
         "is": {
@@ -61258,19 +61258,19 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "1. Scansiona il codice con la fotocamera dell’iPhone o vai su twitch.tv/activate\n2. Controlla che il codice corrisponda a questo\n3. Scegli Autorizza"
+            "value": "1. Scansiona il codice con la fotocamera del telefono o vai su twitch.tv/activate\n2. Controlla che il codice corrisponda a questo\n3. Scegli Autorizza"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "1. iPhoneのカメラでコードを読み取るか、twitch.tv/activate にアクセスします\n2. このコードと一致することを確認します\n3. 「認可」を選択します"
+            "value": "1. スマートフォンのカメラでQRコードを読み取るか、twitch.tv/activate にアクセスします\n2. このコードと一致することを確認します\n3. 「認可」を選択します"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "1. iPhone 카메라로 코드를 스캔하거나 twitch.tv/activate에 접속하세요\n2. 이 코드와 일치하는지 확인하세요\n3. “승인”을 선택하세요"
+            "value": "1. 휴대폰 카메라로 QR 코드를 스캔하거나 twitch.tv/activate에 접속하세요\n2. 이 코드와 일치하는지 확인하세요\n3. “승인”을 선택하세요"
           }
         },
         "nb": {
@@ -61282,13 +61282,13 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "1. Zeskanuj kod aparatem iPhone’a lub wejdź na twitch.tv/activate\n2. Sprawdź, czy kod jest taki sam jak ten\n3. Wybierz Autoryzuj"
+            "value": "1. Zeskanuj kod aparatem telefonu lub wejdź na twitch.tv/activate\n2. Sprawdź, czy kod jest taki sam jak ten\n3. Wybierz Autoryzuj"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "1. Escaneie o código com a câmera do iPhone ou acesse twitch.tv/activate\n2. Confira se o código é igual a este\n3. Escolha Autorizar"
+            "value": "1. Escaneie o código com a câmera do celular ou acesse twitch.tv/activate\n2. Confira se o código é igual a este\n3. Escolha Autorizar"
           }
         },
         "sv": {
@@ -61300,13 +61300,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "1. 用 iPhone 相机扫描代码，或前往 twitch.tv/activate\n2. 核对代码与此处一致\n3. 选择“授权”"
+            "value": "1. 用手机相机扫描二维码，或前往 twitch.tv/activate\n2. 核对代码与此处一致\n3. 选择“授权”"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "1. 用 iPhone 相機掃描代碼，或前往 twitch.tv/activate\n2. 核對代碼與此處一致\n3. 選擇「授權」"
+            "value": "1. 用手機相機掃描 QR 碼，或前往 twitch.tv/activate\n2. 核對代碼與此處一致\n3. 選擇「授權」"
           }
         }
       }
@@ -86085,7 +86085,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Et sammendrag etter hver stream"
+            "value": "En oppsummering etter hver stream"
           }
         },
         "pl": {
@@ -94238,7 +94238,7 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modér %@"
+            "value": "Moderér %@"
           }
         },
         "de": {
@@ -94333,7 +94333,7 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modér chat"
+            "value": "Moderér chat"
           }
         },
         "de": {
@@ -103740,7 +103740,7 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Udsæt og start reklamepauser, notifikationslyde, streamoversigten, moderatortilstand og hurtigbeskeder, på alle enheder."
+            "value": "Udsæt og start reklamepauser, notifikationslyde, streamopsummeringen, moderatortilstand og hurtigbeskeder, på alle enheder."
           }
         },
         "de": {
@@ -103835,7 +103835,7 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Udsæt og start reklamepauser, notifikationslyde, streamoversigten, moderatortilstand og hurtigbeskeder, på iPhone, iPad og Apple TV."
+            "value": "Udsæt og start reklamepauser, notifikationslyde, streamopsummeringen, moderatortilstand og hurtigbeskeder, på iPhone, iPad og Apple TV."
           }
         },
         "de": {
@@ -105492,7 +105492,7 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Studio lukker på denne Apple TV, indtil du logger ind igen."
+            "value": "Studio lukker på dette Apple TV, indtil du logger ind igen."
           }
         },
         "de": {
@@ -105522,7 +105522,7 @@
         "is": {
           "stringUnit": {
             "state": "translated",
-            "value": "Studio lokast á þessum Apple TV þar til þú skráir þig inn aftur."
+            "value": "Studio lokast á þessu Apple TV þar til þú skráir þig inn aftur."
           }
         },
         "it": {
@@ -106826,13 +106826,13 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple TV’en forbliver vågen, mens du er live. Burn-in-beskyttelse flytter billedet lidt hvert par minut og dæmper chatten efter ti rolige minutter. Fjernsynets egen slumretimer gælder stadig, så slå den fra ved lange streams."
+            "value": "Dit Apple TV holder sig vågent, mens du er live. Burn-in-beskyttelse flytter billedet lidt med få minutters mellemrum og dæmper chatten efter ti rolige minutter. Fjernsynets egen sleeptimer gælder stadig, så slå den fra ved lange streams."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der Apple TV bleibt wach, während du live bist. Der Einbrennschutz verschiebt das Bild alle paar Minuten ein wenig und dimmt den Chat nach zehn ruhigen Minuten. Der Ruhezustand deines Fernsehers gilt weiterhin, schalte ihn also bei langen Streams aus."
+            "value": "Das Apple TV bleibt wach, während du live bist. Der Einbrennschutz verschiebt das Bild alle paar Minuten ein wenig und dimmt den Chat nach zehn ruhigen Minuten. Der Sleep-Timer deines Fernsehers gilt weiterhin, schalte ihn also bei langen Streams aus."
           }
         },
         "es": {
@@ -106844,7 +106844,7 @@
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple TV pysyy hereillä lähetyksesi ajan. Palamissuojaus siirtää kuvaa hieman muutaman minuutin välein ja himmentää chatin kymmenen hiljaisen minuutin jälkeen. Television oma lepotila-ajastin on edelleen voimassa, joten kytke se pois päältä pitkiä striimejä varten."
+            "value": "Apple TV pysyy hereillä lähetyksesi ajan. Palamissuojaus siirtää kuvaa hieman muutaman minuutin välein ja himmentää chatin kymmenen hiljaisen minuutin jälkeen. Television oma uniajastin on edelleen voimassa, joten kytke se pois päältä pitkiä striimejä varten."
           }
         },
         "fr": {
@@ -106874,31 +106874,31 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "라이브 중에는 Apple TV가 깨어 있어요. 번인 방지는 몇 분마다 화면을 조금씩 움직이고, 10분 동안 조용하면 채팅을 흐리게 해요. TV의 절전 타이머는 여전히 적용되므로, 긴 방송에서는 끄세요."
+            "value": "라이브 중에는 Apple TV가 깨어 있어요. 번인 방지는 몇 분마다 화면을 조금씩 움직이고, 10분 동안 조용하면 채팅을 흐리게 해요. TV 자체의 취침 예약은 그대로 작동하므로, 긴 방송에서는 끄세요."
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple TV-en holder seg våken mens du er live. Innbrenningsbeskyttelse flytter bildet litt hvert par minutt og nedtoner chatten etter ti rolige minutter. TV-ens egen hvilemodus gjelder fortsatt, så slå den av ved lange sendinger."
+            "value": "Apple TV-en holder seg våken mens du er live. Innbrenningsbeskyttelse flytter bildet litt med noen minutters mellomrom og nedtoner chatten etter ti rolige minutter. TV-ens egen innsovningstimer gjelder fortsatt, så slå den av ved lange sendinger."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple TV nie przechodzi w stan uśpienia podczas transmisji na żywo. Ochrona przed wypalaniem ekranu przesuwa obraz co kilka minut i przyciemnia czat po dziesięciu spokojnych minutach. Własny czasomierz uśpienia telewizora nadal działa, więc wyłącz go przy długich transmisjach."
+            "value": "Apple TV nie przechodzi w stan uśpienia podczas transmisji na żywo. Ochrona przed wypalaniem ekranu przesuwa obraz co kilka minut i przyciemnia czat po dziesięciu spokojnych minutach. Wyłącznik czasowy telewizora nadal działa, więc przy długich transmisjach go wyłącz."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "A Apple TV fica acordada durante a live. A proteção contra burn-in move a tela um pouco a cada poucos minutos e escurece o chat após dez minutos sem atividade. O temporizador de suspensão da sua TV continua valendo, então desligue-o em transmissões longas."
+            "value": "A Apple TV fica acordada durante a live. A proteção contra burn-in move a tela um pouco a cada poucos minutos e escurece o chat após dez minutos sem atividade. O timer de desligamento da sua TV continua valendo, então desative-o em transmissões longas."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple TV:n håller sig vaken medan du är live. Inbränningsskyddet flyttar bilden lite var några minuter och dämpar chatten efter tio tysta minuter. TV:ns eget viloläge gäller fortfarande, så stäng av det för långa sändningar."
+            "value": "Apple TV:n håller sig vaken medan du är live. Inbränningsskyddet flyttar bilden lite med några minuters mellanrum och dämpar chatten efter tio tysta minuter. TV:ns egen insomningstimer gäller fortfarande, så stäng av den för långa sändningar."
           }
         },
         "zh-Hans": {
@@ -110965,7 +110965,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schreibe deine eigenen in Embr auf iPhone oder iPad: Einstellungen › Embr Studio › Schnellnachrichten. Sie erreichen den Apple TV über iCloud."
+            "value": "Schreibe deine eigenen in Embr auf iPhone oder iPad: Einstellungen › Embr Studio › Schnellnachrichten. Sie erreichen das Apple TV über iCloud."
           }
         },
         "es": {
@@ -115244,7 +115244,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Embr Studio und Studio Pro\nStudio liest Ereignisse, Chat und Werbeplan deines eigenen Kanals direkt von Twitch, mit den Berechtigungen, die du erteilst, und sendet die Aktionen, die du auswählst, in deinem Namen an Twitch; nichts davon läuft über die Server von Midgar. Rückblicke und Studio-Einstellungen bleiben auf deinem Gerät, und deine Schnellnachrichten werden in deinem eigenen iCloud-Konto gespeichert. Ein Studio-Pro-Kaufnachweis, einschließlich Verlängerungen, wird wie unter Käufe beschrieben behandelt."
+            "value": "Embr Studio und Studio Pro\nStudio liest Ereignisse, Chat und Werbeplan deines eigenen Kanals direkt von Twitch, mit den Berechtigungen, die du erteilst, und sendet die Aktionen, die du auswählst, in deinem Namen an Twitch; nichts davon läuft über die Server von Midgar. Zusammenfassungen und Studio-Einstellungen bleiben auf deinem Gerät, und deine Schnellnachrichten werden in deinem eigenen iCloud-Konto gespeichert. Ein Studio-Pro-Kaufnachweis, einschließlich Verlängerungen, wird wie unter Käufe beschrieben behandelt."
           }
         },
         "es": {
