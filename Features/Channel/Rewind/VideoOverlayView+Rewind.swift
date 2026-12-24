@@ -165,7 +165,9 @@ extension VideoOverlayView {
         liveScrubChanged()
     }
 
+    /// A slider tells of its place once more just after it was let go, when the card is already on its way out.
     func liveScrubChanged() {
+        guard isScrubbing else { return }
         let behind = scrubbedBehind
         let isAtLiveEnd = behind == 0
         if isAtLiveEnd != rewind.isAtLiveEnd {

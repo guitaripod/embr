@@ -44,6 +44,20 @@ import UIKit
         }
     }
 
+    /// UIKit's slider sends one more change right after its end, which left the time standing on the picture for good.
+    @Test func theTimeLeavesThePictureOnceTheBarIsLetGo() {
+        let overlay = VideoOverlayView()
+        overlay.setLive(true)
+        overlay.setRewind(RewindDisplay(furthest: 3600, behind: nil))
+        overlay.scrubber.sendActions(for: .touchDown)
+        overlay.scrubber.value = 0.5
+        overlay.scrubber.sendActions(for: .valueChanged)
+        #expect(overlay.rewind.card.alpha == 1)
+        overlay.scrubber.sendActions(for: .touchUpInside)
+        overlay.scrubber.sendActions(for: .valueChanged)
+        #expect(overlay.rewind.card.alpha == 0)
+    }
+
     /// The strips of full screen's Band layout, a picture on a page and one that has a phone's whole side.
     @Test(arguments: [(667, 164), (874, 181), (667, 120), (375, 211), (402, 226), (874, 402)] as [(CGFloat, CGFloat)])
     func theMiddleButtonsStandAboveTheScrubBar(width: CGFloat, height: CGFloat) {
