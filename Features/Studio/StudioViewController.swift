@@ -41,8 +41,7 @@ final class StudioViewController: UIViewController {
         activityAPI = session.snapshot.isSample ? SampleStudioAPI() : api
         self.settings = settings
         self.pro = pro
-        let wide = Self.startsWide()
-        scale = wide ? .pad : .phone
+        scale = Self.scaleToStartWith()
         onAir = StudioOnAirStripView(scale: scale)
         adClock = StudioAdClockView(scale: scale)
         feed = StudioAlertFeedView(scale: scale, limit: 40)
@@ -66,13 +65,18 @@ final class StudioViewController: UIViewController {
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
 
     /// The window the studio opens into decides its type scale: a wide one gets the couch-sized
-    /// one, a phone-shaped one the tighter. Read from the scene, since the page is built before it
-    /// is in a window.
-    private static func startsWide() -> Bool {
+    /// one, a phone-shaped one the tighter, also when it lies on its side, where the larger letters
+    /// left the goal under the channel's name half a line. Read from the scene, since the page is
+    /// built before it is in a window.
+    private static func scaleToStartWith() -> StudioScale {
         let scene = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive }
-        return (scene?.coordinateSpace.bounds.width ?? 0) >= 760
+        return scale(for: scene?.coordinateSpace.bounds.size ?? .zero)
+    }
+
+    static func scale(for window: CGSize) -> StudioScale {
+        window.width >= 760 && !OrientationCoordinator.isSideways(window) ? .pad : .phone
     }
 
     override func viewDidLoad() {

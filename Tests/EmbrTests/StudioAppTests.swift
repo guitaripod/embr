@@ -7,6 +7,14 @@ import UIKit
 
 @MainActor
 struct StudioAppTests {
+    @Test(arguments: [
+        (CGSize(width: 402, height: 874), false), (CGSize(width: 874, height: 402), false), (CGSize(width: 669, height: 951), false),
+        (CGSize(width: 1210, height: 834), true), (CGSize(width: 834, height: 1210), true), (CGSize(width: 951, height: 669), true),
+    ])
+    func aPhoneOnItsSideKeepsThePhonesLetters(window: CGSize, large: Bool) {
+        #expect(StudioViewController.scale(for: window).title == (large ? StudioScale.pad : .phone).title)
+    }
+
     @Test func settingsFromAnOlderVersionKeepTheirValuesAndFillTheRest() throws {
         let old = Data(#"{"chatOnRight":true,"defaultAdLength":60}"#.utf8)
         let settings = try JSONDecoder().decode(StudioSettings.self, from: old)
