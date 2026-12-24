@@ -26,6 +26,7 @@ final class EmoteTextView: UITextView, UITextViewDelegate {
     private var placeholderLeading: NSLayoutConstraint!
     private var placeholderTop: NSLayoutConstraint!
     private var pendingRedraw = false
+    private var shortcutsBar: (leading: [UIBarButtonItemGroup], trailing: [UIBarButtonItemGroup])?
 
     init(images: ImageLoading) {
         self.images = images
@@ -78,6 +79,22 @@ final class EmoteTextView: UITextView, UITextViewDelegate {
         textContainerInset = insets
         placeholderLeading.constant = insets.left
         placeholderTop.constant = insets.top
+    }
+
+    /// Takes iPadOS's bar of undo, redo and paste off the keyboard, or puts it back. The system stacks that bar on top
+    /// of a keyboard an app draws itself, outside the height the app gave it, so over the emote keyboard it moved the
+    /// chat up at every switch and covered the message field once the keyboard was raised.
+    func setShortcutsBarHidden(_ hidden: Bool) {
+        guard hidden != (shortcutsBar != nil) else { return }
+        if hidden {
+            shortcutsBar = (inputAssistantItem.leadingBarButtonGroups, inputAssistantItem.trailingBarButtonGroups)
+            inputAssistantItem.leadingBarButtonGroups = []
+            inputAssistantItem.trailingBarButtonGroups = []
+        } else if let bar = shortcutsBar {
+            inputAssistantItem.leadingBarButtonGroups = bar.leading
+            inputAssistantItem.trailingBarButtonGroups = bar.trailing
+            shortcutsBar = nil
+        }
     }
 
     var placeholder: String = "" {

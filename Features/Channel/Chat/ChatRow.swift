@@ -84,4 +84,9 @@ struct ChatSnapshot: Sendable {
         self.alerts = alerts
         self.emptiness = emptiness
     }
+
+    /// This snapshot, with what one before it that was never shown still has to say.
+    func following(_ earlier: ChatSnapshot) -> ChatSnapshot {
+        ChatSnapshot(rows: rows, isPaused: isPaused, newCount: newCount, relayout: relayout || earlier.relayout, alerts: alerts + earlier.alerts)
+    }
 }

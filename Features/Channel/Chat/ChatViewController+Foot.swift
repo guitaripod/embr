@@ -11,6 +11,19 @@ extension ChatViewController {
         case foot
     }
 
+    /// Where the chat's foot is on its way between resting and writing.
+    struct FootMotion {
+        /// Runs while the composer waits for the keyboard to move.
+        var wait: Task<Void, Never>?
+        /// Whether the chat is laid out with its composer resting at the foot, which `placement` asks for ahead of time.
+        var isLaid = false
+        /// Runs while the keyboard carries the chat, and the rows wait for it to end.
+        var settling: Task<Void, Never>?
+        var heldSince: CFTimeInterval = 0
+        var heldRows: ChatSnapshot?
+        var returnsToNewest = false
+    }
+
     /// Opens the composer above the keyboard, on the emote keyboard when asked; signed out it asks to log in instead.
     func focusComposer(emotes: Bool = false) {
         guard canCompose else {
@@ -104,38 +117,64 @@ extension ChatViewController {
         ]
         for (constraint, active) in constraints where !active { constraint?.isActive = false }
         for (constraint, active) in constraints where active { constraint?.isActive = true }
+        foot.isLaid = target == .foot
         updateBeam()
     }
 
     /// At the foot the composer is carried by the keyboard: the chat's new bottom is set only once the keyboard says
     /// it is moving and laid out inside the keyboard's own animation, so the composer comes out from under the keyboard
     /// as it rises and goes back under it as it falls, never fading and never moving on its own. Nothing is laid out
-    /// before then, so the composer cannot show at the screen's edge first. Without a keyboard to follow, as with a
-    /// hardware one, it moves on a short spring of its own a main-queue turn later.
+    /// before then, so the composer cannot show at the screen's edge first.
+    ///
+    /// Going down, the keyboard speaks at once, or has just spoken when a swipe put it away. Coming up, it speaks 80 to
+    /// 170 ms after the tap, so the chat waits for it through eight naps of the main thread, which a slow first
+    /// keyboard cannot use up as it could a deadline. When none comes, as with a hardware keyboard, the composer moves
+    /// on a short spring of its own, and the next one at once.
     private func awaitKeyboard() {
-        guard !awaitsKeyboard else { return }
-        awaitsKeyboard = true
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.awaitsKeyboard else { return }
-            self.moveFoot(duration: 0, curve: nil)
+        foot.wait?.cancel()
+        let opens = placement == .docked
+        let isUp = keyboardAnchor?.isLifted == true
+        if !opens, !isUp, let move = keyboardAnchor?.latestMove, move.isFresh {
+            moveFoot(with: move)
+            return
+        }
+        if opens { settleFoot(after: 1) }
+        let naps = opens && !isUp && Self.keyboardComes ? 8 : 0
+        foot.wait = Task { [weak self] in
+            for _ in 0..<naps { try? await Task.sleep(for: .milliseconds(50)) }
+            guard !Task.isCancelled, let self else { return }
+            if naps > 0 {
+                Self.keyboardComes = false
+                MidgarLog.info("composer opened without a keyboard on screen", category: .chat)
+            }
+            self.moveFoot(with: nil)
         }
     }
 
-    @objc func keyboardWillMove(_ notification: Notification) {
-        guard awaitsKeyboard, let info = notification.userInfo else { return }
-        let duration = (info[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0
-        let curve = (info[UIResponder.keyboardAnimationCurveUserInfoKey] as? Int).map { UInt($0) }
-        moveFoot(duration: duration, curve: curve)
+    /// Whether the last composer that opened brought a keyboard onto the screen.
+    private static var keyboardComes = true
+
+    /// Joins the keyboard as it starts to move. A keyboard still going down has nothing to say to a composer waiting to
+    /// open, while one that says it is down in no time at all is not coming, and the composer goes ahead without it.
+    func keyboardMoves(_ move: KeyboardAnchorView.Move) {
+        let isUp = keyboardAnchor?.isLifted == true
+        if isUp { Self.keyboardComes = true }
+        if move.duration > 0 { settleFoot(after: Self.travel) }
+        guard foot.wait != nil, placement != .docked || isUp || move.duration == 0 else { return }
+        moveFoot(with: move)
     }
 
-    private func moveFoot(duration: TimeInterval, curve: UInt?) {
-        awaitsKeyboard = false
+    private func moveFoot(with move: KeyboardAnchorView.Move?) {
+        foot.wait?.cancel()
+        foot.wait = nil
+        settleFoot(after: Self.travel)
         placeComposer()
-        let opens = placement == .docked
-        if opens {
-            composer.isHidden = false
-            composer.alpha = 1
-            composer.transform = .identity
+        if placement == .docked {
+            UIView.performWithoutAnimation {
+                composer.isHidden = false
+                composer.alpha = 1
+                composer.transform = .identity
+            }
         }
         let layout = {
             self.view.layoutIfNeeded()
@@ -145,11 +184,61 @@ extension ChatViewController {
             guard let self, self.placement != .docked else { return }
             self.composer.isHidden = true
         }
-        if duration > 0, let curve {
-            UIView.animate(withDuration: duration, delay: 0, options: [UIView.AnimationOptions(rawValue: curve << 16), .beginFromCurrentState, .allowUserInteraction], animations: layout, completion: done)
+        if let move, move.duration > 0 {
+            move.animate(layout, completion: done)
         } else {
             UIView.animate(springDuration: 0.3, bounce: 0, initialSpringVelocity: 0, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: layout, completion: done)
         }
+    }
+
+    /// How long the keyboard is on its way, which iOS 18 says is half as long as it takes.
+    private static let travel: TimeInterval = 0.5
+
+    /// Keeps the rows as they are while the keyboard carries the chat. A batch landing on the way made the list drop the
+    /// lines still sliding out over its top, leaving a blank there, and pushed the rest up a row in mid-move: in a busy
+    /// chat, on nearly every opening.
+    private func settleFoot(after seconds: TimeInterval) {
+        if foot.settling == nil { foot.heldSince = CACurrentMediaTime() }
+        foot.settling?.cancel()
+        foot.settling = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self else { return }
+            self.footSettled()
+        }
+    }
+
+    private func footSettled() {
+        foot.settling = nil
+        if let held = foot.heldRows {
+            foot.heldRows = nil
+            apply(held)
+        }
+        guard foot.returnsToNewest else { return }
+        foot.returnsToNewest = false
+        if isPaused, composer.isEditing { jumpToLatest() }
+    }
+
+    /// The rows to show now, or nil while they wait for the keyboard: whatever arrived meanwhile comes as one batch,
+    /// after a second and a half at the latest, however often the keyboard goes up and down.
+    func rowsToShow(_ next: ChatSnapshot) -> ChatSnapshot? {
+        let joined = foot.heldRows.map(next.following) ?? next
+        guard foot.settling == nil || CACurrentMediaTime() - foot.heldSince > 1.5 else {
+            foot.heldRows = joined
+            return nil
+        }
+        foot.heldRows = nil
+        foot.heldSince = CACurrentMediaTime()
+        return joined
+    }
+
+    /// Writing brings a chat being read back to its newest line, once the keyboard has stopped: scrolling there while
+    /// the keyboard carries the chat left it blank between the two.
+    func returnToNewest() {
+        guard composerDock == .foot, foot.settling != nil else {
+            jumpToLatest()
+            return
+        }
+        foot.returnsToNewest = true
     }
 
     /// The room under the newest line while the composer rests at the foot: down to the screen's edge but for a little,
@@ -169,39 +258,45 @@ extension ChatViewController {
     /// little room over the screen's bottom edge, where the beam glows. Its bottom inset keeps the oldest lines clear of the
     /// safe area over the chat's top. A list at its newest line stays there as the foot moves; one being read back
     /// keeps the line in view where it was while the list's bottom edge moves under it. A finger on the list, or a
-    /// list still moving from one, is left alone.
+    /// list still moving from one, is left alone. While the composer waits for the keyboard nothing moves at all: the
+    /// pass that ends the wait does it, with the keyboard.
     func applyListInsets() {
-        guard let collectionView else { return }
-        let resting = placement == .foot ? footResting : 0
-        let foot = ChatMetrics.rowVertical + pillRoom + resting
+        guard let collectionView, foot.wait == nil else { return }
+        let resting = foot.isLaid ? footResting : 0
+        let room = ChatMetrics.rowVertical + pillRoom + resting
         let far = view.safeAreaInsets.top
         let listBottom = collectionView.frame.maxY
         let moved = lastListBottom.map { listBottom - $0 } ?? 0
         lastListBottom = listBottom
         let current = collectionView.contentInset
         let atNewest = collectionView.contentOffset.y <= -current.top + 1
-        if current.top != foot || current.bottom != far {
-            let insets = UIEdgeInsets(top: foot, left: 0, bottom: far, right: 0)
+        if current.top != room || current.bottom != far {
+            let insets = UIEdgeInsets(top: room, left: 0, bottom: far, right: 0)
             collectionView.contentInset = insets
             collectionView.verticalScrollIndicatorInsets = insets
         }
         let offset = collectionView.contentOffset.y
         if pullOpensComposer {
             pullOpensComposer = false
-            collectionView.setContentOffset(CGPoint(x: collectionView.contentOffset.x, y: -foot), animated: false)
+            collectionView.setContentOffset(CGPoint(x: collectionView.contentOffset.x, y: -room), animated: false)
             return
         }
         if settlesAtNewest, !collectionView.isTracking {
             settlesAtNewest = false
-            collectionView.setContentOffset(CGPoint(x: collectionView.contentOffset.x, y: -foot), animated: false)
+            collectionView.setContentOffset(CGPoint(x: collectionView.contentOffset.x, y: -room), animated: false)
             return
         }
         guard !collectionView.isTracking, !collectionView.isDecelerating else { return }
         if atNewest || !isPaused {
-            if offset != -foot { collectionView.contentOffset.y = -foot }
+            if offset != -room { collectionView.contentOffset.y = -room }
         } else if abs(moved) > 0.5 {
-            collectionView.contentOffset.y = max(-foot, offset - moved)
+            collectionView.contentOffset.y = max(-room, offset - moved)
         }
+    }
+
+    func scrollToLatest(animated: Bool) {
+        guard collectionView.numberOfSections > 0, collectionView.numberOfItems(inSection: 0) > 0 else { return }
+        collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: animated)
     }
 
     @objc func chatTapped(_ tap: UITapGestureRecognizer) {
@@ -218,6 +313,7 @@ extension ChatViewController {
             view.endEditing(true)
             return false
         }
+        Haptics.impact(.soft)
         focusComposer()
         return true
     }
@@ -284,9 +380,10 @@ extension ChatViewController {
         }
     }
 
-    /// Opens the composer once the finger has left the list. The list's bounce back is stopped where it stands, and
-    /// while the flag is up the next inset pass, inside the keyboard's own animation, sets the list at its newest line
-    /// even if UIKit still counts it as moving; the bounce used to win and leave the chat read back under the keyboard.
+    /// Opens the composer once the finger has left the list. The list's bounce back is stopped where it stands, so it
+    /// holds there until the keyboard comes, and while the flag is up the next inset pass, inside the keyboard's own
+    /// animation, takes the list on to its newest line even if UIKit still counts it as moving; the bounce used to win
+    /// and leave the chat read back under the keyboard.
     func openComposerFromPull() {
         guard pullOpensComposer else { return }
         guard placement == .foot else {
@@ -296,7 +393,7 @@ extension ChatViewController {
         collectionView.setContentOffset(collectionView.contentOffset, animated: false)
         MidgarLog.info("composer opened by pulling up", category: .chat)
         focusComposer()
-        pullOpensComposer = false
+        if foot.wait == nil { pullOpensComposer = false }
     }
 
     /// While the composer rests at the foot a quick tap on a name or a reply line opens the composer like the rest of
@@ -333,6 +430,17 @@ extension ChatViewController {
         let opened = handleChatTap(at: line, listWasMoving: collectionView.isDecelerating || collectionView.isDragging)
         if opened { return "opened" }
         return wasOpen ? "closed" : "stayed"
+    }
+
+    /// Lets go of the chat pulled well past its newest line, through the same path a finger takes, and says what the
+    /// composer did.
+    func pullChatForTesting() -> String {
+        beginPullToWrite()
+        collectionView.contentOffset.y = -collectionView.adjustedContentInset.top - ChatMetrics.pullToWrite - 20
+        pullArmed = true
+        endPullToWrite()
+        openComposerFromPull()
+        return composerOpen ? "opened" : "stayed"
     }
 
     /// Reads the chat back by some points, as a finger would, so the lines past the foot show their fade.

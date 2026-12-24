@@ -123,8 +123,8 @@ public nonisolated enum Grokipedia {
         return parse(markdown: page.content, slug: page.slug, title: page.title)
     }
 
-    /// Cuts Grokipedia's Markdown into a lead and sections: citations, pictures and link targets go, tables become
-    /// bullets of their cells, and emphasis marks are dropped.
+    /// Cuts Grokipedia's Markdown into a lead and sections: citations, pictures, link targets and the notes its editors
+    /// leave in the source go, tables become bullets of their cells, and emphasis marks are dropped.
     public static func parse(markdown: String, slug: String, title: String) -> GrokipediaArticle? {
         var lead: [GrokipediaArticle.Block] = []
         var sections: [GrokipediaArticle.Section] = []
@@ -147,7 +147,7 @@ public nonisolated enum Grokipedia {
             current = nil
         }
 
-        for rawLine in markdown.components(separatedBy: .newlines) {
+        for rawLine in replace(#"<!--[\s\S]*?-->"#, in: markdown, with: "").components(separatedBy: .newlines) {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
             if line.isEmpty {
                 flushParagraph()

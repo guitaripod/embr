@@ -109,6 +109,8 @@ struct DetailPagesTests {
 
     @Test("Markdown inline marks come off and links keep their words")
     func grokipediaInline() {
+        let noted = Grokipedia.parse(markdown: "# Asmongold\n\n<!--Infobox Start [YouTube Personalities]-->\n\n<!--Infobox\nEnd-->\n\nZack is a <!-- check -->streamer.", slug: "Asmongold", title: "Asmongold")
+        #expect(noted?.lead == [.paragraph("Zack is a streamer.")])
         #expect(Grokipedia.inline("_Elden Ring_ by [FromSoftware](/page/FromSoftware).[](https://x.y/z)") == "Elden Ring by FromSoftware.")
         #expect(Grokipedia.inline("**Bold** and *italic* and snake_case_word") == "Bold and italic and snake_case_word")
         #expect(Grokipedia.normalized("ELDEN RING™") == Grokipedia.normalized("_Elden Ring_"))

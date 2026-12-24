@@ -34,6 +34,13 @@ final class StreamerProfileViewController: UIViewController {
     private var data: StreamerPageData
     private var loadTask: Task<Void, Never>?
     private var shownImages: [ObjectIdentifier: URL] = [:]
+    private let nameBar = ProfileNameBar()
+    private var panelPictures: [URL: UIImage] = [:]
+    private var panelTask: Task<Void, Never>?
+    private var arePanelsReady = false
+    private var panelWidth: CGFloat = 0
+    private static let panelLimit = 20
+    private static let panelPatience: Duration = .seconds(5)
 
     init(login: String, navigator: UINavigationController?, loader: DetailLoader = .shared, images: ImageLoading = AppContainer.shared.images) {
         self.login = login.lowercased()
@@ -48,7 +55,10 @@ final class StreamerProfileViewController: UIViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    isolated deinit { loadTask?.cancel() }
+    isolated deinit {
+        loadTask?.cancel()
+        panelTask?.cancel()
+    }
 
     override func loadView() { view = page }
 
@@ -58,6 +68,11 @@ final class StreamerProfileViewController: UIViewController {
         page.logName = "streamer page \(login)"
         hero.titleLabel.text = data.displayName
         hero.subtitleLabel.text = "@\(login)"
+        nameBar.install(over: page) { [weak self] in self?.page.scrollToTop() }
+        page.onScroll = { [weak self] scrollView in self?.scrolled(scrollView) }
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _: UITraitCollection) in
+            self.page.setBlocks(self.blocks())
+        }
         render(data)
         loadTask = Task { [weak self] in
             guard let self else { return }
@@ -75,10 +90,59 @@ final class StreamerProfileViewController: UIViewController {
         MidgarSignals.noteScreen("profile")
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard arePanelsReady, page.contentWidth != panelWidth else { return }
+        panelWidth = page.contentWidth
+        page.setBlocks(blocks())
+    }
+
+    private func scrolled(_ scrollView: UIScrollView) {
+        let nameBottom = hero.convert(hero.titleLabel.frame, from: hero.titleLabel.superview).maxY
+        nameBar.setShown(scrollView.contentOffset.y + ProfileNameBar.height > nameBottom)
+    }
+
     private func render(_ next: StreamerPageData) {
         data = next
         renderHero()
+        loadPanelPictures()
         page.setBlocks(blocks())
+    }
+
+    /// Loads every panel's picture before the panels are drawn, so the wall is laid out once at its true shapes. After
+    /// a few seconds it goes up with the pictures that came, and once more when the slow ones have.
+    private func loadPanelPictures() {
+        guard panelTask == nil, !arePanelsReady, data.profile != nil || data.finished else { return }
+        let urls = Set(panels.compactMap(\.imageURL))
+        guard !urls.isEmpty else {
+            showPanels()
+            return
+        }
+        let images = images
+        let scale = traitCollection.displayScale
+        panelTask = Task { [weak self] in
+            let patience = Task { [weak self] in
+                try await Task.sleep(for: Self.panelPatience)
+                self?.showPanels()
+            }
+            await withTaskGroup(of: (URL, UIImage?).self) { group in
+                for url in urls { group.addTask { (url, await images.stillImage(for: url, targetScale: scale)) } }
+                for await (url, picture) in group { self?.panelPictures[url] = picture }
+            }
+            patience.cancel()
+            guard !Task.isCancelled else { return }
+            self?.showPanels()
+        }
+    }
+
+    private func showPanels() {
+        arePanelsReady = true
+        panelWidth = page.contentWidth
+        page.setBlocks(blocks())
+    }
+
+    private var panels: [StreamerProfile.Panel] {
+        Array((data.profile?.panels ?? []).prefix(Self.panelLimit))
     }
 
     private func renderHero() {
@@ -100,13 +164,12 @@ final class StreamerProfileViewController: UIViewController {
         }
         hero.setBadges(badges)
         let socials = profile?.socials ?? []
-        hero.chips.setChips(socials.map(\.title)) { [weak self] title in
-            guard let url = socials.first(where: { $0.title == title })?.url else { return }
-            self?.openWebLink(url)
-        }
+        hero.chips.setChips(socials.map(\.title)) { [weak self] index in self?.openWebLink(socials[index].url) }
+        nameBar.show(name: data.displayName, isLive: profile?.live != nil)
         let color = profile?.colorHex.flatMap(UIColor.init(profileHex:)) ?? Theme.accent
         hero.backdrop.backgroundColor = color.withAlphaComponent(0.55)
         setImage(of: hero.poster, to: profile?.avatarURL ?? data.user?.profileImageURL)
+        setImage(of: nameBar.avatar, to: profile?.avatarURL ?? data.user?.profileImageURL)
         setImage(of: hero.backdrop, to: profile?.bannerURL)
         hero.accessibilityElements = [hero.titleLabel, hero.subtitleLabel, hero.badges, hero.chips]
     }
@@ -139,7 +202,7 @@ final class StreamerProfileViewController: UIViewController {
         }
         let profile = data.profile.map { "\($0.id)/\($0.followers ?? -1)/\($0.live?.viewers ?? -1)" } ?? (data.user?.id ?? "-")
         let bio = data.profile?.bio ?? data.user?.description ?? ""
-        return [
+        let sections = [
             DetailBlock("actions", profile) { [unowned self] in actionRow() },
             DetailBlock("live", profile) { [unowned self] in liveSection() },
             DetailBlock("stats", profile) { [unowned self] in statGrid() },
@@ -149,13 +212,20 @@ final class StreamerProfileViewController: UIViewController {
             DetailBlock("clips", data.clips.map(\.id).joined(separator: ",")) { [unowned self] in data.clips.isEmpty ? nil : clipsSection() },
             DetailBlock("article", data.article?.slug ?? "-") { [unowned self] in data.article.map { ArticleTeaser.section($0, from: self) } },
             DetailBlock("emotes", profile) { [unowned self] in emotesSection() },
-            DetailBlock("panels", profile) { [unowned self] in panelsSection() },
-            DetailBlock("foot", data.finished ? (data.article == nil ? "twitch" : "grokipedia") : "loading") { [unowned self] in footer() },
         ]
+        let foot = DetailBlock("foot", isComplete ? (data.article == nil ? "twitch" : "grokipedia") : "loading") { [unowned self] in footer() }
+        return sections + panelBlocks() + [foot]
+    }
+
+    private var isComplete: Bool { data.finished && arePanelsReady }
+
+    private var panelsSignature: String {
+        let size = traitCollection.preferredContentSizeCategory.rawValue
+        return "\(panels.map(\.id).joined(separator: ",")) \(panelPictures.count) \(Int(panelWidth)) \(size)"
     }
 
     private func footer() -> UIView {
-        guard data.finished else {
+        guard isComplete else {
             let spinner = UIActivityIndicatorView(style: .medium)
             spinner.startAnimating()
             return spinner
@@ -224,7 +294,7 @@ final class StreamerProfileViewController: UIViewController {
         guard let live = data.profile?.live else { return nil }
         var facts: [(String, String)] = []
         if !live.title.isEmpty { facts.append((String(localized: "Title"), live.title)) }
-        if !live.gameName.isEmpty { facts.append((String(localized: "Playing"), live.gameName)) }
+        if !live.gameName.isEmpty, live.gameID.isEmpty { facts.append((String(localized: "Playing"), live.gameName)) }
         if let started = live.startedAt {
             facts.append((String(localized: "Live for"), DetailStyle.hours(Date().timeIntervalSince(started))))
         }
@@ -240,9 +310,6 @@ final class StreamerProfileViewController: UIViewController {
 
     private func statGrid() -> UIView? {
         var stats: [StatGrid.Stat] = []
-        if let followers = data.profile?.followers {
-            stats.append(.init(value: ShortNumber.text(followers), caption: String(localized: "Followers"), symbol: "heart.fill", color: .systemPink))
-        }
         if let created = data.profile?.createdAt ?? data.user?.createdAt {
             let years = Calendar.current.dateComponents([.year], from: created, to: Date()).year ?? 0
             stats.append(.init(value: created.formatted(.dateTime.year()), caption: years > 0 ? String(localized: "On Twitch \(years) years") : String(localized: "Joined Twitch"), symbol: "calendar"))
@@ -292,13 +359,12 @@ final class StreamerProfileViewController: UIViewController {
             let heading = DetailStyle.label(.headline, size: 16, weight: .semibold)
             heading.text = String(localized: "Most Streamed")
             content.append(heading)
-            let top = habits.categories.first?.share ?? 1
             for category in habits.categories {
                 let percent = Int((category.share * 100).rounded())
                 let row = BarRow(
                     title: category.name,
                     value: [DetailStyle.hours(category.hours * 3600), ShortNumber.percent(percent)].dotted,
-                    fraction: CGFloat(category.share / max(top, 0.0001)),
+                    fraction: CGFloat(category.share),
                     onTap: category.id.isEmpty ? nil : { [weak self] in self?.openGame(id: category.id, name: category.name) }
                 )
                 content.append(row)
@@ -313,7 +379,8 @@ final class StreamerProfileViewController: UIViewController {
     private func clipsSection() -> UIView {
         let clips = data.clips
         let images = images
-        let rail = RailView(Array(clips.prefix(12)), size: { RailTile.size(width: 220, aspect: 16 / 9, subtitle: true) }) { [weak self] index, clip in
+        let titles = clips.prefix(12).map(\.title)
+        let rail = RailView(Array(clips.prefix(12)), size: { RailTile.size(width: 220, aspect: 16 / 9, titles: titles, subtitle: true) }) { [weak self] index, clip in
             let tile = RailTile(
                 .init(title: clip.title, subtitle: MediaRowCell.views(clip.viewCount), imageURL: clip.thumbnailURL, symbol: "play.fill"),
                 width: 220, aspect: 16 / 9, images: images
@@ -328,7 +395,7 @@ final class StreamerProfileViewController: UIViewController {
         let emotes = data.profile?.emotes ?? []
         guard !emotes.isEmpty else { return nil }
         let dark = traitCollection.userInterfaceStyle != .light
-        let rail = RailView(Array(emotes.prefix(60)), size: { CGSize(width: 44, height: 44) }, spacing: 10) { [weak self] _, emote in
+        let rail = RailView(emotes, size: { CGSize(width: 44, height: 44) }, spacing: 10) { [weak self] _, emote in
             let image = UIImageView()
             image.contentMode = .scaleAspectFit
             image.translatesAutoresizingMaskIntoConstraints = false
@@ -345,11 +412,19 @@ final class StreamerProfileViewController: UIViewController {
         return DetailSection(title: String(localized: "Subscriber Emotes"), content: [rail, note])
     }
 
-    private func panelsSection() -> UIView? {
-        let panels = data.profile?.panels ?? []
-        guard !panels.isEmpty else { return nil }
-        let cards = panels.prefix(20).map { PanelCard(panel: $0, images: images) { [weak self] url in self?.openWebLink(url) } as UIView }
-        return DetailSection(title: String(localized: "Panels"), content: [AdaptiveGrid(cards, compactColumns: 1, regularColumns: 2, spacing: 12, rowAlignment: .top)])
+    /// The panels, one row of the page for each band of their wall, the first under the section's title.
+    private func panelBlocks() -> [DetailBlock] {
+        guard arePanelsReady, panelWidth > 0 else { return [] }
+        let shown = panels.filter { $0.hasWords || $0.imageURL.flatMap { panelPictures[$0] } != nil }
+        let isLarge = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        let wall = PanelWall(shown, pictures: panelPictures, width: panelWidth, singleColumn: isLarge) { [weak self] url in self?.openWebLink(url) }
+        let signature = panelsSignature
+        return wall.bands.enumerated().map { index, band in
+            let gap = index == wall.bands.count - 1 ? DetailStyle.sectionSpacing : PanelWall.gap
+            return DetailBlock("panels.\(index)", signature, gap: gap) {
+                index == 0 ? DetailSection(title: String(localized: "Panels"), content: [wall.view(of: band)]) : wall.view(of: band)
+            }
+        }
     }
 
     private func openChannel() {
@@ -397,87 +472,79 @@ final class StreamerProfileViewController: UIViewController {
     }
 }
 
-/// One of a streamer's About panels: its picture at its own shape, its title and text, opening its link when tapped.
+/// The streamer's face and name along the top of the sheet once the page has scrolled past them, so what scrolls by goes
+/// under a bar and not under the grabber. A tap goes back to the top.
 @MainActor
-private final class PanelCard: UIControl {
-    private let image = UIImageView()
-    private var aspect: NSLayoutConstraint?
-    private let link: URL?
-    private let onOpen: (URL) -> Void
+private final class ProfileNameBar: UIVisualEffectView {
+    static let height: CGFloat = 60
+    let avatar = UIImageView()
+    private let name = DetailStyle.label(.headline, size: 16, weight: .semibold)
+    private let live = UIView()
+    private var isShown = false
 
-    init(panel: StreamerProfile.Panel, images: ImageLoading, onOpen: @escaping (URL) -> Void) {
-        link = panel.linkURL
-        self.onOpen = onOpen
-        super.init(frame: .zero)
-        let card = DetailStyle.card()
-        card.isUserInteractionEnabled = false
-        card.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(card)
-        image.contentMode = .scaleAspectFit
-        image.isHidden = panel.imageURL == nil
-        image.accessibilityIgnoresInvertColors = true
-        let title = DetailStyle.label(.headline, size: 16, weight: .semibold, lines: 0)
-        title.text = panel.title
-        title.isHidden = panel.title.isEmpty
-        let text = DetailStyle.label(.subheadline, size: 15, weight: .regular, color: Theme.secondaryText, lines: 0)
-        text.text = Grokipedia.plainText(panel.text)
-        text.isHidden = panel.text.isEmpty
-        let words = UIStackView(arrangedSubviews: [title, text])
-        words.axis = .vertical
-        words.spacing = 4
-        words.isLayoutMarginsRelativeArrangement = true
-        words.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14)
-        words.isHidden = title.isHidden && text.isHidden
-        let stack = UIStackView(arrangedSubviews: [image, words])
-        stack.axis = .vertical
-        stack.spacing = 10
-        stack.isLayoutMarginsRelativeArrangement = true
-        stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: panel.imageURL == nil ? 12 : 0, leading: 0, bottom: words.isHidden ? 0 : 12, trailing: 0)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        card.addSubview(stack)
-        let ratio = image.heightAnchor.constraint(equalTo: image.widthAnchor, multiplier: 0.3)
-        aspect = ratio
+    init() {
+        super.init(effect: UIBlurEffect(style: .systemChromeMaterial))
+        alpha = 0
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        accessibilityElementsHidden = true
+        avatar.contentMode = .scaleAspectFill
+        avatar.clipsToBounds = true
+        avatar.backgroundColor = Theme.surfaceElevated
+        avatar.layer.cornerRadius = 14
+        avatar.accessibilityIgnoresInvertColors = true
+        name.maximumContentSizeCategory = .accessibilityMedium
+        live.backgroundColor = Theme.liveDot
+        live.layer.cornerRadius = 4
+        let row = UIStackView(arrangedSubviews: [avatar, name, live])
+        row.spacing = 8
+        row.alignment = .center
+        row.translatesAutoresizingMaskIntoConstraints = false
+        let line = UIView()
+        line.backgroundColor = .separator
+        line.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(row)
+        contentView.addSubview(line)
         NSLayoutConstraint.activate([
-            card.topAnchor.constraint(equalTo: topAnchor),
-            card.leadingAnchor.constraint(equalTo: leadingAnchor),
-            card.trailingAnchor.constraint(equalTo: trailingAnchor),
-            card.bottomAnchor.constraint(equalTo: bottomAnchor),
-            stack.topAnchor.constraint(equalTo: card.topAnchor),
-            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor),
-            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor),
-            ratio,
+            avatar.widthAnchor.constraint(equalToConstant: 28),
+            avatar.heightAnchor.constraint(equalToConstant: 28),
+            live.widthAnchor.constraint(equalToConstant: 8),
+            live.heightAnchor.constraint(equalToConstant: 8),
+            row.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
+            row.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -9),
+            row.leadingAnchor.constraint(greaterThanOrEqualTo: contentView.leadingAnchor, constant: DetailStyle.gutter),
+            line.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            line.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            line.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
+            line.heightAnchor.constraint(equalToConstant: 1 / max(UITraitCollection.current.displayScale, 1)),
         ])
-        isAccessibilityElement = true
-        accessibilityLabel = [panel.title, Grokipedia.plainText(panel.text)].filter { !$0.isEmpty }.joined(separator: ", ")
-        if accessibilityLabel?.isEmpty != false { accessibilityLabel = panel.linkURL?.host() }
-        accessibilityTraits = link == nil ? .staticText : .link
-        addAction(UIAction { [weak self] _ in
-            guard let self, let link = self.link else { return }
-            Haptics.selection()
-            self.onOpen(link)
-        }, for: .touchUpInside)
-        if let url = panel.imageURL {
-            let scale = UITraitCollection.current.displayScale
-            Task { [weak self] in
-                guard let loaded = await images.stillImage(for: url, targetScale: scale), let self else { return }
-                self.image.image = loaded
-                guard loaded.size.width > 0 else { return }
-                self.aspect?.isActive = false
-                self.aspect = self.image.heightAnchor.constraint(equalTo: self.image.widthAnchor, multiplier: min(loaded.size.height / loaded.size.width, 2))
-                self.aspect?.isActive = true
-            }
-        }
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    override var isHighlighted: Bool {
-        didSet {
-            guard link != nil else { return }
-            UIView.animate(withDuration: 0.15) { self.alpha = self.isHighlighted ? 0.6 : 1 }
-        }
+    func install(over page: UIView, onTap: @escaping () -> Void) {
+        translatesAutoresizingMaskIntoConstraints = false
+        page.addSubview(self)
+        NSLayoutConstraint.activate([
+            topAnchor.constraint(equalTo: page.topAnchor),
+            leadingAnchor.constraint(equalTo: page.leadingAnchor),
+            trailingAnchor.constraint(equalTo: page.trailingAnchor),
+            heightAnchor.constraint(equalToConstant: Self.height),
+        ])
+        addGestureRecognizer(TapRecognizer(onTap))
+    }
+
+    func show(name text: String, isLive: Bool) {
+        name.text = text
+        live.isHidden = !isLive
+    }
+
+    func setShown(_ shown: Bool) {
+        guard shown != isShown else { return }
+        isShown = shown
+        isUserInteractionEnabled = shown
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { self.alpha = shown ? 1 : 0 }
     }
 }
 

@@ -246,9 +246,10 @@ final class ChipStrip: UIScrollView {
         if abs(trailingConstraint.constant + end) > 0.5 { trailingConstraint.constant = -end }
     }
 
-    func setChips(_ titles: [String], action: ((String) -> Void)? = nil) {
+    /// Shows a chip for each title; `action` gets a tapped chip's place, since two chips may read the same.
+    func setChips(_ titles: [String], action: ((Int) -> Void)? = nil) {
         row.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for title in titles {
+        for (index, title) in titles.enumerated() {
             var config = UIButton.Configuration.gray()
             config.title = title
             config.cornerStyle = .capsule
@@ -261,7 +262,7 @@ final class ChipStrip: UIScrollView {
             }
             let button = UIButton(configuration: config)
             button.isUserInteractionEnabled = action != nil
-            if let action { button.addAction(UIAction { _ in action(title) }, for: .touchUpInside) }
+            if let action { button.addAction(UIAction { _ in action(index) }, for: .touchUpInside) }
             row.addArrangedSubview(button)
         }
         isHidden = titles.isEmpty

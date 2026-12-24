@@ -251,6 +251,7 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
         emoteKeyboard.collapse()
         emoteKeyboard.fitHeight(landscape: isLandscape)
         textView.inputView = emoteKeyboard
+        textView.setShortcutsBarHidden(true)
         emoteButton.setShowsKeyboard(true, animated: true)
         onEmoteKeyboardChanged?(true)
         if textView.isFirstResponder {
@@ -265,9 +266,17 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
         showingEmoteKeyboard = false
         emoteKeyboard.collapse()
         textView.inputView = nil
+        textView.setShortcutsBarHidden(false)
         emoteButton.setShowsKeyboard(false, animated: true)
         onEmoteKeyboardChanged?(false)
         if textView.isFirstResponder { textView.reloadInputViews() }
+    }
+
+    /// Lowers a raised emote keyboard before its window turns or changes size. The system takes the keyboard in again on
+    /// the way, at the height it then has, so the lift a raised one asks for would count twice and leave a gap.
+    func lowerEmoteKeyboard() {
+        guard showingEmoteKeyboard else { return }
+        emoteKeyboard.collapse()
     }
 
     /// The emote keyboard takes the system keyboard's height, so switching between them does not move the chat.
