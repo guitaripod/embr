@@ -37,7 +37,8 @@ import UIKit
             let whole = label.textRect(forBounds: CGRect(x: 0, y: 0, width: label.numberOfLines == 1 ? 10_000 : label.bounds.width, height: 10_000), limitedToNumberOfLines: 0).size
             let shrinks = label.adjustsFontSizeToFitWidth && label.minimumScaleFactor > 0
             if label.bounds.height < whole.height - 1 || (!shrinks && label.bounds.width < whole.width - 1) { return true }
-            return holders.dropFirst().contains { holder in
+            let scroll = holders.firstIndex { $0 is UIScrollView } ?? holders.endIndex - 1
+            return holders[...scroll].dropFirst().contains { holder in
                 guard holder.clipsToBounds || holder === page.view else { return false }
                 let place = label.convert(label.bounds, to: holder)
                 if let scroll = holder as? UIScrollView { return place.maxY > scroll.contentSize.height + 1 }
@@ -55,7 +56,8 @@ import UIKit
             defer { window.close() }
             try await turn(page, in: window, to: phone.upright, beside: 0)
             try await turn(page, in: window, to: CGSize(width: phone.upright.height, height: phone.upright.width), beside: phone.camera)
-            #expect(cutWords(on: page).isEmpty, "\(moment.isEmpty ? "nothing" : moment) on the page")
+            let cut = cutWords(on: page)
+            #expect(cut.isEmpty, "\(moment.isEmpty ? "nothing" : moment) on the page cuts \(cut.joined(separator: ", "))")
         }
     }
 

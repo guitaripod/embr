@@ -358,7 +358,7 @@ final class StudioLiveMomentView: UIView {
         layer.shadowColor = UIColor.black.cgColor
         titleLabel.font = scale.heading(scale.body * 1.1, .heavy, style: .headline)
         titleLabel.textColor = StudioPalette.text
-        titleLabel.numberOfLines = 3
+        titleLabel.numberOfLines = 0
         trailingLabel.font = scale.digits(scale.body, .semibold)
         trailingLabel.textColor = StudioPalette.muted
         trailingLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
