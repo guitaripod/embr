@@ -57,8 +57,23 @@ import UIKit
         defer { window.isHidden = true }
         let name = try Self.label("Zusätzliche Stimmen", in: row), value = try Self.label("100 Kanalpunkte pro Stimme", in: row)
         #expect(Self.isWhole(name))
-        #expect((value.frame.minY >= name.frame.maxY) == (size != .large))
+        #expect((value.convert(value.bounds, to: row).minY >= name.frame.maxY) == (size != .large))
         #expect(value.bounds.height >= value.sizeThatFits(CGSize(width: value.bounds.width, height: .greatestFiniteMagnitude)).height - 0.5)
+    }
+
+    /// Two texts that may wrap get an even share each of the stack they stand in, whatever room the other leaves. A person's
+    /// name is the one value that needs more than the fact's own, which then wraps between its words.
+    @Test(arguments: [("Auswahl pro Zuschauer", "Eine", 1, 1), ("Meiste Kanalpunkte", "SleepyLighthouseKeeper\u{00A0}· 12.500", 2, 2)])
+    func aFactAndItsValueShareTheLineByWhatTheyNeed(fact: String, value: String, factLines: CGFloat, valueLines: CGFloat) throws {
+        let row = EventFactRow(fact, value)
+        let window = try Self.show(row, width: 335, size: .large)
+        defer { window.isHidden = true }
+        for (text, lines) in [(fact, factLines), (value, valueLines)] {
+            let label = try Self.label(text, in: row)
+            let drawn = (label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude)).height / label.font.lineHeight).rounded()
+            #expect(drawn == lines, "\(text): \(label.bounds.size)")
+            #expect(WholeWords.longest(in: text, font: label.font) <= label.bounds.width, "\(text): \(label.bounds.size)")
+        }
     }
 
     @Test(arguments: sizes)

@@ -279,6 +279,14 @@ final class ChannelEventDetailViewController: UIViewController {
 /// other.
 final class EventFactRow: UIStackView {
     private let valueLabel = UILabel()
+    /// A plain view around the value: a stack that finds text of more than one line in everything it arranges holds each to
+    /// an even share, and a long name took two lines beside a short value with room to spare.
+    private let valueRoom = UIView()
+    private lazy var wholeWords: NSLayoutConstraint = {
+        let width = valueRoom.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
+        width.priority = UILayoutPriority(950)
+        return width
+    }()
 
     init(_ name: String, _ value: String) {
         super.init(frame: .zero)
@@ -295,8 +303,15 @@ final class EventFactRow: UIStackView {
         valueLabel.textColor = Theme.primaryText
         valueLabel.numberOfLines = 0
         valueLabel.adjustsFontForContentSizeCategory = true
+        valueLabel.translatesAutoresizingMaskIntoConstraints = false
+        valueRoom.addSubview(valueLabel)
         addArrangedSubview(nameLabel)
-        addArrangedSubview(valueLabel)
+        addArrangedSubview(valueRoom)
+        NSLayoutConstraint.activate([
+            valueLabel.topAnchor.constraint(equalTo: valueRoom.topAnchor), valueLabel.bottomAnchor.constraint(equalTo: valueRoom.bottomAnchor),
+            valueLabel.leadingAnchor.constraint(equalTo: valueRoom.leadingAnchor), valueLabel.trailingAnchor.constraint(equalTo: valueRoom.trailingAnchor),
+            wholeWords,
+        ])
         isLayoutMarginsRelativeArrangement = true
         directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
         isAccessibilityElement = true
@@ -313,5 +328,7 @@ final class EventFactRow: UIStackView {
         axis = traitCollection.stacksRows ? .vertical : .horizontal
         spacing = traitCollection.stacksRows ? 2 : 12
         valueLabel.textAlignment = traitCollection.stacksRows ? .natural : .right
+        let font = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traitCollection).withWeight(.semibold)
+        wholeWords.constant = WholeWords.longest(in: valueLabel.text ?? "", font: font)
     }
 }

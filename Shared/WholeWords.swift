@@ -12,9 +12,10 @@ enum WholeWords {
         return fitting
     }
 
-    /// How wide the longest word of a text is.
+    /// How wide the longest word of a text is. What a no-break space holds together is one word: a line narrower than that
+    /// is broken in the middle of its letters.
     static func longest(in text: String, font: UIFont) -> CGFloat {
-        text.split(whereSeparator: \.isWhitespace)
+        text.split { $0.isWhitespace && $0 != "\u{00A0}" }
             .map { (String($0) as NSString).size(withAttributes: [.font: font]).width.rounded(.up) }
             .max() ?? 0
     }
