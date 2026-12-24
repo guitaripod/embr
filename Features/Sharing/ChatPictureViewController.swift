@@ -106,7 +106,7 @@ final class ChatPictureViewController: UIViewController {
         let room = scene.page.room
         var detail: String?
         if case .video(_, let moment) = scene.page.link {
-            detail = moment.map { "\(scene.page.title) · \(ClipTime.string(TimeInterval($0)))" } ?? scene.page.title
+            detail = moment.map { [scene.page.title, ClipTime.string(TimeInterval($0))].dotted } ?? scene.page.title
         } else if let live {
             detail = live.gameName.isEmpty ? live.title : live.gameName
         }

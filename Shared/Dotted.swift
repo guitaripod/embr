@@ -11,6 +11,7 @@ extension String {
     /// "min." to the next, and with the word before it where that keeps the whole short or no word comes after. What is held
     /// together stays short enough to find room on any line, and words held already are taken as they are.
     var holdingNumbers: String {
+        let longestHeld = 19
         var runs = split(separator: " ", omittingEmptySubsequences: false)
             .map { $0.split(separator: "\u{00A0}", omittingEmptySubsequences: false) }
         func length(_ run: [Substring]) -> Int { run.reduce(run.count - 1) { $0 + $1.count } }
@@ -19,13 +20,13 @@ extension String {
         while place + 1 < runs.count {
             let number = runs[place][runs[place].count - 1]
             let counts = Self.isNumeric(number) && !number.hasSuffix(",") && !number.hasSuffix("·")
-            if counts, length(runs[place]) + 1 + length(runs[place + 1]) <= 20 { join(place) } else { place += 1 }
+            if counts, length(runs[place]) + 1 + length(runs[place + 1]) <= longestHeld { join(place) } else { place += 1 }
         }
         place = 0
         while place + 1 < runs.count {
             let next = runs[place + 1]
             let leads = Self.isNumeric(next[0]) && !runs[place][runs[place].count - 1].hasSuffix("·")
-            if leads, length(runs[place]) + 1 + length(next) <= (next.count > 1 ? 14 : 20) { join(place) } else { place += 1 }
+            if leads, length(runs[place]) + 1 + length(next) <= (next.count > 1 ? 14 : longestHeld) { join(place) } else { place += 1 }
         }
         return runs.map { $0.joined(separator: "\u{00A0}") }.joined(separator: " ")
     }

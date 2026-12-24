@@ -79,7 +79,7 @@ final class MentionsViewController: UIViewController {
                 .foregroundColor: Theme.primaryText,
             ]))
             content.attributedText = name
-            content.secondaryText = "\(mention.channel.name) · \(mention.arrived.formatted(date: .omitted, time: .shortened))"
+            content.secondaryText = [mention.channel.name, mention.arrived.formatted(date: .omitted, time: .shortened)].dotted
             content.secondaryTextProperties.color = Theme.secondaryText
             content.textToSecondaryTextVerticalPadding = 4
             cell.contentConfiguration = content

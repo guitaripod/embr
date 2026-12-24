@@ -123,7 +123,7 @@ final class ModerationQueueViewController: UIViewController {
         case .held(let id):
             guard let held = queue.held.first(where: { $0.id == id }) else { break }
             content.attributedText = Self.line(name: held.author.displayName, color: held.author.color, text: held.text)
-            content.secondaryText = "\(held.reason.capitalized) · \(held.heldAt.formatted(date: .omitted, time: .shortened))"
+            content.secondaryText = [held.reason.capitalized, held.heldAt.formatted(date: .omitted, time: .shortened)].dotted
             cell.accessories = Self.decisionButtons(
                 allow: String(localized: "Allow"), deny: String(localized: "Deny"),
                 onAllow: { [weak self] in self?.viewModel.resolveHeld(held, allow: true) },

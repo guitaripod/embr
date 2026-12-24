@@ -231,7 +231,7 @@ final class StudioOnAirStripView: UIView {
         if let goal = snapshot.goal {
             goalRow.isHidden = false
             let what = goal.description.isEmpty ? Self.goalName(goal.kind) : goal.description
-            goalLabel.text = "\(what) · \(goal.current.formatted()) / \(goal.target.formatted())"
+            goalLabel.text = [what, "\(goal.current.formatted()) / \(goal.target.formatted())"].dotted
             goalBar.show(goal.fraction)
         } else {
             goalRow.isHidden = true

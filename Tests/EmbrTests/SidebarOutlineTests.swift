@@ -75,7 +75,7 @@ struct SidebarOutlineTests {
         }
         #expect(lead.title == "Ember")
         #expect(lead.action == String(localized: "Watch"))
-        #expect(lead.detail?.hasPrefix("Just Chatting · ") == true)
+        #expect(lead.detail?.hasPrefix("Just Chatting\u{00A0}· ") == true)
         #expect(content.sections.first?.id == EmbrSidebarOutline.Identifier.lead)
         #expect(EmbrSidebarOutline.content(EmbrSidebarOutline.Facts()).item(EmbrSidebarOutline.Identifier.lead) == nil)
     }

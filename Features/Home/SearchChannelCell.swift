@@ -82,7 +82,7 @@ final class SearchChannelCell: UICollectionViewListCell {
         let hours = elapsed / 3600
         let minutes = (elapsed % 3600) / 60
         let uptime = hours > 0 ? String(localized: "\(hours)h \(minutes)m") : String(localized: "\(minutes)m")
-        return "\(viewers) · \(uptime)"
+        return [viewers, uptime].dotted
     }
 
     /// `text` with the words `query` begins set in the font's heavier weight and the rest in its regular one, the way

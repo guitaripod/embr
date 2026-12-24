@@ -414,7 +414,7 @@ final class GameDetailViewController: UIViewController {
         let images = images
         let rail = RailView(Array(clips.prefix(12)), size: { RailTile.size(width: 220, aspect: 16 / 9, subtitle: true) }) { [weak self] index, clip in
             let tile = RailTile(
-                .init(title: clip.title, subtitle: "\(clip.broadcasterName) · \(ShortNumber.text(clip.viewCount))", imageURL: clip.thumbnailURL, symbol: "play.fill"),
+                .init(title: clip.title, subtitle: [clip.broadcasterName, ShortNumber.text(clip.viewCount)].dotted, imageURL: clip.thumbnailURL, symbol: "play.fill"),
                 width: 220, aspect: 16 / 9, images: images
             )
             tile.onTap = { self?.present(ClipFeedViewController(clips: clips, startIndex: index, pager: nil), animated: true) }

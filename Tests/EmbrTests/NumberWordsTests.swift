@@ -21,9 +21,10 @@ import UIKit
     @Test(arguments: [
         ("fyrir 40 mín.", "fyrir~40~mín."), ("2 klst. og 14 mín.", "2~klst. og~14~mín."), ("Innrás með 312", "Innrás með~312"), ("41,2K Aufrufe", "41,2K~Aufrufe"),
         ("No numbers at all", "No numbers at all"), ("", ""), (" 7 ", "~7~"), ("a · 3 b", "a · 3~b"), ("40", "40"), ("90 s Pause~· 2 übrig", "90~s Pause~· 2~übrig"),
-        ("Hintergrundaktualisierungen 3", "Hintergrundaktualisierungen 3"), ("1 2 3 4 5 6 7 8 9 10 11 12", "1~2~3~4~5~6~7~8~9~10 11~12"),
+        ("Hintergrundaktualisierungen 3", "Hintergrundaktualisierungen 3"), ("1 2 3 4 5 6 7 8 9 10 11 12", "1~2~3~4~5~6~7~8~9 10~11~12"),
         ("von 20,4K gestiegen", "von 20,4K~gestiegen"), ("Quedan 2 aplazamientos", "Quedan 2~aplazamientos"), ("2 Std., 8 Min. übrig", "2~Std.,~8~Min. übrig"),
         ("since 12 Mar 2026, 41 days", "since~12~Mar~2026, 41~days"), ("Clip 3 of 12", "Clip~3~of~12"),
+        ("2,3K visualizaciones", "2,3K visualizaciones"),
     ])
     func aNumberStaysBesideWhatItCounts(words: String, held: String) {
         let words = words.replacingOccurrences(of: "~", with: "\u{00A0}")

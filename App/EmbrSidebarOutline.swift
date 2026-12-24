@@ -178,7 +178,7 @@ enum EmbrSidebarOutline {
         let viewers = Counted.viewers(stream.viewerCount)
         return MidgarSidebarLead(
             action: String(localized: "Watch"), actionSymbol: "play.fill", title: stream.userName,
-            detail: stream.gameName.isEmpty ? viewers : "\(stream.gameName) · \(viewers)",
+            detail: [stream.gameName, viewers].filter { !$0.isEmpty }.dotted,
             art: MidgarSidebarArt(Identifier.thumbnailArt + stream.userID), shape: .wide, placeholderSymbol: "play.rectangle.fill",
             tint: liveTint, isLive: true)
     }

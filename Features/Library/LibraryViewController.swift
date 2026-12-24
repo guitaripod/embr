@@ -304,21 +304,21 @@ final class LibraryViewController: UIViewController {
             let left = LibraryActions.remaining(VideoResume.remaining(position: entry.position, duration: entry.duration))
             return LibraryCardModel(
                 thumbnail: MediaRowCell.thumbnailURL(entry.video.thumbnailURLTemplate, width: 640, height: 360),
-                title: entry.video.title, meta: "\(entry.video.userName) · \(left)", badge: MediaRowCell.duration(entry.duration),
+                title: entry.video.title, meta: [entry.video.userName, left].dotted, badge: MediaRowCell.duration(entry.duration),
                 tag: nil, progress: entry.fraction,
                 spokenLabel: "\(entry.video.title), \(entry.video.userName), \(left)")
         case .fresh(let video):
             let when = MediaRowCell.relative(video.publishedAt)
             return LibraryCardModel(
                 thumbnail: MediaRowCell.thumbnailURL(video.thumbnailURLTemplate, width: 640, height: 360),
-                title: video.title, meta: "\(video.userName) · \(when)", badge: MediaRowCell.duration(Double(video.durationSeconds)),
+                title: video.title, meta: [video.userName, when].dotted, badge: MediaRowCell.duration(Double(video.durationSeconds)),
                 tag: String(localized: "NEW", comment: "Tag on a favorite's newest broadcast in the Library"), progress: nil,
                 spokenLabel: String(localized: "New from \(video.userName): \(video.title), \(when)", comment: "Library, spoken"))
         case .clip(let saved):
             let clip = saved.clip
             return LibraryCardModel(
                 thumbnail: clip.thumbnailURL, title: clip.title,
-                meta: "\(clip.broadcasterName) · \(MediaRowCell.views(clip.viewCount))", badge: MediaRowCell.duration(clip.duration),
+                meta: [clip.broadcasterName, MediaRowCell.views(clip.viewCount)].dotted, badge: MediaRowCell.duration(clip.duration),
                 tag: nil, progress: nil,
                 spokenLabel: "\(clip.title), \(clip.broadcasterName), \(MediaRowCell.views(clip.viewCount))")
         case .video(let saved):
@@ -326,7 +326,7 @@ final class LibraryViewController: UIViewController {
             let progress = library.progress[video.id].flatMap { $0.isFinished || $0.position < VideoResume.minimumWatched ? nil : $0.fraction }
             return LibraryCardModel(
                 thumbnail: MediaRowCell.thumbnailURL(video.thumbnailURLTemplate, width: 640, height: 360),
-                title: video.title, meta: "\(video.userName) · \(MediaRowCell.relative(video.publishedAt))",
+                title: video.title, meta: [video.userName, MediaRowCell.relative(video.publishedAt)].dotted,
                 badge: MediaRowCell.duration(Double(video.durationSeconds)), tag: nil, progress: progress,
                 spokenLabel: "\(video.title), \(video.userName), \(MediaRowCell.relative(video.publishedAt))")
         case .chip:

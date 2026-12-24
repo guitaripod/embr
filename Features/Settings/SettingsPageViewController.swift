@@ -165,7 +165,7 @@ class SettingsPageViewController: UIViewController, UICollectionViewDelegate {
         }
         let footer = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: UICollectionView.elementKindSectionFooter) { [weak self] view, _, indexPath in
             var content = UIListContentConfiguration.footer()
-            content.text = self?.section(at: indexPath.section)?.footer
+            content.text = self?.section(at: indexPath.section)?.footer?.holdingNumbers
             view.contentConfiguration = content
         }
         dataSource.supplementaryViewProvider = { collectionView, kind, indexPath in
