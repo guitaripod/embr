@@ -392,6 +392,24 @@ extension SettingsPageViewController: UISearchResultsUpdating {
         navigationItem.preferredSearchBarPlacement = .stacked
         navigationItem.hidesSearchBarWhenScrolling = false
         definesPresentationContext = true
+        keepSearchInItsBar()
+    }
+
+    /// Offers Done at the bar's outer edge, with the search field beside it where the two share the bar.
+    func offerDone(_ close: UIAction) {
+        let done = UIBarButtonItem(systemItem: .done, primaryAction: close)
+        if #available(iOS 26.0, *) {
+            navigationItem.rightBarButtonItems = [done, navigationItem.searchBarPlacementBarButtonItem]
+        } else {
+            navigationItem.rightBarButtonItem = done
+        }
+    }
+
+    /// A phone moves an integrated search field to the toolbar, and Settings has none: the field lay across the first row of
+    /// every page of a phone held sideways, from one edge of the screen to the other.
+    private func keepSearchInItsBar() {
+        guard #available(iOS 26.0, *) else { return }
+        navigationItem.searchBarPlacementAllowsToolbarIntegration = false
     }
 
     /// A window wide enough for the readable measure centres the field in its bar instead of

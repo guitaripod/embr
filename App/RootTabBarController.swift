@@ -589,7 +589,7 @@ final class RootTabBarController: UITabBarController {
         phoneSidebar.leave()
         guard settingsNav.presentingViewController == nil else { return }
         settingsNav.popToRootViewController(animated: false)
-        settingsNav.viewControllers.first?.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in
+        (settingsNav.viewControllers.first as? SettingsPageViewController)?.offerDone(UIAction { [weak self] _ in
             self?.settingsNav.dismiss(animated: true)
         })
         settingsNav.modalPresentationStyle = VerticalBar.isPresent(in: selectedViewController?.traitCollection ?? traitCollection)
