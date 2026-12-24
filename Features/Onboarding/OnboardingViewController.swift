@@ -80,7 +80,6 @@ final class OnboardingViewController: UIViewController {
 
         let header = UIStackView(arrangedSubviews: [logo, title, subtitle])
         header.axis = .vertical
-        header.alignment = .center
         header.spacing = 16
 
         let buttons = UIStackView(arrangedSubviews: [connectButton, guestButton, makeFavoritesHint(), activity, makeLegalNotice()])
@@ -97,8 +96,7 @@ final class OnboardingViewController: UIViewController {
         view.addSubview(scroll)
         scroll.addSubview(columns)
 
-        let fullWidth = columns.widthAnchor.constraint(equalTo: room.widthAnchor, constant: -64)
-        fullWidth.priority = .defaultHigh
+        let fullWidth = columns.widthAnchor.constraint(equalTo: room.widthAnchor, constant: -64).aheadOfWords()
         let narrowest = columns.widthAnchor.constraint(lessThanOrEqualToConstant: 460)
         self.narrowest = narrowest
         let noTaller = content.heightAnchor.constraint(equalTo: room.heightAnchor)

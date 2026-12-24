@@ -8,7 +8,7 @@ import UIKit
 /// A window with a page in a frame of its own, which a test turns: an iPhone's window keeps the size of its screen whatever it
 /// is told.
 @MainActor
-private final class TurningWindow {
+final class TurningWindow {
     private let window: UIWindow
     private let page: UIViewController
     private let sides: (width: NSLayoutConstraint, height: NSLayoutConstraint)
@@ -30,11 +30,13 @@ private final class TurningWindow {
         page.didMove(toParent: root)
     }
 
-    /// Turns the page, with what the camera then takes from its sides, and gives it a moment to draw what it asked for.
-    func turn(to size: CGSize, beside camera: UIEdgeInsets = .zero, until ready: () -> Bool = { true }) async throws {
-        window.traitOverrides.verticalSizeClass = size.width > size.height ? .compact : .regular
+    /// Turns the page, with what the camera then takes from its sides, and gives it a moment to draw what it asked for. A real
+    /// phone's page is `laidOutFirst` in its new size and hears only then which way it lies.
+    func turn(to size: CGSize, beside camera: UIEdgeInsets = .zero, laidOutFirst: Bool = false, until ready: () -> Bool = { true }) async throws {
         page.additionalSafeAreaInsets = camera
         (sides.width.constant, sides.height.constant) = (size.width, size.height)
+        if laidOutFirst { window.layoutIfNeeded() }
+        window.traitOverrides.verticalSizeClass = size.width > size.height ? .compact : .regular
         for _ in 0 ..< 2 { window.layoutIfNeeded() }
         for _ in 0 ..< 100 where !ready() {
             try await Task.sleep(for: .milliseconds(20))
@@ -357,6 +359,24 @@ private final class TurningWindow {
         #expect(letters != .large || scroll.contentSize.height <= scroll.bounds.height, "\(scroll.contentSize) in \(scroll.bounds.size)")
     }
 
+    /// While a phone stands up again its page is laid out once in the upright width with the two columns of a sideways one,
+    /// and the words wrapped in 149 points then held the whole page that narrow.
+    @Test(arguments: [UIContentSizeCategory.large, .extraExtraExtraLarge])
+    func theFirstPageIsAsWideAsBeforeOnceThePhoneStandsAgain(letters: UIContentSizeCategory) async throws {
+        let page = OnboardingViewController {}, window = try TurningWindow(page), upright = CGSize(width: 402, height: 874)
+        defer { window.close() }
+        page.traitOverrides.preferredContentSizeCategory = letters
+        try await window.turn(to: upright)
+        let words = page.view.descendants(of: UILabel.self).filter { $0.text?.isEmpty == false }
+        let before = words.map { $0.convert($0.bounds, to: page.view) }
+        try await window.turn(to: CGSize(width: 874, height: 402), beside: UIEdgeInsets(top: 0, left: 62, bottom: 0, right: 62), laidOutFirst: true)
+        try await window.turn(to: upright, laidOutFirst: true)
+        for (label, place) in zip(words, before) {
+            let now = label.convert(label.bounds, to: page.view)
+            #expect(abs(now.minX - place.minX) < 1 && abs(now.width - place.width) < 1, "\(label.text ?? ""): \(place) before, \(now) after")
+        }
+    }
+
     /// The view inside a row that reaches under the camera stands beside it already, and the row's margins hold the camera's side
     /// as well: counted twice, videos, chatters and Studio's activity began and ended far from the edges.
     @Test(arguments: [(62, 62), (0, 84), (0, 0)], [UIContentInsetsReference.automatic, .none, .safeArea])
@@ -384,6 +404,42 @@ private final class TurningWindow {
         let row = try #require(list.cellForItem(at: [0, 0]) as? MarginedListCell)
         let sides = row.contentView.convert(row.sides.layoutFrame, to: page.view), margin = sides.minX - covered.left
         #expect(margin > 0 && margin < 30 && sides.maxX == 874 - covered.right - margin, "\(sides)")
+    }
+
+    /// UIKit takes what covers the list's side off the end of the line under a row once more, though the row stands beside it
+    /// already, and the line stopped well short of the arrow over it.
+    @Test(arguments: [(62, 62), (0, 84), (0, 0)], [true, false])
+    func aRowsDividerEndsWithItsContent(covered: (left: CGFloat, right: CGFloat), isResult: Bool) async throws {
+        let layout = UICollectionViewCompositionalLayout { _, environment in
+            MainActor.assumeIsolated {
+                let list = NSCollectionLayoutSection.list(using: UICollectionLayoutListConfiguration(appearance: .plain), layoutEnvironment: environment)
+                list.contentInsetsReference = isResult ? .safeArea : .automatic
+                return list
+            }
+        }
+        let page = UICollectionViewController(collectionViewLayout: layout), window = try TurningWindow(page)
+        defer { window.close() }
+        try await window.turn(to: CGSize(width: 874, height: 402), beside: UIEdgeInsets(top: 0, left: covered.left, bottom: 0, right: covered.right))
+        let list: UICollectionView = page.collectionView
+        let channel = ChannelInfo(id: "1", broadcasterLogin: "moss", broadcasterName: "Moss", gameID: "1", gameName: "Art At Dusk", title: "Painting a harbour", language: "en", isLive: false)
+        let result = UICollectionView.CellRegistration<SearchChannelCell, Int> { row, _, _ in
+            row.configure(with: RankedChannel(channel: channel, stream: nil, match: .exact), query: "moss", alignsWithMargins: false)
+        }
+        let person = UICollectionView.CellRegistration<ChatterCell, Int> { row, _, _ in
+            row.configure(ChatterCell.Model(name: "Moss", nameColor: .label, picture: UIImage(), badges: [], when: "1 min ago", line: "hi", lineIsQuote: true, stats: NSAttributedString()), images: AppContainer.shared.images)
+        }
+        let source = UICollectionViewDiffableDataSource<Int, Int>(collectionView: list) { view, path, item in
+            isResult ? view.dequeueConfiguredReusableCell(using: result, for: path, item: item) : view.dequeueConfiguredReusableCell(using: person, for: path, item: item)
+        }
+        var snapshot = NSDiffableDataSourceSnapshot<Int, Int>()
+        snapshot.appendSections([0])
+        snapshot.appendItems([1, 2])
+        await source.apply(snapshot, animatingDifferences: false)
+        list.layoutIfNeeded()
+        let row = try #require(list.cellForItem(at: [0, 0]) as? UICollectionViewListCell)
+        let line = row.convert(row.separatorLayoutGuide.layoutFrame, to: page.view), content = row.convert(row.layoutMarginsGuide.layoutFrame, to: page.view)
+        #expect(line.maxX == content.maxX && line.maxX < 874 - covered.right && line.maxX > 874 - covered.right - 30, "\(line) under \(content)")
+        #expect(line.minX > content.minX + 30)
     }
 
     /// A label goes on wrapping at the width it first had.

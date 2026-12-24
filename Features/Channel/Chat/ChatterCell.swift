@@ -150,8 +150,8 @@ final class ChatterCell: MarginedListCell {
             text.trailingAnchor.constraint(equalTo: sides.trailingAnchor),
             text.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 7),
             text.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -7),
-            separatorLayoutGuide.leadingAnchor.constraint(equalTo: text.leadingAnchor),
         ])
+        drawDivider(from: text)
         isAccessibilityElement = true
     }
 }

@@ -200,6 +200,6 @@ final class SearchChannelCell: UICollectionViewListCell {
             row.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
             row.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
         ])
-        separatorLayoutGuide.leadingAnchor.constraint(equalTo: labels.leadingAnchor).isActive = true
+        drawDivider(from: labels)
     }
 }
