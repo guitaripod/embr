@@ -391,9 +391,16 @@ extension ChannelViewController {
     }
 
     /// The chat keeps its share of the page when the sidebar comes or goes beside it and when its window grows or shrinks
-    /// without a transition. A column that ends at the fold or is under a finger is left alone.
+    /// without a transition, in full screen too, which is laid out before the sidebar has made room for it. A column that
+    /// ends at the fold or is under a finger is left alone.
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
+        if fullscreenChatStage != nil {
+            guard fullscreenPageDivider.gestureRecognizers?.contains(where: { $0.state == .began || $0.state == .changed }) != true else { return }
+            let width = FullscreenChatLayout.columnWidth(chatColumnWidth, windowWidth: view.bounds.width)
+            if fullscreenStageView.chatWidth != width { fullscreenStageView.chatWidth = width }
+            return
+        }
         guard let state = appliedLayout, state.arrangement == .sideBySide, state.fold == nil, let constraint = chatWidthConstraint,
               dividerPan.state != .began, dividerPan.state != .changed else { return }
         let width = clampedChatWidth(chatColumnWidth, windowWidth: view.bounds.width)

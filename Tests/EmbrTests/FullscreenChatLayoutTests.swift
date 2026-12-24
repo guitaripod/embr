@@ -76,10 +76,17 @@ import EmbrCore
     }
 
     @Test func theChatColumnTakesAThirdOfTheWindowWithinBoundsThePictureCanLiveWith() {
-        #expect(FullscreenChatLayout.columnWidth(0, windowWidth: 1000) == 360)
+        #expect(abs(FullscreenChatLayout.columnWidth(0, windowWidth: 852) - 306.72) < 0.01)
         #expect(FullscreenChatLayout.columnWidth(0, windowWidth: 700) == 294)
         #expect(FullscreenChatLayout.columnWidth(900, windowWidth: 1000) == 620)
         #expect(abs(FullscreenChatLayout.columnWidth(0, windowWidth: 460) - 193.2) < 0.01)
+    }
+
+    @Test func aTabletsPictureTakesTheRoomBeyondAPhonesColumn() {
+        #expect(FullscreenChatLayout.columnWidth(0, windowWidth: 1000) == 344)
+        #expect(FullscreenChatLayout.columnWidth(0, windowWidth: 1210) == 344)
+        #expect(abs(FullscreenChatLayout.columnWidth(0, windowWidth: 1376) - 385.28) < 0.01)
+        #expect(FullscreenChatLayout.columnWidth(420, windowWidth: 1210) == 420)
     }
 
     @Test func theBandTakesAThirdOfTheHeightWithinBounds() {

@@ -65,12 +65,13 @@ nonisolated enum FullscreenChatLayout: String, CaseIterable, Codable, Sendable {
     }
 
     /// A chat column's width beside the picture, within bounds that leave the picture usable and
-    /// shrink with a window too narrow to give chat a full phone's width.
+    /// shrink with a window too narrow to give chat a full phone's width. Left to itself it takes a
+    /// little over a third of a phone's window, and a tablet's gives the room beyond that to the picture.
     static func columnWidth(_ preferred: CGFloat, windowWidth: CGFloat, smallest: Bool = false) -> CGFloat {
         let least = min(300, windowWidth * 0.42)
         guard !smallest else { return least }
         let maximum = max(least, min(620, windowWidth - max(220, windowWidth * 0.3)))
-        let target = preferred > 0 ? preferred : windowWidth * 0.36
+        let target = preferred > 0 ? preferred : max(min(windowWidth * 0.36, 344), windowWidth * 0.28)
         return min(maximum, max(least, target))
     }
 
