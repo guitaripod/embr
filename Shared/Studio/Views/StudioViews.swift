@@ -46,6 +46,18 @@ struct StudioScale: Sendable {
         #endif
     }
 
+    /// The font of a heading that may wrap, made from its text style: iOS then ends the rows of Japanese and Chinese after
+    /// a phrase, where the rows of any other heavy font end in the middle of a word.
+    func heading(_ size: CGFloat, _ weight: UIFont.Weight, style: UIFont.TextStyle) -> UIFont {
+        #if os(tvOS)
+        return font(size, weight, style: style)
+        #else
+        let descriptor = UIFontDescriptor.preferredFontDescriptor(withTextStyle: style)
+            .addingAttributes([.traits: [UIFontDescriptor.TraitKey.weight: weight.rawValue]])
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(descriptor: descriptor, size: size), maximumPointSize: size * 1.6)
+        #endif
+    }
+
     func digits(_ size: CGFloat, _ weight: UIFont.Weight = .bold) -> UIFont {
         let base = UIFont.monospacedDigitSystemFont(ofSize: size, weight: weight)
         #if os(tvOS)

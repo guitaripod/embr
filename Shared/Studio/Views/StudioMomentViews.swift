@@ -187,9 +187,9 @@ final class StudioTopMomentView: UIView {
         avatar.layer.cornerRadius = scale.avatar * 0.6
         avatar.clipsToBounds = true
         avatar.contentMode = .scaleAspectFill
-        titleLabel.font = scale.font(scale.body * 1.25, .heavy, style: .title3)
+        titleLabel.font = scale.heading(scale.body * 1.25, .heavy, style: .title3)
         titleLabel.numberOfLines = 2
-        subtitleLabel.font = scale.font(scale.caption * 1.1, .semibold, style: .subheadline)
+        subtitleLabel.font = scale.heading(scale.caption * 1.1, .semibold, style: .subheadline)
         subtitleLabel.numberOfLines = 2
         actionButton.addAction(UIAction { [weak self] _ in
             guard let self, let moment = self.moment else { return }
@@ -332,7 +332,7 @@ final class StudioLiveMomentView: UIView {
         glass.translatesAutoresizingMaskIntoConstraints = false
         addSubview(glass)
         layer.shadowColor = UIColor.black.cgColor
-        titleLabel.font = scale.font(scale.body * 1.1, .heavy, style: .headline)
+        titleLabel.font = scale.heading(scale.body * 1.1, .heavy, style: .headline)
         titleLabel.textColor = StudioPalette.text
         titleLabel.numberOfLines = 2
         trailingLabel.font = scale.digits(scale.body, .semibold)
