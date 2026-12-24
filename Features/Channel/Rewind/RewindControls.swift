@@ -16,6 +16,8 @@ final class RewindControls {
     let forward = UIButton(configuration: RewindControls.skip("goforward.10"))
     let live = UIButton(configuration: RewindControls.liveConfiguration)
     let card = ScrubCard()
+    /// Where the card may begin under the top of the picture.
+    var cardHead: NSLayoutConstraint?
     /// The part a pause made the viewer miss, offered once the stream goes on.
     let missed = PlayerPill()
     var missedWork: DispatchWorkItem?
@@ -77,8 +79,17 @@ final class ScrubSlider: UISlider {
 
 /// Where in the stream the viewer's finger is, and what was being said there when Embr has heard it.
 final class ScrubCard: UIView {
+    private struct Size {
+        let type: CGFloat, margin: CGFloat, gap: CGFloat
+        var time: UIFont { .monospacedDigitSystemFont(ofSize: type, weight: .bold) }
+        static let usual = Size(type: 26, margin: 10, gap: 4), tight = Size(type: 20, margin: 6, gap: 2)
+    }
+
     private let time = UILabel()
     private let line = UILabel()
+    private let stack = UIStackView()
+    private var rows = 2
+    private var isTight = false
 
     init() {
         super.init(frame: .zero)
@@ -87,24 +98,23 @@ final class ScrubCard: UIView {
         backgroundColor = UIColor.black.withAlphaComponent(0.62)
         layer.cornerRadius = 16
         layer.cornerCurve = .continuous
-        time.font = .monospacedDigitSystemFont(ofSize: 26, weight: .bold)
         line.font = .systemFont(ofSize: 15, weight: .medium)
-        line.numberOfLines = 2
         for label in [time, line] {
             label.textColor = .white
             label.textAlignment = .center
+            stack.addArrangedSubview(label)
         }
-        let stack = UIStackView(arrangedSubviews: [time, line])
         stack.axis = .vertical
-        stack.spacing = 4
+        stack.isLayoutMarginsRelativeArrangement = true
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: 10),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -10),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 18),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -18),
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
         ])
+        apply()
     }
 
     @available(*, unavailable)
@@ -113,12 +123,36 @@ final class ScrubCard: UIView {
     func show(time text: String, line spoken: String?) {
         time.text = text
         line.text = spoken
-        line.isHidden = spoken == nil
+        line.isHidden = rows == 0 || spoken == nil
         guard alpha < 1 else { return }
         UIView.animate(withDuration: 0.15) { self.alpha = 1 }
     }
 
     func hide() {
         UIView.animate(withDuration: 0.2) { self.alpha = 0 }
+    }
+
+    /// Writes as many rows of what was said as `height` has room for, two at most, and gets smaller before it leaves the
+    /// last one out.
+    func fit(in height: CGFloat) {
+        let usual = rows(of: .usual, in: height), tight = min(1, rows(of: .tight, in: height))
+        let fitting = usual > 0 ? usual : tight
+        guard fitting != rows || isTight != (usual == 0) else { return }
+        (rows, isTight) = (fitting, usual == 0)
+        apply()
+    }
+
+    private func rows(of size: Size, in height: CGFloat) -> Int {
+        let spare = height - 2 * size.margin - size.time.lineHeight - size.gap
+        return min(2, max(0, Int(spare / line.font.lineHeight)))
+    }
+
+    private func apply() {
+        let size = isTight ? Size.tight : .usual
+        time.font = size.time
+        line.numberOfLines = max(1, rows)
+        line.isHidden = rows == 0 || line.text == nil
+        stack.spacing = size.gap
+        stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: size.margin, leading: 18, bottom: size.margin, trailing: 18)
     }
 }

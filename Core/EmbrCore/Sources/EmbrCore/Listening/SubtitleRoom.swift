@@ -42,12 +42,15 @@ public nonisolated enum SubtitleRoom {
         return CGRect(x: middle - half, y: room.minY, width: half * 2, height: room.height)
     }
 
-    /// How far the buttons in the middle of the picture step up or down to stay clear of what is written over them, the
-    /// shorter way if both fit into the free part of the picture. Where neither fits they go up as far as they can.
-    public static func step(of buttons: ClosedRange<CGFloat>, clearOf written: ClosedRange<CGFloat>, within free: ClosedRange<CGFloat>) -> CGFloat {
-        guard written.lowerBound < buttons.upperBound, written.upperBound > buttons.lowerBound else { return 0 }
-        let up = written.lowerBound - gap - buttons.upperBound, down = written.upperBound + gap - buttons.lowerBound
-        let ways = [up, down].filter { buttons.lowerBound + $0 >= free.lowerBound && buttons.upperBound + $0 <= free.upperBound }
-        return ways.min { abs($0) < abs($1) } ?? min(0, max(up, free.lowerBound - buttons.lowerBound))
+    /// How far the buttons in the middle of the picture step up or down. On a picture whose free part ends above their foot
+    /// they rest on its end, and from there they stay clear of what is written over them, the shorter way if both fit into
+    /// the free part. Where neither fits they go up as far as they can.
+    public static func step(of buttons: ClosedRange<CGFloat>, clearOf written: ClosedRange<CGFloat>?, within free: ClosedRange<CGFloat>) -> CGFloat {
+        let rest = min(0, max(free.upperBound - buttons.upperBound, free.lowerBound - buttons.lowerBound))
+        let top = buttons.lowerBound + rest, foot = buttons.upperBound + rest
+        guard let written, written.lowerBound < foot, written.upperBound > top else { return rest }
+        let up = written.lowerBound - gap - foot, down = written.upperBound + gap - top
+        let ways = [up, down].filter { top + $0 >= free.lowerBound && foot + $0 <= free.upperBound }
+        return rest + (ways.min { abs($0) < abs($1) } ?? min(0, max(up, free.lowerBound - top)))
     }
 }

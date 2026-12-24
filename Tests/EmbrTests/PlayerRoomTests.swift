@@ -10,9 +10,9 @@ import UIKit
     /// How wide the system draws the AirPlay button's mark.
     private static let routeMark: CGFloat = 26
 
-    private func laidOut(width: CGFloat, cover: PictureCover = PictureCover()) -> VideoOverlayView {
+    private func laidOut(width: CGFloat, height: CGFloat = 300, cover: PictureCover = PictureCover()) -> VideoOverlayView {
         let overlay = VideoOverlayView()
-        overlay.frame = CGRect(x: 0, y: 0, width: width, height: 300)
+        overlay.frame = CGRect(x: 0, y: 0, width: width, height: height)
         overlay.speedButton.isHidden = false
         overlay.setCaptions(available: true)
         overlay.room.setCover(cover)
@@ -42,6 +42,49 @@ import UIKit
         for (one, next) in zip(marks, marks.dropFirst()) {
             #expect(one.maxX < next.minX, "\(one) and \(next)")
         }
+    }
+
+    /// The strips of full screen's Band layout, a picture on a page and one that has a phone's whole side.
+    @Test(arguments: [(667, 164), (874, 181), (667, 120), (375, 211), (402, 226), (874, 402)] as [(CGFloat, CGFloat)])
+    func theMiddleButtonsStandAboveTheScrubBar(width: CGFloat, height: CGFloat) {
+        let overlay = laidOut(width: width, height: height)
+        overlay.setSeekable(true)
+        for _ in 0 ..< 3 {
+            overlay.setNeedsLayout()
+            overlay.layoutIfNeeded()
+        }
+        let middle = overlay.playPauseButton.frame.midY, row = overlay.scrubRow.frame
+        #expect(row.height > 20)
+        #expect(middle - 19 >= -0.5 && middle + 19 <= row.minY + 0.5, "\(middle) over \(row)")
+        #expect([overlay.rewind.back, overlay.rewind.forward].allSatisfy { abs($0.frame.midY - middle) < 1 })
+        #expect((abs(middle - height / 2) < 1) == (height > 200))
+        overlay.frame.size.height = 402
+        for _ in 0 ..< 3 {
+            overlay.setNeedsLayout()
+            overlay.layoutIfNeeded()
+        }
+        #expect(abs(overlay.playPauseButton.frame.midY - 201) < 1)
+    }
+
+    @Test(arguments: [
+        (CGSize(width: 667, height: 164), 0, 1), (CGSize(width: 667, height: 120), 0, 0), (CGSize(width: 375, height: 211), 52, 1),
+        (CGSize(width: 402, height: 226), 52, 1), (CGSize(width: 440, height: 247), 52, 2), (CGSize(width: 874, height: 402), 0, 2),
+    ] as [(CGSize, CGFloat, Int)])
+    func theScrubCardStandsAboveTheBarWithTheWordsThatFit(size: CGSize, head: CGFloat, rows: Int) throws {
+        let overlay = laidOut(width: size.width, height: size.height), card = overlay.rewind.card
+        overlay.setTopInset(head)
+        overlay.setSeekable(true)
+        card.show(time: "−2:00", line: "so the thing about this boss is that the second phase never ends and nobody told me about it at all")
+        for _ in 0 ..< 3 {
+            overlay.setNeedsLayout()
+            overlay.layoutIfNeeded()
+        }
+        #expect(card.frame.minY >= head - 0.5 && card.frame.maxY <= overlay.scrubRow.frame.minY, "\(card.frame) in \(head)…\(overlay.scrubRow.frame.minY)")
+        let labels = card.descendants(of: UILabel.self), words = try #require(labels.last)
+        #expect(labels.count == 2 && words.isHidden == (rows == 0))
+        #expect(rows == 0 || Int((words.bounds.height / words.font.lineHeight).rounded()) == rows)
+        let time = try #require(labels.first)
+        #expect(time.bounds.height >= time.font.lineHeight - 1 && time.bounds.width >= time.intrinsicContentSize.width - 1)
     }
 
     @Test(arguments: widths) func everyButtonStandsInTheRoomAndApart(width: CGFloat) {

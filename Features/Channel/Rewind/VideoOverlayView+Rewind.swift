@@ -4,6 +4,8 @@ import UIKit
 extension VideoOverlayView {
     /// How far from the play button the skips stand, clear of each other's touch on the narrowest player.
     private static let skipDistance: CGFloat = 84
+    /// What is between the scrub card and the bar a finger is on.
+    private static let cardGap: CGFloat = 4
 
     /// Whether a live stream's picture is back in it.
     var isBehind: Bool { rewind.display?.behind != nil }
@@ -41,13 +43,21 @@ extension VideoOverlayView {
         rewind.missed.accessibilityIdentifier = "player.missed"
         rewind.missed.addTarget(self, action: #selector(didTapMissed), for: .touchUpInside)
 
+        let cardMiddle = rewind.card.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -8)
+        let cardFoot = rewind.card.bottomAnchor.constraint(lessThanOrEqualTo: scrubRow.topAnchor, constant: -Self.cardGap)
+        let cardHead = rewind.card.topAnchor.constraint(greaterThanOrEqualTo: topAnchor)
+        rewind.cardHead = cardHead
+        for (place, priority) in [(cardMiddle, .defaultLow), (cardFoot, .defaultHigh - 2), (cardHead, .defaultHigh - 1)] as [(NSLayoutConstraint, UILayoutPriority)] {
+            place.priority = priority
+        }
+
         NSLayoutConstraint.activate([
+            cardMiddle, cardFoot, cardHead,
             rewind.back.centerXAnchor.constraint(equalTo: room.axis.centerXAnchor, constant: -Self.skipDistance),
             rewind.forward.centerXAnchor.constraint(equalTo: room.axis.centerXAnchor, constant: Self.skipDistance),
             rewind.back.centerYAnchor.constraint(equalTo: middle.centerYAnchor),
             rewind.forward.centerYAnchor.constraint(equalTo: middle.centerYAnchor),
             rewind.card.centerXAnchor.constraint(equalTo: room.axis.centerXAnchor),
-            rewind.card.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -8),
             rewind.card.widthAnchor.constraint(lessThanOrEqualToConstant: 420),
             rewind.card.leadingAnchor.constraint(greaterThanOrEqualTo: room.leadingAnchor, constant: 20),
             rewind.card.trailingAnchor.constraint(lessThanOrEqualTo: room.trailingAnchor, constant: -20),
@@ -141,6 +151,12 @@ extension VideoOverlayView {
         let work = DispatchWorkItem { [weak self] in self?.offerMissed(nil) }
         rewind.missedWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + stay, execute: work)
+    }
+
+    /// Keeps the scrub card under the page's own buttons and above the bar, with as many rows of words as fit between them.
+    func fitScrubCard(under head: CGFloat) {
+        if rewind.cardHead?.constant != head { rewind.cardHead?.constant = head }
+        rewind.card.fit(in: scrubRow.frame.minY - Self.cardGap - head)
     }
 
     func liveScrubBegan() {

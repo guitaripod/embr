@@ -102,6 +102,10 @@ import Testing
         #expect(SubtitleRoom.step(of: 131 ... 169, clearOf: 89 ... 135, within: 52 ... 250) == 8)
         #expect(SubtitleRoom.step(of: 230 ... 268, clearOf: 400 ... 460, within: 52 ... 470) == 0)
         #expect(SubtitleRoom.step(of: 94 ... 132, clearOf: 80 ... 130, within: 52 ... 140) == -42)
+        #expect(SubtitleRoom.step(of: 94 ... 132, clearOf: nil, within: 52 ... 140) == 0)
+        #expect(SubtitleRoom.step(of: 63 ... 101, clearOf: nil, within: 0 ... 85) == -16)
+        #expect(SubtitleRoom.step(of: 63 ... 101, clearOf: 70 ... 84, within: 0 ... 85) == -35)
+        #expect(SubtitleRoom.step(of: 63 ... 101, clearOf: nil, within: 50 ... 85) == -13)
     }
 }
 

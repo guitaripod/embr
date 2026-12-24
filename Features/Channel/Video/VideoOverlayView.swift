@@ -87,9 +87,10 @@ final class VideoOverlayView: UIView {
     private let reconnectPill = UIView()
     /// Where the controls stand; the picture, its dimming and the ad cover take the whole player.
     let room = PlayerRoom()
-    /// Where the play button and the skips stand: in the middle, or clear of a subtitle on a small picture.
+    /// Where the play button and the skips stand: in the middle, or clear of a subtitle and the scrub bar on a small picture.
     let middle = UILayoutGuide()
     private(set) lazy var middleStep = middle.centerYAnchor.constraint(equalTo: centerYAnchor)
+    var writtenOverMiddle: CGRect?
     private var reconnectTopConstraint: NSLayoutConstraint?
     private var topBarTopConstraint: NSLayoutConstraint?
     /// Holds the top row beside the window's own buttons while no chrome of the page stands between them.
@@ -359,6 +360,8 @@ final class VideoOverlayView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         fitBottomBar()
+        placeMiddle()
+        fitScrubCard(under: safeAreaInsets.top + topInset)
     }
 
     override func didMoveToWindow() {
