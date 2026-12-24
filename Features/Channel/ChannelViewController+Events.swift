@@ -7,6 +7,7 @@ extension ChannelViewController {
         events.onCardBuilt = { [weak self] in self?.installEventCard() }
         events.presentDetails = { [weak self] details in
             guard let self, self.presentedViewController == nil else { return }
+            SheetShape.prepare(details, from: self)
             self.present(details, animated: true)
         }
         placeEventCard(in: chatContainer)

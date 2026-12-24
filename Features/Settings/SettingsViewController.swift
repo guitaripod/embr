@@ -522,7 +522,9 @@ final class SettingsViewController: SettingsPageViewController {
             subtitle: member ? nil : String(localized: "Comes with Founding Member"),
             keywords: [String(localized: "Latency"), String(localized: "Delay"), String(localized: "Experimental"), String(localized: "Founding Member")],
             badge: SettingsBadge(style: .experimental) { presenter in
-                presenter.present(HyperLatencyInfoViewController(store: store), animated: true)
+                let info = HyperLatencyInfoViewController(store: store)
+                SheetShape.prepare(info, from: presenter)
+                presenter.present(info, animated: true)
             },
             kind: .toggle(isOn: member && settings.hyperLowLatencyEnabled) { [weak self] on in
                 guard on, !SupporterStore.shared.isSupporter else {

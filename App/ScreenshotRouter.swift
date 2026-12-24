@@ -226,8 +226,10 @@ enum ScreenshotRouter {
                     let info = pose == nil
                         ? HyperLatencyInfoViewController()
                         : HyperLatencyInfoViewController(tasteLogin: "demo") { HyperTasteStore.shared.start(on: "demo") }
+                    guard let host = tabBar.settingsNavigationController.topViewController else { return }
+                    SheetShape.prepare(info, from: host)
                     if detent == "large" { info.sheetPresentationController?.selectedDetentIdentifier = .large }
-                    tabBar.settingsNavigationController.topViewController?.present(info, animated: false)
+                    host.present(info, animated: false)
                 }
             }
         case "page":
@@ -261,8 +263,10 @@ enum ScreenshotRouter {
             let openAt = option("DetailOpenAt").flatMap(Double.init)
             after(openAt ?? 1.0) {
                 let sheet = ProfileSheetViewController(login: option("Profile") ?? "kitsunetea", navigator: tabBar.selectedNavigationController)
+                guard let host = tabBar.selectedNavigationController?.topViewController else { return }
+                SheetShape.prepare(sheet, from: host)
                 if option("SheetLarge") == "1" { sheet.sheetPresentationController?.selectedDetentIdentifier = .large }
-                tabBar.selectedNavigationController?.topViewController?.present(sheet, animated: openAt != nil)
+                host.present(sheet, animated: openAt != nil)
                 poseDetailScrolls(on: tabBar, named: "profilepage")
             }
         case "offer":

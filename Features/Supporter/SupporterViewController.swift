@@ -229,7 +229,10 @@ final class SupporterViewController: UIViewController {
         card.accessibilityTraits = .button
         card.accessibilityLabel = "\(String(localized: "Hyper Low Latency")), \(String(localized: "Experimental")). \(detail.text ?? "")"
         card.addAction(UIAction { [weak self] _ in
-            self?.present(HyperLatencyInfoViewController(), animated: true)
+            guard let self else { return }
+            let info = HyperLatencyInfoViewController()
+            SheetShape.prepare(info, from: self)
+            self.present(info, animated: true)
         }, for: .touchUpInside)
         return card
     }

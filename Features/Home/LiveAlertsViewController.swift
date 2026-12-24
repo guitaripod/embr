@@ -140,8 +140,7 @@ final class LiveAlertsViewController: UIViewController {
             self?.navigationController?.pushViewController(ChannelViewController(channel: channel), animated: true)
         }
         let navigation = UINavigationController(rootViewController: thread)
-        navigation.sheetPresentationController?.detents = [.medium(), .large()]
-        navigation.sheetPresentationController?.prefersGrabberVisible = true
+        SheetShape.prepare(navigation, from: self)
         present(navigation, animated: true)
     }
 
