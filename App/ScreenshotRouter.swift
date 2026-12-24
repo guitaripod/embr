@@ -230,6 +230,8 @@ enum ScreenshotRouter {
                     tabBar.settingsNavigationController.topViewController?.present(info, animated: false)
                 }
             }
+        case "page":
+            openPage(option("Page"), on: tabBar)
         case "support":
             tabBar.select(.settings)
             after(0.6) {
