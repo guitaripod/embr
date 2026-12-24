@@ -28,8 +28,8 @@ enum SubtitleCopy {
     static let styleAndSize = String(localized: "Style and Size")
     static let sample = String(localized: "This is what subtitles look like.", comment: "A sample on the picture while the viewer chooses a look")
     static let mobileData = String(localized: "Use Mobile Data")
-    static let mobileDataCost = String(localized: "About 72 MB an hour")
-    static let modelSize = String(localized: "Downloads about 150 MB once")
+    static let mobileDataCost = String(localized: "About 72 MB an hour").holdingNumbers
+    static let modelSize = String(localized: "Downloads about 150 MB once").holdingNumbers
     static let needsDownload = String(localized: "Needs a download once")
 
     static func fartherBehind(_ seconds: Int) -> String {
@@ -93,11 +93,11 @@ enum SubtitleCopy {
         case .untranslatable(let spoken, let target):
             return asked ? .init(text: untranslatable(from: spoken, to: target), symbol: "captions.bubble", isAction: false) : nil
         case .needsMobileData:
-            return .init(text: String(localized: "Subtitles on mobile data, about 72 MB an hour"), symbol: "antenna.radiowaves.left.and.right", isAction: true)
+            return .init(text: String(localized: "Subtitles on mobile data, about 72 MB an hour").holdingNumbers, symbol: "antenna.radiowaves.left.and.right", isAction: true)
         case .needsTranslation(let spoken, let target):
             return .init(text: String(localized: "Get \(named(spoken.identifier)) to \(targetNamed(target))"), symbol: "arrow.down.circle", isAction: true)
         case .needsModel(let spoken):
-            return .init(text: String(localized: "Get \(named(spoken.identifier)) subtitles, about 150 MB"), symbol: "arrow.down.circle", isAction: true)
+            return .init(text: String(localized: "Get \(named(spoken.identifier)) subtitles, about 150 MB").holdingNumbers, symbol: "arrow.down.circle", isAction: true)
         case .downloading(let spoken, let share):
             return .init(text: String(localized: "Getting \(named(spoken.identifier))"), symbol: "arrow.down.circle", isAction: false, progress: share)
         case .unsure(let spoken):

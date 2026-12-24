@@ -69334,7 +69334,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Omnämnande"
+            "value": "Omnämn"
           }
         },
         "zh-Hans": {
@@ -85200,7 +85200,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "スヌーズ残り %lld 回"
+            "value": "スヌーズ残⁠り %lld 回"
           }
         },
         "ko": {
@@ -117542,19 +117542,19 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Livestreams helt ned til 3 sekunder efter streameren i stedet for ca. 10."
+            "value": "Livestreams helt ned til 3 sekunder efter streameren i stedet for ca. 10."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live-Streams schon ab 3 Sekunden hinter dem Streamer statt etwa 10."
+            "value": "Live-Streams schon ab 3 Sekunden hinter dem Streamer statt etwa 10."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transmisiones en directo desde 3 segundos por detrás del streamer en lugar de unos 10."
+            "value": "Transmisiones en directo desde 3 segundos por detrás del streamer en lugar de unos 10."
           }
         },
         "fi": {
@@ -117566,19 +117566,19 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Directs dès 3 secondes derrière le streamer au lieu d’environ 10."
+            "value": "Directs dès 3 secondes derrière le streamer au lieu d’environ 10."
           }
         },
         "is": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beinar útsendingar allt niður í 3 sekúndur á eftir streymaranum í stað um 10."
+            "value": "Beinar útsendingar allt niður í 3 sekúndur á eftir streymaranum í stað um 10."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dirette a partire da 3 secondi dietro lo streamer invece di circa 10."
+            "value": "Dirette a partire da 3 secondi dietro lo streamer invece di circa 10."
           }
         },
         "ja": {
@@ -117596,25 +117596,25 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Direktesendinger helt ned til 3 sekunder etter streameren i stedet for omtrent 10."
+            "value": "Direktesendinger helt ned til 3 sekunder etter streameren i stedet for omtrent 10."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transmisje na żywo z opóźnieniem nawet 3 sekund względem streamera zamiast około 10."
+            "value": "Transmisje na żywo z opóźnieniem nawet 3 sekund względem streamera zamiast około 10."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transmissões ao vivo com apenas 3 segundos de atraso em relação ao streamer, em vez de cerca de 10."
+            "value": "Transmissões ao vivo com apenas 3 segundos de atraso em relação ao streamer, em vez de cerca de 10."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Liveströmmar så lite som 3 sekunder efter streamaren i stället för cirka 10."
+            "value": "Liveströmmar så lite som 3 sekunder efter streamaren i stället för cirka 10."
           }
         },
         "zh-Hans": {
@@ -117627,6 +117627,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "直播畫面與實況主的延遲低至 3 秒，而非約 10 秒。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live streams as little as 3 seconds behind the streamer instead of about 10."
           }
         }
       }
@@ -124263,7 +124269,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto spielt im Stromsparmodus bis 720p."
+            "value": "Auto spielt im Stromsparmodus bis 720p."
           }
         },
         "es": {
@@ -124275,7 +124281,7 @@
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automaattinen toistaa virransäästötilassa enintään 720p."
+            "value": "Automaattinen toistaa virransäästötilassa enintään 720p."
           }
         },
         "fr": {
@@ -124317,7 +124323,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "W trybie niskiego zużycia energii Auto odtwarza do 720p."
+            "value": "W trybie niskiego zużycia energii Auto odtwarza do 720p."
           }
         },
         "pt-BR": {
@@ -126931,7 +126937,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jours dans le chat"
+            "value": "Jours de chat"
           }
         },
         "is": {
@@ -126985,13 +126991,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "聊天天数"
+            "value": "聊⁠天天⁠数"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "聊天天數"
+            "value": "聊⁠天天⁠數"
           }
         }
       }
@@ -174025,7 +174031,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tout activer"
+            "value": "Tous activés"
           }
         },
         "es": {
@@ -174049,7 +174055,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "모두 켜기"
+            "value": "모두 켬"
           }
         },
         "zh-Hans": {
@@ -174431,7 +174437,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambia l’opacità della sovrapposizione a passi del 10%"
+            "value": "Cambia l’opacità della sovrapposizione a passi del 10%"
           }
         },
         "ja": {
@@ -174455,13 +174461,13 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zmienia krycie nakładki co 10%"
+            "value": "Zmienia krycie nakładki co 10%"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Altera a opacidade da sobreposição em passos de 10%"
+            "value": "Altera a opacidade da sobreposição em passos de 10%"
           }
         },
         "sv": {

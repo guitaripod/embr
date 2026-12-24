@@ -188,7 +188,7 @@ final class SupporterViewController: UIViewController {
         badge.isUserInteractionEnabled = false
 
         let detail = UILabel()
-        detail.text = String(localized: "Live streams as little as 3 seconds behind the streamer instead of about 10.")
+        detail.text = String(localized: "Live streams as little as 3 seconds behind the streamer instead of about 10.").holdingNumbers
         detail.font = .preferredFont(forTextStyle: .subheadline)
         detail.adjustsFontForContentSizeCategory = true
         detail.textColor = Theme.secondaryText
