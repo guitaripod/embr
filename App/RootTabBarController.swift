@@ -349,11 +349,13 @@ final class RootTabBarController: UITabBarController {
         sidebar.isHidden = true
     }
 
+    /// Brings the rooms back once no page in front has the window to itself: the page has gone, or a stream has left full
+    /// screen for its place beside the chat, where the rooms stood when it opened.
     func endPlayback() {
         guard hidesChromeForPlayback else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self, self.hidesChromeForPlayback,
-                  !(self.selectedNavigationController?.topViewController is PlaybackPage) else { return }
+                  (self.selectedNavigationController?.topViewController as? WindowTaking)?.takesWindow != true else { return }
             self.hidesChromeForPlayback = false
             if self.restoresSidebar { self.sidebar.isHidden = false }
             self.setTabBarHidden(false, animated: false)
