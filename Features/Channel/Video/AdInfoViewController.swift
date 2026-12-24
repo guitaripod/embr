@@ -92,8 +92,12 @@ final class AdInfoViewController: UIViewController {
             dismissButton.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 20),
             dismissButton.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
             dismissButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -10),
-            dismissButton.heightAnchor.constraint(equalToConstant: 50)
+            dismissButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 50)
         ])
+    }
+
+    private static func font(_ style: UIFont.TextStyle, size: CGFloat, weight: UIFont.Weight = .regular) -> UIFont {
+        UIFontMetrics(forTextStyle: style).scaledFont(for: .systemFont(ofSize: size, weight: weight))
     }
 
     private func makeHeader() -> UIView {
@@ -101,13 +105,15 @@ final class AdInfoViewController: UIViewController {
 
         let title = UILabel()
         title.text = String(localized: "Why am I seeing ads?")
-        title.font = .systemFont(ofSize: 26, weight: .bold)
+        title.font = Self.font(.title1, size: 26, weight: .bold)
+        title.adjustsFontForContentSizeCategory = true
         title.textColor = Theme.primaryText
         title.numberOfLines = 0
 
         let subtitle = UILabel()
         subtitle.text = String(localized: "Even with Twitch Turbo or a channel sub — here's what's happening.")
-        subtitle.font = .systemFont(ofSize: 15, weight: .regular)
+        subtitle.font = Self.font(.subheadline, size: 15)
+        subtitle.adjustsFontForContentSizeCategory = true
         subtitle.textColor = Theme.secondaryText
         subtitle.numberOfLines = 0
 
@@ -126,13 +132,15 @@ final class AdInfoViewController: UIViewController {
 
         let title = UILabel()
         title.text = topic.title
-        title.font = .systemFont(ofSize: 16, weight: .semibold)
+        title.font = Self.font(.headline, size: 16, weight: .semibold)
+        title.adjustsFontForContentSizeCategory = true
         title.textColor = Theme.primaryText
         title.numberOfLines = 0
 
         let body = UILabel()
         body.text = topic.body
-        body.font = .systemFont(ofSize: 14, weight: .regular)
+        body.font = Self.font(.subheadline, size: 14)
+        body.adjustsFontForContentSizeCategory = true
         body.textColor = Theme.secondaryText
         body.numberOfLines = 0
 
@@ -163,7 +171,8 @@ final class AdInfoViewController: UIViewController {
     private func makeDisclaimer() -> UIView {
         let label = UILabel()
         label.text = String(localized: "Embr is an independent, open-source client and isn't affiliated with Twitch. Ad handling is provided for personal use.")
-        label.font = .systemFont(ofSize: 12, weight: .regular)
+        label.font = Self.font(.caption1, size: 12)
+        label.adjustsFontForContentSizeCategory = true
         label.textColor = Theme.secondaryText
         label.numberOfLines = 0
         label.textAlignment = .center
@@ -198,9 +207,11 @@ final class AdInfoViewController: UIViewController {
         config.baseBackgroundColor = Theme.accent
         config.baseForegroundColor = .white
         config.cornerStyle = .large
-        var title = AttributedString(String(localized: "Got it"))
-        title.font = .systemFont(ofSize: 17, weight: .semibold)
-        config.attributedTitle = title
+        config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            attributes.uiKit.font = .preferredFont(forTextStyle: .headline)
+            return attributes
+        }
         let button = UIButton(configuration: config)
         button.translatesAutoresizingMaskIntoConstraints = false
         button.addAction(UIAction { [weak self] _ in self?.dismiss(animated: true) }, for: .touchUpInside)

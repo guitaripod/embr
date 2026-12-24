@@ -343,6 +343,20 @@ import UIKit
         #expect(try Self.isReadWhole(line), "\(line.text ?? "") in \(line.bounds.size)")
     }
 
+    /// The list of a channel's videos kept its small letters whatever the reader had set.
+    @Test(arguments: sizes)
+    func aVideosRowGrowsWithItsWords(size: UIContentSizeCategory) throws {
+        let title = "Learning the new patch live", meta = "3 months ago\u{00A0}· 312.4K views\u{00A0}· Watch Later"
+        let layout = UICollectionViewCompositionalLayout.list(using: UICollectionLayoutListConfiguration(appearance: .plain))
+        let made = try Self.made(in: size, by: layout) { (row: MediaRowCell) in row.configure(thumbnail: nil, title: title, meta: meta, duration: "1:17:20") }
+        defer { made.window.isHidden = true }
+        let name = try Self.label(title, in: made.cell), details = try Self.label(meta, in: made.cell)
+        #expect((name.font.pointSize > 15) == (size != .large) && (details.font.pointSize > 12) == (size != .large))
+        #expect(try Self.isReadWhole(name) && Self.isReadWhole(details), "\(name.bounds.size), \(details.bounds.size)")
+        let words = details.convert(details.bounds, to: made.cell).union(name.convert(name.bounds, to: made.cell))
+        #expect(made.cell.bounds.insetBy(dx: 0, dy: 7).contains(words), "\(words) in \(made.cell.bounds)")
+    }
+
     @Test func aTitleThatOneLetterWouldBeLeftOfIsNotDrawn() throws {
         let title = FittingTitleView("Benachrichtigungen")
         let drawn = { try #require(title.descendants(of: UILabel.self).first).textColor }

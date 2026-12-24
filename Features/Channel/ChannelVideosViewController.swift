@@ -445,6 +445,7 @@ final class MediaRowCell: MarginedListCell {
     override init(frame: CGRect) {
         super.init(frame: frame)
         setUp()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (row: MediaRowCell, _) in row.fitLines() }
     }
 
     @available(*, unavailable)
@@ -463,7 +464,13 @@ final class MediaRowCell: MarginedListCell {
         }
     }
 
+    /// Large letters get the lines they need for when and by whom, which two hold otherwise.
+    private func fitLines() {
+        metaLabel.numberOfLines = traitCollection.stacksRows ? 0 : 2
+    }
+
     func configure(thumbnail url: URL?, title: String, meta: String, duration: String) {
+        fitLines()
         titleLabel.text = title
         metaLabel.text = meta
         durationBadge.text = duration
@@ -497,13 +504,14 @@ final class MediaRowCell: MarginedListCell {
 
         durationBadge.translatesAutoresizingMaskIntoConstraints = false
 
-        titleLabel.font = .systemFont(ofSize: 15, weight: .semibold)
+        titleLabel.font = UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 15, weight: .semibold), maximumPointSize: 22)
+        titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = Theme.primaryText
         titleLabel.numberOfLines = 2
 
-        metaLabel.font = .systemFont(ofSize: 12, weight: .regular)
+        metaLabel.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12, weight: .regular), maximumPointSize: 18)
+        metaLabel.adjustsFontForContentSizeCategory = true
         metaLabel.textColor = Theme.secondaryText
-        metaLabel.numberOfLines = 2
 
         let text = UIStackView(arrangedSubviews: [titleLabel, metaLabel])
         text.axis = .vertical
@@ -515,10 +523,14 @@ final class MediaRowCell: MarginedListCell {
         thumbnail.addSubview(durationBadge)
         contentView.addSubview(text)
 
+        let asTallAsPicture = thumbnail.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 8)
+        asTallAsPicture.priority = .defaultLow
         NSLayoutConstraint.activate([
+            asTallAsPicture,
             thumbnail.leadingAnchor.constraint(equalTo: sides.leadingAnchor),
-            thumbnail.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 8),
-            thumbnail.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -8),
+            thumbnail.topAnchor.constraint(greaterThanOrEqualTo: contentView.topAnchor, constant: 8),
+            thumbnail.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            text.topAnchor.constraint(greaterThanOrEqualTo: contentView.topAnchor, constant: 8),
             thumbnail.widthAnchor.constraint(equalToConstant: 142),
             thumbnail.heightAnchor.constraint(equalTo: thumbnail.widthAnchor, multiplier: 9.0 / 16.0),
             durationBadge.trailingAnchor.constraint(equalTo: thumbnail.trailingAnchor, constant: -4),
@@ -705,10 +717,10 @@ private final class ScheduleRowCell: MarginedListCell {
         dateBlock.layer.cornerCurve = .continuous
         dateBlock.translatesAutoresizingMaskIntoConstraints = false
 
-        weekdayLabel.font = .systemFont(ofSize: 11, weight: .semibold)
+        weekdayLabel.font = UIFontMetrics(forTextStyle: .caption2).scaledFont(for: .systemFont(ofSize: 11, weight: .semibold), maximumPointSize: 14)
         weekdayLabel.textColor = Theme.accent
         weekdayLabel.textAlignment = .center
-        dayLabel.font = .systemFont(ofSize: 20, weight: .bold)
+        dayLabel.font = UIFontMetrics(forTextStyle: .title3).scaledFont(for: .systemFont(ofSize: 20, weight: .bold), maximumPointSize: 25)
         dayLabel.textColor = Theme.primaryText
         dayLabel.textAlignment = .center
 
@@ -719,13 +731,14 @@ private final class ScheduleRowCell: MarginedListCell {
         dateStack.translatesAutoresizingMaskIntoConstraints = false
         dateBlock.addSubview(dateStack)
 
-        titleLabel.font = .systemFont(ofSize: 15, weight: .semibold)
+        titleLabel.font = UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 15, weight: .semibold), maximumPointSize: 22)
         titleLabel.textColor = Theme.primaryText
-        titleLabel.numberOfLines = 2
-        timeLabel.font = .systemFont(ofSize: 13, weight: .regular)
+        timeLabel.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: 13, weight: .regular), maximumPointSize: 20)
         timeLabel.textColor = Theme.secondaryText
-        metaLabel.font = .systemFont(ofSize: 12, weight: .regular)
+        metaLabel.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12, weight: .regular), maximumPointSize: 18)
         metaLabel.textColor = Theme.accent
+        for label in [titleLabel, timeLabel, metaLabel] { label.numberOfLines = 2 }
+        for label in [weekdayLabel, dayLabel, titleLabel, timeLabel, metaLabel] { label.adjustsFontForContentSizeCategory = true }
 
         let text = UIStackView(arrangedSubviews: [titleLabel, timeLabel, metaLabel])
         text.axis = .vertical
