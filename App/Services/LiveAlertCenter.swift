@@ -316,7 +316,7 @@ final class LiveAlertCenter: NSObject {
     /// "FINAL FANTASY X · 1.2K viewers", or whichever of the two is known.
     static func subtitle(for alert: LiveAlert) -> String {
         var parts = alert.gameName.isEmpty ? [] : [alert.gameName]
-        if alert.viewerCount > 0 { parts.append(String(localized: "\(ShortNumber.text(alert.viewerCount)) viewers")) }
+        if alert.viewerCount > 0 { parts.append(Counted.viewers(alert.viewerCount)) }
         return parts.dotted
     }
 

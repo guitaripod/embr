@@ -25,11 +25,11 @@ enum ActivityFormat {
                 ? String(localized: "Gifted a sub", comment: "Studio activity, one step of a person's story")
                 : String(localized: "Gifted \(entry.amount) subs", comment: "Studio activity, one step of a person's story")
         case .cheer:
-            String(localized: "Cheered \(entry.amount.formatted()) bits", comment: "Studio activity, one step of a person's story")
+            String(localized: "Cheered \(entry.amount) bits", comment: "Studio activity, one step of a person's story")
         case .powerUp:
-            String(localized: "Used \(entry.detail) for \(entry.amount.formatted()) bits", comment: "Studio activity, a Power-up")
+            String(localized: "Used \(entry.detail) for \(entry.amount) bits", comment: "Studio activity, a Power-up")
         case .raid:
-            String(localized: "Raided with \(entry.amount.formatted()) viewers", comment: "Studio activity, one step of a person's story")
+            String(localized: "Raided with \(entry.amount) viewers", comment: "Studio activity, one step of a person's story")
         case .redemption:
             String(localized: "Redeemed \(entry.detail)", comment: "Studio activity, one step of a person's story")
         case .charity:
@@ -167,8 +167,8 @@ enum ActivityFormat {
         if totals.subs == 1 { parts.append(String(localized: "1 sub", comment: "Studio activity totals")) }
         if totals.subs > 1 { parts.append(String(localized: "\(totals.subs) subs", comment: "Studio activity totals")) }
         if totals.gifted > 0 { parts.append(String(localized: "\(totals.gifted) gifted", comment: "Studio activity totals")) }
-        if totals.bits > 0 { parts.append(String(localized: "\(totals.bits.formatted()) bits", comment: "Studio activity totals")) }
-        if totals.raids == 1 { parts.append(String(localized: "a raid of \(totals.raiders.formatted())", comment: "Studio activity totals, one raid and its viewers")) }
+        if totals.bits > 0 { parts.append(String(localized: "\(totals.bits) bits", comment: "Studio activity totals")) }
+        if totals.raids == 1 { parts.append(String(localized: "a raid of \(totals.raiders)", comment: "Studio activity totals, one raid and its viewers")) }
         if totals.raids > 1 { parts.append(String(localized: "\(totals.raids) raids, \(totals.raiders.formatted()) viewers", comment: "Studio activity totals")) }
         if totals.redemptions == 1 { parts.append(String(localized: "1 redemption", comment: "Studio activity totals")) }
         if totals.redemptions > 1 { parts.append(String(localized: "\(totals.redemptions) redemptions", comment: "Studio activity totals")) }
@@ -241,7 +241,7 @@ enum ActivityFormat {
             entry.amount == 1
                 ? String(localized: "the gifted sub", comment: "Studio activity, what is thanked in \"Thank you … for …!\"; it carries the preposition or case that sentence needs")
                 : String(localized: "the \(entry.amount) gifted subs", comment: "Studio activity, what is thanked in \"Thank you … for …!\"; it carries the preposition or case that sentence needs")
-        case .cheer, .powerUp: String(localized: "the \(entry.amount.formatted()) bits", comment: "Studio activity, what is thanked in \"Thank you … for …!\"; it carries the preposition or case that sentence needs")
+        case .cheer, .powerUp: String(localized: "the \(entry.amount) bits", comment: "Studio activity, what is thanked in \"Thank you … for …!\"; it carries the preposition or case that sentence needs")
         case .raid: String(localized: "the raid", comment: "Studio activity, what is thanked in \"Thank you … for …!\"; it carries the preposition or case that sentence needs")
         case .redemption: String(localized: "redeeming \(entry.detail)", comment: "Studio activity, what is thanked in \"Thank you … for …!\"; it carries the preposition or case that sentence needs")
         case .charity: String(localized: "the donation to \(entry.detail)", comment: "Studio activity, what is thanked in \"Thank you … for …!\"; it carries the preposition or case that sentence needs")

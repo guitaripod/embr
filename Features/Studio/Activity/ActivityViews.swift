@@ -619,7 +619,7 @@ final class ActivityRegularsCell: MarginedListCell {
     static func summary(_ person: ActivityPerson) -> String {
         var parts: [String] = []
         if person.gifted > 0 { parts.append(String(localized: "\(person.gifted) gifted", comment: "Studio activity, a regular's summary")) }
-        if person.bits > 0 { parts.append(String(localized: "\(person.bits.formatted()) bits", comment: "Studio activity, a regular's summary")) }
+        if person.bits > 0 { parts.append(String(localized: "\(person.bits) bits", comment: "Studio activity, a regular's summary")) }
         if person.subscribedMonths > 0 { parts.append(String(localized: "\(person.subscribedMonths) mo sub", comment: "Studio activity, a regular's summary: months subscribed")) }
         if person.raids > 0 { parts.append(String(localized: "raided", comment: "Studio activity, a regular's summary")) }
         return parts.prefix(2).dotted

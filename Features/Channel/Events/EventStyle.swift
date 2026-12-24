@@ -81,11 +81,11 @@ enum EventStyle {
     static func detail(_ row: EventTally.Row, kind: EventTally.Kind) -> String {
         switch kind {
         case .poll:
-            var parts = [String(localized: "\(ShortNumber.text(row.count)) votes")]
-            if row.people > 0, row.people != row.count { parts.append(String(localized: "\(ShortNumber.text(row.people)) voters")) }
+            var parts = [Counted.votes(row.count)]
+            if row.people > 0, row.people != row.count { parts.append(Counted.voters(row.people)) }
             return parts.dotted
         case .prediction:
-            var parts = [String(localized: "\(ShortNumber.text(row.count)) pts"), String(localized: "\(ShortNumber.text(row.people)) people")]
+            var parts = [Counted.pts(row.count), Counted.people(row.people)]
             if let ratio = row.ratio { parts.append(ratioText(ratio)) }
             return parts.dotted
         }
@@ -101,13 +101,13 @@ enum EventStyle {
         var parts: [String] = []
         switch tally.kind {
         case .poll:
-            parts.append(String(localized: "\(ShortNumber.text(tally.total)) votes"))
-            if tally.people > 0, tally.people != tally.total { parts.append(String(localized: "\(ShortNumber.text(tally.people)) voters")) }
+            parts.append(Counted.votes(tally.total))
+            if tally.people > 0, tally.people != tally.total { parts.append(Counted.voters(tally.people)) }
             if tally.multichoice { parts.append(String(localized: "Pick several")) }
             if tally.channelPointsCost > 0 { parts.append(String(localized: "Extra votes \(ShortNumber.text(tally.channelPointsCost)) pts")) }
         case .prediction:
-            parts.append(String(localized: "\(ShortNumber.text(tally.total)) points"))
-            parts.append(String(localized: "\(ShortNumber.text(tally.people)) people"))
+            parts.append(Counted.points(tally.total))
+            parts.append(Counted.people(tally.people))
             if let top = tally.topContributor, top.amount > 0 {
                 parts.append(String(localized: "Top \(top.name) \(ShortNumber.text(top.amount))"))
             }

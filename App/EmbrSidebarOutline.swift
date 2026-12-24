@@ -175,7 +175,7 @@ enum EmbrSidebarOutline {
     }
 
     private static func lead(_ stream: LiveStream) -> MidgarSidebarLead {
-        let viewers = String(localized: "\(ShortNumber.text(stream.viewerCount)) viewers")
+        let viewers = Counted.viewers(stream.viewerCount)
         return MidgarSidebarLead(
             action: String(localized: "Watch"), actionSymbol: "play.fill", title: stream.userName,
             detail: stream.gameName.isEmpty ? viewers : "\(stream.gameName) · \(viewers)",

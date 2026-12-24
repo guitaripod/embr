@@ -85,7 +85,7 @@ final class StreamerProfileViewController: UIViewController {
         let profile = data.profile
         hero.titleLabel.text = data.displayName
         var subtitle = ["@\(login)"]
-        if let followers = profile?.followers { subtitle.append(String(localized: "\(ShortNumber.text(followers)) followers")) }
+        if let followers = profile?.followers { subtitle.append(Counted.followers(followers)) }
         hero.subtitleLabel.text = subtitle.dotted
         var badges: [UIView] = []
         if let live = profile?.live {

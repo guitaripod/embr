@@ -145,7 +145,7 @@ final class ChannelEventDetailViewController: UIViewController {
             facts.append((String(localized: "Votes"), tally.total.formatted()))
             if tally.people > 0 { facts.append((String(localized: "Voters"), tally.people.formatted())) }
             facts.append((String(localized: "Choices per Viewer"), tally.multichoice ? String(localized: "Several") : String(localized: "One")))
-            facts.append((String(localized: "Extra Votes"), tally.channelPointsCost > 0 ? String(localized: "\(tally.channelPointsCost.formatted()) channel points each") : String(localized: "Off")))
+            facts.append((String(localized: "Extra Votes"), tally.channelPointsCost > 0 ? String(localized: "\(tally.channelPointsCost) channel points each") : String(localized: "Off")))
             if let top = tally.topContributor { facts.append((String(localized: "Most Channel Points"), [top.name, top.amount.formatted()].dotted)) }
         case .prediction:
             facts.append((String(localized: "Points"), tally.total.formatted()))

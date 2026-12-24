@@ -309,7 +309,7 @@ final class StudioViewController: UIViewController {
                 lines.append(String(localized: "Next stream: \(StudioFormat.schedule(segment, now: snapshot.now))", comment: "Studio iOS offline"))
             }
             if let recap = snapshot.recap {
-                lines.append(String(localized: "Last stream: \(recap.peakViewers.formatted()) peak viewers, +\(recap.followers) followers, \((recap.subscriptions + recap.giftedSubscriptions).formatted()) subs and gifts.", comment: "Studio iOS offline recap"))
+                lines.append(String(localized: "Last stream: \(recap.peakViewers) peak viewers, +\(recap.followers) followers, \(recap.subscriptions + recap.giftedSubscriptions) subs and gifts.", comment: "Studio iOS offline recap"))
             }
             offlineLabel.text = lines.joined(separator: "\n\n")
         }

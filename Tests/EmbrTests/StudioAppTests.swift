@@ -85,7 +85,9 @@ struct StudioAppTests {
         #expect(String(localized: "\(one) days left") == "1 day left")
         #expect(String(localized: "\("ana") gifted \(one) subs") == "ana gifted 1 sub")
         #expect(String(localized: "\("ana") gifted \(three) subs") == "ana gifted 3 subs")
-        #expect(String(localized: "Last stream: \("40") peak viewers, +\(one) followers, \("2") subs and gifts.") == "Last stream: 40 peak viewers, +1 follower, 2 subs and gifts.")
+        let peak = 1_240, subs = 2
+        #expect(String(localized: "Last stream: \(peak) peak viewers, +\(one) followers, \(subs) subs and gifts.") == "Last stream: 1,240 peak viewers, +1 follower, 2 subs and gifts.")
+        #expect(String(localized: "Last stream: \(one) peak viewers, +\(three) followers, \(subs) subs and gifts.") == "Last stream: 1 peak viewer, +3 followers, 2 subs and gifts.")
     }
 
     @Test func germanStudioCountsAgreeWithTheirNumber() throws {

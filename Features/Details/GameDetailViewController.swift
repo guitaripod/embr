@@ -90,7 +90,7 @@ final class GameDetailViewController: UIViewController {
         hero.subtitleLabel.isHidden = subtitle.isEmpty
         var badges: [UIView] = []
         if let viewers = data.twitch?.viewers ?? (data.liveStreams.isEmpty ? nil : data.liveStreams.reduce(0) { $0 + $1.viewerCount }), viewers > 0 {
-            badges.append(DetailBadge(text: String(localized: "\(ShortNumber.text(viewers)) watching"), symbol: "dot.radiowaves.left.and.right", color: .systemRed, filled: true))
+            badges.append(DetailBadge(text: Counted.watching(viewers), symbol: "dot.radiowaves.left.and.right", color: .systemRed, filled: true))
         }
         if let critic = data.igdb?.criticScore {
             badges.append(DetailBadge(text: "\(Int(critic.rounded()))", symbol: "star.fill", color: .systemYellow))
@@ -270,7 +270,7 @@ final class GameDetailViewController: UIViewController {
             rings.append(ScoreRing(score: percent, caption: String(localized: "Steam Reviews"), detail: Self.verdictText(reviews.verdict) ?? ShortNumber.text(reviews.total)))
         }
         if let igdb = data.igdb, let players = igdb.playerScore, igdb.playerCount >= 5 {
-            rings.append(ScoreRing(score: Int(players.rounded()), caption: String(localized: "Players"), detail: String(localized: "\(ShortNumber.text(igdb.playerCount)) ratings")))
+            rings.append(ScoreRing(score: Int(players.rounded()), caption: String(localized: "Players"), detail: Counted.ratings(igdb.playerCount)))
         }
         guard !rings.isEmpty else { return nil }
         let row = UIStackView(arrangedSubviews: rings)

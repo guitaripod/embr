@@ -100,8 +100,8 @@ final class GameBannerCell: UICollectionViewCell {
         name.text = data.name
         var live: [String] = []
         let viewers = data.twitch?.viewers ?? data.liveStreams.reduce(0) { $0 + $1.viewerCount }
-        if viewers > 0 { live.append(String(localized: "\(ShortNumber.text(viewers)) watching")) }
-        if let channels = data.twitch?.channels, channels > 0 { live.append(String(localized: "\(ShortNumber.text(channels)) channels")) }
+        if viewers > 0 { live.append(Counted.watching(viewers)) }
+        if let channels = data.twitch?.channels, channels > 0 { live.append(Counted.channels(channels)) }
         stats.text = live.dotted
         stats.isHidden = live.isEmpty
         var lines: [String] = []

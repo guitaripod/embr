@@ -90,7 +90,7 @@ final class CategoryCell: UICollectionViewCell {
             let line = NSMutableAttributedString(string: "● ", attributes: [.foregroundColor: Theme.liveDot])
             line.append(NSAttributedString(string: ShortNumber.text(viewers), attributes: [.foregroundColor: Theme.secondaryText]))
             detailLabel.attributedText = line
-            detail = String(localized: "\(ShortNumber.text(viewers)) watching")
+            detail = Counted.watching(viewers)
         } else {
             detailLabel.text = detail
         }

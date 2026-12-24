@@ -46,7 +46,7 @@ enum StudioFormat {
             return AlertText(
                 symbol: "bolt.fill",
                 title: String(localized: "\(power.userName) used \(power.title)", comment: "Studio alert, a Power-up"),
-                detail: String(localized: "\(power.bits.formatted()) bits", comment: "Studio alert detail")
+                detail: String(localized: "\(power.bits) bits", comment: "Studio alert detail")
             )
         case .raid(let raid):
             return AlertText(
@@ -59,7 +59,7 @@ enum StudioFormat {
                 symbol: "sparkles",
                 title: String(localized: "\(redemption.userName) redeemed \(redemption.rewardTitle)", comment: "Studio alert"),
                 detail: redemption.input.isEmpty
-                    ? String(localized: "\(redemption.cost.formatted()) points", comment: "Studio alert detail")
+                    ? String(localized: "\(redemption.cost) points", comment: "Studio alert detail")
                     : redemption.input
             )
         case .charity(let charity):
