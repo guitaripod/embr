@@ -35,6 +35,20 @@ import UIKit
         #expect(!video.swipeDown.delaysTouchesEnded)
     }
 
+    @Test func theLiveMarkRestsWhileTheControlsAreAway() {
+        let overlay = VideoOverlayView()
+        overlay.setLive(true)
+        overlay.setPlaying(true)
+        overlay.showControls(thenHide: false)
+        #expect(overlay.liveMarkMoves == !Motion.reduced)
+        overlay.hideControls()
+        #expect(!overlay.liveMarkMoves)
+        overlay.showControls(thenHide: false)
+        #expect(overlay.liveMarkMoves == !Motion.reduced)
+        overlay.setPlaying(false)
+        #expect(!overlay.liveMarkMoves)
+    }
+
     @Test func theFullscreenStageGesturesNeverDelayAButton() {
         let channel = ChannelInfo(
             id: "1",

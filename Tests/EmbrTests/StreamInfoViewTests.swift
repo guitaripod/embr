@@ -37,6 +37,21 @@ import UIKit
         #expect(pill.frame.size == whole)
     }
 
+    @Test func theLiveMarkRestsWhileTheDetailsAreHidden() {
+        let info = StreamInfoView()
+        info.configure(stream: LiveStream(
+            id: "s", userID: "1", userLogin: "lumenfox", userName: "LumenFox", gameID: "1", gameName: "Hollow Circuit", title: "Live",
+            viewerCount: 41_200, startedAt: Date(timeIntervalSinceNow: -8_640), language: "en", thumbnailURLTemplate: ""
+        ))
+        #expect(info.liveMarkMoves == !Motion.reduced)
+        info.isHidden = true
+        #expect(!info.liveMarkMoves)
+        info.isHidden = false
+        #expect(info.liveMarkMoves == !Motion.reduced)
+        info.setOffline()
+        #expect(!info.liveMarkMoves)
+    }
+
     /// Beside its chat the page grows by a sidebar's width when the sidebar goes, and the title kept the two lines it had needed.
     @Test func aTitleTakesOneLineAgainOnceItsStripIsWideEnough() throws {
         let words = "Glass Foundry, no-hit attempt #14: chat picks the loadout"

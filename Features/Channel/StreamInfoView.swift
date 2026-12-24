@@ -52,7 +52,7 @@ final class StreamInfoView: UIView {
     private(set) var startedAt: Date?
     private var viewerCount = 0
     private var uptimeTimer: Timer?
-    private var pulseActive = false
+    private(set) var liveMarkMoves = false
     private var lastSnapshot: LiveSnapshot?
     private var fittedWidth: CGFloat = 0
     private var isExpanded = false
@@ -375,19 +375,14 @@ final class StreamInfoView: UIView {
     }
 
     private func applyState(_ new: State) {
-        let wasLive = state == .live
         state = new
+        updateLiveMark()
         let live = new == .live
         liveDot.isHidden = !live
         chattersButton.isHidden = !live
         uptimeStack.isHidden = !live
         updateMetaRow()
         statusLabel.isHidden = new != .offline
-        if live {
-            if !wasLive { setPulse(true) }
-        } else {
-            setPulse(false)
-        }
         if new == .offline {
             matureBadge.isHidden = true
             setTags([])
@@ -395,10 +390,17 @@ final class StreamInfoView: UIView {
         }
     }
 
-    private func setPulse(_ on: Bool) {
-        guard on != pulseActive else { return }
-        pulseActive = on
-        if on, !Motion.reduced {
+    override var isHidden: Bool {
+        didSet { updateLiveMark() }
+    }
+
+    /// The live mark pulses only while the details are shown: a symbol goes on drawing itself at every refresh of the screen
+    /// in a hidden view too, for as long as a stream is watched in full screen.
+    private func updateLiveMark() {
+        let moves = state == .live && !isHidden && !Motion.reduced
+        guard moves != liveMarkMoves else { return }
+        liveMarkMoves = moves
+        if moves {
             liveDot.addSymbolEffect(.pulse, options: .repeating)
         } else {
             liveDot.removeAllSymbolEffects()

@@ -39,6 +39,7 @@ final class VideoOverlayView: UIView {
     }
     private var hideTimer: Timer?
     private(set) var controlsVisible = true
+    private(set) var liveMarkMoves = false
     private var isBuffering = false
     private(set) var hasReportedPlayback = false
 
@@ -181,32 +182,39 @@ final class VideoOverlayView: UIView {
     }
 
     func applyLiveBadge() {
+        updateLiveMark()
         guard isLive else {
             liveBadge.isHidden = true
-            liveBadge.removeAllSymbolEffects()
             return
         }
         liveBadge.isHidden = false
         if isShownPlaying, !isBehind {
             liveBadge.tintColor = .systemRed
             liveBadge.accessibilityLabel = String(localized: "Live")
-            if !Motion.reduced {
-                liveBadge.addSymbolEffect(.variableColor.iterative, options: .repeating)
-            } else {
-                liveBadge.removeAllSymbolEffects()
-            }
         } else {
-            liveBadge.removeAllSymbolEffects()
             liveBadge.tintColor = UIColor.white.withAlphaComponent(0.5)
             liveBadge.accessibilityLabel = isBehind ? rewind.spokenPosition : String(localized: "Paused — tap play to return to live")
         }
     }
 
+    /// The live mark moves only while the controls are up: a symbol goes on drawing itself at every refresh of the screen
+    /// behind controls that have faded, for as long as the stream is watched.
+    private func updateLiveMark() {
+        let moves = isLive && isShownPlaying && !isBehind && controlsVisible && !Motion.reduced
+        guard moves != liveMarkMoves else { return }
+        liveMarkMoves = moves
+        if moves {
+            liveBadge.addSymbolEffect(.variableColor.iterative, options: .repeating)
+        } else {
+            liveBadge.removeAllSymbolEffects()
+        }
+    }
+
     func setLive(_ live: Bool) {
         isLive = live
+        updateLiveMark()
         if !live {
             liveBadge.isHidden = true
-            liveBadge.removeAllSymbolEffects()
             latencyLabel.text = nil
         }
         applyLatencyBadges()
@@ -476,6 +484,7 @@ final class VideoOverlayView: UIView {
 
     private func setControls(visible: Bool, animated: Bool) {
         controlsVisible = visible
+        updateLiveMark()
         let target: CGFloat = visible ? 1.0 : 0.0
         let work = {
             self.dimmingView.alpha = target
