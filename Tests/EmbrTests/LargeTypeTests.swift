@@ -106,6 +106,28 @@ import UIKit
         #expect(height == 132)
     }
 
+    /// Turning an iPad upright takes a page through the width it has beside the sidebar. The header's picture grew with the
+    /// page, but its row kept the height of the narrower one, and the name was cut.
+    @Test func aCategoryPagesHeaderIsAsTallAsItsPictureAfterAWindowGrows() throws {
+        let page = DetailPageView(), hero = DetailHeroView(poster: .cover, aspect: 16 / 9)
+        hero.titleLabel.text = "Cozy Hollow"
+        page.setHero(hero)
+        page.setBlocks([DetailBlock("foot", "1") { UILabel() }])
+        let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        let controller = UIViewController()
+        controller.view = page
+        window.rootViewController = controller
+        window.isHidden = false
+        defer { window.isHidden = true }
+        for width in [930.0, 554, 834] {
+            window.frame = CGRect(x: 0, y: 0, width: width, height: 1210)
+            window.layoutIfNeeded()
+        }
+        #expect(abs(hero.backdrop.bounds.height - (420 + page.safeAreaInsets.top / 2)) < 1)
+        #expect(hero.titleLabel.bounds.height >= hero.titleLabel.intrinsicContentSize.height - 0.5)
+        #expect(hero.poster.frame.height == 139)
+    }
+
     /// A row's first layout pass squeezed an icon that only hugs to nothing, and the words beside it kept the width they had
     /// then: "Hyper niskie opóźnienie" believed one line was enough and was cut.
     @Test func wordsBesideAnIconTakeTheSecondLineTheyNeed() throws {

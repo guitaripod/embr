@@ -54,7 +54,7 @@ final class StreamerProfileViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        page.heroSlot.addArrangedSubview(hero)
+        page.setHero(hero)
         page.logName = "streamer page \(login)"
         hero.titleLabel.text = data.displayName
         hero.subtitleLabel.text = "@\(login)"

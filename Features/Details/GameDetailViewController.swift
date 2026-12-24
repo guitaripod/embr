@@ -35,7 +35,7 @@ final class GameDetailViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        page.heroSlot.addArrangedSubview(hero)
+        page.setHero(hero)
         page.logName = "game page \(category.id)"
         page.onScroll = { [weak self] scrollView in self?.scrolled(scrollView) }
         setContentScrollView(page.scrollView)

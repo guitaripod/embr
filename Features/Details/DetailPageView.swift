@@ -9,11 +9,13 @@ import MidgarCore
 @MainActor
 final class DetailPageView: UIView, UITableViewDataSource, UITableViewDelegate {
     let scrollView = UITableView(frame: .zero, style: .plain)
-    let heroSlot = UIStackView()
     var onScroll: ((UIScrollView) -> Void)?
     var logName = "detail page"
 
-    private let heroCell = UITableViewCell()
+    private let heroCell = DetailHeroCell()
+    private let heroSlot = UIStackView()
+    private var hero: DetailHeroView?
+    private static let heroSpacing: CGFloat = 20
     private var built: [String: (signature: String, cell: DetailBlockCell?)] = [:]
     private var wanted: [DetailBlock] = []
     private var shown: [String] = []
@@ -46,7 +48,13 @@ final class DetailPageView: UIView, UITableViewDataSource, UITableViewDelegate {
         heroCell.backgroundColor = .clear
         heroCell.selectionStyle = .none
         heroCell.contentView.addSubview(heroSlot)
+        heroCell.height = { [heroSlot] width in
+            let room = CGSize(width: width, height: UIView.layoutFittingCompressedSize.height)
+            return heroSlot.systemLayoutSizeFitting(room, withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height + Self.heroSpacing
+        }
 
+        let foot = heroSlot.bottomAnchor.constraint(equalTo: heroCell.contentView.bottomAnchor, constant: -Self.heroSpacing)
+        foot.priority = .required - 1
         NSLayoutConstraint.activate([
             scrollView.topAnchor.constraint(equalTo: topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -55,15 +63,36 @@ final class DetailPageView: UIView, UITableViewDataSource, UITableViewDelegate {
             heroSlot.topAnchor.constraint(equalTo: heroCell.contentView.topAnchor),
             heroSlot.leadingAnchor.constraint(equalTo: heroCell.leadingAnchor),
             heroSlot.trailingAnchor.constraint(equalTo: heroCell.trailingAnchor),
-            heroSlot.bottomAnchor.constraint(equalTo: heroCell.contentView.bottomAnchor, constant: -20),
+            foot,
         ])
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    func setHero(_ hero: DetailHeroView) {
+        self.hero = hero
+        heroSlot.addArrangedSubview(hero)
+        fitHero()
+    }
+
+    /// The page fits its header before the table under it measures the rows, and goes by its own size: a page that was turned
+    /// hears of its new size class only after that, and the table does not measure the row again then, so the header's row
+    /// kept the height of the other side, with nothing under the name but an empty screen. A row does not know either what
+    /// covers the page's sides, since the table keeps its content clear of that.
+    private func fitHero() {
+        guard let hero, hero.fit(under: safeAreaInsets, isShort: OrientationCoordinator.isSideways(bounds.size)) else { return }
+        heroCell.invalidateIntrinsicContentSize()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        fitHero()
+    }
+
     override func safeAreaInsetsDidChange() {
         super.safeAreaInsetsDidChange()
+        fitHero()
         scrollView.contentInset.bottom = safeAreaInsets.bottom
         scrollView.verticalScrollIndicatorInsets = UIEdgeInsets(top: safeAreaInsets.top, left: 0, bottom: safeAreaInsets.bottom, right: 0)
     }
@@ -200,6 +229,23 @@ final class DetailPageView: UIView, UITableViewDataSource, UITableViewDelegate {
     private func stopSteps() {
         buildSteps?.invalidate()
         buildSteps = nil
+    }
+}
+
+/// The header's row. The header runs to the row's edges, past the safe area the table keeps its content in and measures, so
+/// the header is asked itself for its height at the width the row is about to have: a page that grew as an iPad was turned
+/// kept the height of the narrower one, and the name was cut.
+@MainActor
+private final class DetailHeroCell: UITableViewCell {
+    var height: ((_ width: CGFloat) -> CGFloat)?
+
+    override func systemLayoutSizeFitting(
+        _ targetSize: CGSize, withHorizontalFittingPriority horizontal: UILayoutPriority, verticalFittingPriority vertical: UILayoutPriority
+    ) -> CGSize {
+        guard let height else {
+            return super.systemLayoutSizeFitting(targetSize, withHorizontalFittingPriority: horizontal, verticalFittingPriority: vertical)
+        }
+        return CGSize(width: targetSize.width, height: height(targetSize.width))
     }
 }
 

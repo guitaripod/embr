@@ -19,7 +19,14 @@ final class DetailHeroView: UIView {
     private let tint = UIView()
     private let kind: Poster
     private let aspect: CGFloat
-    private var backdropHeight: NSLayoutConstraint?
+    private static let backdropHeights: ClosedRange<CGFloat> = 200...420
+    private lazy var backdropShape = backdrop.heightAnchor.constraint(equalTo: widthAnchor, multiplier: 1 / aspect)
+    private lazy var backdropLeast = backdrop.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.backdropHeights.lowerBound)
+    private lazy var backdropMost = backdrop.heightAnchor.constraint(lessThanOrEqualToConstant: Self.backdropHeights.upperBound)
+    private let guide = UILayoutGuide()
+    private lazy var guideCenter = guide.centerXAnchor.constraint(equalTo: centerXAnchor)
+    private lazy var guideWidth = guide.widthAnchor.constraint(equalTo: widthAnchor, constant: -2 * DetailStyle.gutter)
+    private var fitted: (covered: UIEdgeInsets, isShort: Bool)?
 
     init(poster kind: Poster, aspect: CGFloat) {
         self.kind = kind
@@ -75,24 +82,22 @@ final class DetailHeroView: UIView {
         addSubview(chips)
 
         let posterSize: CGSize = kind == .avatar ? CGSize(width: 92, height: 92) : CGSize(width: 104, height: 139)
-        let height = backdrop.heightAnchor.constraint(equalToConstant: 240)
-        backdropHeight = height
-        let guide = UILayoutGuide()
+        backdropShape.priority = .defaultHigh
         addLayoutGuide(guide)
-        let guideWidth = guide.widthAnchor.constraint(equalTo: widthAnchor, constant: -2 * DetailStyle.gutter)
         guideWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
             backdrop.topAnchor.constraint(equalTo: topAnchor),
             backdrop.leadingAnchor.constraint(equalTo: leadingAnchor),
             backdrop.trailingAnchor.constraint(equalTo: trailingAnchor),
-            height,
+            backdropShape,
+            backdropLeast,
+            backdropMost,
             tint.topAnchor.constraint(equalTo: backdrop.topAnchor),
             tint.leadingAnchor.constraint(equalTo: backdrop.leadingAnchor),
             tint.trailingAnchor.constraint(equalTo: backdrop.trailingAnchor),
             tint.bottomAnchor.constraint(equalTo: backdrop.bottomAnchor, constant: 1),
-            guide.centerXAnchor.constraint(equalTo: centerXAnchor),
+            guideCenter,
             guide.widthAnchor.constraint(lessThanOrEqualToConstant: DetailStyle.maxContentWidth),
-            guide.leadingAnchor.constraint(greaterThanOrEqualTo: safeAreaLayoutGuide.leadingAnchor, constant: DetailStyle.gutter),
             guideWidth,
             row.topAnchor.constraint(equalTo: backdrop.bottomAnchor, constant: kind == .avatar ? -54 : -84),
             row.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
@@ -113,9 +118,27 @@ final class DetailHeroView: UIView {
         updateFade()
     }
 
+    /// Fits the header to what covers its page: the bar at the top and, at the sides, the camera, the screen's corners or a
+    /// bar standing there. The picture runs under all of it. Half of what covers the top is added to its height, which the
+    /// constraints take from the width, so that the row it stands in is measured right before the picture is laid out; on a
+    /// short page, a phone's on its side, it keeps to its least height, because at its full one it filled the screen and the
+    /// name stood under the edge. The poster and the words keep to the column of the sections below.
+    ///
+    /// - Returns: Whether anything changed.
+    func fit(under covered: UIEdgeInsets, isShort: Bool) -> Bool {
+        if let fitted, fitted == (covered, isShort) { return false }
+        fitted = (covered, isShort)
+        let heights = Self.backdropHeights, top = covered.top / 2
+        backdropShape.constant = top
+        backdropLeast.constant = heights.lowerBound + top
+        backdropMost.constant = (isShort ? heights.lowerBound : heights.upperBound) + top
+        guideCenter.constant = (covered.left - covered.right) / 2
+        guideWidth.constant = -(covered.left + covered.right + 2 * DetailStyle.gutter)
+        chips.setNeedsLayout()
+        return true
+    }
+
     override func layoutSubviews() {
-        let wanted = min(max(bounds.width / aspect, 200), 420) + safeAreaInsets.top * 0.5
-        if let backdropHeight, abs(backdropHeight.constant - wanted) > 0.5 { backdropHeight.constant = wanted }
         super.layoutSubviews()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -184,6 +207,7 @@ final class ChipStrip: UIScrollView {
         didSet { alignToGuide() }
     }
     private var leadingConstraint: NSLayoutConstraint?
+    private var trailingConstraint: NSLayoutConstraint?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -195,11 +219,13 @@ final class ChipStrip: UIScrollView {
         addSubview(row)
         let leading = row.leadingAnchor.constraint(equalTo: contentLayoutGuide.leadingAnchor, constant: DetailStyle.gutter)
         leadingConstraint = leading
+        let trailing = row.trailingAnchor.constraint(equalTo: contentLayoutGuide.trailingAnchor, constant: -DetailStyle.gutter)
+        trailingConstraint = trailing
         NSLayoutConstraint.activate([
             row.topAnchor.constraint(equalTo: contentLayoutGuide.topAnchor),
             row.bottomAnchor.constraint(equalTo: contentLayoutGuide.bottomAnchor),
             leading,
-            row.trailingAnchor.constraint(equalTo: contentLayoutGuide.trailingAnchor, constant: -DetailStyle.gutter),
+            trailing,
             row.heightAnchor.constraint(equalTo: frameLayoutGuide.heightAnchor),
         ])
     }
@@ -213,9 +239,11 @@ final class ChipStrip: UIScrollView {
     }
 
     private func alignToGuide() {
-        guard let guide = leadingGuide, let leadingConstraint else { return }
+        guard let guide = leadingGuide, let leadingConstraint, let trailingConstraint else { return }
         let inset = max(guide.layoutFrame.minX - frame.minX, DetailStyle.gutter)
         if abs(leadingConstraint.constant - inset) > 0.5 { leadingConstraint.constant = inset }
+        let end = max(frame.maxX - guide.layoutFrame.maxX, DetailStyle.gutter)
+        if abs(trailingConstraint.constant + end) > 0.5 { trailingConstraint.constant = -end }
     }
 
     func setChips(_ titles: [String], action: ((String) -> Void)? = nil) {
