@@ -1,13 +1,5 @@
 import UIKit
 
-extension UICollectionView {
-    /// Lets what scrolls sideways in this list run on under bars that stand beside the page, instead of ending in a hard edge
-    /// where they begin. The list itself, pinned to the safe area, keeps beside them.
-    func runsUnderSideBars() {
-        clipsToBounds = false
-    }
-}
-
 /// Whether the system draws this window's bars down a side edge instead of across its top and
 /// bottom, which an iPhone Duo does on its outer display and on its inner display held sideways.
 /// Read from the traits, never from the device: one window gains and loses the bar by folding,

@@ -122,6 +122,7 @@ final class ChannelVideosViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         titleBar.update(in: view)
+        collectionView.takePageMargins()
         widthWatch.invalidateIfNeeded(collectionView)
     }
 
@@ -176,7 +177,6 @@ final class ChannelVideosViewController: UIViewController {
         collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         collectionView.backgroundColor = .clear
-        collectionView.preservesSuperviewLayoutMargins = true
         Fold.invalidateLayout(of: collectionView)
         collectionView.delegate = self
         collectionView.prefetchDataSource = self

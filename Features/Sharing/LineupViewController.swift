@@ -19,6 +19,7 @@ final class LineupViewController: UIViewController {
     private var people: [TwitchUser] = []
     private var streams: [String: LiveStream] = [:]
     private var collectionView: UICollectionView!
+    private let widthWatch = LayoutWidthWatch()
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
     private let addButton = UIButton(configuration: .filled())
     private let spinner = UIActivityIndicatorView(style: .large)
@@ -81,6 +82,8 @@ final class LineupViewController: UIViewController {
     /// The last channel can be scrolled clear of the button, which takes two lines in long languages and large letters.
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        collectionView.takePageMargins()
+        widthWatch.invalidateIfNeeded(collectionView)
         let room = addButton.isHidden ? 0 : addButton.bounds.height + 34
         if collectionView.contentInset.bottom != room { collectionView.contentInset.bottom = room }
     }
@@ -175,16 +178,13 @@ final class LineupViewController: UIViewController {
         collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
         collectionView.backgroundColor = .clear
         collectionView.alwaysBounceVertical = true
-        collectionView.preservesSuperviewLayoutMargins = true
         collectionView.delegate = self
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(collectionView)
         NSLayoutConstraint.activate([
             collectionView.topAnchor.constraint(equalTo: view.topAnchor),
-            collectionView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            collectionView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-        ])
+        ] + collectionView.constraintsToSides(of: view))
         setUpCells()
     }
 

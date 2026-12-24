@@ -2,7 +2,8 @@ import UIKit
 
 /// A list row without accessories whose content stands between the row's own margins. The view inside a row takes its
 /// margins from the row, but UIKit drops the trailing one of a row it moves a few points while the list settles (iOS 27.3),
-/// and what was pinned to it ran to the screen's edge. The row itself keeps its margins, so `sides` follows those.
+/// and what was pinned to it ran to the screen's edge. The row itself keeps its margins, so `sides` follows those, without what
+/// covers the row's sides: UIKit insets the view inside a row by that already.
 @MainActor
 class MarginedListCell: UICollectionViewListCell {
     final let sides = UILayoutGuide()
@@ -24,8 +25,15 @@ class MarginedListCell: UICollectionViewListCell {
         followMargins()
     }
 
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        followMargins()
+    }
+
     private func followMargins() {
-        let margins = directionalLayoutMargins
+        let left = layoutMargins.left - safeAreaInsets.left, right = layoutMargins.right - safeAreaInsets.right
+        let isMirrored = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let margins = (leading: isMirrored ? right : left, trailing: isMirrored ? left : right)
         if leadingSide.constant != margins.leading { leadingSide.constant = margins.leading }
         if trailingSide.constant != margins.trailing { trailingSide.constant = margins.trailing }
     }

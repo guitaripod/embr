@@ -136,6 +136,7 @@ final class FollowingViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        collectionView.takePageMargins()
         widthWatch.invalidateIfNeeded(collectionView)
     }
 
@@ -296,7 +297,6 @@ final class FollowingViewController: UIViewController {
         collectionView.backgroundColor = .clear
         collectionView.alwaysBounceVertical = true
         collectionView.runsUnderSideBars()
-        collectionView.preservesSuperviewLayoutMargins = true
         Fold.invalidateLayout(of: collectionView)
         collectionView.delegate = self
         collectionView.dragDelegate = self
@@ -307,10 +307,8 @@ final class FollowingViewController: UIViewController {
         view.addSubview(collectionView)
         NSLayoutConstraint.activate([
             collectionView.topAnchor.constraint(equalTo: view.topAnchor),
-            collectionView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            collectionView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        ])
+            collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ] + collectionView.constraintsToSides(of: view))
     }
 
     private func makeLayout() -> UICollectionViewCompositionalLayout {

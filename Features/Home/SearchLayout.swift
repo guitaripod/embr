@@ -71,6 +71,7 @@ enum SearchLayout {
                 config.backgroundColor = .clear
                 config.headerMode = .supplementary
                 let list = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
+                list.contentInsetsReference = .safeArea
                 list.contentInsets.bottom = 8
                 return list
             }
@@ -79,7 +80,7 @@ enum SearchLayout {
         }
         if isRail(section, scope: scope) {
             layoutSection.boundarySupplementaryItems = [headerItem()]
-            layoutSection.supplementaryContentInsetsReference = .none
+            layoutSection.supplementaryContentInsetsReference = .safeArea
         } else {
             StreamListLayout.attachHeader(headerItem(), to: layoutSection)
         }
@@ -96,7 +97,7 @@ enum SearchLayout {
         let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(36))
         let group = NSCollectionLayoutGroup.horizontal(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)])
         let section = NSCollectionLayoutSection(group: group)
-        section.contentInsetsReference = grid ? .layoutMargins : .none
+        section.contentInsetsReference = grid ? .layoutMargins : .safeArea
         section.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: grid ? 0 : 16, bottom: 4, trailing: grid ? 0 : 16)
         return section
     }
@@ -108,9 +109,9 @@ enum SearchLayout {
         let section = NSCollectionLayoutSection(group: group)
         section.interGroupSpacing = 8
         section.orthogonalScrollingBehavior = .continuous
-        section.contentInsetsReference = grid ? .layoutMargins : .none
+        section.contentInsetsReference = grid ? .layoutMargins : .safeArea
         section.contentInsets = NSDirectionalEdgeInsets(top: 2, leading: grid ? 0 : 16, bottom: 14, trailing: grid ? 0 : 16)
-        section.supplementaryContentInsetsReference = .none
+        section.supplementaryContentInsetsReference = .safeArea
         section.boundarySupplementaryItems = [headerItem()]
         return section
     }

@@ -112,6 +112,7 @@ final class LibraryViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        collectionView.takePageMargins()
         widthWatch.invalidateIfNeeded(collectionView)
     }
 
@@ -170,7 +171,6 @@ final class LibraryViewController: UIViewController {
         collectionView.backgroundColor = .clear
         collectionView.alwaysBounceVertical = true
         collectionView.runsUnderSideBars()
-        collectionView.preservesSuperviewLayoutMargins = true
         collectionView.keyboardDismissMode = .onDrag
         Fold.invalidateLayout(of: collectionView)
         collectionView.delegate = self
@@ -184,10 +184,8 @@ final class LibraryViewController: UIViewController {
         view.addSubview(collectionView)
         NSLayoutConstraint.activate([
             collectionView.topAnchor.constraint(equalTo: view.topAnchor),
-            collectionView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            collectionView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-        ])
+        ] + collectionView.constraintsToSides(of: view))
     }
 
     private func setUpStates() {

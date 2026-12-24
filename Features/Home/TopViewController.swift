@@ -176,6 +176,7 @@ final class TopViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateTitleView()
+        collectionView.takePageMargins()
         widthWatch.invalidateIfNeeded(collectionView)
     }
 
@@ -495,7 +496,6 @@ final class TopViewController: UIViewController {
         collectionView.backgroundColor = .clear
         collectionView.alwaysBounceVertical = true
         collectionView.runsUnderSideBars()
-        collectionView.preservesSuperviewLayoutMargins = true
         Fold.invalidateLayout(of: collectionView)
         collectionView.delegate = self
         collectionView.dragDelegate = self
@@ -506,10 +506,8 @@ final class TopViewController: UIViewController {
         view.addSubview(collectionView)
         NSLayoutConstraint.activate([
             collectionView.topAnchor.constraint(equalTo: view.topAnchor),
-            collectionView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            collectionView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        ])
+            collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ] + collectionView.constraintsToSides(of: view))
     }
 
     private func setUpDataSource() {

@@ -75,6 +75,7 @@ final class ActivityFilterBar: UIView {
         super.init(frame: frame)
         scroll.showsHorizontalScrollIndicator = false
         scroll.alwaysBounceHorizontal = true
+        scroll.clipsToBounds = false
         scroll.translatesAutoresizingMaskIntoConstraints = false
         stack.axis = .horizontal
         stack.spacing = 8
@@ -564,6 +565,7 @@ final class ActivityRegularsCell: MarginedListCell {
         heading.translatesAutoresizingMaskIntoConstraints = false
         scroll.showsHorizontalScrollIndicator = false
         scroll.alwaysBounceHorizontal = true
+        scroll.clipsToBounds = false
         scroll.translatesAutoresizingMaskIntoConstraints = false
         stack.axis = .horizontal
         stack.spacing = 10

@@ -111,9 +111,10 @@ final class FavoritesViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        collectionView.takePageMargins()
         widthWatch.invalidateIfNeeded(collectionView)
         hearth.rise = collectionView.adjustedContentInset.top
-        hearth.sides = (collectionView.frame.minX, view.bounds.width - collectionView.frame.maxX)
+        hearth.sides = (view.safeAreaInsets.left, view.safeAreaInsets.right)
         updateHearthHeight()
         updateHearthSight()
     }
@@ -170,7 +171,6 @@ final class FavoritesViewController: UIViewController {
         collectionView.backgroundColor = .clear
         collectionView.alwaysBounceVertical = true
         collectionView.runsUnderSideBars()
-        collectionView.preservesSuperviewLayoutMargins = true
         Fold.invalidateLayout(of: collectionView)
         collectionView.delegate = self
         collectionView.dragDelegate = self
@@ -180,10 +180,8 @@ final class FavoritesViewController: UIViewController {
         view.addSubview(collectionView)
         NSLayoutConstraint.activate([
             collectionView.topAnchor.constraint(equalTo: view.topAnchor),
-            collectionView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            collectionView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        ])
+            collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ] + collectionView.constraintsToSides(of: view))
     }
 
     private func makeLayout() -> UICollectionViewCompositionalLayout {
@@ -224,7 +222,7 @@ final class FavoritesViewController: UIViewController {
         let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(height))
         let group = NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)])
         let section = NSCollectionLayoutSection(group: group)
-        section.contentInsetsReference = .none
+        section.contentInsetsReference = .safeArea
         return section
     }
 

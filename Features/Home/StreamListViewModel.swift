@@ -146,7 +146,7 @@ enum StreamListLayout {
         let section = NSCollectionLayoutSection(group: group)
         section.interGroupSpacing = cards ? 14 : 0
         section.orthogonalScrollingBehavior = .groupPaging
-        section.contentInsetsReference = cards ? .layoutMargins : .none
+        section.contentInsetsReference = cards ? .layoutMargins : .safeArea
         section.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 0, bottom: 22, trailing: gutter)
         return section
     }
@@ -298,7 +298,7 @@ enum StreamListLayout {
         let section = NSCollectionLayoutSection(group: group)
         section.interGroupSpacing = cards ? 16 : 10
         section.orthogonalScrollingBehavior = .continuous
-        section.contentInsetsReference = cards ? .layoutMargins : .none
+        section.contentInsetsReference = cards ? .layoutMargins : .safeArea
         section.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: cards ? 0 : 16, bottom: 20, trailing: cards ? 0 : 16)
         return section
     }
@@ -315,7 +315,7 @@ enum StreamListLayout {
         let section = NSCollectionLayoutSection(group: group)
         section.interGroupSpacing = cards ? 16 : 12
         section.orthogonalScrollingBehavior = .continuous
-        section.contentInsetsReference = cards ? .layoutMargins : .none
+        section.contentInsetsReference = cards ? .layoutMargins : .safeArea
         section.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: cards ? 0 : 16, bottom: 22, trailing: cards ? 0 : 16)
         return section
     }

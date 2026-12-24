@@ -41,8 +41,7 @@ extension LibraryViewController {
     /// How many cards a grid row holds: two on an upright phone, as many of at least 200 points as fit on a phone
     /// on its side and 240 on a wider window.
     static func columns(environment: NSCollectionLayoutEnvironment) -> Int {
-        let width = environment.container.effectiveContentSize.width - environment.container.effectiveContentInsets.leading
-            - environment.container.effectiveContentInsets.trailing
+        let width = environment.container.effectiveContentSize.width
         let sideways = OrientationCoordinator.isSideways(environment.traitCollection)
         let cards = StreamListLayout.usesCards(environment.traitCollection)
         guard cards || sideways else { return width > 700 ? 3 : 2 }
@@ -73,8 +72,7 @@ extension LibraryViewController {
     /// Video cards on a rail: most of an upright phone's width so the next one peeks in, and the width of a grid
     /// card on a wider window.
     static func rail(environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
-        let container = environment.container
-        let width = container.effectiveContentSize.width - container.effectiveContentInsets.leading - container.effectiveContentInsets.trailing
+        let width = environment.container.effectiveContentSize.width
         let spacing = spacing(environment)
         let wide = StreamListLayout.usesCards(environment.traitCollection) || OrientationCoordinator.isSideways(environment.traitCollection)
         let cardWidth: CGFloat
