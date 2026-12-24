@@ -630,8 +630,7 @@ final class VideoOverlayView: UIView {
 
             errorStack.centerXAnchor.constraint(equalTo: room.axis.centerXAnchor),
             errorStack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            errorStack.leadingAnchor.constraint(greaterThanOrEqualTo: room.leadingAnchor, constant: 24),
-            errorStack.trailingAnchor.constraint(lessThanOrEqualTo: room.trailingAnchor, constant: -24),
+            errorLabel.widthAnchor.constraint(equalTo: room.widthAnchor, constant: -48).aheadOfWords(),
 
         ])
 

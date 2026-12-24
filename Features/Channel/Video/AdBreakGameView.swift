@@ -105,13 +105,11 @@ final class AdBreakGameView: UIView {
 
             messageLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
             messageLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            messageLabel.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 24),
-            messageLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -24),
+            messageLabel.widthAnchor.constraint(equalTo: widthAnchor, constant: -48).aheadOfWords(),
 
             hintLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
             hintLabel.topAnchor.constraint(equalTo: messageLabel.bottomAnchor, constant: 8),
-            hintLabel.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 24),
-            hintLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -24)
+            hintLabel.widthAnchor.constraint(equalTo: widthAnchor, constant: -48).aheadOfWords()
         ])
     }
 

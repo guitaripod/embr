@@ -516,7 +516,6 @@ final class MediaRowCell: MarginedListCell {
         let text = UIStackView(arrangedSubviews: [titleLabel, metaLabel])
         text.axis = .vertical
         text.spacing = 4
-        text.alignment = .leading
         text.translatesAutoresizingMaskIntoConstraints = false
 
         contentView.addSubview(thumbnail)
