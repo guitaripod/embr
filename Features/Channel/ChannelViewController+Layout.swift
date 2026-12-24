@@ -22,8 +22,10 @@ extension ChannelViewController {
     }
 
     /// The About card appears only when the side-by-side layout leaves room for all of it under
-    /// the stream details; it never takes height from the video.
+    /// the stream details; it never takes height from the video. The columns are laid out after the
+    /// page itself, so after a turn they still have their old size here until they are asked.
     func updateAboutVisibility() {
+        containerStack.layoutIfNeeded()
         let width = mainColumn.bounds.width
         var fits = false
         if currentLayout.arrangement == .sideBySide, aboutView.hasContent, width > 0 {
