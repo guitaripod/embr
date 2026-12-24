@@ -250,8 +250,15 @@ final class RootTabBarController: UITabBarController {
     }
 
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        let turns = (size.width > size.height) != (view.bounds.width > view.bounds.height)
+        layOverPicture(turns && pictureHasWindow(at: size))
+        coordinator.animate { [weak self] _ in
+            self?.keepRoomsAway(turning: turns, at: size)
+        }
         super.viewWillTransition(to: size, with: coordinator)
         coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            self?.keepRoomsAway(turning: false)
+            self?.layOverPicture(false)
             self?.clipGate.rotationDidSettle()
             self?.layOutColumn()
         }
@@ -262,7 +269,7 @@ final class RootTabBarController: UITabBarController {
     func applyWindowShape(force: Bool) {
         let room = OrientationCoordinator.hasRoomForSidebar(in: view.bounds.size)
         let rooms = OrientationCoordinator.usesTabletLayout(for: view.bounds.size)
-        let layout: UITabBarController.Sidebar.Layout = rooms ? .tile : .overlap
+        let layout: UITabBarController.Sidebar.Layout = rooms && !sidebarLiesOverPicture ? .tile : .overlap
         if sidebar.preferredLayout != layout { sidebar.preferredLayout = layout }
         let wantedMode: UITabBarController.Mode = room ? .tabSidebar : .tabBar
         if mode != wantedMode { mode = wantedMode }
@@ -335,6 +342,7 @@ final class RootTabBarController: UITabBarController {
     var lastRoom: Tab?
     private var hidesChromeForPlayback = false
     private var restoresSidebar = false
+    private var sidebarLiesOverPicture = false
 
     /// A playing video wants the whole window, so on iPad the floating tab bar and an open
     /// sidebar step aside while a channel or video is on screen and return when the viewer goes
@@ -347,6 +355,31 @@ final class RootTabBarController: UITabBarController {
         restoresSidebar = !sidebar.isHidden
         setTabBarHidden(true, animated: false)
         sidebar.isHidden = true
+    }
+
+    /// An iPad turned sideways brings its sidebar in by itself, also beside a picture that has the window. It is put away
+    /// at the start of the turn and without animation, before a frame shows it, and what the turn made of it is what the
+    /// viewer finds on leaving the picture.
+    func keepRoomsAway(turning: Bool, at size: CGSize? = nil) {
+        guard pictureHasWindow(at: size) else { return }
+        if turning || !sidebar.isHidden { restoresSidebar = !sidebar.isHidden }
+        if !sidebar.isHidden { UIView.performWithoutAnimation { sidebar.isHidden = true } }
+    }
+
+    /// Whether the window belongs to the picture in front, or will in a window of `size`. A room that is no such page, the
+    /// Clips room, has asked for the window itself.
+    private func pictureHasWindow(at size: CGSize?) -> Bool {
+        guard hidesChromeForPlayback else { return false }
+        guard let page = selectedNavigationController?.topViewController as? WindowTaking else { return true }
+        return size.map(page.takesWindow(at:)) ?? page.takesWindow
+    }
+
+    /// While a turn brings the sidebar in only to have it put away again, it lies over the picture instead of beside it, so
+    /// that the page is laid out once for the turned window rather than narrow first.
+    private func layOverPicture(_ over: Bool) {
+        guard over != sidebarLiesOverPicture else { return }
+        sidebarLiesOverPicture = over
+        applyWindowShape(force: false)
     }
 
     /// Brings the rooms back once no page in front has the window to itself: the page has gone, or a stream has left full

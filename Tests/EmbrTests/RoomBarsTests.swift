@@ -10,6 +10,11 @@ import UIKit
 struct RoomBarsTests {
     private final class Stage: UIViewController, PlaybackPage, WindowTaking {
         var takesWindow = true
+        var standsBesideItsChatSideways = false
+
+        func takesWindow(at size: CGSize) -> Bool {
+            takesWindow && !(standsBesideItsChatSideways && size.width > size.height)
+        }
     }
 
     private static func rooms(with stage: Stage) throws -> RootTabBarController {
@@ -46,6 +51,33 @@ struct RoomBarsTests {
         rooms.endPlayback()
         await Self.nextTurn()
         #expect(!rooms.isTabBarHidden)
+    }
+
+    /// UIKit shows the sidebar by itself when an iPad is turned sideways, here without a turn. The end of the turn puts it away
+    /// again beside a picture that has the window, and leaving the picture brings it back.
+    @Test func aSidebarThatComesInWithATurnLeavesThePictureItsWindow() async throws {
+        let stage = Stage()
+        let rooms = try Self.rooms(with: stage)
+        rooms.beginPlayback()
+        rooms.sidebar.isHidden = false
+        rooms.keepRoomsAway(turning: true)
+        #expect(rooms.sidebar.isHidden)
+        #expect(rooms.isTabBarHidden)
+        stage.takesWindow = false
+        rooms.endPlayback()
+        await Self.nextTurn()
+        #expect(!rooms.sidebar.isHidden)
+        #expect(!rooms.isTabBarHidden)
+    }
+
+    @Test func aStreamThatStandsBesideItsChatAfterATurnKeepsTheSidebar() throws {
+        let stage = Stage()
+        let rooms = try Self.rooms(with: stage)
+        rooms.beginPlayback()
+        stage.standsBesideItsChatSideways = true
+        rooms.sidebar.isHidden = false
+        rooms.keepRoomsAway(turning: true, at: CGSize(width: 1210, height: 834))
+        #expect(!rooms.sidebar.isHidden)
     }
 
     @Test func aPictureThatOpensBesideItsChatLeavesTheRooms() throws {
