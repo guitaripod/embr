@@ -1,23 +1,32 @@
 # Embr
 
-A native UIKit Twitch client for iPhone and iPad: browse, watch and chat. It uses the modern Twitch API surface (EventSub for chat, Helix for everything else), plays video with AVPlayer, and keeps every secret in a Cloudflare Worker.
+<p align="center">
+  <img src="docs/screenshots/embr.webp" alt="Embr on an open iPhone Duo, a Spanish stream with English subtitles beside its chat, between two iPhones: Favorites as a fire, and a chat in a style of its own" width="100%">
+</p>
 
-**[Download on the App Store](https://apps.apple.com/us/app/embr-live-streams/id6784940198)**: free, iPhone and iPad, iOS 18 or later. Founding Member is an optional one-time purchase that unlocks only looks. More at [midgarcorp.cc/embr](https://midgarcorp.cc/embr/).
+A native UIKit Twitch client for iPhone and iPad, with subtitles in your language: Embr hears a stream a few seconds before you do. It uses the modern Twitch API surface (EventSub for chat, Helix for everything else), plays video with AVPlayer, and keeps every secret in a Cloudflare Worker.
+
+**[Download on the App Store](https://apps.apple.com/us/app/embr-live-streams/id6784940198)**: free, iPhone and iPad, iOS 18 or later. Founding Member is an optional one-time purchase for looks and an experimental low latency mode. More at [midgarcorp.cc/embr](https://midgarcorp.cc/embr/).
 
 Inspired by [chatsen](https://github.com/chatsen/chatsen) and [frosty](https://github.com/tommyxchow/frosty), with deliberate departures: EventSub instead of IRC, native AVPlayer instead of a WebView, and a Worker-backed Authorization Code flow instead of the embedded implicit one.
 
 ## Features
 
-- **Watch:** AVPlayer with Picture in Picture, audio-only mode and a native screen over ad breaks. On iPad, video and chat sit side by side in wide windows and stack in narrow ones.
+- **Subtitles:** live streams and past broadcasts, as spoken or translated, written on the device from the stream's own sound (iOS 26, an iPhone 12 or newer, an iPad with an A14 or M1 chip or newer). The microphone is never used and the sound never leaves the device.
+- **They read your message:** when the streamer reads your message aloud it gets a tick, and the phone buzzes a few seconds before you hear it.
+- **Go back in a live stream:** ten seconds at a time, along the bar, or from the beginning if the streamer keeps recordings. The chat goes back with the picture, and What Was Said lists every line, to search or to tap and hear again.
+- **Watch:** AVPlayer with Picture in Picture, audio-only mode and a native screen over ad breaks. On iPad, video and chat sit side by side in wide windows and stack in narrow ones; full screen has five layouts for chat.
 - **Chat:** Twitch, 7TV, BetterTTV and FrankerFaceZ emotes, mentions and highlights, swipe to reply, user cards, and VOD chat replay.
-- **Chats tab:** several chats open without their video, with unread and mention counts; up to three side by side on iPad. Mentions gathers what mentions you from every open chat.
+- **Chats tab:** several chats open without their video, with unread and mention counts; up to three side by side on iPad, each in a style of its own. Mentions gathers what mentions you from every open chat.
 - **Moderator Tools** (opt-in): AutoMod's held messages, unban requests, the moderation log, and delete, time out or ban from a user card.
 - **Safety:** a content filter, report and block on every message.
-- **Following and favorites**, with favorites synced between iPhone and iPad through iCloud; search; browse by category.
+- **Following and favorites**, with favorites burning as a fire, the busiest channel in the middle, and synced between iPhone and iPad through iCloud; search; a page for every category and every streamer; live alerts for the channels you pick.
+- **Library:** broadcasts left halfway, new ones from your favorites, saved clips and Watch Later.
 - **Sharing:** a clip, a channel, a moment in a broadcast, a category or a lineup of favorites as a page anyone can open at embr.midgarcorp.cc, with a line of chat and its emotes along; or a chat message as a picture.
 - **Settings** laid out like the Settings app, with search.
 - **Sidebar on iPhone.** A swipe from the left, or the button on each tab's first screen, brings the iPad's sidebar to the iPhone: a live channel to watch now, Following, Favorites, Top, Chats, Search, Settings, every channel live now, the channel on screen, your open chats, offline favorites, what you watched last, and Embr Studio.
-- **Founding Member:** themes, accent colors, chat fonts, app icons, and a flame badge with a founding number that other Embr viewers see. Every look can be tried on first.
+- **iPhone Duo:** every screen is laid out for both displays, half open too, and a stream goes on as the phone opens or closes.
+- **Founding Member:** themes, accent colors, chat fonts, seventeen chat styles, subtitle looks, app icons, and a flame badge with a founding number that other Embr viewers see. Every look can be tried on first.
 
 ## What's here
 

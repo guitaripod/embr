@@ -7,9 +7,9 @@ strangers' messages. Each screen is posed by the `SHOT_` switches `App/Screensho
 nothing is tapped. The simulator is launched once per screen in the target language and photographed once
 the screen has had its time and shows the subtitle, the news or the message a shot is about. The app itself
 writes down where those are twice a second (`SHOT_PLACES=1`), and a picture counts only when it says the same
-before and after it was taken, so none catches a subtitle that is changing. Only beside the list of what was said,
-where the stream goes on, may one line have taken the place of another. A message that is read aloud first gets
-the seconds its light takes to run over it. A picture of the wrong size and a blank one are taken again, five times at
+before and after it was taken, so none catches a subtitle that is changing. Beside the list of what was said the
+stream goes on, so there the picture is taken of a line that has just come. A message that is read aloud first
+gets the seconds its light takes to run over it. A picture of the wrong size and a blank one are taken again, five times at
 most. A screen that failed them all is named at the end, and the run goes on with the others.
 
 Subtitles are written in the language of the picture. The streamer speaks Spanish, and Japanese for the
@@ -66,6 +66,7 @@ STATUS_BAR = ["--time", "9:41", "--dataNetwork", "wifi", "--wifiMode", "active",
               "--operatorName", ""]
 READ = ("subtitle", "news", "message")
 LIGHT_RUNS = 13
+LINE_FADES = 0.5
 SCALE = {"iphone": 3, "ipad": 2, "duo": 3}
 DUO_POSES = {"book-landscape": ("subtitles", "subtitles-large", "again", "styles"),
              "laptop-portrait": ("readaloud", "readaloud-large", "hearth"),
@@ -78,8 +79,9 @@ SIZES = {"iphone": {(1320, 2868), (2868, 1320)}, "ipad": {(2064, 2752)}}
 @dataclass
 class Shot:
     """One screen: the switches that pose it, the seconds it gets, the parts that must be on it, the seconds they get once
-    they are, whether iOS's own text size is turned up for it, and whether the parts have to hold still, which a stream
-    that goes on under its list of lines does not do."""
+    they are, whether iOS's own text size is turned up for it, whether the parts have to hold still, which a stream that
+    goes on under its list of lines does not do, whether only the site shows it, which is in English, and what is said
+    to the app at launch besides the switches."""
 
     name: str
     switches: dict
@@ -89,6 +91,8 @@ class Shot:
     settles: float = 2
     large: bool = False
     still: bool = True
+    site: bool = False
+    arguments: tuple = ()
 
 
 def foreign_stream(language):
@@ -124,6 +128,11 @@ def shots(language):
         Shot("audio", {"SHOT_ROUTE": "channelaudio", "SHOT_CHANNEL": "quietmoth"}, 9),
         Shot("usercard", {"SHOT_ROUTE": "usercard", "SHOT_CHANNEL": "lumenfox", "SHOT_MODERATOR": "1", "SHOT_EVENTSAFTER": "600"}, 10),
         Shot("supporter", {"SHOT_ROUTE": "supporter"}, 7),
+        Shot("site-mentions", {"SHOT_ROUTE": "chats", "SHOT_SHEET": "mentions"}, 13, devices=("iphone",), site=True),
+        Shot("site-chatters", {"SHOT_ROUTE": "chatters", "SHOT_CHANNEL": "lumenfox", "SHOT_EVENTSAFTER": "600"}, 12,
+             devices=("iphone",), site=True),
+        Shot("site-moderation", {"SHOT_ROUTE": "modqueue", "SHOT_CHANNEL": "lumenfox", "SHOT_EVENTSAFTER": "600"}, 12,
+             devices=("iphone",), site=True, arguments=("-screenshotModerator", "1")),
     ]
 
 
@@ -181,9 +190,20 @@ def camera(sim, device):
     return take
 
 
+def at_rest(notes, shot, until):
+    """What is on screen once it holds still, or none when it was changing: the same twice in half a second, or, while the
+    stream goes on, a line that has just taken the place of the one before and has faded in."""
+    first, then = seen(notes), seen(notes)
+    if shot.still:
+        return then if then == first else {}
+    while then == first and time.monotonic() < until:
+        then = seen(notes)
+    time.sleep(LINE_FADES)
+    return then
+
+
 def catch(take, notes, shot):
-    """A picture with everything on it the shot is about, the same for half a second before it was taken and after it,
-    and where that is."""
+    """A picture with everything on it the shot is about, the same before it was taken and after it, and where that is."""
     if not shot.shows:
         return take(), {}
     until = time.monotonic() + 45
@@ -192,9 +212,11 @@ def catch(take, notes, shot):
             return None, {}
     time.sleep(shot.settles)
     while time.monotonic() < until:
-        first, before = seen(notes), seen(notes)
+        before = at_rest(notes, shot, until)
+        if not set(shot.shows) <= set(before):
+            continue
         image, after = take(), seen(notes)
-        if set(shot.shows) <= set(before) & set(after) and (not shot.still or first == before == after):
+        if after == before:
             return image, before
     return None, {}
 
@@ -237,7 +259,7 @@ def shoot(sim, device, language, shot, pose, path, notes):
         notes.unlink(missing_ok=True)
         sizes = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"] if shot.large else []
         simctl("launch", sim, BUNDLE, "-AppleLanguages", f"({interface})", "-AppleLocale", LANGUAGES[interface], *sizes,
-               environment={**COMMON, **shot.switches})
+               *shot.arguments, environment={**COMMON, **shot.switches})
         time.sleep(shot.seconds)
         image, parts = catch(camera(sim, device), notes, shot)
         if image is None:
@@ -261,6 +283,7 @@ def pictures(args, language, pose):
         path = args.out / args.device / language / f"{shot.name}{'__' + pose.name if pose.name else ''}.png"
         skipped = shot.name not in pose.shots if pose.shots else args.device not in shot.devices
         skipped = skipped or (args.shot and shot.name not in args.shot)
+        skipped = skipped or (shot.site and language != "en")
         skipped = skipped or (language in READ_ONLY and shot.name not in IN_READ_ONLY)
         if not skipped and not (args.missing and path.exists()):
             yield shot, path

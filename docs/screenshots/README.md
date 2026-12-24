@@ -1,7 +1,7 @@
 # App Store screenshots
 
 Ten panels for the iPhone 6.9" (1320×2868), ten for the iPad 13" (2064×2752) and ten for the iPhone Duo over its
-four sizes, in all 24 listing languages, plus the text-free Header and Search Results image (5244×2950). Every
+four sizes, in all 24 listing languages, plus the Header (3840×1646) and the Search Results image (3840×2560). Every
 panel is the same design: a dark night with ember and violet light drifting across the whole set, a two-line
 headline whose second line glows in Embr's ember gradient, a short line under it, and the capture in its real
 device frame (`frames`). What a panel is about stands in big letters over the spot where the device shows it, and
@@ -37,7 +37,9 @@ scripts/capture-store-panels.py --sim <iPhone 17 Pro Max> --app <Debug-iphonesim
 scripts/capture-store-panels.py --sim <iPad Pro 13"> --app <…/Embr.app> --device ipad
 scripts/capture-store-panels.py --sim <iPhone Duo> --app <…/Embr.app> --device duo
 scripts/store-panels.py                 # every device and locale into store/shots/<device>/<locale>/
-scripts/store-panels.py --creative      # store/creative/<locale>/header.png
+scripts/store-panels.py --creative      # store/creative/[<locale>/]{header-3840x1646,search-3840x2560}.png
+scripts/site-pictures.py                # the pictures of midgarcorp.cc/embr, and the one in the app's README
+scripts/site-hero.py take.mov 7.95 8    # its moving phone: a recording, where the loop starts, how long it is
 midgar shots embr --train ios --apply   # upload
 ```
 
@@ -56,6 +58,14 @@ picture takes about 25 seconds.
   that simulator's Settings › Multitasking & Gestures first, or every picture has the window's resizing corner.
 - **iPhone Duo captures** need `duoctl` and the `iphone-duo` skill, whose `capture.py` knows the poses. The App Store takes
   ten pictures per language over all four sizes.
+- **The page's pictures** need three English captures of their own (`site-mentions`, `site-chatters`,
+  `site-moderation`), which `capture-store-panels.py` takes with the iPhone's others. After either site script run
+  `node scripts/generate-screenshot-variants.mjs` and `node scripts/generate-picture-revisions.mjs` in `web/midgarcorp`,
+  or its build stops at the first new picture.
+- **The App Preview** (`store/previews/ios/IPHONE_67.mp4`, gitignored) is cut from five takes of the demo world by the method
+  in `ops/runbooks/screenshots-and-previews.md`. Its takes, taps and cut list stay in `~/Videos/previews/embr/` on the Mac; the
+  page's moving phone is one of the same takes. Pin the simulator's status bar with `--batteryState discharging`, or the
+  battery is green.
 - **A folded iPhone Duo is `frames`' own picture of it** (`iPhone Duo Book Pose`, `iPhone Duo Laptop Pose`), never a flat one
   bent here. Its screen is not a rectangle there, so `store-panels.py` measures once where each pixel of a capture ends up, by
   framing pictures whose colors are coordinates (`fold_map`, kept in `marketing/framed/duo/<pose>.npy`), and stands the
@@ -64,6 +74,9 @@ picture takes about 25 seconds.
 - **Layouts** (`Panel.layout`): `beside` sets the text in a column next to the whole device, on the other side in Arabic;
   `table` stands a laptop on its reflection; `pair` lays the closed Duo over the open one at its true size; `wide` and
   `stack` are for devices held sideways.
+- **The Header has no words of its own; the Search Results image has the first panel's.** iOS 27 shows the latter in search in
+  place of the screenshots, about 360 points wide, so it says one thing. `tools/store/place_creative.py` puts both on an
+  editable version.
 - **Look at every panel in every language** at full size before it is uploaded: texts are cut, broken or wrong in one
   language and fine in the next.
 

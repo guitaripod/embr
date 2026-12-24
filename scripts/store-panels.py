@@ -308,12 +308,19 @@ def direction(locale):
     return "rtl" if locale == "ar-SA" else None
 
 
+def thickening(font):
+    """How far a headline's strokes are drawn past their edges: nothing, but for Traditional Chinese, whose boldest face on
+    the system that Pillow can read is a medium one and stands thin beside every other language's headline."""
+    return font.size * 0.009 if font.getname() == ("Heiti TC", "Medium") else 0
+
+
 def line_image(text, font, accent, way):
     """One headline line as an RGBA image, white or filled with the ember gradient."""
     left, top, right, bottom = font.getbbox(text, direction=way)
     width, height = right - left + 8, bottom - top + 8
     mask = Image.new("L", (width, height), 0)
-    ImageDraw.Draw(mask).text((4 - left, 4 - top), text, font=font, fill=255, direction=way)
+    ImageDraw.Draw(mask).text((4 - left, 4 - top), text, font=font, fill=255, direction=way, stroke_width=thickening(font),
+                              stroke_fill=255)
     if accent:
         fill = gradient_fill((width, height)).convert("RGBA")
     else:
@@ -483,7 +490,7 @@ def draw_text(base, caption, locale, canvas, top):
     lines = headline_lines(caption, locale)
     title, size = fit_title(lines, locale, canvas, max_width)
     y = top
-    step = int(size * 1.08)
+    step = line_step(size, locale)
     for number, line in enumerate(lines):
         image, offset = line_image(line, title, number == caption.get("accent", 1), direction(locale))
         x = (canvas.width - image.width) // 2
@@ -497,6 +504,12 @@ def draw_text(base, caption, locale, canvas, top):
         draw.text(((canvas.width - width) / 2, y), line, font=sub, fill=(255, 255, 255, 178), direction=direction(locale))
         y += int(sub.size * 1.3)
     return y
+
+
+def line_step(size, locale, times=1.08):
+    """How far a headline's lines stand apart. Thai writes vowels and tones over and under its letters, which touch those of
+    the next line at the distance other scripts have."""
+    return int(size * (1.32 if locale == "th" else times))
 
 
 def draw_line(base, runs, font, locale, x, y, width, side):
@@ -523,11 +536,11 @@ def wide_headline(base, caption, locale, canvas, top):
         title, _ = fonts(locale, size, canvas.sub_size)
         if sum(title.getlength(line) for line in lines) + size * 0.27 <= room:
             draw_line(base, runs, title, locale, canvas.margin, top, room, 0.5)
-            return top + int(size * 1.14)
+            return top + line_step(size, locale, 1.14)
     title, size = fit_title(lines, locale, replace(canvas, title_size=int(canvas.title_size * 0.8)), room)
     for run in runs:
         draw_line(base, [run], title, locale, canvas.margin, top, room, 0.5)
-        top += int(size * 1.08)
+        top += line_step(size, locale)
     return top + int(size * 0.06)
 
 
@@ -619,7 +632,7 @@ def draw_column(base, caption, locale, canvas, brand):
     x = canvas.width - canvas.margin - room if right else canvas.margin
     title, runs = column_headline(caption, locale, canvas, room)
     sub, lines = column_sub(caption, locale, canvas, room)
-    step, sub_step = int(title.size * 1.07), int(sub.size * 1.36)
+    step, sub_step = line_step(title.size, locale, 1.07), int(sub.size * 1.36)
     mark = int(canvas.title_size * 0.62) if brand else 0
     height = mark + (int(mark * 0.62) if brand else 0) + step * len(runs) + int(sub.size * 0.7) + sub_step * len(lines)
     y = (canvas.height - height) // 2 - int(canvas.height * 0.012)
@@ -1005,7 +1018,7 @@ def search(locale, table):
     stand = stand_of(path, device, panel.shot, x, y, scale)
     room = int(SEARCH.width * SEARCH.column)
     title, runs = column_headline(caption_for(locale, panel.key, table), locale, SEARCH, room)
-    step = int(title.size * 1.09)
+    step = line_step(title.size, locale, 1.09)
     left, line = SEARCH.width - SEARCH.margin - room if right else SEARCH.margin, (SEARCH.height - step * len(runs)) // 2 - int(title.size * 0.06)
     for run in runs:
         draw_line(base, [run], title, locale, left, line, room, 1 if right else 0)
