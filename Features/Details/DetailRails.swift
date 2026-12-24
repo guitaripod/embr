@@ -104,6 +104,16 @@ final class RailTile: UIControl {
 
     isolated deinit { loadTask?.cancel() }
 
+    /// The room tiles with these titles take: two lines of title only when one of them needs both.
+    static func size(width: CGFloat, aspect: CGFloat, titles: [String], subtitle: Bool = false) -> CGSize {
+        let font = DetailStyle.font(.subheadline, size: 14, weight: .semibold)
+        var size = size(width: width, aspect: aspect, subtitle: subtitle)
+        if titles.allSatisfy({ ceil(($0 as NSString).size(withAttributes: [.font: font]).width) <= width }) {
+            size.height -= floor(font.lineHeight)
+        }
+        return size
+    }
+
     /// The room a tile takes at most: its picture, two lines of title when it has one and a line of subtitle.
     static func size(width: CGFloat, aspect: CGFloat, title: Bool = true, subtitle: Bool = false) -> CGSize {
         var height = width / aspect

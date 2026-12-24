@@ -20,6 +20,7 @@ final class DetailPageView: UIView, UITableViewDataSource, UITableViewDelegate {
     private var heights: [String: CGFloat] = [:]
     private var buildSteps: CADisplayLink?
     private var stepTally = (sections: 0, frames: 0, longest: 0.0)
+    private var slowest = (key: "", time: 0.0)
     private static let frameBudget: CFTimeInterval = 0.006
 
     init() {
@@ -66,6 +67,16 @@ final class DetailPageView: UIView, UITableViewDataSource, UITableViewDelegate {
         super.safeAreaInsetsDidChange()
         scrollView.contentInset.bottom = safeAreaInsets.bottom
         scrollView.verticalScrollIndicatorInsets = UIEdgeInsets(top: safeAreaInsets.top, left: 0, bottom: safeAreaInsets.bottom, right: 0)
+    }
+
+    /// The width a section gets in the page as it is now.
+    var contentWidth: CGFloat {
+        let room = bounds.width - safeAreaInsets.left - safeAreaInsets.right - 2 * DetailStyle.gutter
+        return max(min(room, DetailStyle.maxContentWidth), 0)
+    }
+
+    func scrollToTop() {
+        scrollView.setContentOffset(CGPoint(x: 0, y: -scrollView.adjustedContentInset.top), animated: true)
     }
 
     func numberOfSections(in tableView: UITableView) -> Int { 2 }
@@ -136,7 +147,10 @@ final class DetailPageView: UIView, UITableViewDataSource, UITableViewDelegate {
                 left = true
                 break
             }
-            built[block.key] = (block.signature, cell(holding: block.make(), for: block.key))
+            let began = CACurrentMediaTime()
+            built[block.key] = (block.signature, cell(holding: block.make(), of: block))
+            let time = CACurrentMediaTime() - began
+            if time > slowest.time { slowest = (block.key, time) }
             builtAny = true
             stepTally.sections += 1
         }
@@ -148,34 +162,37 @@ final class DetailPageView: UIView, UITableViewDataSource, UITableViewDelegate {
             startSteps()
         } else {
             stopSteps()
-            MidgarLog.info("\(logName) built \(stepTally.sections) sections over \(stepTally.frames) frames, longest \(Int(stepTally.longest * 1000)) ms", category: .ui)
+            MidgarLog.info("\(logName) built \(stepTally.sections) sections over \(stepTally.frames) frames, longest \(Int(stepTally.longest * 1000)) ms, slowest section \(slowest.key) \(Int(slowest.time * 1000)) ms", category: .ui)
             stepTally = (0, 0, 0)
+            slowest = ("", 0)
         }
     }
 
     /// The row for a block's view: the block's own row again when it has one, so a section built anew replaces its
     /// content in place.
-    private func cell(holding view: UIView?, for key: String) -> DetailBlockCell? {
+    private func cell(holding view: UIView?, of block: DetailBlock) -> DetailBlockCell? {
         guard let view else { return nil }
-        let cell = built[key]?.cell ?? DetailBlockCell()
-        cell.hold(view)
+        let cell = built[block.key]?.cell ?? DetailBlockCell()
+        cell.hold(view, gap: block.gap)
         return cell
     }
 
-    /// Shows the built sections in the blocks' order, inserting and removing rows for the ones that came or went.
+    /// Shows the built sections in the blocks' order, inserting and removing rows for the ones that came or went. The
+    /// rows change inside the update, since a table that has not loaded yet counts its old rows as the update begins.
     private func arrange() {
         let keys = Set(wanted.map(\.key))
         built = built.filter { keys.contains($0.key) }
         let next = wanted.map(\.key).filter { built[$0]?.cell != nil }
         guard next != shown else { return }
         let difference = next.difference(from: shown)
-        shown = next
         guard window != nil else {
+            shown = next
             scrollView.reloadData()
             return
         }
         UIView.performWithoutAnimation {
             scrollView.performBatchUpdates {
+                shown = next
                 let removed = difference.removals.map { Self.row(of: $0) }
                 let inserted = difference.insertions.map { Self.row(of: $0) }
                 if !removed.isEmpty { scrollView.deleteRows(at: removed, with: .none) }
@@ -205,6 +222,10 @@ final class DetailPageView: UIView, UITableViewDataSource, UITableViewDelegate {
 
 /// One section's row: the section centred, at most ``DetailStyle/maxContentWidth`` wide, inside the gutters (the table
 /// keeps rows inside the safe area), with the space to the next section under it.
+///
+/// The section's width outranks its hold on the row's foot. The table gives a row its old height until it has measured
+/// the new one, and a section of pictures at fixed shapes met a height too low for it by growing narrow instead, which
+/// the table then measured and kept: a profile's panels stood 28 points wide.
 @MainActor
 private final class DetailBlockCell: UITableViewCell {
     private var content: UIView?
@@ -218,16 +239,18 @@ private final class DetailBlockCell: UITableViewCell {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func hold(_ view: UIView) {
+    func hold(_ view: UIView, gap: CGFloat) {
         content?.removeFromSuperview()
         content = view
         view.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(view)
         let width = view.widthAnchor.constraint(equalTo: contentView.widthAnchor, constant: -2 * DetailStyle.gutter)
         width.priority = .required - 1
+        let foot = view.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -gap)
+        foot.priority = .required - 2
         NSLayoutConstraint.activate([
             view.topAnchor.constraint(equalTo: contentView.topAnchor),
-            view.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -DetailStyle.sectionSpacing),
+            foot,
             view.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
             view.widthAnchor.constraint(lessThanOrEqualToConstant: DetailStyle.maxContentWidth),
             view.leadingAnchor.constraint(greaterThanOrEqualTo: contentView.leadingAnchor, constant: DetailStyle.gutter),
@@ -236,15 +259,18 @@ private final class DetailBlockCell: UITableViewCell {
     }
 }
 
-/// One section of a detail page: a key that names it, a signature of what it shows and how to build it.
+/// One section of a detail page: a key that names it, a signature of what it shows, the space under it and how to
+/// build it.
 struct DetailBlock {
     let key: String
     let signature: String
+    let gap: CGFloat
     let make: @MainActor () -> UIView?
 
-    init(_ key: String, _ signature: String, make: @escaping @MainActor () -> UIView?) {
+    init(_ key: String, _ signature: String, gap: CGFloat = 28, make: @escaping @MainActor () -> UIView?) {
         self.key = key
         self.signature = signature
+        self.gap = gap
         self.make = make
     }
 }

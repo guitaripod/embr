@@ -143,19 +143,18 @@ enum StatGrid {
 }
 
 /// Views in rows, fewer to a row in a narrow window than in a wide one, rebuilt when the window's width class changes.
+/// The last row's views share its whole width, so none stands beside a hole.
 @MainActor
 final class AdaptiveGrid: UIStackView {
     private let items: [UIView]
     private let compactColumns: Int
     private let regularColumns: Int
-    private let rowAlignment: UIStackView.Alignment
     private var columns = 0
 
-    init(_ items: [UIView], compactColumns: Int, regularColumns: Int, spacing: CGFloat, rowAlignment: UIStackView.Alignment = .fill) {
+    init(_ items: [UIView], compactColumns: Int, regularColumns: Int, spacing: CGFloat) {
         self.items = items
         self.compactColumns = compactColumns
         self.regularColumns = regularColumns
-        self.rowAlignment = rowAlignment
         super.init(frame: .zero)
         axis = .vertical
         self.spacing = spacing
@@ -167,7 +166,7 @@ final class AdaptiveGrid: UIStackView {
     required init(coder: NSCoder) { fatalError() }
 
     private func rebuild() {
-        let wanted = traitCollection.horizontalSizeClass == .regular ? regularColumns : compactColumns
+        let wanted = Self.columns(for: items.count, atMost: traitCollection.horizontalSizeClass == .regular ? regularColumns : compactColumns)
         guard wanted != columns else { return }
         columns = wanted
         arrangedSubviews.forEach { $0.removeFromSuperview() }
@@ -175,13 +174,15 @@ final class AdaptiveGrid: UIStackView {
             let row = UIStackView()
             row.axis = .horizontal
             row.spacing = spacing
-            row.alignment = rowAlignment
             row.distribution = .fillEqually
-            for index in start..<(start + columns) {
-                row.addArrangedSubview(index < items.count ? items[index] : UIView())
-            }
+            items[start..<min(start + columns, items.count)].forEach(row.addArrangedSubview)
             addArrangedSubview(row)
         }
+    }
+
+    /// One column fewer when a wide window would leave a single view on the last row.
+    private static func columns(for count: Int, atMost most: Int) -> Int {
+        most > 2 && count > most && count % most == 1 ? most - 1 : most
     }
 }
 
@@ -314,7 +315,7 @@ final class BarRow: UIStackView {
             top.addArrangedSubview(chevron)
         }
         let track = UIView()
-        track.backgroundColor = Theme.surfaceElevated
+        track.backgroundColor = .tertiarySystemFill
         track.layer.cornerRadius = 4
         let fill = UIView()
         fill.backgroundColor = color
@@ -440,7 +441,7 @@ final class WeekdayBars: UIStackView {
             let day = (first + offset) % 7
             let count = counts.indices.contains(day) ? counts[day] : 0
             let bar = UIView()
-            bar.backgroundColor = count == 0 ? Theme.surfaceElevated : Theme.accent.withAlphaComponent(0.35 + 0.65 * CGFloat(count) / CGFloat(top))
+            bar.backgroundColor = count == 0 ? .tertiarySystemFill : Theme.accent.withAlphaComponent(0.35 + 0.65 * CGFloat(count) / CGFloat(top))
             bar.layer.cornerRadius = 5
             bar.layer.cornerCurve = .continuous
             let holder = UIView()
