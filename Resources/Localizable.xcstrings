@@ -38464,7 +38464,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ライブ通知をオンにしますか？"
+            "value": "ライブ通知を使いますか？"
           }
         },
         "ko": {
@@ -56858,7 +56858,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vous avez tout vu des nouveautés."
+            "value": "Vous avez vu toutes les nouveautés."
           }
         },
         "is": {
@@ -84569,7 +84569,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld개 중 %lld개"
+            "value": "%2$lld개 중 %1$lld개"
           }
         },
         "nb": {
@@ -157118,7 +157118,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acaba de empezar"
+            "value": "Acaban de empezar"
           }
         },
         "fi": {
@@ -157130,7 +157130,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vient de passer en direct"
+            "value": "En direct depuis peu"
           }
         },
         "is": {
@@ -157172,7 +157172,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acabou de entrar ao vivo"
+            "value": "Acabaram de entrar ao vivo"
           }
         },
         "sv": {
