@@ -87,7 +87,8 @@ final class ChatViewController: UIViewController {
     let moderationBar = ModerationBar()
     var composerKeyboardBottom: NSLayoutConstraint?
     var composerUnderKeyboard: NSLayoutConstraint?
-    var awaitsKeyboard = false
+    var keyboardAnchor: KeyboardAnchorView?
+    var foot = FootMotion()
     private var moderationBarHeight: NSLayoutConstraint?
     let searchField = UISearchTextField()
     private let emptyLabel = UILabel()
@@ -447,13 +448,13 @@ final class ChatViewController: UIViewController {
         composer.isExemptFromSlowMode = canModerate
         composer.onEditingChanged = { [weak self] editing in
             guard let self else { return }
-            if editing, self.isPaused { self.jumpToLatest() }
             if !editing { self.settleIfSwipedAway() }
             if self.foldsIdleComposer, self.composerOpen != editing {
                 self.composerOpen = editing
                 self.applyComposerPlacement(animated: true)
                 if !editing { self.onComposerSummaryChanged?() }
             }
+            if editing, self.isPaused { self.returnToNewest() }
             self.delegate?.chatViewController(self, isComposing: editing)
         }
         composer.onWillBeginEditing = { [weak self] in
@@ -474,7 +475,10 @@ final class ChatViewController: UIViewController {
         let barHeight = moderationBar.heightAnchor.constraint(equalToConstant: 0)
         moderationBarHeight = barHeight
 
-        let keyboardTop = KeyboardAnchorView(filling: view).keyboardTop
+        let anchor = KeyboardAnchorView(filling: view)
+        anchor.onMove = { [weak self] in self?.keyboardMoves($0) }
+        keyboardAnchor = anchor
+        let keyboardTop = anchor.keyboardTop
         applyComposerStyle()
         let docked = moderationBar.bottomAnchor.constraint(equalTo: composer.topAnchor)
         dockedBottom = docked
@@ -501,7 +505,6 @@ final class ChatViewController: UIViewController {
             self, selector: #selector(voiceOverChanged),
             name: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil
         )
-        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillMove(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil) // duo-audit:ignore only times the foot composer's move to the keyboard's; the composer follows keyboardLayoutGuide
         applyComposerPlacement(animated: false)
     }
 
@@ -676,7 +679,8 @@ final class ChatViewController: UIViewController {
         present(navigation, animated: true)
     }
 
-    private func apply(_ snapshot: ChatSnapshot) {
+    func apply(_ next: ChatSnapshot) {
+        guard let snapshot = rowsToShow(next) else { return }
         isPaused = snapshot.isPaused
         emptyLabel.isHidden = !snapshot.rows.isEmpty
         if snapshot.rows.isEmpty {
@@ -745,7 +749,8 @@ final class ChatViewController: UIViewController {
         }
         let shouldStickToBottom = !snapshot.isPaused
         let finish = { [weak self] in
-            guard let self, shouldStickToBottom, !self.collectionView.isTracking, !self.collectionView.isDecelerating else { return }
+            guard let self, shouldStickToBottom, self.foot.wait == nil,
+                  !self.collectionView.isTracking, !self.collectionView.isDecelerating else { return }
             self.scrollToLatest(animated: false)
         }
         if snapshot.relayout {
@@ -806,11 +811,6 @@ final class ChatViewController: UIViewController {
         present(card, animated: true)
     }
 
-    private func scrollToLatest(animated: Bool) {
-        guard collectionView.numberOfSections > 0, collectionView.numberOfItems(inSection: 0) > 0 else { return }
-        collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: animated)
-    }
-
     /// Enables moderator actions once the logged-in user is seen wearing a
     /// moderator/broadcaster badge in this channel — avoids showing mod controls
     /// to regular viewers without needing an extra API scope.
@@ -823,7 +823,7 @@ final class ChatViewController: UIViewController {
         if isMod { canModerate = true }
     }
 
-    private func jumpToLatest() {
+    func jumpToLatest() {
         setSearchShown(false)
         viewModel.setPaused(false)
         scrollToLatest(animated: true)
@@ -862,6 +862,7 @@ extension ChatViewController: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         if gestureRecognizer === chatTap {
             tapFoundListMoving = collectionView.isDecelerating || collectionView.isDragging
+            if placement == .foot { Haptics.prepareImpact(.soft) }
         }
         return true
     }
