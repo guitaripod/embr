@@ -352,7 +352,7 @@ final class StreamerProfileViewController: UIViewController {
         let days = String(localized: "\(habits.spanDays) days")
         lines.append(String(localized: "\(streams) and \(hours) in the last \(days).", comment: "How They Stream: e.g. 50 streams and 126 hours in the last 307 days"))
         let summary = DetailStyle.label(.subheadline, size: 15, weight: .regular, color: Theme.secondaryText, lines: 0)
-        summary.text = lines.joined(separator: " ")
+        summary.text = lines.sentences
         content.append(WeekdayBars(counts: habits.weekdays))
         content.append(summary)
         if !habits.categories.isEmpty {

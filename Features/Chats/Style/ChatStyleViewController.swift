@@ -234,10 +234,10 @@ final class ChatStyleViewController: UIViewController {
             let wearing = channelID == entry.id
                 ? String(localized: "You're wearing \(worn.title) in this chat until you leave Chats.")
                 : String(localized: "You're wearing \(worn.title) in another chat until you leave Chats.")
-            note = wearing + " " + note
+            note = [wearing, note].sentences
         case .spent:
             wearButton.isHidden = true
-            note = String(localized: "You wore a style today. Your next try is tomorrow.") + " " + note
+            note = [String(localized: "You wore a style today. Your next try is tomorrow."), note].sentences
         case .member:
             wearButton.isHidden = true
         }

@@ -214,13 +214,13 @@ final class ChatBeamViewController: UIViewController {
                 : String(localized: "Wear It on This Stream")
         case .ready(let beam):
             wearButton.isHidden = true
-            note = String(localized: "\(beam.title) goes on the next stream you open.") + " " + note
+            note = [String(localized: "\(beam.title) goes on the next stream you open."), note].sentences
         case .wearing(let beam):
             wearButton.isHidden = true
-            note = String(localized: "You're wearing \(beam.title) on this stream.") + " " + note
+            note = [String(localized: "You're wearing \(beam.title) on this stream."), note].sentences
         case .spent:
             wearButton.isHidden = true
-            note = String(localized: "You wore a beam today. Your next try is tomorrow.") + " " + note
+            note = [String(localized: "You wore a beam today. Your next try is tomorrow."), note].sentences
         case .member:
             wearButton.isHidden = true
         }

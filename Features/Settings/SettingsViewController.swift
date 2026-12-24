@@ -415,8 +415,10 @@ final class SettingsViewController: SettingsPageViewController {
     }
 
     private static var messagesFooter: String {
-        let backfill = String(localized: "Backfill shows the messages sent just before you joined, loaded from recent-messages.robotty.de.")
-            + " " + String(localized: "Chatter Details adds how long someone has followed and subscribed, from api.ivr.fi, and what they said here before, from logs.ivr.fi, when you open their card.")
+        let backfill = [
+            String(localized: "Backfill shows the messages sent just before you joined, loaded from recent-messages.robotty.de."),
+            String(localized: "Chatter Details adds how long someone has followed and subscribed, from api.ivr.fi, and what they said here before, from logs.ivr.fi, when you open their card."),
+        ].sentences
         guard ChatTranslator.isSupported else { return backfill }
         let translate = String(localized: "Translate Chat puts your language under messages written in another one, translated on your device, for every language you have downloaded in Settings › Apps › Translate.")
         return translate + "\n\n" + backfill

@@ -4,6 +4,15 @@ extension Sequence where Element == String {
     /// Facts about one thing with a dot between them, as in "@lumenfox · Partner". A line that has to end among them ends
     /// after a dot, so that none ever leads the next one, and a number stays beside what it counts.
     var dotted: String { map(\.holdingNumbers).joined(separator: "\u{00A0}· ") }
+
+    /// Whole sentences one after another, a space between them except behind a Japanese or Chinese full stop, which brings
+    /// its own.
+    var sentences: String {
+        reduce(into: "") { text, next in
+            if let end = text.last, !"。！？」』）".contains(end) { text += " " }
+            text += next
+        }
+    }
 }
 
 extension String {

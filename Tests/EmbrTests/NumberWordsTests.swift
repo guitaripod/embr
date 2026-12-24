@@ -33,6 +33,14 @@ import UIKit
         #expect([words].dotted == words.holdingNumbers)
     }
 
+    @Test func aSpaceDividesSentencesOnlyWhereTheirStopBringsNone() {
+        #expect(["You wore a beam today.", "One purchase."].sentences == "You wore a beam today. One purchase.")
+        #expect(["今日はもう使いました。", "一度だけの購入です。"].sentences == "今日はもう使いました。一度だけの購入です。")
+        #expect(["「流星」！", "50 回"].sentences == "「流星」！50 回")
+        #expect(["Alone."].sentences == "Alone.")
+        #expect([String]().sentences.isEmpty)
+    }
+
     @Test(arguments: languages)
     func noLineBreaksInsideATimeAgoOrALength(language: String) {
         let locale = Locale(identifier: language)
