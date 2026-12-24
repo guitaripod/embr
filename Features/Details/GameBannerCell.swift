@@ -86,8 +86,10 @@ final class GameBannerCell: UICollectionViewCell {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// The shade follows the picture, which has its size only once the cell's content is laid out too.
     override func layoutSubviews() {
         super.layoutSubviews()
+        contentView.layoutIfNeeded()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         shade.frame = backdrop.bounds

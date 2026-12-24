@@ -13,13 +13,18 @@ final class EventClockView: UIView {
     private let label = UILabel()
     private var ringTarget: (deadline: Double, fraction: Double)?
     private var lastSecond = -1
+    private static let side: CGFloat = 18
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        track.fillColor = UIColor.clear.cgColor
-        track.lineWidth = 2.5
-        ring.fillColor = UIColor.clear.cgColor
-        ring.lineWidth = 2.5
+        let box = CGRect(x: 0, y: 0, width: Self.side, height: Self.side)
+        let circle = UIBezierPath(arcCenter: CGPoint(x: box.midX, y: box.midY), radius: Self.side / 2 - 1.5, startAngle: -.pi / 2, endAngle: .pi * 1.5, clockwise: true)
+        for line in [track, ring] {
+            line.frame = box
+            line.path = circle.cgPath
+            line.fillColor = UIColor.clear.cgColor
+            line.lineWidth = 2.5
+        }
         ring.lineCap = .round
         let ringHost = UIView()
         ringHost.isUserInteractionEnabled = false
@@ -42,8 +47,8 @@ final class EventClockView: UIView {
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([
-            ringHost.widthAnchor.constraint(equalToConstant: 18),
-            ringHost.heightAnchor.constraint(equalToConstant: 18),
+            ringHost.widthAnchor.constraint(equalToConstant: Self.side),
+            ringHost.heightAnchor.constraint(equalToConstant: Self.side),
             symbolView.centerXAnchor.constraint(equalTo: ringHost.centerXAnchor),
             symbolView.centerYAnchor.constraint(equalTo: ringHost.centerYAnchor),
             stack.topAnchor.constraint(equalTo: topAnchor),
@@ -58,19 +63,6 @@ final class EventClockView: UIView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        guard let host = track.superlayer, host.bounds.width > 0 else { return }
-        let rect = host.bounds.insetBy(dx: 1.5, dy: 1.5)
-        let path = UIBezierPath(arcCenter: CGPoint(x: rect.midX, y: rect.midY), radius: rect.width / 2, startAngle: -.pi / 2, endAngle: .pi * 1.5, clockwise: true).cgPath
-        if track.path != path {
-            track.frame = host.bounds
-            ring.frame = host.bounds
-            track.path = path
-            ring.path = path
-        }
-    }
 
     /// Shows the clock for this moment; called once a second and whenever the tally changes.
     func show(_ tally: EventTally, now: Double) {

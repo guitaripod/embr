@@ -490,16 +490,6 @@ final class StudioAdClockView: StudioCard {
         CATransaction.commit()
     }
 
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        let side = ringView.bounds.width
-        let path = UIBezierPath(arcCenter: CGPoint(x: side / 2, y: side / 2), radius: side / 2 - scale.ring * 0.06, startAngle: -.pi / 2, endAngle: .pi * 1.5, clockwise: true).cgPath
-        ring.path = path
-        track.path = path
-        ring.lineWidth = scale.ring * 0.085
-        track.lineWidth = scale.ring * 0.085
-    }
-
     private func build() {
         isAccessibilityElement = false
         header.font = scale.font(scale.label, .bold, style: .caption1)
@@ -511,13 +501,17 @@ final class StudioAdClockView: StudioCard {
         detailLabel.font = scale.font(scale.caption, style: .footnote)
         detailLabel.textColor = StudioPalette.muted
         detailLabel.numberOfLines = 2
-        track.fillColor = UIColor.clear.cgColor
+        let middle = scale.ring / 2
+        let circle = UIBezierPath(arcCenter: CGPoint(x: middle, y: middle), radius: scale.ring * 0.44, startAngle: -.pi / 2, endAngle: .pi * 1.5, clockwise: true)
+        for line in [track, ring] {
+            line.path = circle.cgPath
+            line.lineWidth = scale.ring * 0.085
+            line.fillColor = UIColor.clear.cgColor
+            ringView.layer.addSublayer(line)
+        }
         track.strokeColor = StudioPalette.line.cgColor
-        ring.fillColor = UIColor.clear.cgColor
         ring.strokeColor = StudioPalette.violet.cgColor
         ring.lineCap = .round
-        ringView.layer.addSublayer(track)
-        ringView.layer.addSublayer(ring)
         snoozeButton.addAction(UIAction { [weak self] _ in self?.onSnooze?() }, for: .primaryActionTriggered)
         runButton.addAction(UIAction { [weak self] _ in self?.onRunAd?() }, for: .primaryActionTriggered)
 

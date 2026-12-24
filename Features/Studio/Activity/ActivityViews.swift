@@ -246,8 +246,10 @@ final class ActivityMomentCell: MarginedListCell {
         return foot
     }
 
+    /// The glow follows the card, which has its size only once the cell's content is laid out too.
     override func layoutSubviews() {
         super.layoutSubviews()
+        contentView.layoutIfNeeded()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         glow.frame = card.bounds
