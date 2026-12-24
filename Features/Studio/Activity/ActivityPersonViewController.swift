@@ -132,40 +132,16 @@ final class ActivityPersonViewController: UIViewController {
     }
 
     private func stats(_ person: ActivityPerson, look: ActivityLook) -> UIView {
-        let tiles: [(String, String, ActivityEntry.Kind)] = [
-            (person.subscribedMonths.formatted(), String(localized: "Months Subbed", comment: "Studio activity, a person's stat"), .subscription),
-            (person.bits.formatted(), String(localized: "Bits", comment: "Studio activity, a person's stat"), .cheer),
-            (person.gifted.formatted(), String(localized: "Gifted", comment: "Studio activity, a person's stat"), .giftBomb),
-            (person.raids > 0 ? person.biggestRaid.formatted() : "0", String(localized: "Raid Size", comment: "Studio activity, a person's stat: their biggest raid"), .raid),
-            (person.streams.formatted(), String(localized: "Streams", comment: "Studio activity, a person's stat: streams they did something in"), .follow),
+        let tiles: [(Int, String, ActivityEntry.Kind)] = [
+            (person.subscribedMonths, String(localized: "Months Subbed", comment: "Studio activity, a person's stat"), .subscription),
+            (person.bits, String(localized: "Bits", comment: "Studio activity, a person's stat"), .cheer),
+            (person.gifted, String(localized: "Gifted", comment: "Studio activity, a person's stat"), .giftBomb),
+            (person.raids > 0 ? person.biggestRaid : 0, String(localized: "Raid Size", comment: "Studio activity, a person's stat: their biggest raid"), .raid),
+            (person.streams, String(localized: "Streams", comment: "Studio activity, a person's stat: streams they did something in"), .follow),
         ]
-        let grid = UIStackView()
-        grid.axis = .horizontal
-        grid.distribution = .fillEqually
-        grid.spacing = 6
+        let grid = ActivityTotalsRow()
         for (value, label, kind) in tiles {
-            let number = UILabel()
-            number.text = value
-            number.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: .monospacedDigitSystemFont(ofSize: 20, weight: .heavy), maximumPointSize: 30)
-            number.adjustsFontForContentSizeCategory = true
-            number.adjustsFontSizeToFitWidth = true
-            number.minimumScaleFactor = 0.6
-            number.textAlignment = .center
-            number.textColor = value == "0" ? StudioPalette.muted.withAlphaComponent(0.6) : ActivityFormat.tint(kind)
-            let caption = UILabel()
-            caption.text = label
-            caption.font = UIFontMetrics(forTextStyle: .caption2).scaledFont(for: .systemFont(ofSize: 11, weight: .semibold), maximumPointSize: 16)
-            caption.adjustsFontForContentSizeCategory = true
-            caption.adjustsFontSizeToFitWidth = true
-            caption.minimumScaleFactor = 0.7
-            caption.textAlignment = .center
-            caption.textColor = StudioPalette.muted
-            let tile = UIStackView(arrangedSubviews: [number, caption])
-            tile.axis = .vertical
-            tile.spacing = 2
-            tile.isAccessibilityElement = true
-            tile.accessibilityLabel = "\(value) \(label)"
-            grid.addArrangedSubview(tile)
+            grid.addArrangedSubview(ActivityTotalTile(value: value, word: label, tint: ActivityFormat.tint(kind), size: 20))
         }
         return card(grid, look: look)
     }
@@ -215,7 +191,7 @@ final class ActivityPersonViewController: UIViewController {
         icon.setContentHuggingPriority(.required, for: .horizontal)
         icon.widthAnchor.constraint(equalToConstant: 28).isActive = true
         let phrase = UILabel()
-        phrase.text = ActivityFormat.phrase(entry)
+        phrase.text = ActivityFormat.phrase(entry).holdingNumbers
         phrase.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 15, weight: .semibold), maximumPointSize: 24)
         phrase.adjustsFontForContentSizeCategory = true
         phrase.textColor = StudioPalette.text
@@ -231,7 +207,7 @@ final class ActivityPersonViewController: UIViewController {
         let words = ActivityFormat.spoken(entry.message)
         if !words.isEmpty {
             let quote = UILabel()
-            quote.text = "“\(words)”"
+            quote.text = words.quoted
             quote.font = look.messageFont(14)
             quote.textColor = StudioPalette.muted
             quote.numberOfLines = 0

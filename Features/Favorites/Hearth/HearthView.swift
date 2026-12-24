@@ -327,7 +327,7 @@ final class HearthView: UIView {
     }
 
     private static func detail(for stream: LiveStream) -> String {
-        let viewers = ViewerFormat.string(stream.viewerCount)
+        let viewers = ShortNumber.text(stream.viewerCount)
         guard !stream.gameName.isEmpty else { return viewers }
         return "\(viewers) · \(stream.gameName)"
     }

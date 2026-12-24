@@ -35,10 +35,6 @@ enum DetailStyle {
         return view
     }
 
-    static func compactNumber(_ value: Int) -> String {
-        value.formatted(.number.notation(.compactName).precision(.significantDigits(1...3)))
-    }
-
     static func hours(_ seconds: TimeInterval) -> String {
         let hours = seconds / 3600
         if hours < 1 { return String(localized: "\(Int((seconds / 60).rounded())) min") }

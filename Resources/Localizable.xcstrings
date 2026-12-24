@@ -564,7 +564,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ チャンネル"
+            "value": "%@チャンネル"
           }
         },
         "ko": {
@@ -600,13 +600,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 个频道"
+            "value": "%@个频道"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 個頻道"
+            "value": "%@個頻道"
           }
         }
       }
@@ -659,7 +659,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ が %@ 人の視聴者で最高記録"
+            "value": "%@ が %@人の視聴者で最高記録"
           }
         },
         "ko": {
@@ -695,13 +695,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 创下 %@ 名观众的记录"
+            "value": "%@ 创下 %@名观众的记录"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 創下 %@ 名觀眾的紀錄"
+            "value": "%@ 創下 %@名觀眾的紀錄"
           }
         }
       }
@@ -1603,13 +1603,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 人"
+            "value": "%@人"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 人"
+            "value": "%@人"
           }
         },
         "pt-BR": {
@@ -1792,13 +1792,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 分"
+            "value": "%@分"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 分"
+            "value": "%@分"
           }
         },
         "pt-BR": {
@@ -1981,13 +1981,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 位观众"
+            "value": "%@位观众"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 位觀眾"
+            "value": "%@位觀眾"
           }
         },
         "pt-BR": {
@@ -2063,7 +2063,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 回視聴"
+            "value": "%@回視聴"
           }
         },
         "ko": {
@@ -2075,13 +2075,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 次观看"
+            "value": "%@次观看"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 次觀看"
+            "value": "%@次觀看"
           }
         },
         "pt-BR": {
@@ -2169,13 +2169,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 人投票"
+            "value": "%@人投票"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 人投票"
+            "value": "%@人投票"
           }
         },
         "pt-BR": {
@@ -2263,13 +2263,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 票"
+            "value": "%@票"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 票"
+            "value": "%@票"
           }
         },
         "pt-BR": {
@@ -2346,7 +2346,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 人が視聴中"
+            "value": "%@人が視聴中"
           }
         },
         "ko": {
@@ -2358,13 +2358,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 人观看"
+            "value": "%@人观看"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 人觀看"
+            "value": "%@人觀看"
           }
         },
         "pt-BR": {
@@ -7137,13 +7137,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 位观众"
+            "value": "%lld位观众"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 位觀眾"
+            "value": "%lld位觀眾"
           }
         },
         "pt-BR": {
@@ -7363,7 +7363,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 回視聴"
+            "value": "%lld回視聴"
           }
         },
         "ko": {
@@ -7375,13 +7375,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 次观看"
+            "value": "%lld次观看"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 次觀看"
+            "value": "%lld次觀看"
           }
         },
         "pt-BR": {
@@ -7930,101 +7930,6 @@
         }
       }
     },
-    "0.5×": {
-      "comment": "Clip feed playback speed",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,5×"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,5×"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,5×"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,5×"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0.5×"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0.5×"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0.5×"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0.5×"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,5×"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,5×"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,5×"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,5×"
-          }
-        },
-        "is": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,5×"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,5×"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,5×"
-          }
-        }
-      }
-    },
     "1 new message": {
       "localizations": {
         "de": {
@@ -8209,291 +8114,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 ord"
-          }
-        }
-      }
-    },
-    "1.5×": {
-      "comment": "Clip feed playback speed",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,5×"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,5×"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,5×"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,5×"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1.5×"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1.5×"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1.5×"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1.5×"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,5×"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,5×"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,5×"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,5×"
-          }
-        },
-        "is": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,5×"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,5×"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,5×"
-          }
-        }
-      }
-    },
-    "1×": {
-      "comment": "Clip feed playback speed",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1×"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1×"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1×"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1×"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1×"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1×"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1×"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1×"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1×"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1×"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1×"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1×"
-          }
-        },
-        "is": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1×"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1×"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1×"
-          }
-        }
-      }
-    },
-    "2×": {
-      "comment": "Clip feed playback speed",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2×"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2×"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2×"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2×"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2×"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2×"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2×"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2×"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2×"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2×"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2×"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2×"
-          }
-        },
-        "is": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2×"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2×"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2×"
           }
         }
       }
@@ -16411,7 +16031,7 @@
         "is": {
           "stringUnit": {
             "state": "translated",
-            "value": "Framundan"
+            "value": "Fram undan"
           }
         },
         "it": {
@@ -22286,13 +21906,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "额外票数 %@ 积分"
+            "value": "额外票数 %@积分"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "額外票數 %@ 分"
+            "value": "額外票數 %@分"
           }
         },
         "pt-BR": {
@@ -29411,7 +29031,7 @@
         "is": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eitt"
+            "value": "Einn"
           }
         },
         "nb": {
@@ -82260,7 +81880,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "フォロワー %@ 人"
+            "value": "フォロワー %@人"
           }
         },
         "ko": {
@@ -82296,13 +81916,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 位关注者"
+            "value": "%@位关注者"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 位追蹤者"
+            "value": "%@位追蹤者"
           }
         }
       }
@@ -83268,7 +82888,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ ポイント"
+            "value": "%@ポイント"
           }
         },
         "ko": {
@@ -83304,13 +82924,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 积分"
+            "value": "%@积分"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 點數"
+            "value": "%@點數"
           }
         }
       }
@@ -83363,7 +82983,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "合計 %@ ポイント"
+            "value": "合計 %@ポイント"
           }
         },
         "ko": {
@@ -83399,13 +83019,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "共 %@ 积分"
+            "value": "共 %@积分"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "共 %@ 點數"
+            "value": "共 %@點數"
           }
         }
       }
@@ -83588,13 +83208,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 条评分"
+            "value": "%@条评分"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 則評分"
+            "value": "%@則評分"
           }
         }
       }
@@ -116788,7 +116408,7 @@
         "is": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eina gæðastillingu í einu"
+            "value": "Ein gæðastilling í einu"
           }
         },
         "it": {
@@ -122805,386 +122425,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "永不隱藏"
-          }
-        }
-      }
-    },
-    "0.75×": {
-      "comment": "Clip feed playback speed",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,75×"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,75×"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,75×"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,75×"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,75×"
-          }
-        },
-        "is": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,75×"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,75×"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0.75×"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0.75×"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,75×"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,75×"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,75×"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,75×"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0.75×"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0.75×"
-          }
-        }
-      }
-    },
-    "1.25×": {
-      "comment": "Clip feed playback speed",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,25×"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,25×"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,25×"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,25×"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,25×"
-          }
-        },
-        "is": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,25×"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,25×"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1.25×"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1.25×"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,25×"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,25×"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,25×"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,25×"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1.25×"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1.25×"
-          }
-        }
-      }
-    },
-    "1.75×": {
-      "comment": "Clip feed playback speed",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,75×"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,75×"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,75×"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,75×"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,75×"
-          }
-        },
-        "is": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,75×"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,75×"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1.75×"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1.75×"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,75×"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,75×"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,75×"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1,75×"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1.75×"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1.75×"
-          }
-        }
-      }
-    },
-    "3×": {
-      "comment": "Clip feed playback speed",
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3×"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3×"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3×"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3×"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3×"
-          }
-        },
-        "is": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3×"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3×"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3×"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3×"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3×"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3×"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3×"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3×"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3×"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3×"
           }
         }
       }
@@ -147246,7 +146486,7 @@
         "is": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fer í spjallið þitt sem þú. Breyttu því fyrst ef þú vilt."
+            "value": "Sent í spjallið þitt í þínu nafni. Breyttu textanum fyrst ef þú vilt."
           }
         },
         "it": {
@@ -180730,7 +179970,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cosa è stato detto"
+            "value": "Cosa ha detto"
           }
         },
         "ja": {
@@ -190119,6 +189359,101 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hljóð af"
+          }
+        }
+      }
+    },
+    "“%@”": {
+      "comment": "What somebody wrote in chat, in the language's own quotation marks",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "»%@«"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@»"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "”%@”"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ »"
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@»"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@»"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@”"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "”%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」"
           }
         }
       }

@@ -134,7 +134,7 @@ struct SidebarOutlineTests {
             return
         }
         #expect(EmbrSidebarOutline.userID(in: art, prefix: EmbrSidebarOutline.Identifier.avatarArt) == "10")
-        #expect(dressed.badge == ViewerFormat.string(1_200))
+        #expect(dressed.badge == ShortNumber.text(1_200))
     }
 
     @Test func hidingClipsTakesItOffTheBarAndSidebarAndGivesItsPlaceToTheLibrary() {

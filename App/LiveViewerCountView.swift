@@ -9,7 +9,7 @@ final class LiveViewerCountView: UIStackView {
         dot.layer.cornerRadius = 3.5
         dot.translatesAutoresizingMaskIntoConstraints = false
         let label = UILabel()
-        label.text = ViewerFormat.string(count)
+        label.text = ShortNumber.text(count)
         label.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
         label.textColor = Theme.secondaryText
         addArrangedSubview(dot)

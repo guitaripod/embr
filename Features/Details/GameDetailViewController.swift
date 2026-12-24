@@ -90,7 +90,7 @@ final class GameDetailViewController: UIViewController {
         hero.subtitleLabel.isHidden = subtitle.isEmpty
         var badges: [UIView] = []
         if let viewers = data.twitch?.viewers ?? (data.liveStreams.isEmpty ? nil : data.liveStreams.reduce(0) { $0 + $1.viewerCount }), viewers > 0 {
-            badges.append(DetailBadge(text: String(localized: "\(DetailStyle.compactNumber(viewers)) watching"), symbol: "dot.radiowaves.left.and.right", color: .systemRed, filled: true))
+            badges.append(DetailBadge(text: String(localized: "\(ShortNumber.text(viewers)) watching"), symbol: "dot.radiowaves.left.and.right", color: .systemRed, filled: true))
         }
         if let critic = data.igdb?.criticScore {
             badges.append(DetailBadge(text: "\(Int(critic.rounded()))", symbol: "star.fill", color: .systemYellow))
@@ -221,14 +221,14 @@ final class GameDetailViewController: UIViewController {
     private func statGrid() -> UIView? {
         var stats: [StatGrid.Stat] = []
         if let twitch = data.twitch {
-            stats.append(.init(value: DetailStyle.compactNumber(twitch.viewers), caption: String(localized: "Watching on Twitch"), symbol: "eye.fill", color: .systemRed))
-            stats.append(.init(value: DetailStyle.compactNumber(twitch.channels), caption: String(localized: "Live Channels"), symbol: "video.fill"))
+            stats.append(.init(value: ShortNumber.text(twitch.viewers), caption: String(localized: "Watching on Twitch"), symbol: "eye.fill", color: .systemRed))
+            stats.append(.init(value: ShortNumber.text(twitch.channels), caption: String(localized: "Live Channels"), symbol: "video.fill"))
             if twitch.followers > 0 {
-                stats.append(.init(value: DetailStyle.compactNumber(twitch.followers), caption: String(localized: "Followers on Twitch"), symbol: "heart.fill"))
+                stats.append(.init(value: ShortNumber.text(twitch.followers), caption: String(localized: "Followers on Twitch"), symbol: "heart.fill"))
             }
         }
         if let players = data.steamPlayers, players > 0 {
-            stats.append(.init(value: DetailStyle.compactNumber(players), caption: String(localized: "Playing on Steam Now"), symbol: "gamecontroller.fill", color: .systemBlue))
+            stats.append(.init(value: ShortNumber.text(players), caption: String(localized: "Playing on Steam Now"), symbol: "gamecontroller.fill", color: .systemBlue))
         }
         return stats.isEmpty ? nil : StatGrid.make(stats)
     }
@@ -247,7 +247,7 @@ final class GameDetailViewController: UIViewController {
     private func liveTile(_ stream: LiveStream) -> UIView {
         let tile = RailTile(
             .init(title: stream.userName, subtitle: stream.title, imageURL: stream.thumbnailURL(width: 480, height: 270),
-                  badge: DetailStyle.compactNumber(stream.viewerCount), symbol: "person.fill"),
+                  badge: ShortNumber.text(stream.viewerCount), symbol: "person.fill"),
             width: 240, aspect: 16 / 9, images: images
         )
         tile.onTap = { [weak self] in
@@ -267,10 +267,10 @@ final class GameDetailViewController: UIViewController {
             rings.append(ScoreRing(score: meta, caption: "Metacritic", detail: nil))
         }
         if let reviews = data.reviews, let percent = reviews.percentPositive, reviews.total >= 10 {
-            rings.append(ScoreRing(score: percent, caption: String(localized: "Steam Reviews"), detail: Self.verdictText(reviews.verdict) ?? DetailStyle.compactNumber(reviews.total)))
+            rings.append(ScoreRing(score: percent, caption: String(localized: "Steam Reviews"), detail: Self.verdictText(reviews.verdict) ?? ShortNumber.text(reviews.total)))
         }
         if let igdb = data.igdb, let players = igdb.playerScore, igdb.playerCount >= 5 {
-            rings.append(ScoreRing(score: Int(players.rounded()), caption: String(localized: "Players"), detail: String(localized: "\(DetailStyle.compactNumber(igdb.playerCount)) ratings")))
+            rings.append(ScoreRing(score: Int(players.rounded()), caption: String(localized: "Players"), detail: String(localized: "\(ShortNumber.text(igdb.playerCount)) ratings")))
         }
         guard !rings.isEmpty else { return nil }
         let row = UIStackView(arrangedSubviews: rings)
@@ -399,7 +399,7 @@ final class GameDetailViewController: UIViewController {
         }
         if let reviews = data.reviews {
             if let owners = reviews.ownersRange, owners.high > 0 {
-                facts.append((String(localized: "Owners on Steam"), "\(DetailStyle.compactNumber(owners.low))–\(DetailStyle.compactNumber(owners.high))"))
+                facts.append((String(localized: "Owners on Steam"), "\(ShortNumber.text(owners.low))–\(ShortNumber.text(owners.high))"))
             }
             if reviews.averageMinutes > 60 {
                 facts.append((String(localized: "Average Playtime"), DetailStyle.hours(TimeInterval(reviews.averageMinutes * 60))))
@@ -414,7 +414,7 @@ final class GameDetailViewController: UIViewController {
         let images = images
         let rail = RailView(Array(clips.prefix(12)), size: { RailTile.size(width: 220, aspect: 16 / 9, subtitle: true) }) { [weak self] index, clip in
             let tile = RailTile(
-                .init(title: clip.title, subtitle: "\(clip.broadcasterName) · \(DetailStyle.compactNumber(clip.viewCount))", imageURL: clip.thumbnailURL, symbol: "play.fill"),
+                .init(title: clip.title, subtitle: "\(clip.broadcasterName) · \(ShortNumber.text(clip.viewCount))", imageURL: clip.thumbnailURL, symbol: "play.fill"),
                 width: 220, aspect: 16 / 9, images: images
             )
             tile.onTap = { self?.present(ClipFeedViewController(clips: clips, startIndex: index, pager: nil), animated: true) }

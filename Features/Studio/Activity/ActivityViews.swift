@@ -271,7 +271,7 @@ final class ActivityMomentCell: MarginedListCell {
         memberTag.textColor = member?.color.color
         story.text = ActivityFormat.story(moment)
         let message = ActivityFormat.message(moment)
-        quote.text = message.map { "“\($0)”" }
+        quote.text = message?.quoted
         quote.font = look.messageFont(14)
         quote.isHidden = message == nil
         time.text = Self.time(moment.at, now: now)
@@ -403,7 +403,7 @@ final class ActivityOverviewCell: MarginedListCell {
 
 }
 
-/// One number of a channel's totals over its word.
+/// One number of a channel's or a person's totals over its word, or over two of them on two lines.
 @MainActor
 final class ActivityTotalTile: UIStackView {
     private let number = UILabel()
@@ -414,10 +414,16 @@ final class ActivityTotalTile: UIStackView {
         didSet { if wordScale != oldValue { word.font = Self.wordFont(at: wordScale) } }
     }
 
-    init(value: Int, word title: String, tint: UIColor) {
+    /// The width its words have to stand in, which decides on how many lines they do.
+    var room: CGFloat {
+        get { word.preferredMaxLayoutWidth }
+        set { if newValue != room { word.preferredMaxLayoutWidth = newValue } }
+    }
+
+    init(value: Int, word title: String, tint: UIColor, size: CGFloat = 24) {
         super.init(frame: .zero)
-        number.text = value >= 10_000 ? value.formatted(.number.notation(.compactName)) : value.formatted()
-        number.font = UIFontMetrics(forTextStyle: .title1).scaledFont(for: .monospacedDigitSystemFont(ofSize: 24, weight: .heavy), maximumPointSize: 34)
+        number.text = value >= 10_000 ? ShortNumber.text(value) : value.formatted()
+        number.font = UIFontMetrics(forTextStyle: .title1).scaledFont(for: .monospacedDigitSystemFont(ofSize: size, weight: .heavy), maximumPointSize: size + 10)
         number.adjustsFontForContentSizeCategory = true
         number.adjustsFontSizeToFitWidth = true
         number.minimumScaleFactor = 0.6
@@ -427,6 +433,7 @@ final class ActivityTotalTile: UIStackView {
         word.adjustsFontForContentSizeCategory = true
         word.adjustsFontSizeToFitWidth = true
         word.minimumScaleFactor = 0.7
+        word.numberOfLines = 2
         word.textColor = StudioPalette.muted
         for label in [number, word] {
             label.textAlignment = .center
@@ -441,10 +448,15 @@ final class ActivityTotalTile: UIStackView {
     @available(*, unavailable)
     required init(coder: NSCoder) { fatalError() }
 
-    /// How wide it is with its word at a size.
+    /// How wide it has to be with its words at a size, whole and on two lines at most.
     func width(at scale: CGFloat) -> CGFloat {
-        let title = ((word.text ?? "") as NSString).size(withAttributes: [.font: Self.wordFont(at: scale)]).width.rounded(.up)
-        return max(number.intrinsicContentSize.width, title)
+        let words = (word.text ?? "").split(separator: " ")
+        let lines = (1...max(words.count, 1)).map { first in
+            [words.prefix(first), words.dropFirst(first)].map { line in
+                (line.joined(separator: " ") as NSString).size(withAttributes: [.font: Self.wordFont(at: scale)]).width.rounded(.up)
+            }.max() ?? 0
+        }
+        return max(number.intrinsicContentSize.width, lines.min() ?? 0)
     }
 
     private static func wordFont(at scale: CGFloat) -> UIFont {
@@ -463,6 +475,7 @@ final class ActivityTotalsRow: UIStackView {
         super.init(frame: .zero)
         axis = .horizontal
         distribution = .fillEqually
+        alignment = .top
         spacing = 6
     }
 
@@ -483,7 +496,10 @@ final class ActivityTotalsRow: UIStackView {
         if distribution != wanted { distribution = wanted }
         var scale: CGFloat = 1
         while scale > Self.smallestWords, tiles.reduce(0, { $0 + $1.width(at: scale) }) > room { scale -= 0.02 }
-        tiles.forEach { $0.wordScale = scale }
+        for tile in tiles {
+            tile.wordScale = scale
+            tile.room = wanted == .fillEqually ? room / CGFloat(tiles.count) : tile.width(at: scale)
+        }
     }
 }
 

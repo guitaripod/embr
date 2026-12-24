@@ -1,0 +1,79 @@
+import Foundation
+import Testing
+import UIKit
+
+@testable import Embr
+
+/// Numbers, dates and quotations as each language writes them, wherever Embr puts them on screen.
+@MainActor
+@Suite struct NumberWordsTests {
+    private nonisolated static let languages = ["da", "de", "en", "es", "fi", "fr", "is", "it", "ja", "ko", "nb", "pl", "pt-BR", "sv", "zh-Hans", "zh-Hant"]
+
+    @Test(arguments: [
+        ("en-US", ["312", "1.2K", "41.2K", "312.5K", "1.0M", "1.2M"]), ("de-DE", ["312", "1,2K", "41,2K", "312,5K", "1,0M", "1,2M"]),
+        ("ja-JP", ["312", "1,234", "4.1万", "31.2万", "100万", "123.5万"]), ("ko-KR", ["312", "1,234", "4.1만", "31.2만", "100만", "123.5만"]),
+        ("zh-Hans-CN", ["312", "1,234", "4.1万", "31.2万", "100万", "123.5万"]), ("zh-Hant-TW", ["312", "1,234", "4.1萬", "31.2萬", "100萬", "123.5萬"]),
+    ])
+    func aCountIsShortInTheLanguagesOwnUnits(locale: String, texts: [String]) {
+        #expect([312, 1_234, 41_234, 312_460, 999_990, 1_234_567].map { ShortNumber.text($0, locale: Locale(identifier: locale)) } == texts)
+    }
+
+    @Test(arguments: [
+        ("fyrir 40 mín.", "fyrir~40~mín."), ("2 klst. og 14 mín.", "2~klst. og~14~mín."), ("Innrás með 312", "Innrás með~312"), ("41,2K Aufrufe", "41,2K~Aufrufe"),
+        ("No numbers at all", "No numbers at all"), ("", ""), (" 7 ", "~7~"), ("a · 3 b", "a · 3~b"), ("40", "40"),
+        ("Hintergrundaktualisierungen 3", "Hintergrundaktualisierungen 3"), ("1 2 3 4 5 6 7 8 9 10 11 12", "1~2~3~4~5~6~7~8~9~10 11~12"),
+    ])
+    func aNumberStaysBesideWhatItCounts(words: String, held: String) {
+        #expect(words.holdingNumbers == held.replacingOccurrences(of: "~", with: "\u{00A0}"))
+        #expect([words].dotted == words.holdingNumbers)
+    }
+
+    @Test(arguments: languages)
+    func noLineBreaksInsideATimeAgoOrALength(language: String) {
+        let locale = Locale(identifier: language)
+        for style in [RelativeDateTimeFormatter.DateTimeStyle.numeric, .named] {
+            let formatter = TimeAgo.formatter(style, locale: locale)
+            for seconds: TimeInterval in [60, 2_400, 10_800, 432_000, 1_814_400, 34_560_000] {
+                let words = formatter.localizedString(fromTimeInterval: -seconds).holdingNumbers
+                #expect(words.range(of: #"\d \S|\S \d"#, options: .regularExpression) == nil, "\(language): \(words)")
+            }
+        }
+        for seconds: TimeInterval in [150, 8_040, 100_800] {
+            let words = ShortDuration.text(seconds, in: [.day, .hour, .minute, .second], locale: locale) ?? ""
+            #expect(words.range(of: #"\d \S"#, options: .regularExpression) == nil, "\(language): \(words)")
+        }
+    }
+
+    @Test(arguments: [
+        ("en", "“hi”"), ("de", "„hi“"), ("da", "»hi«"), ("fr", "«\u{00A0}hi\u{00A0}»"), ("ja", "「hi」"), ("is", "„hi“"), ("pl", "„hi”"), ("sv", "”hi”"),
+    ])
+    func aQuotationWearsTheLanguagesOwnMarks(language: String, text: String) throws {
+        let bundle = try #require(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
+        #expect(String(format: bundle.localizedString(forKey: "“%@”", value: nil, table: nil), "hi") == text)
+    }
+
+    @Test(arguments: [("da", "S"), ("is", "S"), ("fr", "D"), ("en", "S"), ("pl", "N")])
+    func aDayThatHeadsAListBeginsWithACapital(language: String, letter: String) {
+        let sunday = Date(timeIntervalSince1970: 1_797_800_000)
+        let style = Date.FormatStyle.dateTime.weekday(.wide).month(.abbreviated).day().locale(Locale(identifier: language))
+        #expect(sunday.formatted(style.atLineStart).hasPrefix(letter))
+    }
+
+    @Test func aSpeedIsWrittenWithATimesSign() {
+        let comma = Locale.current.decimalSeparator ?? "."
+        #expect(TimesText.text(2) == "2×")
+        #expect(TimesText.text(1.25) == "1\(comma)25×")
+        #expect(TimesText.text(1, decimals: 2...2) == "1\(comma)00×")
+    }
+
+    @Test func theTagOnAPictureIsAsWideAsItsWord() {
+        let tag = PaddedTagLabel()
+        tag.font = .systemFont(ofSize: 10, weight: .heavy)
+        tag.text = "Í BEINNI"
+        let word = ("Í BEINNI" as NSString).size(withAttributes: [.font: tag.font as Any]).width
+        #expect(tag.intrinsicContentSize.width >= word + 10)
+        let narrow = tag.intrinsicContentSize.width
+        tag.padding = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 12)
+        #expect(tag.intrinsicContentSize.width == narrow + 14)
+    }
+}

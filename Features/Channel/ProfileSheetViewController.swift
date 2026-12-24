@@ -85,11 +85,11 @@ final class StreamerProfileViewController: UIViewController {
         let profile = data.profile
         hero.titleLabel.text = data.displayName
         var subtitle = ["@\(login)"]
-        if let followers = profile?.followers { subtitle.append(String(localized: "\(DetailStyle.compactNumber(followers)) followers")) }
+        if let followers = profile?.followers { subtitle.append(String(localized: "\(ShortNumber.text(followers)) followers")) }
         hero.subtitleLabel.text = subtitle.dotted
         var badges: [UIView] = []
         if let live = profile?.live {
-            badges.append(DetailBadge(text: String(localized: "LIVE · \(DetailStyle.compactNumber(live.viewers))"), symbol: "dot.radiowaves.left.and.right", color: .systemRed, filled: true))
+            badges.append(DetailBadge(text: String(localized: "LIVE · \(ShortNumber.text(live.viewers))"), symbol: "dot.radiowaves.left.and.right", color: .systemRed, filled: true))
         }
         let type = profile.map { $0.isPartner ? "partner" : ($0.isAffiliate ? "affiliate" : "") } ?? data.user?.broadcasterType ?? ""
         if type == "partner" { badges.append(DetailBadge(text: String(localized: "Partner"), symbol: "checkmark.seal.fill", color: .systemPurple)) }
@@ -104,9 +104,8 @@ final class StreamerProfileViewController: UIViewController {
             guard let url = socials.first(where: { $0.title == title })?.url else { return }
             self?.openWebLink(url)
         }
-        if let hex = profile?.colorHex, let color = UIColor(profileHex: hex) {
-            hero.backdrop.backgroundColor = color.withAlphaComponent(0.55)
-        }
+        let color = profile?.colorHex.flatMap(UIColor.init(profileHex:)) ?? Theme.accent
+        hero.backdrop.backgroundColor = color.withAlphaComponent(0.55)
         setImage(of: hero.poster, to: profile?.avatarURL ?? data.user?.profileImageURL)
         setImage(of: hero.backdrop, to: profile?.bannerURL)
         hero.accessibilityElements = [hero.titleLabel, hero.subtitleLabel, hero.badges, hero.chips]
@@ -254,7 +253,7 @@ final class StreamerProfileViewController: UIViewController {
     private func statGrid() -> UIView? {
         var stats: [StatGrid.Stat] = []
         if let followers = data.profile?.followers {
-            stats.append(.init(value: DetailStyle.compactNumber(followers), caption: String(localized: "Followers"), symbol: "heart.fill", color: .systemPink))
+            stats.append(.init(value: ShortNumber.text(followers), caption: String(localized: "Followers"), symbol: "heart.fill", color: .systemPink))
         }
         if let created = data.profile?.createdAt ?? data.user?.createdAt {
             let years = Calendar.current.dateComponents([.year], from: created, to: Date()).year ?? 0
@@ -278,7 +277,7 @@ final class StreamerProfileViewController: UIViewController {
         let segments = data.schedule.prefix(5)
         guard !segments.isEmpty else { return nil }
         let facts = segments.map { segment -> (String, String) in
-            let when = segment.startTime.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
+            let when = segment.startTime.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute().atLineStart)
             let what = [segment.title, segment.categoryName ?? ""].filter { !$0.isEmpty }.dotted
             return (when, what.isEmpty ? String(localized: "Stream") : what)
         }
@@ -328,7 +327,7 @@ final class StreamerProfileViewController: UIViewController {
         let images = images
         let rail = RailView(Array(clips.prefix(12)), size: { RailTile.size(width: 220, aspect: 16 / 9, subtitle: true) }) { [weak self] index, clip in
             let tile = RailTile(
-                .init(title: clip.title, subtitle: String(localized: "\(DetailStyle.compactNumber(clip.viewCount)) views"), imageURL: clip.thumbnailURL, symbol: "play.fill"),
+                .init(title: clip.title, subtitle: MediaRowCell.views(clip.viewCount), imageURL: clip.thumbnailURL, symbol: "play.fill"),
                 width: 220, aspect: 16 / 9, images: images
             )
             tile.onTap = { self?.present(ClipFeedViewController(clips: clips, startIndex: index, pager: nil), animated: true) }

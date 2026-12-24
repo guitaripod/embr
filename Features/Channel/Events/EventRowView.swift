@@ -173,7 +173,7 @@ final class EventRowView: UIView {
     }
 
     private func flashGain(_ gain: Int) {
-        gainLabel.text = "+" + EventStyle.compact(gain)
+        gainLabel.text = "+" + ShortNumber.text(gain)
         gainLabel.layer.removeAllAnimations()
         guard !Motion.reduced else { return }
         gainLabel.alpha = 1

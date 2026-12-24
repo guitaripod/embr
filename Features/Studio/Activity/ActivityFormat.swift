@@ -63,7 +63,7 @@ enum ActivityFormat {
             let shown = names.prefix(6)
             let rest = names.count - shown.count
             let list = shown.joined(separator: ", ")
-            return rest > 0 ? String(localized: "\(list) and \(rest) more", comment: "Studio activity, the names in a wave of follows") : list
+            return rest > 0 ? String(localized: "\(list) and \(rest) more", comment: "Studio activity, the names in a wave of follows").holdingNumbers : list
         case .person:
             return moment.chronological.map(phrase).dotted
         }
@@ -137,13 +137,13 @@ enum ActivityFormat {
             if Calendar.current.isDateInYesterday(start) {
                 return String(localized: "Yesterday's Stream", comment: "Studio activity, section title")
             }
-            return start.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+            return start.formatted(.dateTime.weekday(.wide).month(.abbreviated).day().atLineStart)
         case .offStream(let day):
             let date = Calendar.current.isDateInToday(day)
                 ? String(localized: "Today", comment: "Studio activity, day")
                 : Calendar.current.isDateInYesterday(day)
                     ? String(localized: "Yesterday", comment: "Studio activity, day")
-                    : day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+                    : day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day().atLineStart)
             return String(localized: "\(date), Off Stream", comment: "Studio activity, a day without a stream")
         }
     }

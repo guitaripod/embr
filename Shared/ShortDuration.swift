@@ -11,6 +11,6 @@ enum ShortDuration {
         formatter.allowedUnits = units
         formatter.maximumUnitCount = most
         formatter.unitsStyle = locale.language.script == .hanTraditional ? .brief : .abbreviated
-        return formatter.string(from: seconds)
+        return formatter.string(from: seconds)?.holdingNumbers
     }
 }

@@ -43,7 +43,9 @@ final class RootTabBarController: UITabBarController {
     private lazy var chatsTab = makeTab(.chats, navigation: chatsNav)
     private lazy var searchTab: UITab = {
         let navigation = searchNav
-        return UISearchTab { _ in navigation }
+        let tab = UISearchTab { _ in navigation }
+        tab.title = EmbrSidebarOutline.title(of: .search)
+        return tab
     }()
     private lazy var settingsTab = makeTab(.settings, navigation: settingsNav)
     var followingTab: UITab?

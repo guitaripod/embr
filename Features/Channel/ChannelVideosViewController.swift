@@ -541,13 +541,7 @@ final class MediaRowCell: MarginedListCell {
     }
 
     static func views(_ count: Int) -> String {
-        if count >= 1_000_000 {
-            return String(localized: "\(String(format: "%.1fM", locale: .current, Double(count) / 1_000_000)) views")
-        }
-        if count >= 1_000 {
-            return String(localized: "\(String(format: "%.1fK", locale: .current, Double(count) / 1_000)) views")
-        }
-        return String(localized: "\(count) views")
+        count < 1_000 ? String(localized: "\(count) views") : String(localized: "\(ShortNumber.text(count)) views")
     }
 
     static func relative(_ date: Date) -> String {

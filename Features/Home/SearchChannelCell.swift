@@ -73,7 +73,7 @@ final class SearchChannelCell: UICollectionViewListCell {
 
     /// "1.2K · 3h 05m": who is watching and how long the stream has run.
     private static func stats(_ stream: LiveStream) -> String {
-        let viewers = ViewerFormat.string(stream.viewerCount)
+        let viewers = ShortNumber.text(stream.viewerCount)
         let elapsed = max(0, Int(Date().timeIntervalSince(stream.startedAt)))
         let hours = elapsed / 3600
         let minutes = (elapsed % 3600) / 60
@@ -191,30 +191,5 @@ final class SearchChannelCell: UICollectionViewListCell {
             row.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
         ])
         separatorLayoutGuide.leadingAnchor.constraint(equalTo: labels.leadingAnchor).isActive = true
-    }
-}
-
-/// A small capsule of text with room around it, for tags like LIVE.
-@MainActor
-final class PaddedTagLabel: UILabel {
-    private let padding = UIEdgeInsets(top: 1.5, left: 5, bottom: 1.5, right: 5)
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        layer.cornerRadius = 4
-        layer.cornerCurve = .continuous
-        clipsToBounds = true
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    override func drawText(in rect: CGRect) {
-        super.drawText(in: rect.inset(by: padding))
-    }
-
-    override var intrinsicContentSize: CGSize {
-        let size = super.intrinsicContentSize
-        return CGSize(width: size.width + padding.left + padding.right, height: size.height + padding.top + padding.bottom)
     }
 }

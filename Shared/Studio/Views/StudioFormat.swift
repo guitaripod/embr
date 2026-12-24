@@ -125,6 +125,6 @@ enum StudioFormat {
         if calendar.isDateInTomorrow(segment.startTime) {
             return String(localized: "Tomorrow, \(time)", comment: "Studio offline screen, next stream")
         }
-        return segment.startTime.formatted(.dateTime.weekday(.wide).hour().minute())
+        return segment.startTime.formatted(.dateTime.weekday(.wide).hour().minute().atLineStart)
     }
 }

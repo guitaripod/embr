@@ -37,18 +37,7 @@ nonisolated enum ClipControlAutoHide: String, CaseIterable, Sendable {
 }
 
 enum ClipSpeedText {
-    static func title(_ rate: Float) -> String {
-        switch rate {
-        case 0.5: String(localized: "0.5×", comment: "Clip feed playback speed")
-        case 0.75: String(localized: "0.75×", comment: "Clip feed playback speed")
-        case 1: String(localized: "1×", comment: "Clip feed playback speed")
-        case 1.25: String(localized: "1.25×", comment: "Clip feed playback speed")
-        case 1.5: String(localized: "1.5×", comment: "Clip feed playback speed")
-        case 1.75: String(localized: "1.75×", comment: "Clip feed playback speed")
-        case 3: String(localized: "3×", comment: "Clip feed playback speed")
-        default: String(localized: "2×", comment: "Clip feed playback speed")
-        }
-    }
+    static func title(_ rate: Float) -> String { TimesText.text(Double(rate)) }
 
     static func skip(_ seconds: TimeInterval) -> String {
         switch seconds {

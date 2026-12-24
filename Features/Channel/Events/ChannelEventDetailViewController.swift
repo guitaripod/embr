@@ -99,7 +99,7 @@ final class ChannelEventDetailViewController: UIViewController {
             rowViews[index].show(row, kind: tally.kind, phase: tally.phase, color: EventStyle.color(for: tally, row: index), size: .large, gain: index < gains.count ? gains[index] : 0)
             let predictors = row.topContributors.filter { $0.amount > 0 }
             predictorLists[index].isHidden = predictors.isEmpty
-            predictorLists[index].text = predictors.isEmpty ? nil : String(localized: "Biggest: ") + predictors.map { "\($0.name) \(EventStyle.compact($0.amount))" }.dotted
+            predictorLists[index].text = predictors.isEmpty ? nil : String(localized: "Biggest: ") + predictors.map { "\($0.name) \(ShortNumber.text($0.amount))" }.dotted
         }
         showFacts(tally)
         twitchButton.configuration?.title = tally.phase == .open

@@ -143,8 +143,7 @@ final class ModerationQueueViewController: UIViewController {
             let entry = queue.log[index]
             content.text = entry.summary
             content.textProperties.font = .preferredFont(forTextStyle: .subheadline)
-            content.secondaryText = entry.messageText.map { "“\($0)” · " + entry.at.formatted(date: .omitted, time: .shortened) }
-                ?? entry.at.formatted(date: .omitted, time: .shortened)
+            content.secondaryText = [entry.messageText?.quoted, entry.at.formatted(date: .omitted, time: .shortened)].compactMap { $0 }.dotted
         }
         cell.contentConfiguration = content
     }

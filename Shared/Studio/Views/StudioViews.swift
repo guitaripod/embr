@@ -165,7 +165,7 @@ final class StudioOnAirStripView: UIView {
     private let avatar = UIImageView()
     private let nameLabel = UILabel()
     private let titleLabel = UILabel()
-    private let livePill = UILabel()
+    private let livePill = PaddedTagLabel()
     private let uptimeLabel = UILabel()
     private let viewersLabel = UILabel()
     private let viewersCaption = UILabel()
@@ -261,8 +261,8 @@ final class StudioOnAirStripView: UIView {
         titleLabel.textColor = StudioPalette.muted
         livePill.font = scale.font(scale.caption, .heavy, style: .caption1)
         livePill.textAlignment = .center
+        livePill.padding = UIEdgeInsets(top: 0, left: scale.caption / 2, bottom: 0, right: scale.caption / 2)
         livePill.layer.cornerRadius = scale.corner / 3
-        livePill.clipsToBounds = true
         uptimeLabel.font = scale.digits(scale.body, .semibold)
         uptimeLabel.textColor = StudioPalette.text
         viewersLabel.font = scale.digits(scale.body * 1.3, .bold)

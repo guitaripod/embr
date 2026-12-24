@@ -11,8 +11,8 @@ final class LiveAlertCell: MarginedListCell {
     private let titleLabel = UILabel()
     private let detail = UILabel()
     private let picture = UIImageView()
-    private let livePill = UILabel()
-    private let viewers = UILabel()
+    private let livePill = PaddedTagLabel()
+    private let viewers = PaddedTagLabel()
     private let pictureBox = UIView()
     private let emoteStrip = UIStackView()
     private let images: ImageLoading = AppContainer.shared.images
@@ -78,9 +78,9 @@ final class LiveAlertCell: MarginedListCell {
         case .category:
             return alert.previousGameName.isEmpty ? "" : String(localized: "from \(alert.previousGameName)", comment: "Live alerts, the category a favorite left")
         case .record:
-            return String(localized: "up from \(alert.extra.count.formatted(.number.notation(.compactName)))", comment: "Activity, a record audience: the channel's best before, as in “up from 900”")
+            return String(localized: "up from \(ShortNumber.text(alert.extra.count))", comment: "Activity, a record audience: the channel's best before, as in “up from 900”")
         case .video:
-            return String(localized: "\(alert.viewerCount.formatted(.number.notation(.compactName))) views", comment: "Activity, a video's views")
+            return MediaRowCell.views(alert.viewerCount)
         case .clip:
             return String(localized: "clipped by \(alert.gameName)", comment: "Activity, who made a clip")
         case .emotes:
@@ -94,7 +94,7 @@ final class LiveAlertCell: MarginedListCell {
         if let live, alert.kind == .live || alert.kind == .category || alert.kind == .record {
             pictureBox.isHidden = false
             livePill.isHidden = false
-            viewers.text = " \(live.viewerCount.formatted(.number.notation(.compactName))) "
+            viewers.text = ShortNumber.text(live.viewerCount)
             viewers.isHidden = false
             let scale = traitCollection.displayScale
             loadPicture(live.thumbnailURL(width: Int(112 * scale), height: Int(63 * scale)))
@@ -108,8 +108,8 @@ final class LiveAlertCell: MarginedListCell {
         livePill.isHidden = true
         viewers.isHidden = false
         viewers.text = alert.kind == .video
-            ? " \(Duration.seconds(alert.extra.count).formatted(.time(pattern: alert.extra.count >= 3_600 ? .hourMinuteSecond : .minuteSecond))) "
-            : " ▶︎ \(alert.viewerCount.formatted(.number.notation(.compactName))) "
+            ? Duration.seconds(alert.extra.count).formatted(.time(pattern: alert.extra.count >= 3_600 ? .hourMinuteSecond : .minuteSecond))
+            : "▶︎ \(ShortNumber.text(alert.viewerCount))"
         loadPicture(url)
     }
 
@@ -143,7 +143,7 @@ final class LiveAlertCell: MarginedListCell {
     private static func headline(_ alert: LiveAlert) -> NSAttributedString {
         let body = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .systemFont(ofSize: 15))
         let bold = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .systemFont(ofSize: 15, weight: .semibold))
-        let count = alert.viewerCount.formatted(.number.notation(.compactName))
+        let count = ShortNumber.text(alert.viewerCount)
         let sentence: String = switch alert.kind {
         case .live: String(localized: "\(alert.displayName) went live", comment: "Live alerts inbox, a channel went live")
         case .category: String(localized: "\(alert.displayName) switched to \(alert.gameName)", comment: "Live alert notification title when a favorite changes category")
@@ -270,15 +270,11 @@ final class LiveAlertCell: MarginedListCell {
         livePill.textColor = .white
         livePill.backgroundColor = Theme.liveDot
         livePill.textAlignment = .center
-        livePill.layer.cornerRadius = 4
-        livePill.clipsToBounds = true
         livePill.translatesAutoresizingMaskIntoConstraints = false
         viewers.font = .monospacedDigitSystemFont(ofSize: 10, weight: .bold)
         viewers.textColor = .white
         viewers.backgroundColor = UIColor.black.withAlphaComponent(0.6)
         viewers.textAlignment = .center
-        viewers.layer.cornerRadius = 4
-        viewers.clipsToBounds = true
         viewers.translatesAutoresizingMaskIntoConstraints = false
         pictureBox.translatesAutoresizingMaskIntoConstraints = false
         pictureBox.addSubview(picture)
@@ -308,7 +304,7 @@ final class LiveAlertCell: MarginedListCell {
             picture.trailingAnchor.constraint(equalTo: pictureBox.trailingAnchor),
             livePill.topAnchor.constraint(equalTo: pictureBox.topAnchor, constant: 4),
             livePill.leadingAnchor.constraint(equalTo: pictureBox.leadingAnchor, constant: 4),
-            livePill.widthAnchor.constraint(equalToConstant: 32),
+            livePill.widthAnchor.constraint(greaterThanOrEqualToConstant: 32),
             livePill.heightAnchor.constraint(equalToConstant: 15),
             viewers.bottomAnchor.constraint(equalTo: pictureBox.bottomAnchor, constant: -4),
             viewers.leadingAnchor.constraint(equalTo: pictureBox.leadingAnchor, constant: 4),

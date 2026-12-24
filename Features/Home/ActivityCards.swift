@@ -101,7 +101,7 @@ final class ComingUpCell: UICollectionViewCell {
         let calendar = Calendar.current
         if calendar.isDateInToday(start) { return String(localized: "Today \(time)", comment: "Activity, a scheduled stream later today") }
         if calendar.isDateInTomorrow(start) { return String(localized: "Tomorrow \(time)", comment: "Activity, a scheduled stream tomorrow") }
-        return start.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+        return start.formatted(.dateTime.weekday(.abbreviated).hour().minute().atLineStart)
     }
 
     static func releaseDay(_ date: Date, now: Date) -> String {

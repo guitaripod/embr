@@ -45,7 +45,7 @@ final class ChatterCell: MarginedListCell {
         nameLabel.textColor = model.nameColor
         whenLabel.text = model.when
         whenLabel.isHidden = model.when == nil
-        lineLabel.text = model.lineIsQuote ? "“\(model.line)”" : model.line
+        lineLabel.text = model.lineIsQuote ? model.line.quoted : model.line
         lineLabel.textColor = model.lineIsQuote ? Theme.primaryText.withAlphaComponent(0.78) : Theme.secondaryText
         statsLabel.attributedText = model.stats
         statsLabel.isHidden = model.stats.length == 0

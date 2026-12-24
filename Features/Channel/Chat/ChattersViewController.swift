@@ -374,9 +374,9 @@ final class ChattersViewController: UIViewController {
         }
         if chatter.isFirstTimeChatter { add("sparkles", nil, .systemGreen) }
         if let number { add("flame.fill", "\(number)", SupporterAccent.ember.color) }
-        if chatter.bits > 0 { add("suit.diamond.fill", chatter.bits.formatted(.number.notation(.compactName)), .systemPurple) }
+        if chatter.bits > 0 { add("suit.diamond.fill", ShortNumber.text(chatter.bits), .systemPurple) }
         if let months = chatter.subscriberMonths, months > 0 { add("star.fill", "\(months)", Theme.accent) }
-        if chatter.messageCount > 0 { add("text.bubble.fill", chatter.messageCount.formatted(.number.notation(.compactName)), Theme.secondaryText) }
+        if chatter.messageCount > 0 { add("text.bubble.fill", ShortNumber.text(chatter.messageCount), Theme.secondaryText) }
         return line
     }
 

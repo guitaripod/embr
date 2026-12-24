@@ -175,7 +175,7 @@ enum EmbrSidebarOutline {
     }
 
     private static func lead(_ stream: LiveStream) -> MidgarSidebarLead {
-        let viewers = String(localized: "\(ViewerFormat.string(stream.viewerCount)) viewers")
+        let viewers = String(localized: "\(ShortNumber.text(stream.viewerCount)) viewers")
         return MidgarSidebarLead(
             action: String(localized: "Watch"), actionSymbol: "play.fill", title: stream.userName,
             detail: stream.gameName.isEmpty ? viewers : "\(stream.gameName) · \(viewers)",
@@ -190,7 +190,7 @@ enum EmbrSidebarOutline {
     /// viewers and the live meter at its end. Until the avatar is known a faint circle holds its place.
     private static func liveRow(_ stream: LiveStream, hasAvatar: Bool) -> MidgarSidebarItem {
         .row(
-            liveID(stream), title: stream.userName, symbol: "person.fill", badge: ViewerFormat.string(stream.viewerCount),
+            liveID(stream), title: stream.userName, symbol: "person.fill", badge: ShortNumber.text(stream.viewerCount),
             art: MidgarSidebarArt(hasAvatar ? Identifier.avatarArt + stream.userID : Identifier.pendingAvatarArt, shape: .circle),
             spokenLabel: stream.gameName.isEmpty ? stream.userName : "\(stream.userName), \(stream.gameName)",
             tint: liveTint, subtitle: stream.gameName.isEmpty ? nil : stream.gameName, isLive: true)

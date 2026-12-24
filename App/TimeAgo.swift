@@ -9,12 +9,12 @@ enum TimeAgo {
 
     /// "3 hr. ago", a number whatever the time.
     static func counted(_ date: Date, now: Date = Date()) -> String {
-        counting.localizedString(for: date, relativeTo: now)
+        counting.localizedString(for: date, relativeTo: now).holdingNumbers
     }
 
     /// "yesterday" and "now" where the language has a word for it, a number otherwise.
     static func named(_ date: Date, now: Date = Date()) -> String {
-        naming.localizedString(for: date, relativeTo: now)
+        naming.localizedString(for: date, relativeTo: now).holdingNumbers
     }
 
     /// Kept for the life of the app by whoever asks: building one costs more than writing a date with it.

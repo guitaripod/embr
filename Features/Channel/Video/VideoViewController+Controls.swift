@@ -42,7 +42,7 @@ extension VideoViewController {
         let rates: [Float] = [0.5, 1.0, 1.25, 1.5, 2.0]
         let sheet = UIAlertController(title: String(localized: "Playback Speed"), message: nil, preferredStyle: .actionSheet)
         for rate in rates {
-            let title = rate == 1.0 ? String(localized: "Normal") : Self.rateText(rate)
+            let title = rate == 1.0 ? String(localized: "Normal") : TimesText.text(Double(rate))
             let action = UIAlertAction(title: title, style: .default) { [weak self] _ in
                 self?.applyRate(rate)
             }
@@ -60,10 +60,6 @@ extension VideoViewController {
     func applyRate(_ rate: Float) {
         currentRate = rate
         player.setRate(rate)
-        overlay.setSpeed(rate == 1.0 ? nil : Self.rateText(rate))
-    }
-
-    private static func rateText(_ rate: Float) -> String {
-        rate == rate.rounded() ? String(format: "%.0fx", locale: .current, rate) : String(format: "%gx", rate)
+        overlay.setSpeed(rate == 1.0 ? nil : TimesText.text(Double(rate)))
     }
 }

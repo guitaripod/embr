@@ -32,7 +32,7 @@ import Testing
         }
     }
 
-    @Test(arguments: [("en", "2h 5m"), ("ja", "2時間5分"), ("zh-Hans", "2小时5分钟"), ("zh-Hant", "2小時5分鐘"), ("zh-TW", "2小時5分鐘")])
+    @Test(arguments: [("en", "2h\u{00A0}5m"), ("ja", "2時間5分"), ("zh-Hans", "2小时5分钟"), ("zh-Hant", "2小時5分鐘"), ("zh-TW", "2小時5分鐘")])
     func aLengthOfTimeNeverReadsAsATimeOfDay(locale: String, text: String) {
         #expect(ShortDuration.text(7_500, in: [.hour, .minute], locale: Locale(identifier: locale)) == text)
     }

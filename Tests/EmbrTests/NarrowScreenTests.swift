@@ -98,6 +98,34 @@ import UIKit
         }
     }
 
+    @Test(arguments: [
+        ["Miesiące subskrypcji", "Bity", "Podarowane", "Rozmiar raidu", "Streamy"], ["Måneder som abonnent", "Bits", "Givet", "Raidstørrelse", "Streams"],
+        ["Mánuðir í áskrift", "Bitar", "Gefið", "Stærð innrásar", "Streymi"], ["Months Subbed", "Bits", "Gifted", "Raid Size", "Streams"],
+    ])
+    func aNameOfTwoWordsOverAPersonsNumberTakesTwoLines(words: [String]) throws {
+        let row = ActivityTotalsRow()
+        let tiles = zip([14, 12_500, 10, 312, 3], words).map { ActivityTotalTile(value: $0, word: $1, tint: .white, size: 20) }
+        tiles.forEach { row.addArrangedSubview($0) }
+        row.translatesAutoresizingMaskIntoConstraints = false
+        let page = UIView(frame: CGRect(x: 0, y: 0, width: 315, height: 200))
+        page.addSubview(row)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: page.leadingAnchor), row.trailingAnchor.constraint(equalTo: page.trailingAnchor), row.topAnchor.constraint(equalTo: page.topAnchor),
+        ])
+        for _ in 0..<3 { page.layoutIfNeeded() }
+        #expect(Set(tiles.map(\.frame.minY)) == [0])
+        for (tile, text) in zip(tiles, words) {
+            for case let label as UILabel in tile.arrangedSubviews {
+                let needed = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude))
+                #expect(needed.height <= label.bounds.height + 0.5 && needed.width <= label.bounds.width + 0.5, "\(text): \(needed) in \(label.bounds.size)")
+            }
+            let name = try #require(tile.arrangedSubviews.last as? UILabel)
+            for word in text.split(separator: " ") {
+                #expect((String(word) as NSString).size(withAttributes: [.font: name.font as Any]).width <= name.bounds.width + 0.5, "\(word) of \(text)")
+            }
+        }
+    }
+
     @Test(arguments: [UIUserInterfaceSizeClass.compact, .regular])
     func aPageBringsItsOwnTitleOnlyWhereTheBarIsNarrow(width: UIUserInterfaceSizeClass) {
         let page = UIViewController()

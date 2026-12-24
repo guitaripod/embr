@@ -123,7 +123,7 @@ struct MessageLayout {
         let bodyColor = message.isAction ? usernameColor : (ink.text ?? Theme.primaryText)
         let cheerBits = message.bits ?? 0
         if cheerBits > 0 {
-            attributed.append(NSAttributedString(string: "✦ \(Self.formatBits(cheerBits)) ", attributes: [
+            attributed.append(NSAttributedString(string: "✦ \(ShortNumber.text(cheerBits)) ", attributes: [
                 .font: usernameFont,
                 .foregroundColor: Theme.cheerColor(forBits: cheerBits),
             ]))
@@ -292,11 +292,6 @@ struct MessageLayout {
         shadow.shadowBlurRadius = max(3, fontSize * 0.42)
         shadow.shadowOffset = .zero
         return shadow
-    }
-
-    private static func formatBits(_ bits: Int) -> String {
-        if bits >= 1000 { return String(format: "%.1fK", locale: .current, Double(bits) / 1000) }
-        return "\(bits)"
     }
 
     private func noticeSymbol(_ kind: NoticeKind) -> String {

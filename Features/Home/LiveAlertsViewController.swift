@@ -333,7 +333,7 @@ final class LiveAlertsViewController: UIViewController {
             let calendar = Calendar.current
             if calendar.isDateInToday(day) { return String(localized: "Today", comment: "Live alerts inbox section") }
             if calendar.isDateInYesterday(day) { return String(localized: "Yesterday", comment: "Live alerts inbox section") }
-            return day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+            return day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day().atLineStart)
         }
     }
 

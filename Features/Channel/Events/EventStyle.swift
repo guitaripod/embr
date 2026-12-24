@@ -81,11 +81,11 @@ enum EventStyle {
     static func detail(_ row: EventTally.Row, kind: EventTally.Kind) -> String {
         switch kind {
         case .poll:
-            var parts = [String(localized: "\(compact(row.count)) votes")]
-            if row.people > 0, row.people != row.count { parts.append(String(localized: "\(compact(row.people)) voters")) }
+            var parts = [String(localized: "\(ShortNumber.text(row.count)) votes")]
+            if row.people > 0, row.people != row.count { parts.append(String(localized: "\(ShortNumber.text(row.people)) voters")) }
             return parts.dotted
         case .prediction:
-            var parts = [String(localized: "\(compact(row.count)) pts"), String(localized: "\(compact(row.people)) people")]
+            var parts = [String(localized: "\(ShortNumber.text(row.count)) pts"), String(localized: "\(ShortNumber.text(row.people)) people")]
             if let ratio = row.ratio { parts.append(ratioText(ratio)) }
             return parts.dotted
         }
@@ -101,15 +101,15 @@ enum EventStyle {
         var parts: [String] = []
         switch tally.kind {
         case .poll:
-            parts.append(String(localized: "\(compact(tally.total)) votes"))
-            if tally.people > 0, tally.people != tally.total { parts.append(String(localized: "\(compact(tally.people)) voters")) }
+            parts.append(String(localized: "\(ShortNumber.text(tally.total)) votes"))
+            if tally.people > 0, tally.people != tally.total { parts.append(String(localized: "\(ShortNumber.text(tally.people)) voters")) }
             if tally.multichoice { parts.append(String(localized: "Pick several")) }
-            if tally.channelPointsCost > 0 { parts.append(String(localized: "Extra votes \(compact(tally.channelPointsCost)) pts")) }
+            if tally.channelPointsCost > 0 { parts.append(String(localized: "Extra votes \(ShortNumber.text(tally.channelPointsCost)) pts")) }
         case .prediction:
-            parts.append(String(localized: "\(compact(tally.total)) points"))
-            parts.append(String(localized: "\(compact(tally.people)) people"))
+            parts.append(String(localized: "\(ShortNumber.text(tally.total)) points"))
+            parts.append(String(localized: "\(ShortNumber.text(tally.people)) people"))
             if let top = tally.topContributor, top.amount > 0 {
-                parts.append(String(localized: "Top \(top.name) \(compact(top.amount))"))
+                parts.append(String(localized: "Top \(top.name) \(ShortNumber.text(top.amount))"))
             }
         }
         return parts.dotted
@@ -143,9 +143,5 @@ enum EventStyle {
             parts.append(caption)
         }
         return parts.joined(separator: ", ")
-    }
-
-    static func compact(_ value: Int) -> String {
-        value.formatted(.number.notation(.compactName).precision(.significantDigits(1...3)))
     }
 }

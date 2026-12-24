@@ -88,9 +88,9 @@ final class CategoryCell: UICollectionViewCell {
         var detail = detail
         if let viewers, viewers > 0 {
             let line = NSMutableAttributedString(string: "● ", attributes: [.foregroundColor: Theme.liveDot])
-            line.append(NSAttributedString(string: ViewerFormat.string(viewers), attributes: [.foregroundColor: Theme.secondaryText]))
+            line.append(NSAttributedString(string: ShortNumber.text(viewers), attributes: [.foregroundColor: Theme.secondaryText]))
             detailLabel.attributedText = line
-            detail = String(localized: "\(ViewerFormat.string(viewers)) watching")
+            detail = String(localized: "\(ShortNumber.text(viewers)) watching")
         } else {
             detailLabel.text = detail
         }

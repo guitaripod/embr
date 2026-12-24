@@ -109,7 +109,7 @@ final class StreamCell: UICollectionViewCell {
             text.append(NSAttributedString(attachment: attachment))
             text.append(NSAttributedString(string: " "))
         }
-        text.append(NSAttributedString(string: ViewerFormat.string(count), attributes: [
+        text.append(NSAttributedString(string: ShortNumber.text(count), attributes: [
             .font: font,
             .foregroundColor: Theme.secondaryText
         ]))
@@ -250,14 +250,6 @@ final class StreamCell: UICollectionViewCell {
             textColumn.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
             textColumn.bottomAnchor.constraint(lessThanOrEqualTo: contentView.bottomAnchor)
         ])
-    }
-}
-
-enum ViewerFormat {
-    static func string(_ count: Int) -> String {
-        if count >= 1_000_000 { return String(format: "%.1fM", locale: .current, Double(count) / 1_000_000) }
-        if count >= 1_000 { return String(format: "%.1fK", locale: .current, Double(count) / 1_000) }
-        return String(count)
     }
 }
 

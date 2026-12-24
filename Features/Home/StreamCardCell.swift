@@ -72,7 +72,7 @@ final class StreamCardCell: UICollectionViewCell {
         } else {
             categoryLabel.text = category.isEmpty ? " " : category
         }
-        viewersBadge.setText(String(localized: "\(ViewerFormat.string(stream.viewerCount)) viewers"))
+        viewersBadge.setText(String(localized: "\(ShortNumber.text(stream.viewerCount)) viewers"))
         let elapsed = Date().timeIntervalSince(stream.startedAt)
         uptimeBadge.isHidden = elapsed <= 0
         if elapsed > 0 {

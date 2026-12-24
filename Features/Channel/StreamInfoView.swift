@@ -339,7 +339,7 @@ final class StreamInfoView: UIView {
             self.gameButton.isUserInteractionEnabled = !stream.gameName.isEmpty
             self.setTags(stream.tags)
             self.matureBadge.isHidden = !stream.isMature
-            self.viewersLabel.text = Self.viewers(stream.viewerCount)
+            self.viewersLabel.text = ShortNumber.text(stream.viewerCount)
             self.applyState(.live)
         }
         if wasLive { apply() } else { transition(apply) }
@@ -490,12 +490,6 @@ final class StreamInfoView: UIView {
         }
         parts.insert(titleLabel.text ?? "", at: 1)
         titleControl.accessibilityLabel = parts.filter { !$0.isEmpty }.joined(separator: ", ")
-    }
-
-    private static func viewers(_ count: Int) -> String {
-        if count >= 1_000_000 { return String(format: "%.1fM", locale: .current, Double(count) / 1_000_000) }
-        if count >= 1_000 { return String(format: "%.1fK", locale: .current, Double(count) / 1_000) }
-        return String(count)
     }
 
     private static func uptime(_ start: Date) -> String? {
