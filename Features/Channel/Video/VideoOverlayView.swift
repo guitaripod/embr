@@ -813,7 +813,7 @@ final class VideoOverlayView: UIView {
         qualityButton.accessibilityLabel = String(localized: "Quality")
         pipButton.accessibilityLabel = String(localized: "Picture in Picture")
         muteButton.accessibilityLabel = String(localized: "Mute")
-        fullscreenButton.accessibilityLabel = String(localized: "Fullscreen")
+        fullscreenButton.accessibilityLabel = String(localized: "Full Screen")
         speedButton.accessibilityLabel = String(localized: "Playback Speed")
         liveBadge.isAccessibilityElement = true
         liveBadge.accessibilityLabel = String(localized: "Live")
@@ -913,6 +913,7 @@ final class VideoOverlayView: UIView {
             UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)),
             for: .normal
         )
+        fullscreenButton.accessibilityLabel = fullscreen ? String(localized: "Exit Full Screen") : String(localized: "Full Screen")
     }
 
     func setMuted(_ muted: Bool) {
