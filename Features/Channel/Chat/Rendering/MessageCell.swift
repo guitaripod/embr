@@ -567,7 +567,7 @@ final class MessageCell: UICollectionViewCell {
 
 /// The message text, drawn inset by `room` inside a slightly larger frame, so a supporter's glowing name has space for
 /// its light instead of being cut flat at the edges of the text.
-private final class RoomyLabel: UILabel {
+final class RoomyLabel: UILabel {
     static let room: CGFloat = 8
 
     override func drawText(in rect: CGRect) {

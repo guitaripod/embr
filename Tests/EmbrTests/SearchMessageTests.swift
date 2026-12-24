@@ -48,13 +48,13 @@ import UIKit
     }
 }
 
-private struct OneAnswer: HTTPTransport {
+struct OneAnswer: HTTPTransport {
     let response: HTTPResponse
 
     func send(_ request: HTTPRequest) async throws -> HTTPResponse { response }
 }
 
-private struct AnyToken: AuthControlling {
+struct AnyToken: AuthControlling {
     func currentUser() async -> AuthenticatedUser? { nil }
     func logout() async {}
     func validAccessToken() async throws -> String { "token" }
