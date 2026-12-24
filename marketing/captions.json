@@ -524,7 +524,7 @@
         "verpasst."
       ],
       "accent": 1,
-      "sub": "Erwähnungen und Highlights aus allen offenen Chats, an einem Ort."
+      "sub": "Erwähnungen und Hervorhebungen aus allen offenen Chats, an einem Ort."
     },
     "usercard": {
       "title": [
@@ -564,7 +564,7 @@
         "zu deinem."
       ],
       "accent": 1,
-      "sub": "Themes, Chat-Schriften und ein Abzeichen für alle in Embr. Probier es vorher aus."
+      "sub": "Designs, Chat-Schriften und ein Abzeichen für alle in Embr. Probier es vorher aus."
     },
     "sidebyside": {
       "title": [
@@ -588,7 +588,7 @@
         "im Chat ist."
       ],
       "accent": 1,
-      "sub": "Alle Chatter nach Rolle, mit Bild, Follow-Dauer und Subs."
+      "sub": "Alle Chatter nach Rolle, mit Bild, Follow-Dauer und Abo."
     },
     "styles": {
       "title": [
@@ -742,7 +742,7 @@
         "está en el chat."
       ],
       "accent": 1,
-      "sub": "Cada participante por rol, con su foto, antigüedad de follow y subs."
+      "sub": "Cada participante por rol, con su foto, tiempo de seguimiento y suscripción."
     },
     "styles": {
       "title": [
@@ -896,7 +896,7 @@
         "está en el chat."
       ],
       "accent": 1,
-      "sub": "Cada participante por rol, con su foto, antigüedad de follow y subs."
+      "sub": "Cada participante por rol, con su foto, tiempo de seguimiento y suscripción."
     },
     "styles": {
       "title": [
@@ -986,7 +986,7 @@
         "aucune mention."
       ],
       "accent": 1,
-      "sub": "Mentions et moments forts de tous les chats ouverts, réunis au même endroit."
+      "sub": "Mentions et messages surlignés de tous les chats ouverts, réunis au même endroit."
     },
     "usercard": {
       "title": [
@@ -1050,7 +1050,7 @@
         "est dans le chat."
       ],
       "accent": 1,
-      "sub": "Chaque participant par rôle, avec sa photo, son ancienneté et ses subs."
+      "sub": "Chaque participant par rôle, avec sa photo, son ancienneté et son abonnement."
     },
     "styles": {
       "title": [
@@ -1294,7 +1294,7 @@
         "più una menzione."
       ],
       "accent": 1,
-      "sub": "Menzioni e momenti salienti da tutte le chat aperte, in un unico posto."
+      "sub": "Menzioni e messaggi evidenziati da tutte le chat aperte, in un unico posto."
     },
     "usercard": {
       "title": [
@@ -1358,7 +1358,7 @@
         "è in chat."
       ],
       "accent": 1,
-      "sub": "Ogni utente per ruolo, con foto, anzianità di follow e sub."
+      "sub": "Ogni utente per ruolo, con foto, anzianità di follow e abbonamento."
     },
     "styles": {
       "title": [
@@ -1374,7 +1374,7 @@
         "avevi lasciato."
       ],
       "accent": 1,
-      "sub": "Dirette a metà, clip salvati e Guarda più tardi in un unico posto."
+      "sub": "Dirette a metà, clip salvate e Guarda più tardi in un unico posto."
     },
     "unfold": {
       "title": [
@@ -1424,7 +1424,7 @@
         "全プロバイダー。"
       ],
       "accent": 1,
-      "sub": "7TV・BetterTTV・FrankerFaceZ対応。チャットと絵文字欄で。"
+      "sub": "7TV・BetterTTV・FrankerFaceZ対応。チャットとエモートキーボードで。"
     },
     "chats": {
       "title": [
@@ -1512,7 +1512,7 @@
         "誰がいるか。"
       ],
       "accent": 1,
-      "sub": "役割ごとに全員を表示。アイコン、フォロー歴、サブ歴も。"
+      "sub": "役割ごとに全員を表示。アイコン、フォロー歴、サブスク歴も。"
     },
     "styles": {
       "title": [
@@ -1574,11 +1574,11 @@
     },
     "emotes": {
       "title": [
-        "모든 이모트.",
+        "모든 이모티콘.",
         "모든 제공자."
       ],
       "accent": 1,
-      "sub": "7TV·BetterTTV·FrankerFaceZ 이모트를 채팅·키보드에."
+      "sub": "7TV·BetterTTV·FrankerFaceZ 이모티콘을 채팅·키보드에."
     },
     "chats": {
       "title": [
@@ -1820,7 +1820,7 @@
         "jest na czacie."
       ],
       "accent": 1,
-      "sub": "Każdy czatujący według roli, ze zdjęciem, stażem followa i subami."
+      "sub": "Każdy czatujący według roli, ze zdjęciem, czasem obserwowania i subskrypcją."
     },
     "styles": {
       "title": [
@@ -1974,7 +1974,7 @@
         "está no chat."
       ],
       "accent": 1,
-      "sub": "Cada pessoa por função, com foto, tempo de follow e subs."
+      "sub": "Cada pessoa por função, com foto, tempo como seguidor e inscrição."
     },
     "styles": {
       "title": [
@@ -2806,11 +2806,11 @@
     },
     "emotes": {
       "title": [
-        "所有表情。",
+        "所有表情符號。",
         "所有平台。"
       ],
       "accent": 1,
-      "sub": "支援 7TV、BetterTTV、FrankerFaceZ，聊天與表情鍵盤。"
+      "sub": "支援 7TV、BetterTTV、FrankerFaceZ，聊天與表情符號鍵盤。"
     },
     "chats": {
       "title": [
@@ -2834,7 +2834,7 @@
         "任何提及。"
       ],
       "accent": 1,
-      "sub": "彙整所有已開啟聊天中的提及與亮點，一處查看。"
+      "sub": "彙整所有已開啟聊天中的提及與標示，一處查看。"
     },
     "usercard": {
       "title": [
@@ -2874,7 +2874,7 @@
         "只屬於你。"
       ],
       "accent": 1,
-      "sub": "主題、聊天字型，以及 Embr 中|所有人都看得到的徽章。可先試用。"
+      "sub": "主題、聊天字體，以及 Embr 中|所有人都看得到的徽章。可先試用。"
     },
     "sidebyside": {
       "title": [
@@ -2886,7 +2886,7 @@
     },
     "hearth": {
       "title": [
-        "你的收藏，",
+        "你的最愛，",
         "燃起來了。"
       ],
       "accent": 1,
@@ -2898,7 +2898,7 @@
         "在聊天室。"
       ],
       "accent": 1,
-      "sub": "依身分列出每位聊天者，附頭像、追隨時長和訂閱。"
+      "sub": "依身分列出每位聊天者，附頭像、追蹤時長和訂閱。"
     },
     "styles": {
       "title": [
@@ -3139,7 +3139,7 @@
     "mentions": {
       "title": [
         "Missa aldrig",
-        "en omnämning."
+        "ett omnämnande."
       ],
       "accent": 1,
       "sub": "Omnämnanden och markeringar från alla öppna chattar, samlade på ett ställe."
@@ -3206,7 +3206,7 @@
         "är i chatten."
       ],
       "accent": 1,
-      "sub": "Alla chattare efter roll, med bild, följartid och subs."
+      "sub": "Alla chattare efter roll, med bild, följartid och prenumeration."
     },
     "styles": {
       "title": [
@@ -3360,7 +3360,7 @@
         "er i chatten."
       ],
       "accent": 1,
-      "sub": "Alle i chatten efter rolle, med billede, følgetid og subs."
+      "sub": "Alle i chatten efter rolle, med billede, følgetid og abonnement."
     },
     "styles": {
       "title": [
@@ -3514,7 +3514,7 @@
         "er i chatten."
       ],
       "accent": 1,
-      "sub": "Alle i chatten etter rolle, med bilde, følgetid og subs."
+      "sub": "Alle i chatten etter rolle, med bilde, følgetid og abonnement."
     },
     "styles": {
       "title": [
