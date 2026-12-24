@@ -81260,7 +81260,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님이 %@ 비츠를 보냈어요"
+            "value": "%@⁠님이 %@비트를 보냈어요"
           }
         },
         "nb": {
@@ -88123,7 +88123,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "비츠 목표"
+            "value": "비트 목표"
           }
         },
         "nb": {
@@ -88550,7 +88550,7 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Velgørenhedsdonationer"
+            "value": "Donationer til velgørenhed"
           }
         },
         "de": {
@@ -100101,7 +100101,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "部屋のどこからでも配信を操作できます。"
+            "value": "部屋のどこにいても配信を操作できます。"
           }
         },
         "ko": {
@@ -112091,7 +112091,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "비츠"
+            "value": "비트"
           }
         },
         "nb": {
@@ -142761,7 +142761,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 선물"
+            "value": "선물 %lld개"
           }
         },
         "nb": {
@@ -143421,7 +143421,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld개의 감사할 순간"
+            "value": "감사할 순간 %lld개"
           }
         },
         "nb": {
@@ -144396,7 +144396,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "비츠"
+            "value": "비트"
           }
         },
         "nb": {
@@ -152560,7 +152560,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "팔로우, 구독, 선물, 비츠, 레이드가 방송마다 여기에 모여요."
+            "value": "팔로우, 구독, 선물, 비트, 레이드가 방송마다 여기에 모여요."
           }
         },
         "nb": {
@@ -190337,7 +190337,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 비츠"
+            "value": "%lld비트"
           }
         },
         "nb": {
@@ -190570,7 +190570,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 비츠로 응원함"
+            "value": "%lld비트로 응원함"
           }
         },
         "nb": {
@@ -190779,7 +190779,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@로 %lld 비츠 사용"
+            "value": "%@⁠로 %lld비트 사용"
           }
         },
         "nb": {
@@ -191024,7 +191024,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 비츠"
+            "value": "%lld비트"
           }
         },
         "nb": {
