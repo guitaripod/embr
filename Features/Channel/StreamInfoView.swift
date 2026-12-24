@@ -271,7 +271,7 @@ final class StreamInfoView: UIView {
         stack.axis = .horizontal
         stack.spacing = 4
         stack.alignment = .center
-        stack.setContentHuggingPriority(.required, for: .horizontal)
+        icon.keepOwnWidth()
     }
 
     /// Shows this chat's top talkers on the viewer count, at most every 2.5 seconds so the line stays calm.

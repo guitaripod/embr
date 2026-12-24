@@ -9,9 +9,10 @@ final class ChatBeamControls: UIStackView {
     var onEnabledChange: ((Bool) -> Void)?
 
     private static let frameBudget: Duration = .milliseconds(5)
-    private static let swatchSize = CGSize(width: 92, height: 58)
     private static let cardInset: CGFloat = 4
 
+    /// A preset's picture, larger with the reader's letters so that the name under it has room for them.
+    private let swatchSize = CGSize(width: 92, height: 58).grown(with: .caption1)
     private var unbuilt: [() -> Void] = []
     private var buildSteps: CADisplayLink?
     private var beam = ChatBeam.standard
@@ -61,7 +62,7 @@ final class ChatBeamControls: UIStackView {
         enqueue(ids.compactMap { id in
             guard let template = ChatBeam.template(id: id) else { return nil }
             return { [unowned self] in
-                let swatch = Self.swatch(for: template)
+                let swatch = Self.swatch(for: template, size: swatchSize)
                 if !swatch.rendered { sketched.insert(id) }
                 presetButtons[id]?.configuration?.image = swatch.image
             }
@@ -178,26 +179,26 @@ final class ChatBeamControls: UIStackView {
     private func addPreset(_ template: ChatBeam, on shelf: ChatBeam.Shelf) {
         guard let id = template.template else { return }
         var configuration = UIButton.Configuration.plain()
-        let swatch = Self.swatch(for: template)
+        let swatch = Self.swatch(for: template, size: swatchSize)
         if !swatch.rendered { sketched.insert(id) }
         configuration.image = swatch.image
         configuration.imagePlacement = .top
         configuration.imagePadding = 6
         configuration.contentInsets = NSDirectionalEdgeInsets(top: Self.cardInset, leading: Self.cardInset, bottom: Self.cardInset, trailing: Self.cardInset)
         configuration.background.cornerRadius = 16
-        let button = WholeWordsButton(ChatBeam.title(ofTemplate: id), configuration: configuration, room: Self.swatchSize.width) {
+        let button = WholeWordsButton(ChatBeam.title(ofTemplate: id), configuration: configuration, room: swatchSize.width) {
             .preferredFont(forTextStyle: .caption1).withWeight(.semibold)
         }
         button.addAction(UIAction { [weak self] _ in self?.pick(template) }, for: .primaryActionTriggered)
-        Self.holdCardWidth(button)
+        holdCardWidth(button)
         presetButtons[id] = button
         presetShelves[shelf]?.addArrangedSubview(button)
     }
 
     /// Keeps a preset card as wide as its picture, its title wrapping beneath: a shelf scrolls sideways, so nothing
     /// sets its width, and a long title let Auto Layout squeeze every card on the shelf until the pictures overlapped.
-    private static func holdCardWidth(_ button: UIButton) {
-        button.widthAnchor.constraint(equalToConstant: swatchSize.width + cardInset * 2).isActive = true
+    private func holdCardWidth(_ button: UIButton) {
+        button.widthAnchor.constraint(equalToConstant: swatchSize.width + Self.cardInset * 2).isActive = true
     }
 
     private func buildForms() {
@@ -378,8 +379,7 @@ final class ChatBeamControls: UIStackView {
 
     /// A preset as a small dark card with its beam along the bottom, drawn by the beam's own shader, or sketched until
     /// the shader is ready.
-    private static func swatch(for beam: ChatBeam) -> (image: UIImage, rendered: Bool) {
-        let size = swatchSize
+    private static func swatch(for beam: ChatBeam, size: CGSize) -> (image: UIImage, rendered: Bool) {
         let inks = beam.shaderColors(accent: ChatStyle.Ink(SupporterAccent.violet.color))
         let scale = max(UITraitCollection.current.displayScale, 2)
         let picture = ChatBeamRenderer.picture(

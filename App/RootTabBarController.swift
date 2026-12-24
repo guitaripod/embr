@@ -585,7 +585,7 @@ final class RootTabBarController: UITabBarController {
         if !settingsIsTab, !(controller is SettingsViewController) {
             controller.navigationItem.leftBarButtonItem = settingsButton()
         }
-        let navigation = UINavigationController(rootViewController: controller)
+        let navigation = RoomNavigationController(rootViewController: controller)
         navigation.navigationBar.prefersLargeTitles = true
         navigation.navigationBar.tintColor = Theme.accent
         navigation.tabBarItem = controller.tabBarItem

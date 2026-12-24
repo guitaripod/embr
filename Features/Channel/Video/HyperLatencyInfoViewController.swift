@@ -235,7 +235,7 @@ final class HyperLatencyInfoViewController: UIViewController {
         amount.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .monospacedDigitSystemFont(ofSize: 15, weight: .medium))
         amount.adjustsFontForContentSizeCategory = true
         amount.textColor = Theme.secondaryText
-        amount.setContentHuggingPriority(.required, for: .horizontal)
+        amount.keepOwnWidth()
 
         let labels = UIStackView(arrangedSubviews: [name, amount])
         labels.axis = .horizontal
@@ -428,7 +428,7 @@ final class HyperLatencyInfoViewController: UIViewController {
         toggle.isOn = supporter.isSupporter && store.current.hyperLowLatencyEnabled
         toggle.onTintColor = ExperimentalBadge.colors[0]
         toggle.accessibilityLabel = String(localized: "Hyper Low Latency")
-        toggle.setContentHuggingPriority(.required, for: .horizontal)
+        toggle.keepOwnWidth()
         toggle.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             let on = self.toggle.isOn

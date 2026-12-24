@@ -16,8 +16,6 @@ final class WholeWordsButton: UIButton {
         didSet { if room != oldValue { setNeedsUpdateConfiguration() } }
     }
 
-    private static let smallest: CGFloat = 0.6
-
     init(_ words: String, configuration: UIButton.Configuration, room: CGFloat? = nil, font: @escaping () -> UIFont) {
         self.words = words
         self.font = font
@@ -30,23 +28,7 @@ final class WholeWordsButton: UIButton {
     required init?(coder: NSCoder) { fatalError() }
 
     /// How wide the longest word of its title is at its full size.
-    var longestWord: CGFloat { longestWord(in: font()) }
-
-    private func longestWord(in font: UIFont) -> CGFloat {
-        words.split(whereSeparator: \.isWhitespace)
-            .map { (String($0) as NSString).size(withAttributes: [.font: font]).width.rounded(.up) }
-            .max() ?? 0
-    }
-
-    /// Its font in the largest size at which the longest word fits, measured at that size: small letters are set wider apart.
-    private var fittingFont: UIFont {
-        let full = font()
-        var fitting = full
-        while longestWord(in: fitting) > room ?? ownRoom, fitting.pointSize > full.pointSize * Self.smallest {
-            fitting = full.withSize(fitting.pointSize - 0.25)
-        }
-        return fitting
-    }
+    var longestWord: CGFloat { WholeWords.longest(in: words, font: font()) }
 
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -63,7 +45,7 @@ final class WholeWordsButton: UIButton {
         style.alignment = .center
         style.lineBreakStrategy = .standard
         var title = AttributedString(words)
-        title.font = fittingFont
+        title.font = WholeWords.font(font(), for: words, in: room ?? ownRoom)
         title.paragraphStyle = style
         configuration?.attributedTitle = title
     }

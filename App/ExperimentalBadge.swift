@@ -116,7 +116,7 @@ final class ExperimentalBadge: UIControl {
 
         iconView.tintColor = .white
         iconView.contentMode = .scaleAspectFit
-        iconView.setContentHuggingPriority(.required, for: .horizontal)
+        iconView.keepOwnWidth()
         applyText()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (badge: ExperimentalBadge, _) in badge.applyText() }
 

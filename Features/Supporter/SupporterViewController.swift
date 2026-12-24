@@ -196,11 +196,11 @@ final class SupporterViewController: UIViewController {
         let bolt = UIImageView(image: UIImage(systemName: "bolt.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .bold)))
         bolt.tintColor = ExperimentalBadge.colors[0]
         bolt.contentMode = .center
-        bolt.setContentHuggingPriority(.required, for: .horizontal)
+        bolt.keepOwnWidth()
 
         let chevron = UIImageView(image: UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium)))
         chevron.tintColor = Theme.secondaryText
-        chevron.setContentHuggingPriority(.required, for: .horizontal)
+        chevron.keepOwnWidth()
 
         let text = UIStackView(arrangedSubviews: [title, badge, detail])
         text.axis = .vertical

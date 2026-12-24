@@ -187,7 +187,7 @@ final class GameDetailViewController: UIViewController {
         watch.baseBackgroundColor = Theme.accent
         watch.baseForegroundColor = Theme.onAccent
         watch.buttonSize = .large
-        let watchButton = UIButton(configuration: watch)
+        let watchButton = UIButton.sharingRow(watch)
         watchButton.addAction(UIAction { [weak self] _ in self?.watchLive() }, for: .touchUpInside)
         let row = UIStackView(arrangedSubviews: [watchButton])
         row.spacing = 10
@@ -200,7 +200,7 @@ final class GameDetailViewController: UIViewController {
             config.cornerStyle = .large
             config.buttonSize = .large
             config.baseForegroundColor = Theme.primaryText
-            let button = UIButton(configuration: config)
+            let button = UIButton.sharingRow(config)
             button.addAction(UIAction { [weak self] _ in self?.play(trailer) }, for: .touchUpInside)
             row.addArrangedSubview(button)
         } else if let video = data.igdb?.videos.first, let url = video.watchURL {
@@ -211,7 +211,7 @@ final class GameDetailViewController: UIViewController {
             config.cornerStyle = .large
             config.buttonSize = .large
             config.baseForegroundColor = Theme.primaryText
-            let button = UIButton(configuration: config)
+            let button = UIButton.sharingRow(config)
             button.addAction(UIAction { _ in UIApplication.shared.open(url) }, for: .touchUpInside)
             row.addArrangedSubview(button)
         }

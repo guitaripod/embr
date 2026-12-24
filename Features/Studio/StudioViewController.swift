@@ -155,6 +155,8 @@ final class StudioViewController: UIViewController {
             $0.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview($0)
         }
+        let restingPlace = liveMoment.bottomAnchor.constraint(equalTo: chatArea.bottomAnchor, constant: -84)
+        restingPlace.priority = .defaultHigh
         NSLayoutConstraint.activate([
             chatController.view.topAnchor.constraint(equalTo: chatArea.topAnchor),
             chatController.view.leadingAnchor.constraint(equalTo: chatArea.leadingAnchor),
@@ -165,7 +167,8 @@ final class StudioViewController: UIViewController {
             topMoment.trailingAnchor.constraint(equalTo: chatArea.trailingAnchor, constant: -scale.spacing),
             liveMoment.leadingAnchor.constraint(equalTo: chatArea.leadingAnchor, constant: scale.spacing),
             liveMoment.trailingAnchor.constraint(equalTo: chatArea.trailingAnchor, constant: -scale.spacing),
-            liveMoment.bottomAnchor.constraint(equalTo: chatArea.bottomAnchor, constant: -84),
+            liveMoment.topAnchor.constraint(greaterThanOrEqualTo: chatArea.topAnchor, constant: scale.spacing),
+            restingPlace,
             feed.topAnchor.constraint(equalTo: feedScroll.contentLayoutGuide.topAnchor),
             feed.leadingAnchor.constraint(equalTo: feedScroll.frameLayoutGuide.leadingAnchor),
             feed.trailingAnchor.constraint(equalTo: feedScroll.frameLayoutGuide.trailingAnchor),

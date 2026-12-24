@@ -440,7 +440,7 @@ final class EmptyStateView: UIView {
         iconView.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 44, weight: .light)
 
         label.text = message
-        label.font = .systemFont(ofSize: 15, weight: .regular)
+        label.font = .preferredFont(forTextStyle: .subheadline)
         label.textColor = Theme.secondaryText
         label.textAlignment = .center
         label.numberOfLines = 0
@@ -453,8 +453,12 @@ final class EmptyStateView: UIView {
         retryButton.isHidden = true
         retryButton.addAction(UIAction { [weak self] _ in self?.onRetry?() }, for: .touchUpInside)
 
-        footnoteLabel.font = .systemFont(ofSize: 13, weight: .regular)
+        footnoteLabel.font = .preferredFont(forTextStyle: .footnote)
         footnoteLabel.textColor = Theme.secondaryText
+        for text in [label, footnoteLabel] {
+            text.adjustsFontForContentSizeCategory = true
+            text.maximumContentSizeCategory = .accessibilityMedium
+        }
         footnoteLabel.textAlignment = .center
         footnoteLabel.numberOfLines = 0
         footnoteLabel.isHidden = true

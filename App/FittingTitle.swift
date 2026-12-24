@@ -27,6 +27,14 @@ final class FittingTitleView: UIStackView {
 
     @available(*, unavailable)
     required init(coder: NSCoder) { fatalError() }
+
+    /// A title too long for its room even in its smallest letters is not drawn: one letter and three dots say nothing, and the
+    /// room's tab has its name. VoiceOver reads it all the same.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let isCut = bounds.width > 0 && label.intrinsicContentSize.width * label.minimumScaleFactor > bounds.width
+        label.textColor = isCut ? .clear : .label
+    }
 }
 
 extension UIViewController {

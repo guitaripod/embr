@@ -26,6 +26,7 @@ final class MutedKeywordsViewController: UIViewController {
             systemItem: .add,
             primaryAction: UIAction { [weak self] _ in self?.presentAddKeyword() }
         )
+        keepTitleWhole()
         setUpCollectionView()
         setUpEmptyLabel()
         setUpDataSource()

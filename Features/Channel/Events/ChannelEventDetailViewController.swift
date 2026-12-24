@@ -130,7 +130,7 @@ final class ChannelEventDetailViewController: UIViewController {
     private func showFacts(_ tally: EventTally) {
         factsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for (name, value) in facts(tally) {
-            factsStack.addArrangedSubview(factRow(name, value))
+            factsStack.addArrangedSubview(EventFactRow(name, value))
         }
     }
 
@@ -162,31 +162,6 @@ final class ChannelEventDetailViewController: UIViewController {
             facts.append((name, Date(timeIntervalSince1970: tally.deadline).formatted(time)))
         }
         return facts
-    }
-
-    private func factRow(_ name: String, _ value: String) -> UIView {
-        let nameLabel = UILabel()
-        nameLabel.text = name
-        nameLabel.font = .preferredFont(forTextStyle: .subheadline)
-        nameLabel.textColor = Theme.secondaryText
-        nameLabel.adjustsFontForContentSizeCategory = true
-        let valueLabel = UILabel()
-        valueLabel.text = value
-        valueLabel.font = .preferredFont(forTextStyle: .subheadline).withWeight(.semibold)
-        valueLabel.textColor = Theme.primaryText
-        valueLabel.textAlignment = .right
-        valueLabel.numberOfLines = 2
-        valueLabel.adjustsFontForContentSizeCategory = true
-        nameLabel.setContentHuggingPriority(.required, for: .horizontal)
-        let row = UIStackView(arrangedSubviews: [nameLabel, valueLabel])
-        row.axis = .horizontal
-        row.spacing = 12
-        row.isLayoutMarginsRelativeArrangement = true
-        row.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
-        row.isAccessibilityElement = true
-        row.accessibilityLabel = name
-        row.accessibilityValue = value
-        return row
     }
 
     private func build() {
@@ -297,4 +272,45 @@ final class ChannelEventDetailViewController: UIViewController {
     }
 
     isolated deinit { ticker?.invalidate() }
+}
+
+/// A fact with its value at the end of the line, or under it in large letters, where the two have too little room beside each
+/// other.
+final class EventFactRow: UIStackView {
+    private let valueLabel = UILabel()
+
+    init(_ name: String, _ value: String) {
+        super.init(frame: .zero)
+        let nameLabel = UILabel()
+        nameLabel.text = name
+        nameLabel.font = .preferredFont(forTextStyle: .subheadline)
+        nameLabel.textColor = Theme.secondaryText
+        nameLabel.adjustsFontForContentSizeCategory = true
+        nameLabel.numberOfLines = 0
+        nameLabel.setContentHuggingPriority(.required, for: .horizontal)
+        nameLabel.setContentCompressionResistancePriority(UILayoutPriority(900), for: .horizontal)
+        valueLabel.text = value
+        valueLabel.font = .preferredFont(forTextStyle: .subheadline).withWeight(.semibold)
+        valueLabel.textColor = Theme.primaryText
+        valueLabel.numberOfLines = 0
+        valueLabel.adjustsFontForContentSizeCategory = true
+        addArrangedSubview(nameLabel)
+        addArrangedSubview(valueLabel)
+        isLayoutMarginsRelativeArrangement = true
+        directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
+        isAccessibilityElement = true
+        accessibilityLabel = name
+        accessibilityValue = value
+        arrange()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitHorizontalSizeClass.self]) { (row: EventFactRow, _) in row.arrange() }
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) { fatalError() }
+
+    private func arrange() {
+        axis = traitCollection.stacksRows ? .vertical : .horizontal
+        spacing = traitCollection.stacksRows ? 2 : 12
+        valueLabel.textAlignment = traitCollection.stacksRows ? .natural : .right
+    }
 }

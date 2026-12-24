@@ -230,7 +230,7 @@ final class LiveAlertCell: MarginedListCell {
         avatar.layer.cornerRadius = 20
         avatar.translatesAutoresizingMaskIntoConstraints = false
 
-        headline.numberOfLines = 3
+        headline.numberOfLines = 0
         headline.adjustsFontForContentSizeCategory = true
         titleLabel.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: 14))
         titleLabel.textColor = Theme.secondaryText
@@ -238,7 +238,7 @@ final class LiveAlertCell: MarginedListCell {
         titleLabel.adjustsFontForContentSizeCategory = true
         detail.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12, weight: .medium))
         detail.textColor = Theme.secondaryText
-        detail.numberOfLines = 2
+        detail.numberOfLines = 0
         detail.adjustsFontForContentSizeCategory = true
 
         emoteStrip.axis = .horizontal

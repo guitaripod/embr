@@ -117,7 +117,7 @@ enum StatGrid {
         if let symbol = stat.symbol {
             let icon = UIImageView(image: UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)))
             icon.tintColor = stat.color ?? Theme.accent
-            icon.setContentHuggingPriority(.required, for: .horizontal)
+            icon.keepOwnWidth()
             top.insertArrangedSubview(icon, at: 0)
         }
         let stack = UIStackView(arrangedSubviews: [top, caption])
@@ -306,7 +306,7 @@ final class BarRow: UIStackView {
         if onTap != nil {
             let chevron = UIImageView(image: UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)))
             chevron.tintColor = Theme.secondaryText
-            chevron.setContentHuggingPriority(.required, for: .horizontal)
+            chevron.keepOwnWidth()
             top.addArrangedSubview(chevron)
         }
         let track = UIView()

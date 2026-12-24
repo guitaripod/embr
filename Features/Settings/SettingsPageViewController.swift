@@ -200,7 +200,7 @@ class SettingsPageViewController: UIViewController, UICollectionViewDelegate {
             content.imageToTextPadding = 14
         }
         cell.accessories = []
-        cell.value = nil
+        cell.forgetValue()
         cell.accessibilityTraits = []
         cell.accessibilityValue = nil
 
@@ -215,11 +215,9 @@ class SettingsPageViewController: UIViewController, UICollectionViewDelegate {
             cell.contentConfiguration = content
             cell.accessories = [.disclosureIndicator()]
         case .menu(let value, let choices):
-            cell.contentConfiguration = content
             let button = menuButton(for: item.id)
             updateMenu(button, title: item.title, value: value, choices: choices)
-            cell.value = button
-            cell.accessories = [.customView(configuration: .init(customView: button, placement: .trailing(), reservedLayoutWidth: .actual))]
+            cell.show(content, value: button)
         case .action(let role, _):
             switch role {
             case .normal: break
@@ -308,10 +306,8 @@ class SettingsPageViewController: UIViewController, UICollectionViewDelegate {
         return button
     }
 
-    private func updateMenu(_ button: UIButton, title: String, value: String, choices: [SettingsChoice]) {
-        var config = button.configuration
-        config?.title = value
-        button.configuration = config
+    private func updateMenu(_ button: SettingsValueButton, title: String, value: String, choices: [SettingsChoice]) {
+        button.words = value
         button.accessibilityLabel = title
         button.accessibilityValue = value
         button.menu = UIMenu(children: choices.map { choice in

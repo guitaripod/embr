@@ -97,7 +97,7 @@ final class RecentChannelCell: UICollectionViewCell {
             stack.topAnchor.constraint(equalTo: contentView.topAnchor),
             stack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            nameLabel.widthAnchor.constraint(equalTo: contentView.widthAnchor)
+            nameLabel.widthAnchor.constraint(equalTo: contentView.widthAnchor, constant: -6)
         ])
     }
 }
@@ -107,12 +107,20 @@ final class SectionHeaderView: UICollectionReusableView {
     static let elementKind = "section-header"
     static let reuseID = "SectionHeaderView"
 
+    /// Larger with the reader's letters, up to what a heading of its height holds.
+    static var font: UIFont {
+        UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: 13, weight: .semibold), maximumPointSize: 20)
+    }
+
     private let label = UILabel()
     private var leadingConstraint: NSLayoutConstraint!
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        label.font = .systemFont(ofSize: 13, weight: .semibold)
+        label.font = Self.font
+        label.adjustsFontForContentSizeCategory = true
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.7
         label.textColor = Theme.secondaryText
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)

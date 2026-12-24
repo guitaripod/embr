@@ -244,9 +244,11 @@ final class StudioPlanView: UIControl {
         titleLabel.font = .preferredFont(forTextStyle: .headline)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = StudioPalette.text
+        titleLabel.numberOfLines = 0
         priceLabel.font = .preferredFont(forTextStyle: .subheadline)
         priceLabel.adjustsFontForContentSizeCategory = true
         priceLabel.textColor = StudioPalette.muted
+        priceLabel.numberOfLines = 0
         badge.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12, weight: .heavy))
         badge.textColor = UIColor(white: 0.05, alpha: 1)
         badge.backgroundColor = StudioPalette.emberLight

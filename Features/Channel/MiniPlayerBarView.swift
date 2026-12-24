@@ -62,7 +62,7 @@ final class MiniPlayerBarView: UIView {
         liveBadge.image = UIImage(systemName: "dot.radiowaves.left.and.right", withConfiguration: badgeConfig)
         liveBadge.tintColor = Theme.liveDot
         liveBadge.contentMode = .scaleAspectFit
-        liveBadge.setContentHuggingPriority(.required, for: .horizontal)
+        liveBadge.keepOwnWidth()
         liveBadge.isAccessibilityElement = true
         liveBadge.accessibilityLabel = String(localized: "Live")
 

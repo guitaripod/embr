@@ -187,13 +187,15 @@ final class SupporterLookControls: UIStackView {
         return scroll
     }
 
+    /// The icons four to a row, and three where large letters need the width for a name.
     private func iconGrid() -> UIView {
+        let columns = traitCollection.stacksRows ? 3 : 4
         let grid = UIStackView()
         grid.axis = .vertical
         grid.spacing = 12
         var row: UIStackView?
         for (index, icon) in SupporterIcon.all.enumerated() {
-            if index % 4 == 0 {
+            if index % columns == 0 {
                 let next = UIStackView()
                 next.axis = .horizontal
                 next.distribution = .fillEqually
@@ -215,14 +217,16 @@ final class SupporterLookControls: UIStackView {
             configuration.background.cornerRadius = 18
             configuration.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 2, bottom: 8, trailing: 2)
             let button = UIButton(configuration: configuration)
+            button.titleLabel?.adjustsFontSizeToFitWidth = true
+            button.titleLabel?.minimumScaleFactor = 0.7
             button.accessibilityLabel = String(localized: "\(icon.title) icon")
             button.addAction(UIAction { [weak self] _ in self?.change { $0.icon = icon.alternateName } }, for: .primaryActionTriggered)
             iconButtons[icon.alternateName ?? Self.embrIcon] = button
             row?.addArrangedSubview(button)
             Self.loadPreview(of: icon, into: button)
         }
-        if let row, row.arrangedSubviews.count < 4 {
-            for _ in row.arrangedSubviews.count..<4 { row.addArrangedSubview(UIView()) }
+        if let row, row.arrangedSubviews.count < columns {
+            for _ in row.arrangedSubviews.count..<columns { row.addArrangedSubview(UIView()) }
         }
         return grid
     }

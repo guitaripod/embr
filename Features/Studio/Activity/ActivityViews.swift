@@ -142,6 +142,8 @@ final class ActivityMomentCell: MarginedListCell {
     private let time = UILabel()
     private let thank = UIButton(configuration: .filled())
     private let thanked = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
+    private let nameRow = UIStackView()
+    private let text = UIStackView()
     private let glow = CAGradientLayer()
 
     override init(frame: CGRect) {
@@ -197,13 +199,13 @@ final class ActivityMomentCell: MarginedListCell {
         thanked.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .subheadline)
         thanked.setContentHuggingPriority(.required, for: .horizontal)
 
-        let nameRow = UIStackView(arrangedSubviews: [name, flame, memberTag, UIView(), time])
+        for view in [name, flame, memberTag, UIView(), time] { nameRow.addArrangedSubview(view) }
         nameRow.spacing = 5
         nameRow.alignment = .firstBaseline
         let footer = UIStackView(arrangedSubviews: [UIView(), thanked, thank])
         footer.spacing = 6
         footer.alignment = .center
-        let text = UIStackView(arrangedSubviews: [nameRow, story, quote, footer])
+        for view in [nameRow, story, quote, footer] { text.addArrangedSubview(view) }
         text.axis = .vertical
         text.spacing = 4
         text.setCustomSpacing(8, after: quote)
@@ -223,6 +225,13 @@ final class ActivityMomentCell: MarginedListCell {
             row.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -12),
         ])
         isAccessibilityElement = true
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitHorizontalSizeClass.self]) { (cell: ActivityMomentCell, _) in cell.placeTime() }
+    }
+
+    /// The moment's time ends the name's line, and has a line of its own under it where large letters leave a name too little
+    /// room beside it.
+    private func placeTime() {
+        if traitCollection.stacksRows { text.adopt(time, at: 1) } else { nameRow.adopt(time) }
     }
 
     @available(*, unavailable)
@@ -275,6 +284,7 @@ final class ActivityMomentCell: MarginedListCell {
         quote.font = look.messageFont(14)
         quote.isHidden = message == nil
         time.text = Self.time(moment.at, now: now)
+        placeTime()
         let needs = moment.needsThanks
         thank.isHidden = !needs
         thank.configuration?.baseBackgroundColor = look.accent
@@ -386,10 +396,7 @@ final class ActivityOverviewCell: MarginedListCell {
             (totals.raiders, String(localized: "Raiders", comment: "Studio activity overview tile"), .raid),
         ]
         rebuild {
-            grid.arrangedSubviews.forEach { $0.removeFromSuperview() }
-            for (value, label, kind) in tiles {
-                grid.addArrangedSubview(ActivityTotalTile(value: value, word: label, tint: ActivityFormat.tint(kind)))
-            }
+            grid.show(tiles.map { value, label, kind in ActivityTotalTile(value: value, word: label, tint: ActivityFormat.tint(kind)) })
         }
         toThank.isHidden = count == 0
         var title = AttributedString(count == 1
@@ -466,21 +473,40 @@ final class ActivityTotalTile: UIStackView {
 
 /// Numbers in a row, each over its word. They stand in equal columns while every word fits its own, and as wide as their words
 /// where one does not, so "Seguidores" has the room that "Bits" leaves over. Where that is too narrow still, all the words get
-/// smaller together and the numbers keep their size.
+/// smaller together and the numbers keep their size. Large letters put them on two lines.
 @MainActor
 final class ActivityTotalsRow: UIStackView {
     private static let smallestWords: CGFloat = 0.7
+    private static let columnSpacing: CGFloat = 6
+    private var tiles: [ActivityTotalTile] = []
 
     init() {
         super.init(frame: .zero)
-        axis = .horizontal
-        distribution = .fillEqually
-        alignment = .top
-        spacing = 6
+        axis = .vertical
+        spacing = 14
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitHorizontalSizeClass.self]) { (row: ActivityTotalsRow, _) in row.arrange() }
     }
 
     @available(*, unavailable)
     required init(coder: NSCoder) { fatalError() }
+
+    func show(_ tiles: [ActivityTotalTile]) {
+        self.tiles = tiles
+        arrange()
+    }
+
+    private func arrange() {
+        arrangedSubviews.forEach { $0.removeFromSuperview() }
+        let columns = traitCollection.stacksRows && tiles.count > 3 ? (tiles.count + 1) / 2 : max(tiles.count, 1)
+        for start in stride(from: 0, to: tiles.count, by: columns) {
+            let line = UIStackView(arrangedSubviews: Array(tiles[start..<min(start + columns, tiles.count)]))
+            while line.arrangedSubviews.count < columns { line.addArrangedSubview(UIView()) }
+            line.distribution = .fillEqually
+            line.alignment = .top
+            line.spacing = Self.columnSpacing
+            addArrangedSubview(line)
+        }
+    }
 
     override func layoutSubviews() {
         fitWords()
@@ -488,18 +514,22 @@ final class ActivityTotalsRow: UIStackView {
     }
 
     private func fitWords() {
-        let tiles = arrangedSubviews.compactMap { $0 as? ActivityTotalTile }
-        guard bounds.width > 0, !tiles.isEmpty else { return }
-        let room = bounds.width - spacing * CGFloat(tiles.count - 1)
+        let lines = arrangedSubviews.compactMap { $0 as? UIStackView }
+        guard bounds.width > 0, let columns = lines.first?.arrangedSubviews.count, columns > 0 else { return }
+        let room = bounds.width - Self.columnSpacing * CGFloat(columns - 1)
         let widest = tiles.map { $0.width(at: 1) }.max() ?? 0
-        let wanted: UIStackView.Distribution = widest <= room / CGFloat(tiles.count) ? .fillEqually : .equalSpacing
-        if distribution != wanted { distribution = wanted }
+        let wanted: UIStackView.Distribution = widest <= room / CGFloat(columns) ? .fillEqually : .equalSpacing
+        for line in lines where line.distribution != wanted { line.distribution = wanted }
         var scale: CGFloat = 1
-        while scale > Self.smallestWords, tiles.reduce(0, { $0 + $1.width(at: scale) }) > room { scale -= 0.02 }
+        while scale > Self.smallestWords, lines.contains(where: { Self.width(of: $0, at: scale) > room }) { scale -= 0.02 }
         for tile in tiles {
             tile.wordScale = scale
-            tile.room = wanted == .fillEqually ? room / CGFloat(tiles.count) : tile.width(at: scale)
+            tile.room = wanted == .fillEqually ? room / CGFloat(columns) : tile.width(at: scale)
         }
+    }
+
+    private static func width(of line: UIStackView, at scale: CGFloat) -> CGFloat {
+        line.arrangedSubviews.reduce(0) { $0 + (($1 as? ActivityTotalTile)?.width(at: scale) ?? 0) }
     }
 }
 
@@ -530,6 +560,7 @@ final class ActivityRegularsCell: MarginedListCell {
         heading.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: 12, weight: .heavy), maximumPointSize: 18)
         heading.adjustsFontForContentSizeCategory = true
         heading.textColor = StudioPalette.muted
+        heading.numberOfLines = 0
         heading.translatesAutoresizingMaskIntoConstraints = false
         scroll.showsHorizontalScrollIndicator = false
         scroll.alwaysBounceHorizontal = true
@@ -714,6 +745,7 @@ final class ActivitySectionHeaderView: UICollectionReusableView {
     private let subtitle = UILabel()
     private let totals = UILabel()
     private let thankAll = UIButton(configuration: .tinted())
+    private let row = UIStackView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -741,11 +773,13 @@ final class ActivitySectionHeaderView: UICollectionReusableView {
         let text = UIStackView(arrangedSubviews: [titleRow, subtitle, totals])
         text.axis = .vertical
         text.spacing = 3
-        let row = UIStackView(arrangedSubviews: [text, thankAll])
+        row.addArrangedSubview(text)
+        row.addArrangedSubview(thankAll)
         row.spacing = 10
-        row.alignment = .center
         row.translatesAutoresizingMaskIntoConstraints = false
         addSubview(row)
+        arrange()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitHorizontalSizeClass.self]) { (header: ActivitySectionHeaderView, _) in header.arrange() }
         NSLayoutConstraint.activate([
             row.topAnchor.constraint(equalTo: topAnchor, constant: 22),
             row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
@@ -759,7 +793,14 @@ final class ActivitySectionHeaderView: UICollectionReusableView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// The button stands beside the stretch's facts, and under them where large letters need the whole line.
+    private func arrange() {
+        row.axis = traitCollection.stacksRows ? .vertical : .horizontal
+        row.alignment = traitCollection.stacksRows ? .leading : .center
+    }
+
     func show(_ section: ActivitySection, look: ActivityLook, now: Date) {
+        arrange()
         if case .live = section.kind { live.isHidden = false } else { live.isHidden = true }
         title.text = ActivityFormat.sectionTitle(section, now: now)
         subtitle.text = ActivityFormat.sectionSubtitle(section, now: now)

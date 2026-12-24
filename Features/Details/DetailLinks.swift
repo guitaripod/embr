@@ -59,7 +59,7 @@ private final class LinkRow: UIControl {
         words.spacing = 1
         let chevron = UIImageView(image: UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)))
         chevron.tintColor = .tertiaryLabel
-        chevron.setContentHuggingPriority(.required, for: .horizontal)
+        chevron.keepOwnWidth()
         let line = UIStackView(arrangedSubviews: [icon, words, chevron])
         line.spacing = 12
         line.alignment = .center

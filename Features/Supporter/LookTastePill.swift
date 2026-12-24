@@ -39,7 +39,7 @@ final class LookTastePill: UIControl {
 
         flame.image = UIImage(systemName: "flame.fill")
         flame.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium)
-        flame.setContentHuggingPriority(.required, for: .horizontal)
+        flame.keepOwnWidth()
         label.text = String(localized: "Keep this look")
         label.font = .preferredFont(forTextStyle: .footnote).withWeight(.semibold)
         label.adjustsFontForContentSizeCategory = true

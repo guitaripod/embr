@@ -98,7 +98,7 @@ final class WhisperThreadViewController: UIViewController {
         sendButton.tintColor = Theme.accent
         sendButton.accessibilityLabel = String(localized: "Send", comment: "Whisper conversation, send button")
         sendButton.addAction(UIAction { [weak self] _ in self?.send() }, for: .primaryActionTriggered)
-        sendButton.setContentHuggingPriority(.required, for: .horizontal)
+        sendButton.keepOwnWidth()
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         let bar = UIStackView(arrangedSubviews: [field, sendButton])
         bar.axis = .horizontal

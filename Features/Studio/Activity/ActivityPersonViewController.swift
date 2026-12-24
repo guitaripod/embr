@@ -140,9 +140,7 @@ final class ActivityPersonViewController: UIViewController {
             (person.streams, String(localized: "Streams", comment: "Studio activity, a person's stat: streams they did something in"), .follow),
         ]
         let grid = ActivityTotalsRow()
-        for (value, label, kind) in tiles {
-            grid.addArrangedSubview(ActivityTotalTile(value: value, word: label, tint: ActivityFormat.tint(kind), size: 20))
-        }
+        grid.show(tiles.map { value, label, kind in ActivityTotalTile(value: value, word: label, tint: ActivityFormat.tint(kind), size: 20) })
         return card(grid, look: look)
     }
 
@@ -216,7 +214,7 @@ final class ActivityPersonViewController: UIViewController {
         let mark = UIImageView(image: UIImage(systemName: entry.thanked ? "checkmark.circle.fill" : "circle"))
         mark.tintColor = entry.thanked ? StudioPalette.good : look.accent
         mark.isHidden = !entry.isSupport
-        mark.setContentHuggingPriority(.required, for: .horizontal)
+        mark.keepOwnWidth()
         let row = UIStackView(arrangedSubviews: [icon, text, mark])
         row.spacing = 10
         row.alignment = .top

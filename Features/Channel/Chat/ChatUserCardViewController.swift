@@ -208,6 +208,7 @@ final class ChatUserCardViewController: UIViewController {
         sinceLabel.font = .preferredFont(forTextStyle: .footnote)
         sinceLabel.adjustsFontForContentSizeCategory = true
         sinceLabel.textColor = Theme.secondaryText
+        sinceLabel.numberOfLines = 0
         sinceLabel.isHidden = true
 
         tenureLabel.font = .preferredFont(forTextStyle: .footnote)

@@ -341,7 +341,7 @@ final class ChatThreadViewController: UIViewController {
         sendButton.tintColor = Theme.accent
         sendButton.accessibilityLabel = String(localized: "Send Reply")
         sendButton.addAction(UIAction { [weak self] _ in self?.send() }, for: .touchUpInside)
-        sendButton.setContentHuggingPriority(.required, for: .horizontal)
+        sendButton.keepOwnWidth()
 
         targetLabel.font = .preferredFont(forTextStyle: .footnote)
         targetLabel.adjustsFontForContentSizeCategory = true
@@ -351,7 +351,7 @@ final class ChatThreadViewController: UIViewController {
         targetClear.tintColor = Theme.secondaryText
         targetClear.accessibilityLabel = String(localized: "Reply to the First Message")
         targetClear.addAction(UIAction { [weak self] _ in self?.replyTo(nil) }, for: .touchUpInside)
-        targetClear.setContentHuggingPriority(.required, for: .horizontal)
+        targetClear.keepOwnWidth()
         targetRow.addArrangedSubview(targetLabel)
         targetRow.addArrangedSubview(targetClear)
         targetRow.spacing = 6

@@ -31,6 +31,29 @@ import UIKit
         #expect(button.intrinsicContentSize == natural)
     }
 
+    @Test(arguments: [("Fenster", "Immer", true), ("Umfragen und Vorhersagen", "Öffnen, dann einklappen", false), ("Doppeltippen", "Chat ein- oder ausblenden", false)])
+    func aValueWithAWordTooLongForItsPlaceStandsUnderItsTitle(title: String, value: String, fits: Bool) throws {
+        var arrows = UIButton.Configuration.plain()
+        arrows.image = UIImage(systemName: "chevron.up.chevron.down")
+        let button = SettingsValueButton(configuration: arrows)
+        button.words = value
+        var content = UIListContentConfiguration.subtitleCell()
+        content.text = title
+        content.secondaryText = "Was er bedeutet"
+        let cell = SettingsRowCell(frame: CGRect(x: 0, y: 0, width: 230, height: 44))
+        cell.show(content, value: button)
+        let attributes = UICollectionViewLayoutAttributes(forCellWith: IndexPath(item: 0, section: 0))
+        attributes.size = CGSize(width: 230, height: 44)
+        for _ in 0..<2 { _ = cell.preferredLayoutAttributesFitting(attributes) }
+        let shown = try #require(cell.contentConfiguration as? UIListContentConfiguration)
+        #expect(button.configuration?.title == (fits ? value : nil))
+        #expect((shown.secondaryAttributedText?.string ?? shown.secondaryText) == (fits ? "Was er bedeutet" : value + "\nWas er bedeutet"))
+        attributes.size.width = 700
+        _ = cell.preferredLayoutAttributesFitting(attributes)
+        #expect(button.configuration?.title == value)
+        #expect((cell.contentConfiguration as? UIListContentConfiguration)?.secondaryText == "Was er bedeutet")
+    }
+
     @Test func theShelfsNameStaysAndItsMainActionGivesUpItsWord() {
         let header = LibraryHeaderView(frame: CGRect(x: 0, y: 0, width: 288, height: 44))
         let play = LibraryHeaderView.pill(title: "Abspielen", symbol: "play.fill") {}
@@ -90,7 +113,7 @@ import UIKit
     func everyNumberOfAChannelsTotalsStaysWholeOverItsWord(words: [String], width: CGFloat, full: Bool) {
         let row = ActivityTotalsRow()
         let tiles = zip([7, 2, 10, 750, 312], words).map { ActivityTotalTile(value: $0, word: $1, tint: .white) }
-        tiles.forEach { row.addArrangedSubview($0) }
+        row.show(tiles)
         row.frame = CGRect(x: 0, y: 0, width: width, height: 48)
         row.layoutIfNeeded()
         row.layoutIfNeeded()
@@ -108,7 +131,7 @@ import UIKit
     func aNameOfTwoWordsOverAPersonsNumberTakesTwoLines(words: [String]) throws {
         let row = ActivityTotalsRow()
         let tiles = zip([14, 12_500, 10, 312, 3], words).map { ActivityTotalTile(value: $0, word: $1, tint: .white, size: 20) }
-        tiles.forEach { row.addArrangedSubview($0) }
+        row.show(tiles)
         row.translatesAutoresizingMaskIntoConstraints = false
         let page = UIView(frame: CGRect(x: 0, y: 0, width: 315, height: 200))
         page.addSubview(row)

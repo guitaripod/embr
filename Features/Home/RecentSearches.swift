@@ -47,7 +47,7 @@ final class RecentSearchChipCell: UICollectionViewCell {
         contentView.layer.cornerCurve = .continuous
         icon.tintColor = Theme.secondaryText
         icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .footnote, scale: .small)
-        icon.setContentHuggingPriority(.required, for: .horizontal)
+        icon.keepOwnWidth()
         label.font = .preferredFont(forTextStyle: .subheadline)
         label.adjustsFontForContentSizeCategory = true
         label.maximumContentSizeCategory = .accessibilityMedium

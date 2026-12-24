@@ -112,7 +112,7 @@ final class LibraryMediaCell: UICollectionViewCell {
         metaLabel.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12, weight: .regular), maximumPointSize: 18)
         metaLabel.adjustsFontForContentSizeCategory = true
         metaLabel.textColor = Theme.secondaryText
-        metaLabel.numberOfLines = 1
+        metaLabel.numberOfLines = 2
         metaLabel.adjustsFontSizeToFitWidth = true
         metaLabel.minimumScaleFactor = 0.8
 
@@ -242,6 +242,8 @@ final class LibraryHeaderView: UICollectionReusableView {
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = Theme.primaryText
         titleLabel.accessibilityTraits = .header
+        titleLabel.adjustsFontSizeToFitWidth = true
+        titleLabel.minimumScaleFactor = 0.7
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         countLabel.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 17, weight: .semibold), maximumPointSize: 26)
         countLabel.adjustsFontForContentSizeCategory = true

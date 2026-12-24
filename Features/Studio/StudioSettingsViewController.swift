@@ -323,6 +323,7 @@ final class StudioQuickMessagesViewController: UITableViewController {
     init() {
         super.init(style: .insetGrouped)
         title = String(localized: "Quick Messages", comment: "Studio quick messages page")
+        navigationItem.largeTitleDisplayMode = .never
         navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .add, primaryAction: UIAction { [weak self] _ in self?.edit(at: nil) })
     }
 
@@ -331,6 +332,7 @@ final class StudioQuickMessagesViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        keepTitleWhole()
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "cell")
     }
 

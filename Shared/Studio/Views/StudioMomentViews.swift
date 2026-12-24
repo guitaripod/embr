@@ -188,7 +188,7 @@ final class StudioTopMomentView: UIView {
         avatar.clipsToBounds = true
         avatar.contentMode = .scaleAspectFill
         titleLabel.font = scale.heading(scale.body * 1.25, .heavy, style: .title3)
-        titleLabel.numberOfLines = 2
+        titleLabel.numberOfLines = 3
         subtitleLabel.font = scale.heading(scale.caption * 1.1, .semibold, style: .subheadline)
         subtitleLabel.numberOfLines = 2
         actionButton.addAction(UIAction { [weak self] _ in
@@ -307,7 +307,7 @@ final class StudioLiveMomentView: UIView {
         percent.text = ShortNumber.percent(Int((value * 100).rounded()))
         percent.font = scale.digits(scale.body * 0.95, .semibold)
         percent.textColor = StudioPalette.text
-        percent.setContentHuggingPriority(.required, for: .horizontal)
+        percent.keepOwnWidth()
         let top = UIStackView(arrangedSubviews: [label, percent])
         let fill = StudioProgressBar()
         fill.show(value)

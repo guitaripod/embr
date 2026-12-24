@@ -147,6 +147,8 @@ final class CategoryCell: UICollectionViewCell {
         detailLabel.maximumContentSizeCategory = Self.nameSizeLimit
         detailLabel.textColor = Theme.secondaryText
         detailLabel.numberOfLines = 1
+        detailLabel.adjustsFontSizeToFitWidth = true
+        detailLabel.minimumScaleFactor = 0.7
         detailLabel.isHidden = true
         detailLabel.translatesAutoresizingMaskIntoConstraints = false
 

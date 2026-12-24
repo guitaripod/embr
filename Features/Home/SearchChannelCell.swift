@@ -13,6 +13,8 @@ final class SearchChannelCell: UICollectionViewListCell {
     private let categoryLabel = UILabel()
     private let statsLabel = UILabel()
     private let titleLabel = UILabel()
+    private let meta = UIStackView()
+    private let labels = UIStackView()
     private let images: ImageLoading = AppContainer.shared.images
     private var imageTask: Task<Void, Never>?
     private var currentID: String?
@@ -21,6 +23,7 @@ final class SearchChannelCell: UICollectionViewListCell {
     override init(frame: CGRect) {
         super.init(frame: frame)
         setUp()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitHorizontalSizeClass.self]) { (cell: SearchChannelCell, _) in cell.placeStats() }
     }
 
     @available(*, unavailable)
@@ -53,6 +56,7 @@ final class SearchChannelCell: UICollectionViewListCell {
         titleLabel.text = title
         titleLabel.isHidden = title.isEmpty
         titleLabel.textColor = live ? Theme.secondaryText : Theme.secondaryText.withAlphaComponent(0.75)
+        placeStats()
         applyBackground(alignsWithMargins: alignsWithMargins)
         accessories = [.disclosureIndicator()]
         isAccessibilityElement = true
@@ -95,6 +99,12 @@ final class SearchChannelCell: UICollectionViewListCell {
             result.addAttribute(.font, value: font, range: NSRange(range, in: text))
         }
         return result
+    }
+
+    /// Who is watching and for how long stands beside the category, and on a line of its own where large letters leave the
+    /// category's name too little room.
+    private func placeStats() {
+        if traitCollection.stacksRows { labels.adopt(statsLabel, at: 2) } else { meta.adopt(statsLabel) }
     }
 
     private func applyBackground(alignsWithMargins: Bool) {
@@ -163,11 +173,11 @@ final class SearchChannelCell: UICollectionViewListCell {
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.numberOfLines = 1
 
-        let meta = UIStackView(arrangedSubviews: [liveTag, categoryLabel, statsLabel])
+        for label in [liveTag, categoryLabel, statsLabel] { meta.addArrangedSubview(label) }
         meta.axis = .horizontal
         meta.alignment = .center
         meta.spacing = 6
-        let labels = UIStackView(arrangedSubviews: [nameLabel, meta, titleLabel])
+        for line in [nameLabel, meta, titleLabel] { labels.addArrangedSubview(line) }
         labels.axis = .vertical
         labels.spacing = 2
         let row = UIStackView(arrangedSubviews: [ring, labels])

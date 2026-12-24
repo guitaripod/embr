@@ -114,7 +114,7 @@ final class ChatPictureCard: UIView {
 
         let mark = UIImageView(image: UIImage(systemName: "flame.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .bold)))
         mark.tintColor = UIColor(red: 1, green: 0.62, blue: 0.3, alpha: 1)
-        mark.setContentHuggingPriority(.required, for: .horizontal)
+        mark.keepOwnWidth()
         addressLabel.font = .systemFont(ofSize: 13.5, weight: .semibold)
         addressLabel.textColor = UIColor.white.withAlphaComponent(0.86)
         addressLabel.adjustsFontSizeToFitWidth = true

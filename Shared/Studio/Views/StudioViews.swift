@@ -187,6 +187,9 @@ final class StudioOnAirStripView: UIView {
     private let goalBar = StudioProgressBar()
     private let goalRow = UIStackView()
     private let statsStack = UIStackView()
+    private let top = UIStackView()
+    private let who = UIStackView()
+    private let numbers = UIStackView()
     private var avatarURL: URL?
     private let images: ImageLoading
 
@@ -238,6 +241,15 @@ final class StudioOnAirStripView: UIView {
             .compactMap { $0 }.joined(separator: ", ")
     }
 
+    /// In large letters a phone's line has no room for the channel's name beside its numbers, so these take the place of the
+    /// stream's title under it, of which two words would be left.
+    private func arrange() {
+        let stacks = isCompact && traitCollection.stacksRows
+        titleLabel.isHidden = stacks
+        who.alignment = stacks ? .leading : .fill
+        (stacks ? who : top).adopt(numbers)
+    }
+
     private static func goalName(_ kind: String) -> String {
         switch kind {
         case "follow": String(localized: "Follower goal", comment: "Studio goal label")
@@ -287,7 +299,8 @@ final class StudioOnAirStripView: UIView {
         goalLabel.font = scale.font(scale.caption, .semibold, style: .caption1)
         goalLabel.textColor = StudioPalette.muted
 
-        let who = UIStackView(arrangedSubviews: [nameLabel, titleLabel])
+        who.addArrangedSubview(nameLabel)
+        who.addArrangedSubview(titleLabel)
         who.axis = .vertical
         who.spacing = 2
         let viewers = UIStackView(arrangedSubviews: [viewersLabel, viewersCaption])
@@ -305,17 +318,19 @@ final class StudioOnAirStripView: UIView {
         let live = UIStackView(arrangedSubviews: [livePill, uptimeLabel])
         live.spacing = scale.spacing * 0.6
         live.alignment = .center
-        let right = UIStackView(arrangedSubviews: [live, statsStack, categoryLabel])
-        right.spacing = scale.spacing * 1.4
-        right.alignment = .center
-        let top = UIStackView(arrangedSubviews: [avatar, who, right])
+        for view in [live, statsStack, categoryLabel] { numbers.addArrangedSubview(view) }
+        numbers.spacing = scale.spacing * 1.4
+        numbers.alignment = .center
+        for view in [avatar, who, numbers] { top.addArrangedSubview(view) }
         top.spacing = scale.spacing
         top.alignment = .center
         who.setContentHuggingPriority(.defaultLow, for: .horizontal)
         who.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        right.setContentHuggingPriority(.required, for: .horizontal)
-        right.setContentCompressionResistancePriority(.required, for: .horizontal)
+        numbers.setContentHuggingPriority(.required, for: .horizontal)
+        numbers.setContentCompressionResistancePriority(.required, for: .horizontal)
+        arrange()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitHorizontalSizeClass.self]) { (strip: StudioOnAirStripView, _) in strip.arrange() }
         goalRow.addArrangedSubview(goalLabel)
         goalRow.addArrangedSubview(goalBar)
         goalRow.spacing = scale.spacing
@@ -548,6 +563,7 @@ enum StudioButton {
         configuration.baseForegroundColor = prominent ? .white : StudioPalette.text
         #endif
         configuration.title = title
+        configuration.titleAlignment = .center
         configuration.image = symbol.flatMap { UIImage(systemName: $0) }
         configuration.imagePadding = 8
         configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in

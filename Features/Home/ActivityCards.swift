@@ -261,7 +261,7 @@ final class WhisperCardCell: UICollectionViewCell {
         badge.layer.cornerRadius = 9
         badge.clipsToBounds = true
         badge.textAlignment = .center
-        badge.setContentHuggingPriority(.required, for: .horizontal)
+        badge.keepOwnWidth()
         last.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: 13))
         last.numberOfLines = 2
         last.adjustsFontForContentSizeCategory = true

@@ -15,8 +15,33 @@ nonisolated enum SettingsValueShare {
 }
 
 /// A row's value with its menu. It keeps to one line while its share of the row allows, and wraps against its end beyond that.
+/// Where the row writes the value under its title, only the arrows of its menu are left here.
 @MainActor
 final class SettingsValueButton: UIButton {
+    /// The clear edge before the value, and before the arrows alone, which a finger has to find.
+    private static let edge: (words: CGFloat, arrows: CGFloat) = (8, 28)
+
+    var words = "" {
+        didSet { if words != oldValue { redraw() } }
+    }
+
+    var showsWords = true {
+        didSet { if showsWords != oldValue { redraw() } }
+    }
+
+    /// What its longest word needs beside the arrows.
+    var longestWord: CGFloat {
+        guard let configuration else { return 0 }
+        let arrows = configuration.image.map { $0.size.width + configuration.imagePadding } ?? 0
+        return WholeWords.longest(in: words, font: .preferredFont(forTextStyle: .body)) + arrows + Self.edge.words + configuration.contentInsets.trailing
+    }
+
+    private func redraw() {
+        configuration?.title = showsWords ? words : nil
+        configuration?.contentInsets.leading = showsWords ? Self.edge.words : Self.edge.arrows
+        invalidateIntrinsicContentSize()
+    }
+
     /// Its share of the row, which the row sets.
     var widest = CGFloat.greatestFiniteMagnitude {
         didSet { if widest != oldValue { invalidateIntrinsicContentSize() } }
@@ -33,14 +58,29 @@ final class SettingsValueButton: UIButton {
 
 /// A row of a settings page. Beside a value with a menu it keeps the words of its title whole: a value in a long language used
 /// to take the width it wanted and leave the title a few letters a line. A value of several lines makes the row as tall as it
-/// needs, since a list asks only the title for the height.
+/// needs, since a list asks only the title for the height. Where even a word of the value would have to be broken, as large
+/// letters make it, the value stands under the title.
 @MainActor
 final class SettingsRowCell: UICollectionViewListCell {
     /// The value this row shares its width with, or nil for a row without one.
-    weak var value: SettingsValueButton?
+    private weak var value: SettingsValueButton?
+    /// The title and what it means as the page wrote them, without a value under them.
+    private var written: UIListContentConfiguration?
 
     /// What the list keeps clear at both ends of a row together.
     private static let margins: CGFloat = 40
+
+    func show(_ content: UIListContentConfiguration, value button: SettingsValueButton) {
+        written = content
+        value = button
+        contentConfiguration = content
+        accessories = [.customView(configuration: .init(customView: button, placement: .trailing(), reservedLayoutWidth: .actual))]
+    }
+
+    func forgetValue() {
+        written = nil
+        value = nil
+    }
 
     override func preferredLayoutAttributesFitting(_ attributes: UICollectionViewLayoutAttributes) -> UICollectionViewLayoutAttributes {
         shareRow(of: attributes.size.width)
@@ -50,20 +90,28 @@ final class SettingsRowCell: UICollectionViewListCell {
     }
 
     private func shareRow(of width: CGFloat) {
-        guard let value, let content = contentConfiguration as? UIListContentConfiguration else { return }
-        let title = content.text ?? "", subtitle = content.secondaryText ?? ""
-        let icon = content.image == nil ? 0 : content.imageProperties.reservedLayoutSize.width + content.imageToTextPadding
-        value.widest = SettingsValueShare.widest(
+        guard let value, let written else { return }
+        let title = written.text ?? "", subtitle = written.secondaryText ?? ""
+        let icon = written.image == nil ? 0 : written.imageProperties.reservedLayoutSize.width + written.imageToTextPadding
+        let share = SettingsValueShare.widest(
             room: width - Self.margins - icon,
-            title: Self.width(of: title, in: content.textProperties.font),
-            word: max(Self.longestWord(of: title, in: content.textProperties.font), Self.longestWord(of: subtitle, in: content.secondaryTextProperties.font)))
+            title: (title as NSString).size(withAttributes: [.font: written.textProperties.font]).width.rounded(.up),
+            word: max(WholeWords.longest(in: title, font: written.textProperties.font), WholeWords.longest(in: subtitle, font: written.secondaryTextProperties.font)))
+        let fits = value.longestWord <= share
+        value.widest = fits ? share : .greatestFiniteMagnitude
+        value.showsWords = fits
+        let shown = fits ? written : Self.stacking(value.words, in: written)
+        if shown != contentConfiguration as? UIListContentConfiguration { contentConfiguration = shown }
     }
 
-    private static func longestWord(of text: String, in font: UIFont) -> CGFloat {
-        text.split(whereSeparator: \.isWhitespace).map { width(of: String($0), in: font) }.max() ?? 0
-    }
-
-    private static func width(of text: String, in font: UIFont) -> CGFloat {
-        (text as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
+    /// The row's words with its value under the title, over what the title means.
+    private static func stacking(_ value: String, in written: UIListContentConfiguration) -> UIListContentConfiguration {
+        var content = written
+        let text = NSMutableAttributedString(string: value, attributes: [.font: UIFont.preferredFont(forTextStyle: .body)])
+        if let subtitle = written.secondaryText {
+            text.append(NSAttributedString(string: "\n" + subtitle, attributes: [.font: written.secondaryTextProperties.font]))
+        }
+        content.secondaryAttributedText = text
+        return content
     }
 }

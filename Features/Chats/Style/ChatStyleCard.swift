@@ -9,7 +9,8 @@ final class ChatStyleCard: UIControl {
     private let titleLabel = UILabel()
     private let style: ChatStyle
 
-    static let thumbnailSize = CGSize(width: 118, height: 80)
+    /// The little chat, larger with the reader's letters so that the name under it has room for them.
+    private let size = CGSize(width: 118, height: 80).grown(with: .footnote, most: 1.3)
 
     init(style: ChatStyle, title: String) {
         self.style = style
@@ -36,9 +37,6 @@ final class ChatStyleCard: UIControl {
         for (name, text) in samples { lines.addArrangedSubview(line(name: name, text: text)) }
 
         titleLabel.text = title
-        titleLabel.font = .preferredFont(forTextStyle: .footnote).withWeight(.semibold)
-        titleLabel.adjustsFontForContentSizeCategory = true
-        titleLabel.maximumContentSizeCategory = .accessibilityMedium
         titleLabel.textAlignment = .center
         titleLabel.numberOfLines = 2
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -48,8 +46,8 @@ final class ChatStyleCard: UIControl {
             thumbnail.topAnchor.constraint(equalTo: topAnchor),
             thumbnail.leadingAnchor.constraint(equalTo: leadingAnchor),
             thumbnail.trailingAnchor.constraint(equalTo: trailingAnchor),
-            thumbnail.widthAnchor.constraint(equalToConstant: Self.thumbnailSize.width),
-            thumbnail.heightAnchor.constraint(equalToConstant: Self.thumbnailSize.height),
+            thumbnail.widthAnchor.constraint(equalToConstant: size.width),
+            thumbnail.heightAnchor.constraint(equalToConstant: size.height),
             lines.leadingAnchor.constraint(equalTo: thumbnail.leadingAnchor, constant: 8),
             lines.trailingAnchor.constraint(lessThanOrEqualTo: thumbnail.trailingAnchor, constant: -6),
             lines.centerYAnchor.constraint(equalTo: thumbnail.centerYAnchor),
@@ -61,7 +59,16 @@ final class ChatStyleCard: UIControl {
         isAccessibilityElement = true
         accessibilityLabel = title
         accessibilityTraits = .button
+        fitTitle()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (card: ChatStyleCard, _) in card.fitTitle() }
         render()
+    }
+
+    /// The name in the reader's letters, and in smaller ones where a word of it is wider than the card.
+    private func fitTitle() {
+        let largest = UITraitCollection(preferredContentSizeCategory: min(traitCollection.preferredContentSizeCategory, .accessibilityMedium))
+        let full = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: largest).withWeight(.semibold)
+        titleLabel.font = WholeWords.font(full, for: titleLabel.text ?? "", in: size.width)
     }
 
     @available(*, unavailable)

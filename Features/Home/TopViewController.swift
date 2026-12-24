@@ -449,23 +449,20 @@ final class TopViewController: UIViewController {
         if StreamListLayout.usesCards(environment.traitCollection) || OrientationCoordinator.isSideways(environment.traitCollection) {
             return recentScrollingRail(environment: environment)
         }
-        return recentWrappingRows()
+        return recentWrappingRows(columns: environment.traitCollection.preferredContentSizeCategory >= .extraExtraExtraLarge ? 3 : 4)
     }
 
-    /// A phone-shaped window shows the whole recently-watched list as two rows that fit its width,
-    /// so no shortcut sits under the vertical bar. It spans the same width as the stream rows below,
-    /// so its header lines up with theirs.
-    private static func recentWrappingRows() -> NSCollectionLayoutSection {
+    /// A phone-shaped window shows the whole recently-watched list in rows that fit its width, so no
+    /// shortcut sits under the vertical bar: four to a row, and three where large letters need the
+    /// width for a name. It spans the same width as the stream rows below, so its header lines up
+    /// with theirs.
+    private static func recentWrappingRows(columns: Int) -> NSCollectionLayoutSection {
         let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(
-            widthDimension: .fractionalWidth(0.25), heightDimension: .absolute(86)))
+            widthDimension: .fractionalWidth(1 / CGFloat(columns)), heightDimension: .absolute(86)))
         let row = NSCollectionLayoutGroup.horizontal(
             layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(86)),
-            repeatingSubitem: item, count: 4)
-        let group = NSCollectionLayoutGroup.vertical(
-            layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(172)),
-            repeatingSubitem: row, count: 2)
-        group.interItemSpacing = .fixed(0)
-        let section = NSCollectionLayoutSection(group: group)
+            repeatingSubitem: item, count: columns)
+        let section = NSCollectionLayoutSection(group: row)
         section.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0)
         let header = NSCollectionLayoutBoundarySupplementaryItem(
             layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0), heightDimension: .absolute(28)),

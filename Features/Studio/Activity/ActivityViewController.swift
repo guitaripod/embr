@@ -143,6 +143,8 @@ final class ActivityViewController: UIViewController {
         makeDataSource()
     }
 
+    /// A stretch's heading stays in view while its moments pass under it, unless large letters make it so tall that it would
+    /// keep a third of a phone's page.
     private func makeLayout() -> UICollectionViewLayout {
         UICollectionViewCompositionalLayout { [weak self] index, environment in
             var configuration = UICollectionLayoutListConfiguration(appearance: .plain)
@@ -157,6 +159,7 @@ final class ActivityViewController: UIViewController {
             let width = environment.container.effectiveContentSize.width
             let inset = max((width - 760) / 2, 0)
             section.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: inset, bottom: isOverview ? 0 : 8, trailing: inset)
+            if environment.traitCollection.stacksRows { section.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = false } }
             return section
         }
     }

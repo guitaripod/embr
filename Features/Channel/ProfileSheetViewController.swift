@@ -175,7 +175,7 @@ final class StreamerProfileViewController: UIViewController {
         watch.buttonSize = .large
         watch.baseBackgroundColor = live ? .systemRed : Theme.accent
         watch.baseForegroundColor = live ? .white : Theme.onAccent
-        let watchButton = Self.rowButton(watch)
+        let watchButton = UIButton.sharingRow(watch)
         watchButton.addAction(UIAction { [weak self] _ in self?.openChannel() }, for: .touchUpInside)
         var videos = UIButton.Configuration.gray()
         videos.title = String(localized: "Videos")
@@ -184,7 +184,7 @@ final class StreamerProfileViewController: UIViewController {
         videos.cornerStyle = .large
         videos.buttonSize = .large
         videos.baseForegroundColor = Theme.primaryText
-        let videosButton = Self.rowButton(videos)
+        let videosButton = UIButton.sharingRow(videos)
         videosButton.addAction(UIAction { [weak self] _ in self?.openVideos() }, for: .touchUpInside)
         let row = UIStackView(arrangedSubviews: showsWatch ? [watchButton, videosButton] : [videosButton])
         row.spacing = 10
@@ -194,18 +194,6 @@ final class StreamerProfileViewController: UIViewController {
         actions.spacing = 10
         actions.isHidden = data.id == nil
         return actions
-    }
-
-    /// A button that shares a narrow row with others: slim at its sides, and its word gets smaller rather than being broken.
-    private static func rowButton(_ wanted: UIButton.Configuration) -> UIButton {
-        var configuration = wanted
-        configuration.contentInsets.leading = 10
-        configuration.contentInsets.trailing = 10
-        configuration.titleLineBreakMode = .byTruncatingTail
-        let button = UIButton(configuration: configuration)
-        button.titleLabel?.adjustsFontSizeToFitWidth = true
-        button.titleLabel?.minimumScaleFactor = 0.7
-        return button
     }
 
     private func shareButton() -> UIView {

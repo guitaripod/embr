@@ -281,7 +281,7 @@ final class SearchViewController: UIViewController {
         content.textProperties.color = section.isHome && section != .recent ? Theme.primaryText : Theme.secondaryText
         content.textProperties.font = section.isHome && section != .recent
             ? UIFontMetrics(forTextStyle: .title3).scaledFont(for: .systemFont(ofSize: 20, weight: .bold))
-            : .systemFont(ofSize: 13, weight: .semibold)
+            : SectionHeaderView.font
         content.textProperties.adjustsFontForContentSizeCategory = true
         content.secondaryText = SearchLayout.subtitle(for: section, popular: home?.popular.isEmpty == false)
         content.secondaryTextProperties.color = Theme.secondaryText

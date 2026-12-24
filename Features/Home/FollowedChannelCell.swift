@@ -98,7 +98,7 @@ final class FollowedChannelCell: UICollectionViewCell {
 
         chevron.tintColor = Theme.secondaryText
         chevron.contentMode = .scaleAspectFit
-        chevron.setContentHuggingPriority(.required, for: .horizontal)
+        chevron.keepOwnWidth()
         chevron.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
 
         row.addArrangedSubview(avatar)

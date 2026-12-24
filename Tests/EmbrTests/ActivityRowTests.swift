@@ -11,7 +11,8 @@ import UIKit
     /// A symbol's baseline moves with its height. In a row prepared at the height the list guessed, the flame beside a
     /// member's name was squeezed, moved the row's baseline by that, was given another height for it, and so on for good,
     /// which held the app a few swipes down the page.
-    @Test func aRowOfAnyHeightComesToRest() throws {
+    @Test(arguments: [UIContentSizeCategory.large, .extraExtraExtraLarge])
+    func aRowOfAnyHeightComesToRest(size: UIContentSizeCategory) throws {
         let store = ActivityStore.sample(), member = try #require(StudioSample.members["sample-copperlark"])
         let moments = ActivityTimeline.moments(store.entries).filter { $0.shape == .person }.prefix(5)
         let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene))
@@ -19,10 +20,12 @@ import UIKit
         DispatchQueue.global().asyncAfter(deadline: .now() + 90) {
             precondition(isDone.withLock { $0 }, "a row is laid out for ever")
         }
+        window.traitOverrides.preferredContentSizeCategory = size
         window.isHidden = false
         for moment in moments {
             for height in stride(from: 8.0, through: 130, by: 0.5) {
                 let row = ActivityMomentCell(frame: CGRect(x: 0, y: 0, width: 375, height: height))
+                row.traitOverrides.preferredContentSizeCategory = size
                 row.show(moment, member: member, look: .studio, now: .now)
                 window.addSubview(row)
                 row.layoutIfNeeded()

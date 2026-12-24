@@ -288,7 +288,7 @@ final class GuestChatBar: UIView {
         let icon = UIImageView(image: UIImage(systemName: "bubble.left.and.bubble.right"))
         icon.tintColor = Theme.secondaryText
         icon.contentMode = .scaleAspectFit
-        icon.setContentHuggingPriority(.required, for: .horizontal)
+        icon.keepOwnWidth()
 
         let label = UILabel()
         label.text = String(localized: "Log in to chat")
@@ -300,7 +300,7 @@ final class GuestChatBar: UIView {
         configuration.cornerStyle = .large
         configuration.baseForegroundColor = Theme.accent
         loginButton.configuration = configuration
-        loginButton.setContentHuggingPriority(.required, for: .horizontal)
+        loginButton.keepOwnWidth()
         loginButton.addAction(UIAction { [weak self] _ in self?.onLogin?() }, for: .touchUpInside)
 
         let row = UIStackView(arrangedSubviews: [icon, label, loginButton])

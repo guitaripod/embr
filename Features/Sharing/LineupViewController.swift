@@ -34,7 +34,6 @@ final class LineupViewController: UIViewController {
         self.favorites = favorites
         super.init(nibName: nil, bundle: nil)
         title = String(localized: "Lineup", comment: "A list of channels a friend sent")
-        navigationItem.largeTitleDisplayMode = .always
     }
 
     @available(*, unavailable)
@@ -55,6 +54,10 @@ final class LineupViewController: UIViewController {
             ShareSheet.present(SharePage(link: .lineup(self.logins), title: self.title ?? ""), from: self, anchor: share)
         }
         navigationItem.rightBarButtonItem = share
+        placeTitle()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitHorizontalSizeClass.self]) { (page: LineupViewController, _) in
+            page.placeTitle()
+        }
         favorites.changes
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.updateAddButton() } }
@@ -65,6 +68,21 @@ final class LineupViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         MidgarSignals.noteScreen("lineup", feature: true)
+    }
+
+    /// In the largest letters the name is wider than the page in some languages and the rows want the room, so it stands in
+    /// the bar, where it shrinks to fit.
+    private func placeTitle() {
+        let isInBar = traitCollection.stacksRows
+        navigationItem.largeTitleDisplayMode = isInBar ? .never : .always
+        if isInBar { fitTitle() } else { navigationItem.titleView = nil }
+    }
+
+    /// The last channel can be scrolled clear of the button, which takes two lines in long languages and large letters.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let room = addButton.isHidden ? 0 : addButton.bounds.height + 34
+        if collectionView.contentInset.bottom != room { collectionView.contentInset.bottom = room }
     }
 
     private func load() {
@@ -122,7 +140,7 @@ final class LineupViewController: UIViewController {
             ? String(localized: "All in Favorites", comment: "Button once every channel of a lineup is a favorite")
             : String(localized: "Add All to Favorites", comment: "Button that keeps every channel of a lineup")
         addButton.configuration?.image = UIImage(systemName: done ? "checkmark" : "star.fill")
-        collectionView.contentInset.bottom = addButton.isHidden ? 0 : 84
+        view.setNeedsLayout()
     }
 
     /// Keeps the order the friend put them in: the first of the lineup ends up on top of Favorites.

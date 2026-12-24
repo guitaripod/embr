@@ -4,6 +4,7 @@ import UIKit
 final class LegalViewController: UIViewController {
     private let titleText: String
     private let bodyText: String
+    private let textView = UITextView()
 
     init(title: String, body: String) {
         self.titleText = title
@@ -20,13 +21,12 @@ final class LegalViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = Theme.background
 
-        let textView = UITextView()
         textView.translatesAutoresizingMaskIntoConstraints = false
         textView.isEditable = false
         textView.backgroundColor = .clear
         textView.alwaysBounceVertical = true
         textView.textContainerInset = UIEdgeInsets(top: 20, left: 20, bottom: 32, right: 20)
-        textView.attributedText = Self.render(title: titleText, body: bodyText)
+        textView.attributedText = Self.render(title: titleText, in: headingFont, body: bodyText)
         textView.adjustsFontForContentSizeCategory = true
         view.addSubview(textView)
 
@@ -50,6 +50,26 @@ final class LegalViewController: UIViewController {
         }
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        fitHeading()
+    }
+
+    private var headingFont: UIFont {
+        UIFontMetrics(forTextStyle: .title1).scaledFont(for: .systemFont(ofSize: 26, weight: .bold), compatibleWith: traitCollection)
+    }
+
+    /// The heading is written in letters small enough for its longest word to stand on one line.
+    private func fitHeading() {
+        let inset = textView.textContainerInset
+        let room = textView.bounds.width - inset.left - inset.right - 2 * textView.textContainer.lineFragmentPadding
+        guard room > 0 else { return }
+        let fitting = WholeWords.font(headingFont, for: titleText, in: room)
+        let written = textView.textStorage.attribute(.font, at: 0, effectiveRange: nil) as? UIFont
+        guard written?.pointSize != fitting.pointSize else { return }
+        textView.textStorage.addAttribute(.font, value: fitting, range: NSRange(location: 0, length: titleText.utf16.count))
+    }
+
     /// Wide windows keep the text to a readable column; compact ones run it to the safe area.
     private func applyEdges(safe: [NSLayoutConstraint], readable: [NSLayoutConstraint]) {
         let wide = traitCollection.horizontalSizeClass == .regular
@@ -57,10 +77,10 @@ final class LegalViewController: UIViewController {
         NSLayoutConstraint.activate(wide ? readable : safe)
     }
 
-    private static func render(title: String, body: String) -> NSAttributedString {
+    private static func render(title: String, in heading: UIFont, body: String) -> NSAttributedString {
         let result = NSMutableAttributedString()
         result.append(NSAttributedString(string: title + "\n\n", attributes: [
-            .font: UIFontMetrics(forTextStyle: .title1).scaledFont(for: .systemFont(ofSize: 26, weight: .bold)),
+            .font: heading,
             .foregroundColor: Theme.primaryText
         ]))
 
