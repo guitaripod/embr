@@ -103,6 +103,7 @@ final class ChatUserCardViewController: UIViewController {
             collectionView.leadingAnchor.constraint(equalTo: chatting.leadingAnchor, constant: -8),
             collectionView.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -12),
             Self.givingWay(collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor)),
+            wishForRoom,
             emptyLabel.topAnchor.constraint(equalTo: chatting.bottomAnchor, constant: 12),
             emptyLabel.leadingAnchor.constraint(equalTo: chatting.leadingAnchor),
             emptyLabel.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -20),
@@ -122,8 +123,15 @@ final class ChatUserCardViewController: UIViewController {
         loadLookups()
         registerForTraitChanges([UITraitVerticalSizeClass.self]) { (self: Self, _: UITraitCollection) in
             self.applyLayoutForHeight()
-            self.openTallWhereShort()
         }
+    }
+
+    /// The messages take whatever the words above them leave. Nothing said so, and once the phone had been turned the
+    /// numbers' tiles grew down the whole card and left the messages nothing.
+    private var wishForRoom: NSLayoutConstraint {
+        let wish = collectionView.heightAnchor.constraint(equalTo: view.heightAnchor)
+        wish.priority = .defaultLow - 1
+        return wish
     }
 
     /// A foot that gives way before the words above the list do: at half height on the smallest iPhone a chatter with much to
@@ -133,24 +141,12 @@ final class ChatUserCardViewController: UIViewController {
         return foot
     }
 
-    override func viewIsAppearing(_ animated: Bool) {
-        super.viewIsAppearing(animated)
-        openTallWhereShort()
-    }
-
     /// Puts who they are beside how they chat where the window is short (a phone on its side), so their messages
     /// keep room to show, and one above the other everywhere else.
     private func applyLayoutForHeight() {
         let short = traitCollection.verticalSizeClass == .compact
         NSLayoutConstraint.deactivate(short ? stackedLayout : sideBySideLayout)
         NSLayoutConstraint.activate(short ? sideBySideLayout : stackedLayout)
-    }
-
-    /// Opens the card at full height where the window is short (a phone on its side), since half of it would show
-    /// little more than the name.
-    private func openTallWhereShort() {
-        guard traitCollection.verticalSizeClass == .compact, let sheet = sheetPresentationController else { return }
-        sheet.animateChanges { sheet.selectedDetentIdentifier = .large }
     }
 
     /// Keeps the chatter's name and details from running under the close button.

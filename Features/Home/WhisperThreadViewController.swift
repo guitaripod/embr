@@ -15,6 +15,8 @@ final class WhisperThreadViewController: UIViewController {
     private let note = UILabel()
     private var cancellables = Set<AnyCancellable>()
     private var shown: [String] = []
+    private var words: [UILabel] = []
+    private static let bubbleShare: CGFloat = 0.78
     private var pageHeight: CGFloat = 0
     var onOpenChannel: ((ChannelInfo) -> Void)?
 
@@ -48,9 +50,20 @@ final class WhisperThreadViewController: UIViewController {
         showNewest(animated: false)
     }
 
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        fitBubbles()
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         followHeight()
+    }
+
+    /// A label goes on wrapping at the width it first had, so a conversation turned on its side kept its narrow bubbles.
+    private func fitBubbles() {
+        let room = (view.bounds.width - 32) * Self.bubbleShare - 24
+        for label in words where label.preferredMaxLayoutWidth != room { label.preferredMaxLayoutWidth = room }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -133,10 +146,11 @@ final class WhisperThreadViewController: UIViewController {
         for message in fresh {
             let (row, box) = bubble(message)
             column.addArrangedSubview(row)
-            box.widthAnchor.constraint(lessThanOrEqualTo: column.widthAnchor, multiplier: 0.78).isActive = true
+            box.widthAnchor.constraint(lessThanOrEqualTo: column.widthAnchor, multiplier: Self.bubbleShare).isActive = true
             shown.append(message.id)
         }
         if center.openPartnerID == partner.id { center.markRead(partner.id) }
+        fitBubbles()
         view.layoutIfNeeded()
         showNewest(animated: view.window != nil)
     }
@@ -169,6 +183,7 @@ final class WhisperThreadViewController: UIViewController {
         label.adjustsFontForContentSizeCategory = true
         label.textColor = message.isOutgoing ? .white : Theme.primaryText
         label.translatesAutoresizingMaskIntoConstraints = false
+        words.append(label)
         let box = UIView()
         box.backgroundColor = message.isOutgoing ? Theme.accent : Theme.surface
         box.layer.cornerRadius = 16

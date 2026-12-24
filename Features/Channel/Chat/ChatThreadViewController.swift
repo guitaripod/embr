@@ -222,11 +222,13 @@ final class ChatThreadViewController: UIViewController {
         Task { [weak self] in
             guard let self else { return }
             let rows = await self.viewModel.thread(self.rootID, rootWidth: max(self.rootList.bounds.width, width), replyWidth: width - Self.replyIndent)
-            self.apply(rows, announce: announce)
+            self.apply(rows, announce: announce, drawsAnew: !announce)
         }
     }
 
-    private func apply(_ rows: ChatThreadRows?, announce: Bool) {
+    /// A row that only changed its width is the same row to the list, so after a turn of the phone the messages stood drawn
+    /// for the old width in places measured for the new one: `drawsAnew` has the list fill its cells again.
+    private func apply(_ rows: ChatThreadRows?, announce: Bool, drawsAnew: Bool) {
         guard let rows else {
             if thread == nil { showGone() }
             return
@@ -235,13 +237,15 @@ final class ChatThreadViewController: UIViewController {
         let arrived = rows.replies.filter { !previous.contains($0.id) }
         thread = rows
         items = rows.replies.reversed()
-        applyRoot(rows.root)
+        applyRoot(rows.root, drawsAnew: drawsAnew)
         var snapshot = NSDiffableDataSourceSnapshot<Int, ChatRow>()
         snapshot.appendSections([0])
         snapshot.appendItems(items, toSection: 0)
-        let animate = announce && !arrived.isEmpty && !Motion.reduced
-        dataSource.apply(snapshot, animatingDifferences: animate) { [weak self] in
-            self?.settle()
+        if drawsAnew {
+            dataSource.applySnapshotUsingReloadData(snapshot) { [weak self] in self?.settle() }
+        } else {
+            let animate = announce && !arrived.isEmpty && !Motion.reduced
+            dataSource.apply(snapshot, animatingDifferences: animate) { [weak self] in self?.settle() }
         }
         collectionView.collectionViewLayout.invalidateLayout()
         updateTitle(rows)
@@ -252,7 +256,7 @@ final class ChatThreadViewController: UIViewController {
         hintLabel.isHidden = !rows.replies.isEmpty || !canReply
     }
 
-    private func applyRoot(_ root: ChatRow?) {
+    private func applyRoot(_ root: ChatRow?, drawsAnew: Bool) {
         let height = root.map { min(Self.rootMaxHeight, ($0.laidOut?.height ?? 0) + 12) } ?? 0
         rootHeight.constant = height
         rootList.isHidden = root == nil
@@ -260,7 +264,11 @@ final class ChatThreadViewController: UIViewController {
         var snapshot = NSDiffableDataSourceSnapshot<Int, ChatRow>()
         snapshot.appendSections([0])
         snapshot.appendItems([root].compactMap { $0 }, toSection: 0)
-        rootDataSource.apply(snapshot, animatingDifferences: false)
+        if drawsAnew {
+            rootDataSource.applySnapshotUsingReloadData(snapshot)
+        } else {
+            rootDataSource.apply(snapshot, animatingDifferences: false)
+        }
         rootList.collectionViewLayout.invalidateLayout()
     }
 
