@@ -26,6 +26,9 @@ final class ShareComposerViewController: UIViewController {
     private let shareButton = UIButton(configuration: .filled())
     private var emoteRow: ShareEmoteRow?
     private let content = UIStackView()
+    private let scroll = UIScrollView()
+    private let fields = UIStackView()
+    private var pageHeight: CGFloat = 0
     private var catalog = EmoteCatalog()
     private var loadTask: Task<Void, Never>?
 
@@ -66,6 +69,22 @@ final class ShareComposerViewController: UIViewController {
         super.viewDidAppear(animated)
         MidgarSignals.noteScreen("share_line", feature: true)
         field.becomeFirstResponder()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        keepFieldsInView()
+    }
+
+    /// What is being written stays above the keyboard: both fields where there is room for them, else the one in use.
+    private func keepFieldsInView() {
+        guard scroll.bounds.height != pageHeight else { return }
+        pageHeight = scroll.bounds.height
+        guard let input = [field, nameField].first(where: \.isFirstResponder) else { return }
+        scroll.layoutIfNeeded()
+        let room = scroll.bounds.inset(by: scroll.adjustedContentInset).height
+        let shown: UIView = fields.bounds.height + 24 <= room ? fields : input
+        scroll.scrollRectToVisible(scroll.convert(shown.bounds, from: shown).insetBy(dx: 0, dy: -12), animated: false)
     }
 
     #if DEBUG
@@ -190,7 +209,6 @@ final class ShareComposerViewController: UIViewController {
         content.spacing = 12
         content.translatesAutoresizingMaskIntoConstraints = false
         content.addArrangedSubview(card)
-        let scroll = UIScrollView()
         scroll.keyboardDismissMode = .interactive
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.addSubview(content)
@@ -228,7 +246,7 @@ final class ShareComposerViewController: UIViewController {
             input.delegate = self
             input.addAction(UIAction { [weak self] _ in self?.refresh() }, for: .editingChanged)
         }
-        let fields = UIStackView(arrangedSubviews: [Self.row(field, symbol: "text.bubble"), Self.row(nameField, symbol: "person")])
+        for row in [Self.row(field, symbol: "text.bubble"), Self.row(nameField, symbol: "person")] { fields.addArrangedSubview(row) }
         fields.axis = .vertical
         fields.backgroundColor = Theme.groupedRow
         fields.layer.cornerRadius = 22

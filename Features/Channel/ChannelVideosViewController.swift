@@ -14,7 +14,7 @@ final class ChannelVideosViewController: UIViewController {
     private let api: TwitchAPIProviding
     private let section: Section
 
-    private let segmented = UISegmentedControl(items: [String(localized: "Videos"), String(localized: "Clips"), String(localized: "Schedule")])
+    private let segmented = UISegmentedControl(words: [String(localized: "Videos"), String(localized: "Clips"), String(localized: "Schedule")])
     private lazy var titleBar = FoldTitleBar(content: segmented)
     private let widthWatch = LayoutWidthWatch()
     private var collectionView: UICollectionView!

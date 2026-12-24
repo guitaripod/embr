@@ -178,7 +178,7 @@ final class ChattersViewController: UIViewController {
         summaryLabel.font = .preferredFont(forTextStyle: .subheadline)
         summaryLabel.adjustsFontForContentSizeCategory = true
         summaryLabel.textColor = Theme.secondaryText
-        summaryLabel.numberOfLines = 2
+        summaryLabel.numberOfLines = 3
         summaryLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         var sortConfig = UIButton.Configuration.plain()

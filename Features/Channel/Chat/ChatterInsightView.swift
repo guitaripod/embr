@@ -16,7 +16,6 @@ final class ChatterInsightView: UIView {
         self.images = images
         super.init(frame: .zero)
         tiles.axis = .horizontal
-        tiles.distribution = .fillEqually
         tiles.spacing = 8
         emotesTitle.text = String(localized: "Favorite emotes")
         Self.styleCaption(emotesTitle)
@@ -61,9 +60,11 @@ final class ChatterInsightView: UIView {
             tiles.addArrangedSubview(Self.tile(
                 value: first.formatted(.dateTime.month(.abbreviated).year()),
                 caption: String(localized: "First seen"),
-                accent: accent
+                accent: accent,
+                resistance: .defaultHigh - 90
             ))
         }
+        shareWidth()
         showEmotes(Array(insight.topEmotes.prefix(5)), catalog: catalog)
         if insight.partners.isEmpty {
             partnersLabel.isHidden = true
@@ -72,6 +73,21 @@ final class ChatterInsightView: UIView {
             partnersLabel.text = String(localized: "Talks most with \(names)")
             partnersLabel.isHidden = false
         }
+    }
+
+    /// Every tile is as wide as its number and its longest word ask, and equally wide where there is room for that. In the
+    /// largest text sizes they stand one under the other.
+    private func shareWidth() {
+        let shown = tiles.arrangedSubviews
+        guard let first = shown.first else { return }
+        tiles.axis = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .vertical : .horizontal
+        var rules = shown.map { $0.widthAnchor.constraint(greaterThanOrEqualTo: tiles.widthAnchor, multiplier: 0.2) }
+        for tile in shown.dropFirst() {
+            let even = tile.widthAnchor.constraint(equalTo: first.widthAnchor)
+            even.priority = .defaultLow + 50
+            rules.append(even)
+        }
+        NSLayoutConstraint.activate(rules)
     }
 
     private func showEmotes(_ uses: [ChatterInsight.EmoteUse], catalog: EmoteCatalog) {
@@ -114,7 +130,9 @@ final class ChatterInsightView: UIView {
         }
     }
 
-    private static func tile(value: String, caption: String, accent: UIColor) -> UIView {
+    /// A plain view around its words: a stack that finds text of more than one line in everything it arranges holds each to
+    /// an even share, and the date would shrink beside two numbers with room to spare.
+    private static func tile(value: String, caption: String, accent: UIColor, resistance: UILayoutPriority = .defaultHigh) -> UIView {
         let number = UILabel()
         number.text = value
         number.font = UIFontMetrics(forTextStyle: .title3).scaledFont(for: .systemFont(ofSize: 20, weight: .bold))
@@ -122,22 +140,47 @@ final class ChatterInsightView: UIView {
         number.textColor = accent
         number.adjustsFontSizeToFitWidth = true
         number.minimumScaleFactor = 0.6
+        number.setContentCompressionResistancePriority(resistance, for: .horizontal)
         let label = UILabel()
         label.text = caption
         styleCaption(label)
+        label.numberOfLines = lines(for: caption)
         label.adjustsFontSizeToFitWidth = true
         label.minimumScaleFactor = 0.7
-        let stack = UIStackView(arrangedSubviews: [number, label])
-        stack.axis = .vertical
-        stack.spacing = 1
-        stack.isLayoutMarginsRelativeArrangement = true
-        stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12)
-        stack.backgroundColor = Theme.surface
-        stack.layer.cornerRadius = 12
-        stack.layer.cornerCurve = .continuous
-        stack.isAccessibilityElement = true
-        stack.accessibilityLabel = "\(value) \(caption)"
-        return stack
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let room = label.widthAnchor.constraint(greaterThanOrEqualToConstant: longestWord(of: label))
+        room.priority = .defaultHigh - 50
+        room.isActive = true
+        let words = UIStackView(arrangedSubviews: [number, label])
+        words.axis = .vertical
+        words.spacing = 1
+        words.translatesAutoresizingMaskIntoConstraints = false
+        let tile = UIView()
+        tile.addSubview(words)
+        NSLayoutConstraint.activate([
+            words.topAnchor.constraint(equalTo: tile.topAnchor, constant: 10),
+            words.leadingAnchor.constraint(equalTo: tile.leadingAnchor, constant: 10),
+            words.trailingAnchor.constraint(equalTo: tile.trailingAnchor, constant: -10),
+            words.bottomAnchor.constraint(lessThanOrEqualTo: tile.bottomAnchor, constant: -10),
+        ])
+        tile.backgroundColor = Theme.surface
+        tile.layer.cornerRadius = 12
+        tile.layer.cornerCurve = .continuous
+        tile.isAccessibilityElement = true
+        tile.accessibilityLabel = "\(value) \(caption)"
+        return tile
+    }
+
+    /// Two where the words can part between them; a single long word gets smaller instead of breaking.
+    private static func lines(for caption: String) -> Int {
+        caption.contains(" ") || caption.unicodeScalars.contains(where: \.properties.isIdeographic) ? 2 : 1
+    }
+
+    /// What the caption cannot do without in width: its longest word, or half of it where words are written together.
+    private static func longestWord(of label: UILabel) -> CGFloat {
+        let words = (label.text ?? "").split(separator: " ").map { ($0 as NSString).size(withAttributes: [.font: label.font as Any]).width }
+        let isWrittenTogether = words.count == 1 && label.numberOfLines > 1
+        return ((words.max() ?? 0) / (isWrittenTogether ? 2 : 1)).rounded(.up)
     }
 
     private static func styleCaption(_ label: UILabel) {

@@ -18,6 +18,8 @@ final class MiniPlayerBarView: UIView {
     private let nameLabel = UILabel()
     private let subtitleLabel = UILabel()
     private let liveBadge = UIImageView()
+    private let nameRow = UIStackView()
+    private var liveBadgeFits = true
     private let playPauseButton = UIButton(type: .system)
     private let skipButton = UIButton(type: .system)
     /// Lies over the words while the listener is behind live, which then say so and lead back.
@@ -64,7 +66,7 @@ final class MiniPlayerBarView: UIView {
         liveBadge.isAccessibilityElement = true
         liveBadge.accessibilityLabel = String(localized: "Live")
 
-        let nameRow = UIStackView(arrangedSubviews: [nameLabel, liveBadge, UIView()])
+        for part in [nameLabel, liveBadge, UIView()] { nameRow.addArrangedSubview(part) }
         nameRow.axis = .horizontal
         nameRow.spacing = 6
         nameRow.alignment = .center
@@ -76,6 +78,8 @@ final class MiniPlayerBarView: UIView {
         textStack.setContentHuggingPriority(.defaultLow, for: .horizontal)
         nameLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         nameLabel.lineBreakMode = .byTruncatingTail
+        nameLabel.adjustsFontSizeToFitWidth = true
+        nameLabel.minimumScaleFactor = 0.8
         subtitleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         configureButton(playPauseButton, symbol: "pause.fill", label: String(localized: "Pause"))
@@ -126,6 +130,22 @@ final class MiniPlayerBarView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        makeRoomForName()
+    }
+
+    /// The channel's name comes first: where the live mark would cut it short the mark leaves, and VoiceOver hears it
+    /// from the name.
+    private func makeRoomForName() {
+        row.layoutIfNeeded()
+        let wanted = nameLabel.intrinsicContentSize.width + liveBadge.intrinsicContentSize.width + 2 * nameRow.spacing
+        let fits = wanted <= nameRow.bounds.width
+        guard fits != liveBadgeFits else { return }
+        liveBadgeFits = fits
+        applyLiveBadge()
+    }
+
     private func configureButton(_ button: UIButton, symbol: String, label: String) {
         var config = UIButton.Configuration.plain()
         config.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
@@ -172,6 +192,7 @@ final class MiniPlayerBarView: UIView {
 
     func configure(name: String, title: String) {
         nameLabel.text = name
+        setNeedsLayout()
         streamTitle = title
         applySubtitle()
     }
@@ -216,7 +237,10 @@ final class MiniPlayerBarView: UIView {
     /// back.
     func setRewind(_ display: RewindDisplay?) {
         let canGoBack = (display?.furthest ?? 0) >= RewindControls.least, behind = display?.behind?.rounded()
-        if skipButton.isHidden == canGoBack { skipButton.isHidden = !canGoBack }
+        if skipButton.isHidden == canGoBack {
+            skipButton.isHidden = !canGoBack
+            setNeedsLayout()
+        }
         guard behind != self.behind else { return }
         self.behind = behind
         applySubtitle()
@@ -281,7 +305,9 @@ final class MiniPlayerBarView: UIView {
     }
 
     private func applyLiveBadge() {
-        liveBadge.isHidden = behind != nil || notice != nil
+        let isLive = behind == nil && notice == nil
+        liveBadge.isHidden = !isLive || !liveBadgeFits
+        nameLabel.accessibilityValue = isLive && !liveBadgeFits ? liveBadge.accessibilityLabel : nil
         if isPlaying, behind == nil, !Motion.reduced {
             liveBadge.addSymbolEffect(.variableColor.iterative, options: .repeating)
         } else {

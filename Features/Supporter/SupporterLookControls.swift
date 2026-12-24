@@ -197,7 +197,7 @@ final class SupporterLookControls: UIStackView {
                 let next = UIStackView()
                 next.axis = .horizontal
                 next.distribution = .fillEqually
-                next.spacing = 12
+                next.spacing = 8
                 grid.addArrangedSubview(next)
                 row = next
             }

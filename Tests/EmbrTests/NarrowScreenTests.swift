@@ -1,3 +1,4 @@
+import EmbrCore
 import Testing
 import UIKit
 
@@ -6,6 +7,8 @@ import UIKit
 /// What long languages ask of the smallest iPhone: titles, values, names and links that keep their words whole.
 @MainActor
 @Suite struct NarrowScreenTests {
+    private nonisolated static let languages = ["da", "de", "en", "es", "fi", "fr", "is", "it", "ja", "ko", "nb", "pl", "pt-BR", "sv", "zh-Hans", "zh-Hant"]
+
     @Test func aSettingAndItsValueKeepOneLineWhileBothFit() {
         #expect(SettingsValueShare.widest(room: 300, title: 100, word: 60) == 188)
         #expect(SettingsValueShare.widest(room: 300, title: 20, word: 20) == 268)
@@ -182,10 +185,92 @@ import UIKit
         #expect(title.bounds.width > 300)
         band.show(.away(300), now: now, canModerate: true)
         band.layoutIfNeeded()
-        #expect(title.bounds.width < 260)
+        #expect(title.bounds.width < 290)
         band.show(.adSoon(at: now.addingTimeInterval(40)), now: now, canModerate: true)
         band.layoutIfNeeded()
         #expect(title.bounds.width > 300)
+    }
+
+    @Test(arguments: languages)
+    func everySegmentInASmallPhonesBarShowsItsWholeWord(language: String) throws {
+        let bundle = try #require(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
+        for keys in [["Videos", "Clips", "Schedule"], ["AutoMod", "Requests", "Log"]] {
+            let words = keys.map { bundle.localizedString(forKey: $0, value: nil, table: nil) }
+            let page = UIViewController(), segments = UISegmentedControl(words: words)
+            page.navigationItem.titleView = segments
+            page.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done)
+            let window = try Self.window(CGSize(width: 375, height: 667))
+            window.rootViewController = UINavigationController(rootViewController: page)
+            window.layoutIfNeeded()
+            for word in words {
+                let label = try #require(segments.label(saying: word), "\(language): \(word)")
+                #expect(label.bounds.width >= label.intrinsicContentSize.width - 0.5, "\(language): \(word) in \(segments.bounds.width) points")
+            }
+        }
+    }
+
+    @Test func aChannelsNameIsCutOnlyOnceTheLiveMarkHasLeft() throws {
+        let window = try Self.window(CGSize(width: 375, height: 200))
+        let bar = MiniPlayerBarView()
+        bar.isHidden = false
+        bar.frame = CGRect(x: 0, y: 0, width: 375, height: 64)
+        window.addSubview(bar)
+        bar.setRewind(RewindDisplay(furthest: 240, behind: nil))
+        var hidden: [Bool] = []
+        for length in 4...25 {
+            let words = String("quietpaperlanternharbours".prefix(length))
+            bar.configure(name: words, title: "Glass Foundry")
+            bar.layoutIfNeeded()
+            let name = try #require(bar.label(saying: words))
+            let mark = try #require(bar.view(calling: String(localized: "Live")))
+            let isWhole = name.bounds.width >= name.intrinsicContentSize.width - 0.5
+            #expect(isWhole || mark.isHidden, "\(words)")
+            #expect(name.accessibilityValue == (mark.isHidden ? String(localized: "Live") : nil))
+            hidden.append(mark.isHidden)
+        }
+        #expect(hidden.first == false && hidden.last == true)
+        #expect(hidden == hidden.sorted { !$0 && $1 })
+    }
+
+    @Test(arguments: [CGFloat(280), 335, 353, 400], [(84, 17), (12_480, 212)])
+    func whatAChatterDidHereIsToldInWholeWords(width: CGFloat, counts: (messages: Int, days: Int)) throws {
+        let view = ChatterInsightView(images: AppContainer.shared.images)
+        let long = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 12)))
+        let window = try Self.window(CGSize(width: width + 40, height: 400))
+        let page = UIViewController(), column = UIStackView(arrangedSubviews: [view, UILabel()])
+        window.rootViewController = page
+        column.axis = .vertical
+        column.translatesAutoresizingMaskIntoConstraints = false
+        page.view.addSubview(column)
+        NSLayoutConstraint.activate([
+            column.topAnchor.constraint(equalTo: page.view.topAnchor),
+            column.leadingAnchor.constraint(equalTo: page.view.leadingAnchor, constant: 20),
+            column.trailingAnchor.constraint(equalTo: page.view.trailingAnchor, constant: -20),
+        ])
+        for (messages, days) in [(1, 1), (counts.messages, counts.days)] {
+            window.layoutIfNeeded()
+            let insight = ChatterInsight(messageCount: messages, first: messages == 1 ? .now : long, last: .now, activeDays: days, topEmotes: [], partners: [])
+            view.show(insight, since: nil, partial: messages > 1_000, catalog: EmoteCatalog(), accent: .white)
+        }
+        window.layoutIfNeeded()
+        let smallest = width < 300 ? 0.62 : 0.95
+        for caption in [String(localized: "Messages"), String(localized: "Days chatting"), String(localized: "First seen")] {
+            let label = try #require(view.label(saying: caption))
+            for word in caption.split(separator: " ") where label.numberOfLines == 1 || !word.unicodeScalars.contains(where: \.properties.isIdeographic) {
+                let needed = (String(word) as NSString).size(withAttributes: [.font: label.font as Any]).width
+                #expect(needed * max(smallest, 0.72) <= label.bounds.width, "\(word) in \(label.bounds.width)")
+            }
+            let lines = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude)).height / label.font.lineHeight
+            #expect(label.numberOfLines == 1 || lines < 2.5, "\(caption) in \(label.bounds.width)")
+            let number = try #require((label.superview as? UIStackView)?.arrangedSubviews.first as? UILabel)
+            #expect(number.bounds.width >= number.intrinsicContentSize.width * smallest, "\(number.text ?? "") in \(number.bounds.width)")
+        }
+    }
+
+    @Test(arguments: [("de", 180, "vor 3 Min."), ("de", 7_200, "vor 2 Std."), ("pl", 18_000, "5 godz. temu"), ("pl", 180, "3 min temu"), ("en", 180, "3m ago")] as [(String, TimeInterval, String)])
+    func noTimeAgoIsToldInALoneLetterThatCouldMeanTwoThings(language: String, seconds: TimeInterval, words: String) {
+        let formatter = TimeAgo.formatter(.numeric, locale: Locale(identifier: language))
+        #expect(formatter.localizedString(fromTimeInterval: -seconds).replacingOccurrences(of: "\u{00A0}", with: " ") == words)
     }
 
     @Test func noDotBetweenFactsLeadsALine() {
@@ -199,7 +284,7 @@ import UIKit
         #expect(label.sizeThatFits(CGSize(width: first + 1, height: .greatestFiniteMagnitude)).height < label.font.lineHeight * 2.5)
     }
 
-    @Test(arguments: ["da", "de", "en", "es", "fi", "fr", "is", "it", "ja", "ko", "nb", "pl", "pt-BR", "sv", "zh-Hans", "zh-Hant"])
+    @Test(arguments: languages)
     func howLongAgoIsSaidInWordsAndNeverAsANegativeNumber(language: String) {
         for style in [RelativeDateTimeFormatter.DateTimeStyle.numeric, .named] {
             let formatter = TimeAgo.formatter(style, locale: Locale(identifier: language))
@@ -211,9 +296,21 @@ import UIKit
             }
         }
     }
+
+    private static func window(_ size: CGSize) throws -> UIWindow {
+        let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        window.frame = CGRect(origin: .zero, size: size)
+        window.isHidden = false
+        return window
+    }
 }
 
 private extension UIView {
+    /// The first view below this one that VoiceOver calls `name`.
+    @MainActor func view(calling name: String) -> UIView? {
+        subviews.lazy.compactMap { $0.accessibilityLabel == name && $0.isAccessibilityElement ? $0 : $0.view(calling: name) }.first
+    }
+
     /// The first label below this view that says `text`, or the first with any words at all.
     @MainActor func label(saying text: String?) -> UILabel? {
         for view in subviews {

@@ -27,7 +27,7 @@ final class ModerationQueueViewController: UIViewController {
     }
 
     private let viewModel: ChatViewModel
-    private let pages = UISegmentedControl(items: Page.allCases.map(\.title))
+    private let pages = UISegmentedControl(words: Page.allCases.map(\.title))
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Int, Item>!
     private let emptyLabel = UILabel()

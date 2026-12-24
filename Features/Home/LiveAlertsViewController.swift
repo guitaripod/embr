@@ -381,7 +381,7 @@ final class LiveAlertsViewController: UIViewController {
         content.textProperties.font = UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 16, weight: .semibold))
         content.secondaryTextProperties.color = Theme.secondaryText
         content.secondaryTextProperties.numberOfLines = 0
-        content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 14, leading: 20, bottom: 14, trailing: 20)
+        content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 14, leading: Self.edge + 14, bottom: 14, trailing: Self.edge + 14)
         content.text = String(localized: "Twitch is having trouble", comment: "Activity, Twitch's status page reports a problem")
         let parts = radar.status?.troubled.map(\.name) ?? []
         let incident = radar.status?.incidents.first { $0.status != "resolved" && $0.status != "postmortem" }?.name
@@ -398,7 +398,7 @@ final class LiveAlertsViewController: UIViewController {
         content.textProperties.font = UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 16, weight: .semibold))
         content.secondaryTextProperties.color = Theme.secondaryText
         content.secondaryTextProperties.numberOfLines = 0
-        content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20)
+        content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: Self.edge + 14, bottom: 16, trailing: Self.edge + 14)
         if whispers.isGranted {
             content.text = String(localized: "Whispers land here", comment: "Activity, whispers allowed but none yet")
             content.secondaryText = String(localized: "Whispers that arrive while Embr is open show up here and as a banner, and you can answer them.", comment: "Activity, whispers allowed but none yet")
@@ -448,7 +448,7 @@ final class LiveAlertsViewController: UIViewController {
         content.textProperties.font = UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 16, weight: .semibold))
         content.secondaryTextProperties.color = Theme.secondaryText
         content.secondaryTextProperties.numberOfLines = 0
-        content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20)
+        content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: Self.edge + 14, bottom: 16, trailing: Self.edge + 14)
         if center.mode != .off, nothingPicked, notificationStatus != .denied {
             content.image = UIImage(systemName: "bell.badge.fill")
             content.text = String(localized: "Pick the channels you want to hear from", comment: "Live alerts inbox banner when no channel is picked")

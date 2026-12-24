@@ -15,6 +15,7 @@ final class WhisperThreadViewController: UIViewController {
     private let note = UILabel()
     private var cancellables = Set<AnyCancellable>()
     private var shown: [String] = []
+    private var pageHeight: CGFloat = 0
     var onOpenChannel: ((ChannelInfo) -> Void)?
 
     init(partner: ActivityChannel, center: WhisperCenter = .shared) {
@@ -39,6 +40,17 @@ final class WhisperThreadViewController: UIViewController {
             .sink { [weak self] in self?.render() }
             .store(in: &cancellables)
         render()
+    }
+
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        view.layoutIfNeeded()
+        showNewest(animated: false)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        followHeight()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -97,7 +109,7 @@ final class WhisperThreadViewController: UIViewController {
         view.addSubview(scroll)
         view.addSubview(bar)
         NSLayoutConstraint.activate([
-            scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scroll.topAnchor.constraint(equalTo: view.topAnchor),
             scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scroll.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -8),
@@ -105,7 +117,7 @@ final class WhisperThreadViewController: UIViewController {
             column.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -8),
             column.leadingAnchor.constraint(equalTo: scroll.frameLayoutGuide.leadingAnchor, constant: 16),
             column.trailingAnchor.constraint(equalTo: scroll.frameLayoutGuide.trailingAnchor, constant: -16),
-            column.heightAnchor.constraint(greaterThanOrEqualTo: scroll.frameLayoutGuide.heightAnchor, constant: -24),
+            column.heightAnchor.constraint(greaterThanOrEqualTo: scroll.safeAreaLayoutGuide.heightAnchor, constant: -24),
             field.heightAnchor.constraint(greaterThanOrEqualToConstant: 40),
             bar.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor),
             bar.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor),
@@ -126,8 +138,27 @@ final class WhisperThreadViewController: UIViewController {
         }
         if center.openPartnerID == partner.id { center.markRead(partner.id) }
         view.layoutIfNeeded()
-        let bottom = max(0, scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom)
-        scroll.setContentOffset(CGPoint(x: 0, y: bottom), animated: view.window != nil)
+        showNewest(animated: view.window != nil)
+    }
+
+    private func showNewest(animated: Bool) {
+        scroll.layoutIfNeeded()
+        scroll.setContentOffset(CGPoint(x: 0, y: lowestOffset(at: scroll.bounds.height)), animated: animated)
+    }
+
+    /// Where the page stands at its newest message, with room for `height` points of it.
+    private func lowestOffset(at height: CGFloat) -> CGFloat {
+        let inset = scroll.adjustedContentInset
+        return max(-inset.top, scroll.contentSize.height - height + inset.bottom)
+    }
+
+    /// The newest message stays in sight when the keyboard takes part of the page, unless the reader has gone up from it.
+    private func followHeight() {
+        let height = scroll.bounds.height
+        guard height != pageHeight else { return }
+        let wasAtNewest = scroll.contentOffset.y >= lowestOffset(at: pageHeight) - 24
+        pageHeight = height
+        if wasAtNewest { showNewest(animated: false) }
     }
 
     private func bubble(_ message: Whisper) -> (row: UIView, box: UIView) {
