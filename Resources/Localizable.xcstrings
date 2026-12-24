@@ -153984,25 +153984,25 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "de %@"
+            "value": "antes en %@"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "kanavalta %@"
+            "value": "aiemmin %@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "de %@"
+            "value": "après %@"
           }
         },
         "is": {
           "stringUnit": {
             "state": "translated",
-            "value": "frá %@"
+            "value": "úr %@"
           }
         },
         "it": {
@@ -154032,13 +154032,13 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "od %@"
+            "value": "wcześniej %@"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "de %@"
+            "value": "antes em %@"
           }
         },
         "sv": {
@@ -154050,13 +154050,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "来自 %@"
+            "value": "之前是 %@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "來自 %@"
+            "value": "之前是 %@"
           }
         }
       }
