@@ -27,7 +27,8 @@ final class MessageCell: UICollectionViewCell {
     private weak var animator: EmoteAnimator?
     /// How large a picture of each emote is drawn from; a shared picture of chat asks for more than a chat needs.
     var emoteScale = EmoteScale.x2
-    private var laidOut: LaidOutMessage?
+    private var laidOut: LaidOutMessage? { didSet { isPlaced = false } }
+    private var isPlaced = false
     private(set) var message: ChatMessage?
 
     var onTapUser: ((ChatUser) -> Void)?
@@ -456,10 +457,23 @@ final class MessageCell: UICollectionViewCell {
         }
     }
 
+    /// A row that comes into view while the keyboard carries the chat is laid out inside the keyboard's animation, where
+    /// its words would open up from nothing, so what a row shows first is set in its place at once.
     override func layoutSubviews() {
         super.layoutSubviews()
         guard let laidOut else { return }
+        guard !isPlaced else {
+            place(laidOut)
+            return
+        }
+        isPlaced = true
+        UIView.performWithoutAnimation {
+            place(laidOut)
+            if !replyPreview.isHidden { replyPreview.layoutIfNeeded() }
+        }
+    }
 
+    private func place(_ laidOut: LaidOutMessage) {
         highlightView.frame = bounds.insetBy(dx: ChatMetrics.cardInset, dy: laidOut.bubble == nil ? 1 : 2)
         highlightBar.frame = CGRect(x: 0, y: 0, width: ChatMetrics.cardBar, height: highlightView.bounds.height)
         #if os(iOS)
