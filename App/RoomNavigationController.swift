@@ -5,8 +5,9 @@ import UIKit
 /// stays as it is. Once the letters are small again the plain title is set anew, since taking the written one away takes the
 /// title with it.
 final class RoomNavigationController: UINavigationController {
-    /// What a phone's bar keeps from a title: the sidebar's button, the gear and the magnifier at one end, the bell at the other.
-    private static let buttonsWidth: CGFloat = 282
+    /// What a phone's bar keeps from a title: the sidebar's button, the gear and the magnifier at one end and the bell at the
+    /// other, or a sheet's Done alone.
+    private static let buttonsWidth: (room: CGFloat, sheet: CGFloat) = (282, 152)
 
     private struct Fit: Equatable {
         let title: String
@@ -29,7 +30,8 @@ final class RoomNavigationController: UINavigationController {
             fit = nil
             return
         }
-        let wanted = Fit(title: title, room: navigationBar.bounds.width - Self.buttonsWidth, letters: traitCollection.preferredContentSizeCategory)
+        let buttons = item.leftBarButtonItems?.isEmpty == false ? Self.buttonsWidth.room : Self.buttonsWidth.sheet
+        let wanted = Fit(title: title, room: navigationBar.bounds.width - buttons, letters: traitCollection.preferredContentSizeCategory)
         guard wanted != fit else { return }
         fit = wanted
         let traits = traitCollection.modifyingTraits { $0.preferredContentSizeCategory = min(wanted.letters, .extraExtraExtraLarge) }

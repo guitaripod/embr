@@ -54,6 +54,28 @@ import UIKit
         #expect((cell.contentConfiguration as? UIListContentConfiguration)?.secondaryText == "Was er bedeutet")
     }
 
+    /// In large letters a value broken into three lines beside its title is set under it. Letters of the usual size keep the two
+    /// beside each other.
+    @Test(arguments: [(UIContentSizeCategory.large, true), (.extraExtraExtraLarge, false)])
+    func aValueOfSeveralLinesStandsUnderItsTitleInLargeLetters(size: UIContentSizeCategory, beside: Bool) throws {
+        var arrows = UIButton.Configuration.plain()
+        arrows.image = UIImage(systemName: "chevron.up.chevron.down")
+        let button = SettingsValueButton(configuration: arrows)
+        button.words = "Öffnen, dann einklappen"
+        var content = UIListContentConfiguration.subtitleCell()
+        content.text = "Neue Umfragen und Vorhersagen"
+        content.secondaryText = "Wie die Karte über dem Chat erscheint"
+        let cell = SettingsRowCell(frame: CGRect(x: 0, y: 0, width: 290, height: 44))
+        cell.traitOverrides.preferredContentSizeCategory = size
+        cell.traitOverrides.horizontalSizeClass = .compact
+        cell.updateTraitsIfNeeded()
+        cell.show(content, value: button)
+        let attributes = UICollectionViewLayoutAttributes(forCellWith: IndexPath(item: 0, section: 0))
+        attributes.size = CGSize(width: 290, height: 44)
+        for _ in 0..<2 { _ = cell.preferredLayoutAttributesFitting(attributes) }
+        #expect((button.configuration?.title != nil) == beside)
+    }
+
     @Test func theShelfsNameStaysAndItsMainActionGivesUpItsWord() {
         let header = LibraryHeaderView(frame: CGRect(x: 0, y: 0, width: 288, height: 44))
         let play = LibraryHeaderView.pill(title: "Abspielen", symbol: "play.fill") {}

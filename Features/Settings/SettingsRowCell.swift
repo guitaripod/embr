@@ -36,6 +36,15 @@ final class SettingsValueButton: UIButton {
         return WholeWords.longest(in: words, font: .preferredFont(forTextStyle: .body)) + arrows + Self.edge.words + configuration.contentInsets.trailing
     }
 
+    /// What the arrows take of the row where they stand alone.
+    var arrowsWidth: CGFloat {
+        guard let configuration else { return 0 }
+        return Self.edge.arrows + (configuration.image?.size.width ?? 0) + configuration.contentInsets.trailing
+    }
+
+    /// What its share of the row leaves for its words.
+    func wordsRoom(in share: CGFloat) -> CGFloat { share - longestWord + WholeWords.longest(in: words, font: .preferredFont(forTextStyle: .body)) }
+
     private func redraw() {
         configuration?.title = showsWords ? words : nil
         configuration?.contentInsets.leading = showsWords ? Self.edge.words : Self.edge.arrows
@@ -59,7 +68,8 @@ final class SettingsValueButton: UIButton {
 /// A row of a settings page. Beside a value with a menu it keeps the words of its title whole: a value in a long language used
 /// to take the width it wanted and leave the title a few letters a line. A value of several lines makes the row as tall as it
 /// needs, since a list asks only the title for the height. Where even a word of the value would have to be broken, as large
-/// letters make it, the value stands under the title.
+/// letters make it, the value stands under the title, and in such letters also where it would take three lines beside it or
+/// where that takes the row no more height.
 @MainActor
 final class SettingsRowCell: UICollectionViewListCell {
     /// The value this row shares its width with, or nil for a row without one.
@@ -93,15 +103,36 @@ final class SettingsRowCell: UICollectionViewListCell {
         guard let value, let written else { return }
         let title = written.text ?? "", subtitle = written.secondaryText ?? ""
         let icon = written.image == nil ? 0 : written.imageProperties.reservedLayoutSize.width + written.imageToTextPadding
+        let room = width - Self.margins - icon
         let share = SettingsValueShare.widest(
-            room: width - Self.margins - icon,
+            room: room,
             title: (title as NSString).size(withAttributes: [.font: written.textProperties.font]).width.rounded(.up),
             word: max(WholeWords.longest(in: title, font: written.textProperties.font), WholeWords.longest(in: subtitle, font: written.secondaryTextProperties.font)))
-        let fits = value.longestWord <= share
+        let fits = value.longestWord <= share && !(traitCollection.stacksRows && Self.readsBetterStacked(written, value: value, room: room, share: share))
         value.widest = fits ? share : .greatestFiniteMagnitude
         value.showsWords = fits
         let shown = fits ? written : Self.stacking(value.words, in: written)
         if shown != contentConfiguration as? UIListContentConfiguration { contentConfiguration = shown }
+    }
+
+    /// Whether a value that needs three lines in its share, or more than one in a row that is no higher with the title and the
+    /// value on lines of their own, is better set under the title.
+    private static func readsBetterStacked(_ written: UIListContentConfiguration, value: SettingsValueButton, room: CGFloat, share: CGFloat) -> Bool {
+        let letters = UIFont.preferredFont(forTextStyle: .body)
+        let beside = height(of: value.words, font: letters, in: value.wordsRoom(in: share)), line = height(of: value.words, font: letters, in: .greatestFiniteMagnitude)
+        guard beside > line else { return false }
+        guard beside < line * 2.5 else { return true }
+        func words(in width: CGFloat) -> CGFloat {
+            height(of: written.text, font: written.textProperties.font, in: width) + height(of: written.secondaryText, font: written.secondaryTextProperties.font, in: width)
+        }
+        let under = room - value.arrowsWidth
+        return words(in: under) + height(of: value.words, font: letters, in: under) <= max(words(in: room - share - SettingsValueShare.gap), beside) + 1
+    }
+
+    private static func height(of text: String?, font: UIFont, in width: CGFloat) -> CGFloat {
+        guard let text, !text.isEmpty else { return 0 }
+        let room = CGSize(width: width, height: .greatestFiniteMagnitude)
+        return (text as NSString).boundingRect(with: room, options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil).height
     }
 
     /// The row's words with its value under the title, over what the title means.

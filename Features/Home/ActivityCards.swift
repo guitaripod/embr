@@ -146,6 +146,8 @@ final class ComingUpCell: UICollectionViewCell {
 
         eyebrow.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12, weight: .bold))
         eyebrow.adjustsFontForContentSizeCategory = true
+        eyebrow.adjustsFontSizeToFitWidth = true
+        eyebrow.minimumScaleFactor = 0.75
         name.font = UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 16, weight: .semibold))
         name.textColor = Theme.primaryText
         name.adjustsFontForContentSizeCategory = true

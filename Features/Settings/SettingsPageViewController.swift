@@ -297,6 +297,7 @@ class SettingsPageViewController: UIViewController, UICollectionViewDelegate {
             let paragraph = NSMutableParagraphStyle()
             paragraph.alignment = .right
             paragraph.lineBreakStrategy = .standard
+            paragraph.usesDefaultHyphenation = false
             attributes.paragraphStyle = paragraph
             return attributes
         }

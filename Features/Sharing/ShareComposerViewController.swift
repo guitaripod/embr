@@ -280,7 +280,7 @@ final class ShareComposerViewController: UIViewController {
         let mark = UIImageView(image: UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(textStyle: .body)))
         mark.tintColor = Theme.secondaryText
         mark.contentMode = .center
-        mark.widthAnchor.constraint(equalToConstant: 26).isActive = true
+        mark.widthAnchor.constraint(equalToConstant: CGSize(width: 26, height: 26).grown(with: .body).width).isActive = true
         let row = UIStackView(arrangedSubviews: [mark, field])
         row.spacing = 10
         row.isLayoutMarginsRelativeArrangement = true

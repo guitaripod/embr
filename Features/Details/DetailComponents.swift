@@ -55,8 +55,11 @@ final class DetailSection: UIStackView {
         spacing = 12
         titleLabel.text = title
         titleLabel.accessibilityTraits = .header
+        titleLabel.adjustsFontSizeToFitWidth = true
+        titleLabel.minimumScaleFactor = 0.75
         header.axis = .horizontal
         header.alignment = .firstBaseline
+        header.spacing = 4
         header.addArrangedSubview(titleLabel)
         header.addArrangedSubview(UIView())
         if let action {

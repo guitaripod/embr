@@ -153,6 +153,7 @@ import UIKit
         guard #available(iOS 26.0, *) else { return }
         let room = UIViewController()
         room.title = "Benachrichtigungen"
+        room.navigationItem.leftBarButtonItems = [UIBarButtonItem(systemItem: .search)]
         let rooms = RoomNavigationController(rootViewController: room)
         rooms.traitOverrides.preferredContentSizeCategory = .large
         rooms.traitOverrides.horizontalSizeClass = .compact
@@ -175,6 +176,45 @@ import UIKit
         window.layoutIfNeeded()
         #expect(room.navigationItem.attributedTitle?.uiKit.font == nil)
         #expect(room.navigationItem.title == "Benachrichtigungen")
+    }
+
+    /// A sheet has only Done in its bar, so its title is not made as small as one between a room's four buttons.
+    @Test func aSheetsSmallTitleKeepsMoreOfItsSizeThanARooms() throws {
+        guard #available(iOS 26.0, *) else { return }
+        func letters(besideButtons: Bool) throws -> CGFloat {
+            let page = UIViewController()
+            page.title = "Einstellungen"
+            if besideButtons { page.navigationItem.leftBarButtonItems = [UIBarButtonItem(systemItem: .search)] }
+            let stack = RoomNavigationController(rootViewController: page)
+            stack.traitOverrides.preferredContentSizeCategory = .extraExtraExtraLarge
+            stack.traitOverrides.horizontalSizeClass = .compact
+            let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+            window.frame = CGRect(x: 0, y: 0, width: 375, height: 667)
+            window.rootViewController = stack
+            window.isHidden = false
+            defer { window.isHidden = true }
+            window.layoutIfNeeded()
+            return try #require(page.navigationItem.attributedTitle?.uiKit.font).pointSize
+        }
+        #expect(try letters(besideButtons: false) == UIFont.preferredFont(
+            forTextStyle: .headline, compatibleWith: UITraitCollection(preferredContentSizeCategory: .extraExtraExtraLarge)).pointSize)
+        #expect(try letters(besideButtons: true) < letters(besideButtons: false))
+    }
+
+    /// "Lebenslang" was broken beside its badge "Einmalzahlung".
+    @Test(arguments: sizes)
+    func aPlansNameStaysWholeAndItsBadgeGoesUnderThePrice(size: UIContentSizeCategory) throws {
+        let plan = StudioPlanView()
+        plan.show(title: "Lebenslang", price: "79,99 € einmalig", badge: "Einmalzahlung", selected: true)
+        let window = try Self.show(plan, width: 335, size: size)
+        defer { window.isHidden = true }
+        let name = try Self.label("Lebenslang", in: plan), price = try Self.label("79,99 € einmalig", in: plan), badge = try Self.label("  Einmalzahlung  ", in: plan)
+        #expect(Self.isWhole(name))
+        #expect(Self.isWhole(badge))
+        #expect((badge.convert(badge.bounds, to: plan).minY >= price.convert(price.bounds, to: plan).maxY) == (size != .large))
+        plan.show(title: "Lebenslang", price: "79,99 € einmalig", badge: nil, selected: true)
+        window.layoutIfNeeded()
+        #expect(plan.bounds.height <= price.convert(price.bounds, to: plan).maxY + 14.5)
     }
 
     /// A page in the bar of a phone 375 points wide, read in letters of `size`.
@@ -202,6 +242,44 @@ import UIKit
         #expect(letters.pointSize > UIFont.preferredFont(forTextStyle: .body, compatibleWith: page.traitCollection).pointSize)
     }
 
+    /// Whether a line shows all of its text, in smaller letters at the most.
+    private static func fits(_ label: UILabel) -> Bool {
+        label.intrinsicContentSize.width * (label.adjustsFontSizeToFitWidth ? label.minimumScaleFactor : 1) <= label.bounds.width + 0.5
+    }
+
+    @Test(arguments: sizes)
+    func aSectionsNameShrinksBesideItsButton(size: UIContentSizeCategory) throws {
+        let section = DetailSection(title: "Actuellement en direct", content: [], action: (title: "Tout voir", handler: {}))
+        let window = try Self.show(section, width: 343, size: size)
+        defer { window.isHidden = true }
+        let button = try #require(section.descendants(of: UIButton.self).first)
+        #expect(Self.fits(section.titleLabel))
+        #expect(button.bounds.width >= button.intrinsicContentSize.width - 0.5)
+        #expect(button.convert(button.bounds, to: section).minX >= section.titleLabel.convert(section.titleLabel.bounds, to: section).maxX + 8)
+    }
+
+    @Test(arguments: sizes)
+    func aScheduledTimeIsReadWhole(size: UIContentSizeCategory) throws {
+        let tile = ComingUpCell(frame: CGRect(x: 0, y: 0, width: 264, height: 152))
+        let now = Date(timeIntervalSince1970: 1_798_000_000)
+        let channel = ActivityChannel(id: "1", login: "mosscrown", name: "MossCrown")
+        let stream = ActivityRadar.Upcoming(
+            id: "1", channel: channel, title: "Harvest festival prep", category: "Cozy Hollow", start: now.addingTimeInterval(4_500), end: nil, isCanceled: false)
+        let window = try Self.show(tile, width: 264, size: size)
+        defer { window.isHidden = true }
+        tile.configure(.stream(stream), avatarURL: nil, reminded: true, now: now)
+        window.layoutIfNeeded()
+        #expect(Self.fits(try Self.label(ComingUpCell.when(stream.start, now: now), in: tile)))
+    }
+
+    @Test(arguments: ["Compartilhar", "Freigeben", "Udostępnij"])
+    func aRailButtonsWordIsReadWhole(word: String) throws {
+        let button = ClipRailButton(symbol: "square.and.arrow.up", title: word)
+        let window = try Self.show(button, width: 80, size: .extraExtraExtraLarge)
+        defer { window.isHidden = true }
+        #expect(Self.fits(try Self.label(word, in: button)))
+    }
+
     @Test(arguments: sizes)
     func aLineupsNameStandsInTheBarInLargeLetters(size: UIContentSizeCategory) throws {
         let page = LineupViewController(logins: [])
@@ -218,6 +296,51 @@ import UIKit
             let title = try #require(page.navigationItem.titleView as? FittingTitleView)
             #expect(title.text == page.title)
         }
+    }
+
+    /// A cell made by a list that stands in a window with letters of `size` already, as the first rows of every page are: it
+    /// hears of no change. The list lives as long as its source.
+    private static func made<Cell: UICollectionViewCell>(
+        in size: UIContentSizeCategory, by layout: UICollectionViewLayout, _ fill: @escaping (Cell) -> Void
+    ) throws -> (cell: Cell, window: UIWindow, source: UICollectionViewDiffableDataSource<Int, Int>) {
+        let page = UICollectionViewController(collectionViewLayout: layout)
+        let registration = UICollectionView.CellRegistration<Cell, Int> { cell, _, _ in fill(cell) }
+        let source = UICollectionViewDiffableDataSource<Int, Int>(collectionView: page.collectionView) { list, path, item in
+            list.dequeueConfiguredReusableCell(using: registration, for: path, item: item)
+        }
+        let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        window.traitOverrides.preferredContentSizeCategory = size
+        window.traitOverrides.horizontalSizeClass = .compact
+        window.rootViewController = page
+        window.isHidden = false
+        window.layoutIfNeeded()
+        var snapshot = NSDiffableDataSourceSnapshot<Int, Int>()
+        snapshot.appendSections([0])
+        snapshot.appendItems([1])
+        source.apply(snapshot, animatingDifferences: false)
+        window.layoutIfNeeded()
+        return (try #require(page.collectionView.cellForItem(at: [0, 0]) as? Cell), window, source)
+    }
+
+    /// Whether a label is as tall as all of its words, however many rows they take.
+    private static func isReadWhole(_ label: UILabel) throws -> Bool {
+        let words = try #require(label.text) as NSString, room = CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude)
+        let whole = words.boundingRect(with: room, options: .usesLineFragmentOrigin, attributes: [.font: try #require(label.font)], context: nil).height
+        return label.bounds.height >= whole - 1
+    }
+
+    /// A clip's page heard of no change, so its last line kept to two rows and lost when the clip was made.
+    @Test(arguments: sizes)
+    func aClipsLastLineIsReadWhole(size: UIContentSizeCategory) throws {
+        let clip = Clip(
+            id: "1", broadcasterID: "1", broadcasterName: "LumenFox", creatorName: "sleepylighthousekeeper", title: "That was not supposed to work",
+            viewCount: 312_400, createdAt: Date(timeIntervalSinceNow: -40 * 86_400), thumbnailURL: nil)
+        let layout = UICollectionViewFlowLayout()
+        layout.itemSize = CGSize(width: 375, height: 600)
+        let made = try Self.made(in: size, by: layout) { (page: ClipFeedCell) in page.configure(with: clip, images: SeenPictures(size: .zero), hidesTitle: false) }
+        defer { made.window.isHidden = true }
+        let line = try #require(made.cell.descendants(of: UILabel.self).first { $0.text?.contains("sleepylighthousekeeper") == true })
+        #expect(try Self.isReadWhole(line), "\(line.text ?? "") in \(line.bounds.size)")
     }
 
     @Test func aTitleThatOneLetterWouldBeLeftOfIsNotDrawn() throws {

@@ -228,6 +228,7 @@ final class ClipFeedCell: UICollectionViewCell {
     /// Shows `clip`. A title the viewer's content filter would hide in chat is replaced by a note, and the clip still plays.
     func configure(with clip: Clip, images: ImageLoading, hidesTitle: Bool, saved: Bool = false) {
         self.clip = clip
+        applyTextLineLimits()
         setSaved(saved, announce: false)
         channelLink = nil
         titleLabel.text = hidesTitle ? String(localized: "Title hidden by your content filter", comment: "Clip feed, filtered title") : clip.title
@@ -360,6 +361,7 @@ final class ClipFeedCell: UICollectionViewCell {
     private func applyTextLineLimits() {
         let accessibility = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         titleLabel.numberOfLines = isCard ? (accessibility ? 3 : 2) : 3
+        metaLabel.numberOfLines = traitCollection.stacksRows ? 0 : 2
     }
 
     /// Dims and shrinks a card by how far its centre is from the carousel's centre, so the focused clip reads first.

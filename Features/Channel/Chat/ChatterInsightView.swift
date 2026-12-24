@@ -23,7 +23,7 @@ final class ChatterInsightView: UIView {
         emotes.spacing = 12
         emotes.alignment = .center
         Self.styleCaption(partnersLabel)
-        partnersLabel.numberOfLines = 2
+        partnersLabel.numberOfLines = 3
         let emoteRow = UIStackView(arrangedSubviews: [emotes, UIView()])
         emoteRow.axis = .horizontal
         let stack = UIStackView(arrangedSubviews: [tiles, emotesTitle, emoteRow, partnersLabel])

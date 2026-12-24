@@ -131,7 +131,7 @@ final class StudioProViewController: UIViewController {
         icon.tintColor = StudioPalette.emberLight
         icon.contentMode = .center
         icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .body, scale: .medium)
-        icon.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        icon.widthAnchor.constraint(equalToConstant: CGSize(width: 28, height: 28).grown(with: .body).width).isActive = true
         let row = UIStackView(arrangedSubviews: [icon, label(text, style: .body, weight: .medium, color: StudioPalette.text)])
         row.spacing = 12
         row.alignment = .center
@@ -228,12 +228,16 @@ final class StudioProViewController: UIViewController {
     }
 }
 
-/// One plan on the paywall: its name, price and a badge, with a ring when chosen.
+/// One plan on the paywall: its name, price and a badge, with a ring when chosen. The badge ends the row, and stands under the
+/// price where large letters would leave the plan's name too little room beside it.
 final class StudioPlanView: UIControl {
     private let titleLabel = UILabel()
     private let priceLabel = UILabel()
     private let badge = UILabel()
     private let check = UIImageView()
+    private let row = UIStackView()
+    private let text = UIStackView()
+    private let foot = UIStackView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -255,13 +259,15 @@ final class StudioPlanView: UIControl {
         badge.layer.cornerRadius = 8
         badge.clipsToBounds = true
         check.contentMode = .center
-        let text = UIStackView(arrangedSubviews: [titleLabel, priceLabel])
+        [titleLabel, priceLabel, foot].forEach(text.addArrangedSubview)
         text.axis = .vertical
         text.spacing = 2
+        text.setCustomSpacing(6, after: priceLabel)
         text.setContentHuggingPriority(.defaultLow, for: .horizontal)
         badge.setContentHuggingPriority(.required, for: .horizontal)
         badge.setContentCompressionResistancePriority(.required, for: .horizontal)
-        let row = UIStackView(arrangedSubviews: [check, text, badge])
+        foot.addArrangedSubview(UIView())
+        [check, text, badge].forEach(row.addArrangedSubview)
         row.spacing = 12
         row.alignment = .center
         row.isUserInteractionEnabled = false
@@ -276,6 +282,15 @@ final class StudioPlanView: UIControl {
         ])
         isAccessibilityElement = true
         accessibilityTraits = .button
+        placeBadge()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitHorizontalSizeClass.self]) { (self: StudioPlanView, _) in
+            self.placeBadge()
+        }
+    }
+
+    private func placeBadge() {
+        if traitCollection.stacksRows { foot.adopt(badge, at: 0) } else { row.adopt(badge) }
+        foot.isHidden = !traitCollection.stacksRows || badge.isHidden
     }
 
     @available(*, unavailable)
@@ -296,6 +311,7 @@ final class StudioPlanView: UIControl {
         priceLabel.text = price
         badge.text = text.map { "  \($0)  " }
         badge.isHidden = text == nil
+        placeBadge()
         check.image = UIImage(systemName: selected ? "checkmark.circle.fill" : "circle")
         check.tintColor = selected ? StudioPalette.emberLight : StudioPalette.muted
         layer.borderColor = (selected ? StudioPalette.ember : StudioPalette.line).cgColor

@@ -86,6 +86,8 @@ final class ClipRailButton: UIControl {
         caption.textColor = UIColor.white.withAlphaComponent(0.92)
         caption.textAlignment = .center
         caption.numberOfLines = 1
+        caption.adjustsFontSizeToFitWidth = true
+        caption.minimumScaleFactor = 0.75
         caption.layer.shadowColor = UIColor.black.cgColor
         caption.layer.shadowOpacity = 0.5
         caption.layer.shadowRadius = 4
