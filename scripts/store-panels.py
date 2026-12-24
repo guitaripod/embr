@@ -351,6 +351,18 @@ def tokens(text):
     return re.findall(r"[A-Za-z0-9'-]+|[ァ-ヺー]+|.", text)
 
 
+def without_marks(text, locale):
+    """A caption's words without the bars that say where it wants to be cut, which stand for a space where words stand
+    apart."""
+    return text.replace("|", "" if locale in CJK else " ")
+
+
+def spaced_words(text):
+    """A text's words, as lines may be cut between them. What a no-break space holds together is one word, and its space an
+    ordinary one from here on: the Thai face draws a no-break space without any width."""
+    return [word.replace("\u00a0", " ") for word in text.split(" ")]
+
+
 def is_hiragana(character):
     return "ぁ" <= character <= "ゖ"
 
@@ -358,10 +370,10 @@ def is_hiragana(character):
 def wrap(text, font, max_width, locale):
     """Lines of at most `max_width`, broken at spaces, or for Chinese and Japanese between characters,
     never inside a Latin word and never starting a line with closing punctuation or a long-vowel mark. Korean
-    breaks at spaces like the Latin scripts."""
+    breaks at spaces like the Latin scripts, and a no-break space keeps a name on one line."""
     if locale not in CJK:
-        words, lines, current = text.split(), [], ""
-        for word in words:
+        lines, current = [], ""
+        for word in spaced_words(text):
             candidate = word if not current else current + " " + word
             if font.getlength(candidate) <= max_width:
                 current = candidate
@@ -397,27 +409,54 @@ def break_cost(before, after, max_width):
     return max_width * (0.25 if is_hiragana(before) and not is_hiragana(after) else 0.5)
 
 
-def balanced_cjk(text, font, max_width):
-    """Two lines of nearly equal width for a Chinese or Japanese line that needs two, cut where a reader pauses."""
-    pieces = tokens(text)
+LEANS_BACK = {"din", "dit", "ditt", "dig", "deg", "it", "się"}
+OPENERS = {"while", "before", "everyone", "während", "bevor", "mientras", "antes", "todos", "pendant", "avant", "dans",
+           "mentre", "prima", "enquanto", "mens", "medan", "innan", "ennen", "zanim", "yang", "trong"}
+
+
+def hanging(word, locale):
+    """Whether a word belongs to the next, a preposition, an article or an "and", which no line should end on; Polish and
+    Russian readers take a lone "w" or "в" there for a mistake. Those are the short words, and a few longer ones that open
+    a clause. Turkish sets such words after their noun, and Vietnamese writes every syllable apart, so there a short word
+    says nothing."""
+    if word in OPENERS:
+        return True
+    return locale not in ("tr", "vi") and len(word) <= 3 and word.islower() and word not in LEANS_BACK
+
+
+def space_cost(word, following, max_width, locale):
+    """What a line break between two words costs where words stand apart: nothing after a pause, little before an "and" or
+    another short word that opens a phrase, and most after one."""
+    if word[-1] in PAUSES:
+        return 0
+    return max_width * (0.5 if hanging(word, locale) else 0.15 if hanging(following, locale) else 0.3)
+
+
+def halves(text, font, max_width, locale):
+    """Two lines of nearly equal width for a text that needs two, cut where a reader pauses, with what the cut costs."""
+    glue = "" if locale in CJK else " "
+    pieces = tokens(text) if locale in CJK else spaced_words(text)
     best = None
     for cut in range(1, len(pieces)):
-        first, second = "".join(pieces[:cut]).rstrip(), "".join(pieces[cut:]).lstrip()
+        first, second = glue.join(pieces[:cut]).rstrip(), glue.join(pieces[cut:]).lstrip()
         if not second or second[0] in NO_LINE_START:
             continue
         widths = (font.getlength(first), font.getlength(second))
         if max(widths) > max_width:
             continue
-        score = abs(widths[0] - widths[1]) + break_cost(first[-1], second[0], max_width)
+        cost = (break_cost(first[-1], second[0], max_width) if locale in CJK
+                else space_cost(pieces[cut - 1], pieces[cut], max_width, locale))
+        score = abs(widths[0] - widths[1]) + cost
         if best is None or score < best[0]:
             best = (score, [first, second])
-    return best[1] if best else None
+    return best
 
 
 def balanced_sub(text, locale, canvas, max_width):
-    """The line under the headline in at most two balanced lines, shrinking the size when it would need three. A caption
-    may say with a bar where it wants to be cut, for the words a rule cannot know."""
-    wished, text = text.split("|"), text.replace("|", "")
+    """The line under the headline in at most two balanced lines, shrinking the size when it would need three, and by a
+    step or two where that breaks it better. A caption may say with a bar where it wants to be cut, for the words a rule
+    cannot know."""
+    wished, text = [" ".join(spaced_words(part)).strip() for part in text.split("|")], without_marks(text, locale)
     size = canvas.sub_size
     while True:
         _, sub = fonts(locale, canvas.title_size, size)
@@ -426,23 +465,16 @@ def balanced_sub(text, locale, canvas, max_width):
             break
         size -= 2
     if len(lines) == 2 and len(wished) == 2 and all(sub.getlength(line) <= max_width for line in wished):
-        lines = [line.strip() for line in wished]
-    elif len(lines) == 2 and locale in CJK:
-        lines = balanced_cjk(text, sub, max_width) or lines
-    elif len(lines) == 2:
-        words = text.split()
-        best = None
-        for cut in range(1, len(words)):
-            first, second = " ".join(words[:cut]), " ".join(words[cut:])
-            widths = (sub.getlength(first), sub.getlength(second))
-            if max(widths) > max_width:
-                continue
-            score = abs(widths[0] - widths[1])
-            if best is None or score < best[0]:
-                best = (score, [first, second])
-        if best:
-            lines = best[1]
-    return sub, lines
+        return sub, wished
+    if len(lines) != 2:
+        return sub, lines
+    best = None
+    for step in range(3):
+        _, face = fonts(locale, canvas.title_size, size - 2 * step)
+        cost, pair = halves(text, face, max_width, locale) or (0, None)
+        if pair and (best is None or cost + step * max_width * 0.05 < best[0]):
+            best = (cost + step * max_width * 0.05, face, pair)
+    return best[1:] if best else (sub, lines)
 
 
 def brand_mark(base, side, x, y, ends=False):
@@ -595,9 +627,15 @@ def column_headline(caption, locale, canvas, room):
 
 def evenly(text, font, room, locale):
     """Text set in a narrow column with what its unevenness costs: lines of about one length, broken where a reader pauses
-    and in Chinese and Japanese never inside a word if that can be helped. Nothing when a word is wider than the column."""
+    and in Chinese and Japanese never inside a word if that can be helped, which a bar in the caption can say. Nothing when
+    a word is wider than the column."""
     spaced = locale not in CJK
-    pieces = text.split() if spaced else tokens(text)
+    pieces, wished = [], set()
+    for piece in spaced_words(without_marks(text, locale)) if spaced else tokens(text):
+        if piece == "|":
+            wished.add(len(pieces))
+        else:
+            pieces.append(piece)
     glue, best = " " if spaced else "", {0: (0, [])}
     for end in range(1, len(pieces) + 1):
         last = end == len(pieces)
@@ -606,7 +644,11 @@ def evenly(text, font, room, locale):
             if start not in best or font.getlength(line) > room or not last and pieces[end][0] in NO_LINE_START:
                 continue
             spare = (room - font.getlength(line)) / room
-            broken = 0 if last or spaced else break_cost(pieces[end - 1][-1], pieces[end][0], 1) + pieces[end - 1].isdigit()
+            broken = 0
+            if not last and spaced:
+                broken = 0.2 * hanging(pieces[end - 1], locale)
+            elif not last and end not in wished:
+                broken = break_cost(pieces[end - 1][-1], pieces[end][0], 1) + pieces[end - 1].isdigit()
             pause = 0.06 if last or pieces[end - 1][-1] in PAUSES else 0
             alone = 0.3 if last and start and spare > 0.6 else 0
             score = best[start][0] + (0.1 if spaced else 0.3) + spare ** 2 * (0.4 if last else 1) + broken + alone - pause
@@ -617,7 +659,7 @@ def evenly(text, font, room, locale):
 
 def column_sub(caption, locale, canvas, room):
     """The words under a column's headline, a little smaller where that breaks them better."""
-    text, best = caption["sub"].replace("|", ""), None
+    text, best = caption["sub"], None
     for size in range(canvas.sub_size, int(canvas.sub_size * 0.78), -2):
         _, sub = fonts(locale, canvas.title_size, size)
         cost, lines = evenly(text, sub, room, locale) or (None, None)
