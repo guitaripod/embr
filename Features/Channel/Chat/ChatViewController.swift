@@ -208,6 +208,11 @@ final class ChatViewController: UIViewController {
         viewModel.stop()
     }
 
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        composerIfLoaded?.lowerEmoteKeyboard()
+        super.viewWillTransition(to: size, with: coordinator)
+    }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         view.endEditing(true)
@@ -469,7 +474,7 @@ final class ChatViewController: UIViewController {
         let barHeight = moderationBar.heightAnchor.constraint(equalToConstant: 0)
         moderationBarHeight = barHeight
 
-        view.keyboardLayoutGuide.usesBottomSafeArea = false
+        let keyboardTop = KeyboardAnchorView(filling: view).keyboardTop
         applyComposerStyle()
         let docked = moderationBar.bottomAnchor.constraint(equalTo: composer.topAnchor)
         dockedBottom = docked
@@ -478,9 +483,9 @@ final class ChatViewController: UIViewController {
         let aboveBar = collectionView.bottomAnchor.constraint(equalTo: moderationBar.topAnchor)
         listAboveBar = aboveBar
         listToScreenBottom = collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        let keyboardBottom = composer.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
+        let keyboardBottom = composer.bottomAnchor.constraint(equalTo: keyboardTop)
         composerKeyboardBottom = keyboardBottom
-        composerUnderKeyboard = composer.topAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
+        composerUnderKeyboard = composer.topAnchor.constraint(equalTo: keyboardTop)
         NSLayoutConstraint.activate([
             composer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             composer.trailingAnchor.constraint(equalTo: view.trailingAnchor),

@@ -96,6 +96,7 @@ final class WhisperThreadViewController: UIViewController {
 
         view.addSubview(scroll)
         view.addSubview(bar)
+        let keyboardTop = KeyboardAnchorView(filling: view, restsOnSafeArea: true).keyboardTop
         NSLayoutConstraint.activate([
             scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -109,7 +110,7 @@ final class WhisperThreadViewController: UIViewController {
             field.heightAnchor.constraint(greaterThanOrEqualToConstant: 40),
             bar.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor),
             bar.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor),
-            bar.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor, constant: -8),
+            bar.bottomAnchor.constraint(equalTo: keyboardTop, constant: -8),
         ])
     }
 
