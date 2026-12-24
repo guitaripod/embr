@@ -7,9 +7,9 @@ strangers' messages. Each screen is posed by the `SHOT_` switches `App/Screensho
 nothing is tapped. The simulator is launched once per screen in the target language and photographed once
 the screen has had its time and shows the subtitle, the news or the message a shot is about. The app itself
 writes down where those are twice a second (`SHOT_PLACES=1`), and a picture counts only when it says the same
-before and after it was taken, so none catches a subtitle that is changing. Only beside the list of what was said,
-where the stream goes on, may one line have taken the place of another. A message that is read aloud first gets
-the seconds its light takes to run over it. A picture of the wrong size and a blank one are taken again, five times at
+before and after it was taken, so none catches a subtitle that is changing. Beside the list of what was said the
+stream goes on, so there the picture is taken of a line that has just come. A message that is read aloud first
+gets the seconds its light takes to run over it. A picture of the wrong size and a blank one are taken again, five times at
 most. A screen that failed them all is named at the end, and the run goes on with the others.
 
 Subtitles are written in the language of the picture. The streamer speaks Spanish, and Japanese for the
@@ -66,6 +66,7 @@ STATUS_BAR = ["--time", "9:41", "--dataNetwork", "wifi", "--wifiMode", "active",
               "--operatorName", ""]
 READ = ("subtitle", "news", "message")
 LIGHT_RUNS = 13
+LINE_FADES = 0.5
 SCALE = {"iphone": 3, "ipad": 2, "duo": 3}
 DUO_POSES = {"book-landscape": ("subtitles", "subtitles-large", "again", "styles"),
              "laptop-portrait": ("readaloud", "readaloud-large", "hearth"),
@@ -189,9 +190,20 @@ def camera(sim, device):
     return take
 
 
+def at_rest(notes, shot, until):
+    """What is on screen once it holds still, or none when it was changing: the same twice in half a second, or, while the
+    stream goes on, a line that has just taken the place of the one before and has faded in."""
+    first, then = seen(notes), seen(notes)
+    if shot.still:
+        return then if then == first else {}
+    while then == first and time.monotonic() < until:
+        then = seen(notes)
+    time.sleep(LINE_FADES)
+    return then
+
+
 def catch(take, notes, shot):
-    """A picture with everything on it the shot is about, the same for half a second before it was taken and after it,
-    and where that is."""
+    """A picture with everything on it the shot is about, the same before it was taken and after it, and where that is."""
     if not shot.shows:
         return take(), {}
     until = time.monotonic() + 45
@@ -200,9 +212,11 @@ def catch(take, notes, shot):
             return None, {}
     time.sleep(shot.settles)
     while time.monotonic() < until:
-        first, before = seen(notes), seen(notes)
+        before = at_rest(notes, shot, until)
+        if not set(shot.shows) <= set(before):
+            continue
         image, after = take(), seen(notes)
-        if set(shot.shows) <= set(before) & set(after) and (not shot.still or first == before == after):
+        if after == before:
             return image, before
     return None, {}
 
