@@ -8854,7 +8854,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "账号"
+            "value": "账户"
           }
         },
         "zh-Hant": {
@@ -16543,7 +16543,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连接 Twitch 账号"
+            "value": "连接 Twitch 账户"
           }
         },
         "zh-Hant": {
@@ -16919,7 +16919,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法连接你的 Twitch 账号。你可以先以访客身份继续，稍后再登录。"
+            "value": "无法连接你的 Twitch 账户。你可以先以访客身份继续，稍后再登录。"
           }
         },
         "zh-Hant": {
@@ -35780,7 +35780,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Twitch 只允许已验证手机号的账号发送悄悄话。"
+            "value": "Twitch 只允许已验证手机号的账户发送悄悄话。"
           }
         },
         "zh-Hant": {
@@ -42811,7 +42811,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无需账号：点按任意频道上的星标，即可收藏。"
+            "value": "无需账户：点按任意频道上的星标，即可收藏。"
           }
         },
         "zh-Hant": {
@@ -42905,7 +42905,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有账号？给频道加星标，即可收藏。"
+            "value": "没有账户？给频道加星标，即可收藏。"
           }
         },
         "zh-Hant": {
@@ -52521,7 +52521,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点按任意频道上的星标，或长按直播即可收藏到这里。无需账号。"
+            "value": "点按任意频道上的星标，或长按直播即可收藏到这里。无需账户。"
           }
         },
         "zh-Hant": {
@@ -53752,7 +53752,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turbo 的免广告权益绑定在 Twitch 自家应用内的账号上，在官方播放器请求直播流的那一刻生效。Embr 以独立客户端身份连接，无法把这项权益交给 Twitch 的广告系统。第三方客户端曾经可以转发网页登录来请求无广告的直播流，但 Twitch 已经封死了这条路——如今播放握手对所有人都返回“开启广告”：Turbo 会员、订阅者和未登录的观众一视同仁。"
+            "value": "Turbo 的免广告权益绑定在 Twitch 自家应用内的账户上，在官方播放器请求直播流的那一刻生效。Embr 以独立客户端身份连接，无法把这项权益交给 Twitch 的广告系统。第三方客户端曾经可以转发网页登录来请求无广告的直播流，但 Twitch 已经封死了这条路——如今播放握手对所有人都返回“开启广告”：Turbo 会员、订阅者和未登录的观众一视同仁。"
           }
         },
         "zh-Hant": {
@@ -93485,7 +93485,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "来自不同账号的大量相同消息"
+            "value": "来自不同账户的大量相同消息"
           }
         },
         "zh-Hant": {
@@ -105214,7 +105214,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Studio 需要你的 Twitch 账号来显示你的频道。Embr 永远不会看到你的密码。"
+            "value": "Studio 需要你的 Twitch 账户来显示你的频道。Embr 永远不会看到你的密码。"
           }
         },
         "zh-Hant": {
@@ -114485,13 +114485,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "购买和订阅\n创始成员 和 Studio Pro 均为可选项，通过 Apple 应用内购买销售。Studio Pro 为按月或按年自动续订的订阅，或一次性买断的终身购买。确认后，费用将从你的 Apple 账户扣除。除非你在订阅周期结束前至少 24 小时取消，否则订阅将以相同价格续订；请在你的 Apple 账户订阅设置中管理或取消。免费的 Pro 周无需购买，也绝不会转为订阅。退款由 Apple 处理。"
+            "value": "购买和订阅\n创始成员和 Studio Pro 均为可选项，通过 Apple 应用内购买销售。Studio Pro 为按月或按年自动续订的订阅，或一次性买断的终身购买。确认后，费用将从你的 Apple 账户扣除。除非你在订阅周期结束前至少 24 小时取消，否则订阅将以相同价格续订；请在你的 Apple 账户订阅设置中管理或取消。免费的 Pro 周无需购买，也绝不会转为订阅。退款由 Apple 处理。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "購買與訂閱\n創始成員 與 Studio Pro 皆為選用項目，透過 Apple App 內購買販售。Studio Pro 為按月或按年自動續訂的訂閱，或一次性買斷的終身購買。確認時，費用會從你的 Apple 帳號扣除。除非你在訂閱期間結束前至少 24 小時取消，否則訂閱會以相同價格續訂；請在你的 Apple 帳號訂閱設定中管理或取消。免費的 Pro 週無需購買，也絕不會轉為訂閱。退款由 Apple 處理。"
+            "value": "購買與訂閱\n創始成員與 Studio Pro 皆為選用項目，透過 Apple App 內購買販售。Studio Pro 為按月或按年自動續訂的訂閱，或一次性買斷的終身購買。確認時，費用會從你的 Apple 帳號扣除。除非你在訂閱期間結束前至少 24 小時取消，否則訂閱會以相同價格續訂；請在你的 Apple 帳號訂閱設定中管理或取消。免費的 Pro 週無需購買，也絕不會轉為訂閱。退款由 Apple 處理。"
           }
         }
       }
@@ -188047,7 +188047,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用手机扫描二维码，把页面发给任何人。页面上会播放直播并显示实时聊天，无需安装 App 或注册账号。"
+            "value": "用手机扫描二维码，把页面发给任何人。页面上会播放直播并显示实时聊天，无需安装 App 或注册账户。"
           }
         },
         "zh-Hant": {
