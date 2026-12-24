@@ -1,7 +1,8 @@
 import UIKit
 import EmbrCore
 
-/// The head of a game's stream list: its art, cover and name with what is happening on Twitch, opening the game's page.
+/// The head of a game's stream list: its art, cover and name with what is happening on Twitch, opening the game's page. The
+/// words and the cover decide its height, never the art behind them, whose picture may be here already or come later.
 @MainActor
 final class GameBannerCell: UICollectionViewCell {
     private let backdrop = UIImageView()
@@ -23,6 +24,7 @@ final class GameBannerCell: UICollectionViewCell {
         backdrop.contentMode = .scaleAspectFill
         backdrop.clipsToBounds = true
         backdrop.accessibilityIgnoresInvertColors = true
+        backdrop.setContentCompressionResistancePriority(UILayoutPriority(1), for: .vertical)
         backdrop.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(backdrop)
         shade.colors = [UIColor.black.withAlphaComponent(0.82).cgColor, UIColor.black.withAlphaComponent(0.45).cgColor, UIColor.black.withAlphaComponent(0.2).cgColor]
