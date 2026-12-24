@@ -7,6 +7,8 @@ import UIKit
 final class ChatComposerAccessoryView: UIView {
     /// Asked to open the composer, on the emote keyboard when the emote button was tapped.
     var onCompose: ((Bool) -> Void)?
+    /// Told whenever the tab bar has laid the field out, which after a turn of the phone comes later than the page.
+    var onLayout: (() -> Void)?
 
     private let fieldButton = UIButton(type: .system)
     private let emoteButton = UIButton(type: .system)
@@ -58,6 +60,11 @@ final class ChatComposerAccessoryView: UIView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        onLayout?()
+    }
 
     /// Shows the unsent draft when there is one, the composer's placeholder otherwise.
     func show(placeholder: String, draft: String, canCompose: Bool) {

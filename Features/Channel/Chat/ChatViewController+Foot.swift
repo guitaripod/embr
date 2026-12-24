@@ -87,13 +87,15 @@ extension ChatViewController {
     }
 
     /// Sets what holds the chat's bottom for the placement, without laying anything out. Resting at the foot, the
-    /// composer waits just under the keyboard's top edge, off the screen while there is no keyboard.
+    /// composer waits just under the keyboard's top edge, off the screen while there is no keyboard. Folded, the chat still
+    /// ends over a keyboard that is up for the chat beside it or for the chat's own search.
     private func placeComposer() {
         let target = placement
         let waitsUnderKeyboard = composerDock == .foot && target == .foot
         let constraints: [(NSLayoutConstraint?, Bool)] = [
             (dockedBottom, target == .docked),
             (foldedBottom, target == .folded),
+            (foldedOverKeyboard, target == .folded),
             (barOnFoot, target == .foot),
             (listAboveBar, target != .foot),
             (listToScreenBottom, target == .foot),

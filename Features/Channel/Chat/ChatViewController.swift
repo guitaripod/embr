@@ -56,6 +56,7 @@ final class ChatViewController: UIViewController {
     private var floatingGeometry: (inset: CGFloat, height: CGFloat) = (20, 48)
     var dockedBottom: NSLayoutConstraint?
     var foldedBottom: NSLayoutConstraint?
+    var foldedOverKeyboard: NSLayoutConstraint?
     var barOnFoot: NSLayoutConstraint?
     var listAboveBar: NSLayoutConstraint?
     var listToScreenBottom: NSLayoutConstraint?
@@ -473,6 +474,8 @@ final class ChatViewController: UIViewController {
         let docked = moderationBar.bottomAnchor.constraint(equalTo: composer.topAnchor)
         dockedBottom = docked
         foldedBottom = moderationBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
+        foldedBottom?.priority = .defaultHigh
+        foldedOverKeyboard = moderationBar.bottomAnchor.constraint(lessThanOrEqualTo: view.keyboardLayoutGuide.topAnchor)
         barOnFoot = moderationBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
         let aboveBar = collectionView.bottomAnchor.constraint(equalTo: moderationBar.topAnchor)
         listAboveBar = aboveBar

@@ -77,8 +77,10 @@ final class ChatColumnView: UIView {
         ])
     }
 
+    static let headerRoom: CGFloat = 40
+
     func setShowsHeader(_ shows: Bool) {
-        headerHeight.constant = shows ? 40 : 0
+        headerHeight.constant = shows ? Self.headerRoom : 0
     }
 
     func setTitle(_ title: String) {

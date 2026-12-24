@@ -24,6 +24,10 @@ final class ChatsViewController: UIViewController {
     private var drewEyeToStyle = false
     private var strip: UICollectionView!
     private var stripHeight: NSLayoutConstraint!
+    private var columnsUnderStrip: NSLayoutConstraint!
+    private var columnsAtTop: NSLayoutConstraint!
+    private var keyboardFrame: CGRect?
+    private var makesRoom = false
     private var stripSource: UICollectionViewDiffableDataSource<Int, StripItem>!
     private var chipStates: [StripItem: ChipState] = [:]
     private let columns = UIStackView()
@@ -35,6 +39,7 @@ final class ChatsViewController: UIViewController {
             self?.syncFloatingComposer()
             self?.frontChat?.focusComposer(emotes: emotes)
         }
+        accessory.onLayout = { [weak self] in self?.syncFloatingComposer() }
         return accessory
     }()
     private var composerAccessory: AnyObject?
@@ -187,13 +192,66 @@ final class ChatsViewController: UIViewController {
     }
 
     /// Hands the folded composer's frame to the chat in front, so its open composer floats in the same place and
-    /// shape.
+    /// shape. The chats stand deeper than the page and take the phone's new width later, so they are laid out first.
+    /// Where the folded composer does not lie inside the chat, because it spans two of them, the open one keeps a small
+    /// distance to the chat's edges.
     private func syncFloatingComposer() {
         guard let chat = frontChat, chat.isViewLoaded, composerAccessoryView.window != nil else { return }
+        columns.layoutIfNeeded()
         let frame = composerAccessoryView.convert(composerAccessoryView.bounds, to: chat.view)
         guard frame.width > 0, frame.height > 0 else { return }
-        let inset = max(0, min(frame.minX, chat.view.bounds.width - frame.maxX))
-        chat.setFloatingComposerGeometry(horizontalInset: inset, height: frame.height)
+        let sides = min(frame.minX, chat.view.bounds.width - frame.maxX)
+        chat.setFloatingComposerGeometry(horizontalInset: sides > 0 ? sides : ChatMetrics.footComposerInset, height: frame.height)
+    }
+
+    /// On a phone held sideways the strip, the chats' headers and the keyboard left no room for the message field, let
+    /// alone for a line of chat, so both step aside while a chat is written in. Only the keyboard's latest frame counts:
+    /// halfway through a turn UIKit also tells of one that is far too tall, and a keyboard pulled down slowly is told of
+    /// once the finger lets go.
+    private func makeRoomToWrite() {
+        let isWriting = shown.contains { controllers[$0]?.isComposing == true }
+        let makes = isWriting && roomOverKeyboard.map { $0 < roomToKeepStrip } ?? false
+        guard makes != makesRoom else { return }
+        makesRoom = makes
+        columnsUnderStrip.isActive = false
+        columnsAtTop.isActive = false
+        (makes ? columnsAtTop : columnsUnderStrip).isActive = true
+        strip.alpha = makes ? 0 : 1
+        showHeaders()
+        view.layoutIfNeeded()
+    }
+
+    /// The page's height between its bar and the keyboard, or nil while no keyboard stands at the page's foot. It comes
+    /// from the keyboard's notices, because this page must not own a keyboard guide: UIKit lays out every view that owns
+    /// one as another of them enters the window, as each chat does for its message field, and so laid out the page halfway
+    /// through taking a chat in, with its column still without a place, and never came to rest.
+    private var roomOverKeyboard: CGFloat? {
+        guard let keyboardFrame, let screen = view.window?.windowScene?.screen else { return nil }
+        let keyboard = view.convert(keyboardFrame, from: screen.coordinateSpace)
+        guard keyboard.minY < view.bounds.maxY, keyboard.maxY >= view.bounds.maxY else { return nil }
+        return keyboard.minY - view.safeAreaInsets.top
+    }
+
+    /// The strip and the headers leave and come back inside the keyboard's own movement.
+    @objc private func keyboardWillMove(_ notification: Notification) {
+        guard let info = notification.userInfo,
+              let frame = info[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return } // duo-audit:ignore decides whether the strip of chats steps aside; each chat's composer follows keyboardLayoutGuide
+        keyboardFrame = frame
+        let duration = info[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
+        let curve = info[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt ?? 7
+        let options: UIView.AnimationOptions = [UIView.AnimationOptions(rawValue: curve << 16), .beginFromCurrentState, .allowUserInteraction]
+        UIView.animate(withDuration: duration, delay: 0, options: options) { self.makeRoomToWrite() }
+    }
+
+    /// What the strip, the headers, the message field and three lines of chat need between the page's bar and the
+    /// keyboard.
+    private var roomToKeepStrip: CGFloat {
+        let headers = shown.count > 1 ? ChatColumnView.headerRoom : 0
+        return stripHeight.constant + headers + UIFontMetrics(forTextStyle: .body).scaledValue(for: 130)
+    }
+
+    private func showHeaders() {
+        columnViews.values.forEach { $0.setShowsHeader(shown.count > 1 && !makesRoom) }
     }
 
     private func refreshComposerAccessory() {
@@ -203,7 +261,6 @@ final class ChatsViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        syncFloatingComposer()
         applyFoldToColumns()
         let fits = columnCapacity
         if fits != lastCapacity {
@@ -211,6 +268,8 @@ final class ChatsViewController: UIViewController {
             render()
         }
         updateComposerAccessory(animated: false)
+        makeRoomToWrite()
+        syncFloatingComposer()
     }
 
     private var lastCapacity = 1
@@ -314,16 +373,19 @@ final class ChatsViewController: UIViewController {
         columns.backgroundColor = Theme.surface
         columns.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(columns)
+        columnsUnderStrip = columns.topAnchor.constraint(equalTo: strip.bottomAnchor)
+        columnsAtTop = columns.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
         NSLayoutConstraint.activate([
             strip.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             strip.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             strip.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             stripHeight,
-            columns.topAnchor.constraint(equalTo: strip.bottomAnchor),
+            columnsUnderStrip,
             columns.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             columns.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             columns.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
         ])
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillMove(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil) // duo-audit:ignore decides whether the strip of chats steps aside; each chat's composer follows keyboardLayoutGuide
     }
 
     private func setUpEmptyState() {
@@ -393,8 +455,8 @@ final class ChatsViewController: UIViewController {
             shown = next
             layoutColumns()
         }
+        showHeaders()
         for (id, column) in columnViews {
-            column.setShowsHeader(shown.count > 1)
             column.setTitle(model.entries.first { $0.id == id }?.name ?? id)
             column.setWorn(styles.wornTemplate(in: id))
         }
