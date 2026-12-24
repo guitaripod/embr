@@ -115,10 +115,12 @@ final class StudioProViewController: UIViewController {
         return button
     }
 
+    /// A text in the size `style` has for everyone, which then grows with the reader's letters. The size `style` has for the
+    /// reader would grow a second time.
     private func label(_ text: String, style: UIFont.TextStyle, weight: UIFont.Weight, color: UIColor) -> UILabel {
         let label = UILabel()
         label.text = text
-        let size = UIFont.preferredFont(forTextStyle: style).pointSize
+        let size = UIFont.preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize
         label.font = UIFontMetrics(forTextStyle: style).scaledFont(for: .systemFont(ofSize: size, weight: weight))
         label.adjustsFontForContentSizeCategory = true
         label.textColor = color
