@@ -47,7 +47,7 @@ final class ModerationBar: UIButton {
         var parts: [String] = []
         if held > 0 { parts.append(String(localized: "AutoMod: \(held) held")) }
         if requests > 0 { parts.append(String(localized: "Unban requests: \(requests)")) }
-        label.text = parts.isEmpty ? String(localized: "Moderation log: \(logged)") : parts.joined(separator: " · ")
+        label.text = parts.isEmpty ? String(localized: "Moderation log: \(logged)") : parts.dotted
         label.font = .preferredFont(forTextStyle: .footnote)
         icon.tintColor = parts.isEmpty ? Theme.secondaryText : Theme.accent
         accessibilityLabel = label.text

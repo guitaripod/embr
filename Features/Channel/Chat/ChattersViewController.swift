@@ -91,13 +91,6 @@ final class ChattersViewController: UIViewController {
     private static let reorderInterval: TimeInterval = 2
     private let images: ImageLoading = AppContainer.shared.images
     private static let pageSize = 1000
-    private static let relative: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
-        formatter.dateTimeStyle = .named
-        return formatter
-    }()
-
     init(
         context: Context,
         presence: ChatPresence,
@@ -344,7 +337,7 @@ final class ChattersViewController: UIViewController {
                 nameColor: nameColor,
                 picture: avatars.picture(for: chatter.user.id) ?? avatars.letter(chatter.user.displayName, color: nameColor, traits: traits),
                 badges: badges,
-                when: Self.relative.localizedString(for: min(chatter.lastSeen, now), relativeTo: now),
+                when: TimeAgo.named(min(chatter.lastSeen, now), now: now),
                 line: chatter.lastMessage ?? String(localized: "\(chatter.messageCount) messages"),
                 lineIsQuote: chatter.lastMessage != nil,
                 stats: stats(for: chatter, number: look?.number)
@@ -411,14 +404,14 @@ final class ChattersViewController: UIViewController {
             parts.append(String(localized: "\(chatter.messageCount) messages"))
         }
         let now = Date()
-        parts.append(Self.relative.localizedString(for: min(chatter.lastSeen, now), relativeTo: now))
+        parts.append(TimeAgo.named(min(chatter.lastSeen, now), now: now))
         if let months = chatter.subscriberMonths, months > 0 {
             parts.append(String(localized: "Subscribed \(months) months"))
         }
         if chatter.isFirstTimeChatter {
             parts.append(String(localized: "First time here"))
         }
-        return parts.joined(separator: " · ")
+        return parts.dotted
     }
 
     /// The roles a Founding Member is listed among the members for; the channel's own people stay under their role.
@@ -561,7 +554,7 @@ final class ChattersViewController: UIViewController {
                 parts.append(String(localized: "\(everyone.count) loaded"))
             }
         }
-        summaryLabel.text = parts.joined(separator: " · ")
+        summaryLabel.text = parts.dotted
     }
 
     private func loadCount() {

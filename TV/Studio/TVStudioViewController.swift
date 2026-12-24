@@ -322,7 +322,7 @@ final class TVStudioViewController: UIViewController {
         if tally.subscriptions + tally.giftedSubscriptions > 0 { parts.append(String(localized: "\(tally.subscriptions + tally.giftedSubscriptions) subs", comment: "Studio status line tally")) }
         if tally.raids > 0 { parts.append(String(localized: "\(tally.raids) raids", comment: "Studio status line tally")) }
         if tally.adBreaks > 0 { parts.append(String(localized: "\(tally.adBreaks) ads", comment: "Studio status line tally")) }
-        tallyLabel.text = "·  " + parts.joined(separator: " · ")
+        tallyLabel.text = "·  " + parts.dotted
     }
 
     /// A DEBUG App Store capture poses the sample as a real live channel.

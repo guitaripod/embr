@@ -91,9 +91,8 @@ final class ChannelEventCardView: UIView {
             overlineLabel.text = EventStyle.standing(tally)
             overlineLabel.textColor = tally.phase == .ended ? NoticePalette.prize.color : Theme.secondaryText
         } else if open {
-            var overline = EventStyle.kindName(tally).uppercased()
-            if let creator = tally.createdBy, !creator.isEmpty { overline += " · " + String(localized: "by \(creator)") }
-            overlineLabel.text = overline
+            let creator = tally.createdBy ?? ""
+            overlineLabel.text = ([EventStyle.kindName(tally).uppercased()] + (creator.isEmpty ? [] : [String(localized: "by \(creator)")])).dotted
             overlineLabel.textColor = Theme.secondaryText
         } else {
             overlineLabel.text = EventStyle.standing(tally)

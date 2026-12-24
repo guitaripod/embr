@@ -96,7 +96,7 @@ final class ComingUpCell: UICollectionViewCell {
         if start.timeIntervalSince(now) < 6 * 3_600 {
             let formatter = RelativeDateTimeFormatter()
             formatter.unitsStyle = .short
-            return "\(formatter.localizedString(for: start, relativeTo: now)) · \(time)"
+            return [formatter.localizedString(for: start, relativeTo: now), time].dotted
         }
         let calendar = Calendar.current
         if calendar.isDateInToday(start) { return String(localized: "Today \(time)", comment: "Activity, a scheduled stream later today") }

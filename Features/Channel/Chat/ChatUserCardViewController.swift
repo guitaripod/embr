@@ -390,13 +390,13 @@ final class ChatUserCardViewController: UIViewController {
     }
 
     private func apply(_ user: TwitchUser) {
-        var detail = "@\(user.login)"
+        var details = ["@\(user.login)"]
         switch user.broadcasterType {
-        case "partner": detail += " · " + String(localized: "Partner")
-        case "affiliate": detail += " · " + String(localized: "Affiliate")
+        case "partner": details.append(String(localized: "Partner"))
+        case "affiliate": details.append(String(localized: "Affiliate"))
         default: break
         }
-        detailLabel.text = detail
+        detailLabel.text = details.dotted
         if let created = user.createdAt {
             sinceLabel.text = String(localized: "On Twitch since \(created.formatted(.dateTime.month(.abbreviated).year()))")
             sinceLabel.isHidden = false
@@ -469,16 +469,13 @@ final class ChatUserCardViewController: UIViewController {
         }
         if let months = tenure.subscribedMonths {
             let current = tenure.tier != nil
-            var text = current
-                ? String(localized: "Subscribed \(months) months")
-                : String(localized: "Was subscribed \(months) months")
+            parts.append(current ? String(localized: "Subscribed \(months) months") : String(localized: "Was subscribed \(months) months"))
             if let streak = tenure.streakMonths, streak > 1, streak < months {
-                text += " · " + String(localized: "\(streak)-month streak")
+                parts.append(String(localized: "\(streak)-month streak"))
             }
-            if tenure.isGift { text += " · " + String(localized: "gifted") }
-            parts.append(text)
+            if tenure.isGift { parts.append(String(localized: "gifted")) }
         }
-        tenureLabel.text = parts.joined(separator: " · ")
+        tenureLabel.text = parts.dotted
         tenureLabel.isHidden = parts.isEmpty
     }
 

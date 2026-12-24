@@ -6,7 +6,7 @@ import UIKit
 extension SettingsViewController {
     func subtitleSections() -> [SettingsSection] {
         let preferences = store.current.subtitlePreferences
-        let languages = SubtitleController.viewerLanguages.map(SubtitleCopy.name(of:)).formatted(.list(type: .and))
+        let languages = SubtitleController.viewerLanguages.map(SubtitleCopy.named).formatted(.list(type: .and))
         var messages = [subtitleToggle("subtitles.ticks", String(localized: "Mark Messages Read Aloud"), preferences.marksAnswers, keywords: [String(localized: "Read aloud"), String(localized: "Chat")]) { $0.ticks = $1 ? nil : false }]
         if preferences.marksAnswers {
             messages.append(subtitleToggle("subtitles.buzz", String(localized: "Buzz Before Mine"), preferences.buzzesForAnswers, keywords: [String(localized: "Haptics"), String(localized: "Vibration")]) { $0.buzzes = $1 ? nil : false })

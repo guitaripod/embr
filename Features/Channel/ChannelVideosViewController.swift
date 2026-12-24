@@ -202,7 +202,7 @@ final class ChannelVideosViewController: UIViewController {
             cell.configure(
                 thumbnail: clip.thumbnailURL,
                 title: clip.title,
-                meta: [String(localized: "clipped by \(clip.creatorName)"), MediaRowCell.views(clip.viewCount)].joined(separator: "  ·  "),
+                meta: [String(localized: "clipped by \(clip.creatorName)"), MediaRowCell.views(clip.viewCount)].dotted,
                 duration: MediaRowCell.duration(clip.duration)
             )
         }
@@ -218,7 +218,7 @@ final class ChannelVideosViewController: UIViewController {
             cell.configure(
                 thumbnail: clip.thumbnailURL,
                 title: clip.title,
-                meta: [String(localized: "clipped by \(clip.creatorName)"), MediaRowCell.views(clip.viewCount)].joined(separator: "  ·  "),
+                meta: [String(localized: "clipped by \(clip.creatorName)"), MediaRowCell.views(clip.viewCount)].dotted,
                 duration: MediaRowCell.duration(clip.duration)
             )
         }
@@ -247,10 +247,10 @@ final class ChannelVideosViewController: UIViewController {
         let library = LibraryStore.shared
         if let entry = library.progress[vod.id], VideoResume.isInProgress(position: entry.position, duration: TimeInterval(vod.durationSeconds)) {
             let left = LibraryActions.remaining(VideoResume.remaining(position: entry.position, duration: TimeInterval(vod.durationSeconds)))
-            return [MediaRowCell.relative(vod.publishedAt), left].joined(separator: "  ·  ")
+            return [MediaRowCell.relative(vod.publishedAt), left].dotted
         }
         let kept = library.isSaved(videoID: vod.id) ? [LibraryActions.watchLaterTitle(kept: false)] : []
-        return ([MediaRowCell.relative(vod.publishedAt), MediaRowCell.views(vod.viewCount)] + kept).joined(separator: "  ·  ")
+        return ([MediaRowCell.relative(vod.publishedAt), MediaRowCell.views(vod.viewCount)] + kept).dotted
     }
 
     private func setUpStates() {
@@ -551,15 +551,8 @@ final class MediaRowCell: UICollectionViewListCell {
     }
 
     static func relative(_ date: Date) -> String {
-        relativeFormatter.localizedString(for: date, relativeTo: Date())
+        TimeAgo.counted(date)
     }
-
-    /// Made once: building a formatter for every video row costs more than formatting its date.
-    private static let relativeFormatter: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
-        return formatter
-    }()
 }
 
 /// A video or clip as a card for the iPad grid: the thumbnail across the full width, title
@@ -706,7 +699,7 @@ private final class ScheduleRowCell: UICollectionViewListCell {
         var meta: [String] = []
         if let category = segment.categoryName, !category.isEmpty { meta.append(category) }
         if segment.isRecurring { meta.append(String(localized: "Weekly")) }
-        metaLabel.text = meta.joined(separator: "  ·  ")
+        metaLabel.text = meta.dotted
         metaLabel.isHidden = meta.isEmpty
     }
 

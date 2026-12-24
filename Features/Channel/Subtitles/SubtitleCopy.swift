@@ -38,15 +38,15 @@ enum SubtitleCopy {
 
     static func twitchSays(_ language: String?) -> String {
         guard let language else { return String(localized: "Twitch doesn't say") }
-        return String(localized: "Twitch says \(name(of: language))")
+        return String(localized: "Twitch says \(named(language))")
     }
 
     static func unsupported(_ language: String) -> String {
-        String(localized: "Embr can't write down \(name(of: language)) yet")
+        String(localized: "Embr can't write down \(named(language)) yet")
     }
 
     static func untranslatable(from spoken: Locale, to target: Locale.Language) -> String {
-        String(localized: "There is no translation from \(name(of: spoken.identifier)) to \(name(of: target.minimalIdentifier)) yet")
+        String(localized: "There is no translation from \(named(spoken.identifier)) to \(named(target.minimalIdentifier)) yet")
     }
 
     /// A choice as it stands in Settings.
@@ -59,20 +59,25 @@ enum SubtitleCopy {
     }
 
     /// A language in the viewer's own words, as it stands alone in a menu: "Spanish", "Espanja".
-    static func name(of identifier: String) -> String {
-        let locale = Locale.current
-        let code = SpokenLanguage.code(of: identifier)
-        let plain = locale.localizedString(forLanguageCode: code) ?? identifier
-        return plain.prefix(1).capitalized(with: locale) + plain.dropFirst()
+    static func name(of identifier: String) -> String { standingAlone(named(identifier)) }
+
+    /// The same name inside a sentence, where most languages write it small: "espagnol", but "Spanisch".
+    static func named(_ identifier: String) -> String {
+        Locale.current.localizedString(forLanguageCode: SpokenLanguage.code(of: identifier)) ?? identifier
     }
 
     /// A language to translate into, with its region or script where that changes how it is written.
-    static func targetName(of language: Locale.Language) -> String {
-        let locale = Locale.current
+    static func targetName(of language: Locale.Language) -> String { standingAlone(targetNamed(language)) }
+
+    /// The same name inside a sentence.
+    static func targetNamed(_ language: Locale.Language) -> String {
         let code = language.languageCode?.identifier ?? language.minimalIdentifier
-        let written = ["zh", "pt", "en", "es", "fr"].contains(code) ? locale.localizedString(forIdentifier: language.minimalIdentifier) : nil
-        let plain = written ?? locale.localizedString(forLanguageCode: code) ?? code
-        return plain.prefix(1).capitalized(with: locale) + plain.dropFirst()
+        let written = ["zh", "pt", "en", "es", "fr"].contains(code) ? Locale.current.localizedString(forIdentifier: language.minimalIdentifier) : nil
+        return written ?? Locale.current.localizedString(forLanguageCode: code) ?? code
+    }
+
+    private static func standingAlone(_ name: String) -> String {
+        name.prefix(1).capitalized(with: .current) + name.dropFirst()
     }
 
     /// What the page says at the subtitles' place. `asked` is whether the viewer just chose something, so an answer they
@@ -90,13 +95,13 @@ enum SubtitleCopy {
         case .needsMobileData:
             return .init(text: String(localized: "Subtitles on mobile data, about 72 MB an hour"), symbol: "antenna.radiowaves.left.and.right", isAction: true)
         case .needsTranslation(let spoken, let target):
-            return .init(text: String(localized: "Get \(name(of: spoken.identifier)) to \(targetName(of: target))"), symbol: "arrow.down.circle", isAction: true)
+            return .init(text: String(localized: "Get \(named(spoken.identifier)) to \(targetNamed(target))"), symbol: "arrow.down.circle", isAction: true)
         case .needsModel(let spoken):
-            return .init(text: String(localized: "Get \(name(of: spoken.identifier)) subtitles, about 150 MB"), symbol: "arrow.down.circle", isAction: true)
+            return .init(text: String(localized: "Get \(named(spoken.identifier)) subtitles, about 150 MB"), symbol: "arrow.down.circle", isAction: true)
         case .downloading(let spoken, let share):
-            return .init(text: String(localized: "Getting \(name(of: spoken.identifier))"), symbol: "arrow.down.circle", isAction: false, progress: share)
+            return .init(text: String(localized: "Getting \(named(spoken.identifier))"), symbol: "arrow.down.circle", isAction: false, progress: share)
         case .unsure(let spoken):
-            return .init(text: String(localized: "This doesn't sound like \(name(of: spoken.identifier))"), symbol: "questionmark.bubble", isAction: true)
+            return .init(text: String(localized: "This doesn't sound like \(named(spoken.identifier))"), symbol: "questionmark.bubble", isAction: true)
         case .starting:
             return asked ? .init(text: String(localized: "Subtitles are on their way"), symbol: "captions.bubble", isAction: false) : nil
         case .failed:

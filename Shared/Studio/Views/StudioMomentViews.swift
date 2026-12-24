@@ -258,7 +258,7 @@ final class StudioLiveMomentView: UIView {
             trailingLabel.text = train.expiresAt.map { String(localized: "\(StudioFormat.countdown($0.timeIntervalSince(now))) left", comment: "Studio hype train time left") }
             bar.isHidden = train.phase == .ended
             bar.show(train.fraction)
-            let top = train.topContributors.prefix(2).map { "\($0.userName) \($0.total.formatted())" }.joined(separator: " · ")
+            let top = train.topContributors.prefix(2).map { "\($0.userName) \($0.total.formatted())" }.dotted
             footLabel.text = train.phase == .ended
                 ? String(localized: "\(train.total.formatted()) points in all", comment: "Studio hype train result")
                 : [String(localized: "\(Int((train.fraction * 100).rounded()))% to level \(train.level + 1)", comment: "Studio hype train progress"), top].filter { !$0.isEmpty }.joined(separator: "   ")

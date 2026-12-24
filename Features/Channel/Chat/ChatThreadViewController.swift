@@ -267,7 +267,7 @@ final class ChatThreadViewController: UIViewController {
     private func updateTitle(_ rows: ChatThreadRows) {
         let replies = String(localized: "\(rows.replies.count) replies")
         let people = String(localized: "\(rows.participantCount) people")
-        subtitleLabel.text = rows.replies.isEmpty ? people : "\(replies) · \(people)"
+        subtitleLabel.text = rows.replies.isEmpty ? people : [replies, people].dotted
         navigationItem.titleView?.accessibilityLabel = String(localized: "Thread") + ", " + (subtitleLabel.text ?? "")
     }
 

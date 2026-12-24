@@ -83,11 +83,11 @@ enum EventStyle {
         case .poll:
             var parts = [String(localized: "\(compact(row.count)) votes")]
             if row.people > 0, row.people != row.count { parts.append(String(localized: "\(compact(row.people)) voters")) }
-            return parts.joined(separator: " · ")
+            return parts.dotted
         case .prediction:
             var parts = [String(localized: "\(compact(row.count)) pts"), String(localized: "\(compact(row.people)) people")]
             if let ratio = row.ratio { parts.append(ratioText(ratio)) }
-            return parts.joined(separator: " · ")
+            return parts.dotted
         }
     }
 
@@ -112,7 +112,7 @@ enum EventStyle {
                 parts.append(String(localized: "Top \(top.name) \(compact(top.amount))"))
             }
         }
-        return parts.joined(separator: " · ")
+        return parts.dotted
     }
 
     /// The clock's words when it is not counting: locked, closing, the result or cancelled.

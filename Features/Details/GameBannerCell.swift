@@ -102,14 +102,14 @@ final class GameBannerCell: UICollectionViewCell {
         let viewers = data.twitch?.viewers ?? data.liveStreams.reduce(0) { $0 + $1.viewerCount }
         if viewers > 0 { live.append(String(localized: "\(DetailStyle.compactNumber(viewers)) watching")) }
         if let channels = data.twitch?.channels, channels > 0 { live.append(String(localized: "\(DetailStyle.compactNumber(channels)) channels")) }
-        stats.text = live.joined(separator: " · ")
+        stats.text = live.dotted
         stats.isHidden = live.isEmpty
         var lines: [String] = []
         if let critic = data.igdb?.criticScore { lines.append("★ \(Int(critic.rounded()))") }
         if let genre = data.igdb?.genres.first { lines.append(genre) }
         if let year = data.igdb?.firstRelease { lines.append(year.formatted(.dateTime.year())) }
         if let developer = data.igdb?.developers.first { lines.append(developer) }
-        facts.text = lines.joined(separator: " · ")
+        facts.text = lines.dotted
         facts.isHidden = lines.isEmpty
         accessibilityLabel = [data.name, stats.text, facts.text, String(localized: "About this game")].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
 

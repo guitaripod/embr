@@ -174,11 +174,7 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
 
     /// How long someone must have followed to chat, in its largest unit ("1d", "3w"), as Twitch keeps it in minutes.
     private static func followingAge(minutes: Int) -> String {
-        let formatter = DateComponentsFormatter()
-        formatter.unitsStyle = .abbreviated
-        formatter.maximumUnitCount = 1
-        formatter.allowedUnits = [.month, .weekOfMonth, .day, .hour, .minute]
-        return formatter.string(from: TimeInterval(minutes * 60)) ?? "\(minutes)m"
+        ShortDuration.text(TimeInterval(minutes * 60), in: [.month, .weekOfMonth, .day, .hour, .minute], most: 1) ?? "\(minutes)m"
     }
 
     /// Shows why a message did not go out, with a shake of the field; nil clears it.

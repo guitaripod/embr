@@ -1,0 +1,30 @@
+import Foundation
+
+/// How long ago something was, as short as the viewer's language writes it in words. The system's shortest form is a
+/// negative number in some of them ("-1 j" in French, "−2 h" in Swedish), and those get the next longer one.
+@MainActor
+enum TimeAgo {
+    private static let counting = formatter(.numeric)
+    private static let naming = formatter(.named)
+
+    /// "3 hr. ago", a number whatever the time.
+    static func counted(_ date: Date, now: Date = Date()) -> String {
+        counting.localizedString(for: date, relativeTo: now)
+    }
+
+    /// "yesterday" and "now" where the language has a word for it, a number otherwise.
+    static func named(_ date: Date, now: Date = Date()) -> String {
+        naming.localizedString(for: date, relativeTo: now)
+    }
+
+    /// Kept for the life of the app by whoever asks: building one costs more than writing a date with it.
+    static func formatter(_ style: RelativeDateTimeFormatter.DateTimeStyle, locale: Locale = .autoupdatingCurrent) -> RelativeDateTimeFormatter {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = locale
+        formatter.dateTimeStyle = style
+        formatter.unitsStyle = .abbreviated
+        let threeHours = formatter.localizedString(fromTimeInterval: -3 * 3_600)
+        if ["-", "−", "–"].contains(where: threeHours.hasPrefix) { formatter.unitsStyle = .short }
+        return formatter
+    }
+}

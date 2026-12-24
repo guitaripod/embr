@@ -58,7 +58,7 @@ import EmbrCore
     @Test func theSubtitleSaysWhatIsKnown() {
         #expect(LiveAlertCenter.subtitle(for: alert(game: "Chess", viewers: 0)) == "Chess")
         #expect(LiveAlertCenter.subtitle(for: alert(game: "", viewers: 0)).isEmpty)
-        #expect(LiveAlertCenter.subtitle(for: alert(game: "Chess", viewers: 12)).hasPrefix("Chess · 12"))
+        #expect(LiveAlertCenter.subtitle(for: alert(game: "Chess", viewers: 12)).hasPrefix("Chess\u{A0}· 12"))
     }
 
     @Test(arguments: 1...4) func aCrowdsFacesCoverThePictureOnce(count: Int) {

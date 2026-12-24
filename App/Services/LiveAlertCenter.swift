@@ -317,7 +317,7 @@ final class LiveAlertCenter: NSObject {
     static func subtitle(for alert: LiveAlert) -> String {
         var parts = alert.gameName.isEmpty ? [] : [alert.gameName]
         if alert.viewerCount > 0 { parts.append(String(localized: "\(ViewerFormat.string(alert.viewerCount)) viewers")) }
-        return parts.joined(separator: " · ")
+        return parts.dotted
     }
 
     private func content(for alert: LiveAlert, avatar: UIImage?, favorite: Bool) async -> UNNotificationContent {

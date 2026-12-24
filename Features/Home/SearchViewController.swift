@@ -563,7 +563,7 @@ final class SearchViewController: UIViewController {
                 if results.failed {
                     emptyView.setMessage(String(localized: "Couldn't search — check your connection."))
                 } else if language != nil {
-                    emptyView.setMessage(String(localized: "No results in \(Self.languageName(language ?? "")) for \"\(results.query)\"."))
+                    emptyView.setMessage(String(localized: "No results in \(Self.languageNamed(language ?? "")) for \"\(results.query)\"."))
                 } else {
                     emptyView.setMessage(String(localized: "No results for \"\(results.query)\"."))
                 }
@@ -708,6 +708,11 @@ final class SearchViewController: UIViewController {
 
     private static func languageName(_ code: String) -> String {
         Locale.current.localizedString(forLanguageCode: code)?.localizedCapitalized ?? code.uppercased()
+    }
+
+    /// The same name inside a sentence, where most languages write it small.
+    private static func languageNamed(_ code: String) -> String {
+        Locale.current.localizedString(forLanguageCode: code) ?? code.uppercased()
     }
 }
 

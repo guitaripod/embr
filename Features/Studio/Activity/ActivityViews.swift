@@ -373,7 +373,7 @@ final class ActivityOverviewCell: UICollectionViewListCell {
             let title = isLive
                 ? String(localized: "THIS STREAM SO FAR", comment: "Studio activity overview heading")
                 : String(localized: "LAST STREAM", comment: "Studio activity overview heading")
-            heading.text = [title, ActivityFormat.sectionSubtitle(section, now: now)?.uppercased()].compactMap { $0 }.joined(separator: " · ")
+            heading.text = [title, ActivityFormat.sectionSubtitle(section, now: now)?.uppercased()].compactMap { $0 }.dotted
         } else {
             heading.text = String(localized: "NO STREAMS KEPT YET", comment: "Studio activity overview heading")
         }
@@ -591,7 +591,7 @@ final class ActivityRegularsCell: UICollectionViewListCell {
         if person.bits > 0 { parts.append(String(localized: "\(person.bits.formatted()) bits", comment: "Studio activity, a regular's summary")) }
         if person.subscribedMonths > 0 { parts.append(String(localized: "\(person.subscribedMonths) mo sub", comment: "Studio activity, a regular's summary: months subscribed")) }
         if person.raids > 0 { parts.append(String(localized: "raided", comment: "Studio activity, a regular's summary")) }
-        return parts.prefix(2).joined(separator: " · ")
+        return parts.prefix(2).dotted
     }
 }
 

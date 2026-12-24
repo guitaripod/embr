@@ -182,15 +182,15 @@ final class ChatViewModel {
     }
 
     func deleteMessage(messageID: String) {
-        moderate(String(localized: "delete the message")) { try await self.room.deleteMessage(messageID) }
+        moderate(String(localized: "delete the message", comment: "What failed in \"Couldn't … — reason\"; it carries the preposition or case that sentence needs")) { try await self.room.deleteMessage(messageID) }
     }
 
     func banUser(userID: String) {
-        moderate(String(localized: "ban")) { try await self.room.banUser(userID: userID, duration: nil, reason: nil) }
+        moderate(String(localized: "ban", comment: "What failed in \"Couldn't … — reason\"; it carries the preposition or case that sentence needs")) { try await self.room.banUser(userID: userID, duration: nil, reason: nil) }
     }
 
     func timeoutUser(userID: String, duration: Int) {
-        moderate(String(localized: "time out")) { try await self.room.banUser(userID: userID, duration: duration, reason: nil) }
+        moderate(String(localized: "time out", comment: "What failed in \"Couldn't … — reason\"; it carries the preposition or case that sentence needs")) { try await self.room.banUser(userID: userID, duration: duration, reason: nil) }
     }
 
     /// Lets a held message into chat, or keeps it out; it leaves the queue at once and comes back if Twitch refuses.
@@ -227,7 +227,7 @@ final class ChatViewModel {
     }
 
     func unbanUser(userID: String) {
-        moderate(String(localized: "unban")) { try await self.room.unbanUser(userID: userID) }
+        moderate(String(localized: "unban", comment: "What failed in \"Couldn't … — reason\"; it carries the preposition or case that sentence needs")) { try await self.room.unbanUser(userID: userID) }
     }
 
     /// What one chatter said while this chat was open, after what they said `earlier`, laid out at the width of their

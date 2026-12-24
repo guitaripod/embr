@@ -53,7 +53,7 @@ final class LiveAlertCell: UICollectionViewListCell {
         headline.attributedText = Self.headline(alert)
         titleLabel.text = alert.title
         titleLabel.isHidden = alert.title.isEmpty || alert.kind == .emotes || alert.kind == .release
-        detail.text = [Self.place(alert), Self.when(alert.at, now: now)].filter { !$0.isEmpty }.joined(separator: " · ")
+        detail.text = [Self.place(alert), Self.when(alert.at, now: now)].filter { !$0.isEmpty }.dotted
         showEmotes(alert.kind == .emotes ? alert.extra.imageURLs : [])
         configurePicture(alert, live: live)
         avatar.layer.cornerRadius = alert.kind == .release ? 6 : 20
@@ -163,19 +163,16 @@ final class LiveAlertCell: UICollectionViewListCell {
         return text
     }
 
-    private static let shortAgo = ago(.abbreviated)
-    private static let spokenAgo = ago(.full)
-
     /// Kept for the life of the app: building a formatter for every row costs more than formatting its date.
-    private static func ago(_ style: RelativeDateTimeFormatter.UnitsStyle) -> RelativeDateTimeFormatter {
+    private static let spokenAgo: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = style
+        formatter.unitsStyle = .full
         return formatter
-    }
+    }()
 
     static func when(_ date: Date, now: Date) -> String {
         if now.timeIntervalSince(date) < 60 { return String(localized: "now", comment: "Live alerts, a moment ago") }
-        return shortAgo.localizedString(for: date, relativeTo: now)
+        return TimeAgo.counted(date, now: now)
     }
 
     private static func spoken(_ alert: LiveAlert, now: Date) -> String {

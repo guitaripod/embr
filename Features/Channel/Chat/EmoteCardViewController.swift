@@ -106,7 +106,7 @@ final class EmoteCardViewController: UIViewController {
         var parts = [emote.provider.displayName]
         if emote.isAnimated { parts.append(String(localized: "Animated")) }
         if emote.isZeroWidth { parts.append(String(localized: "Overlay")) }
-        return parts.joined(separator: " · ")
+        return parts.dotted
     }
 
     private func button(_ title: String, symbol: String, prominent: Bool, action: @escaping () -> Void) -> UIButton {

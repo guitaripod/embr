@@ -235,7 +235,7 @@ final class ClipFeedCell: UICollectionViewCell {
             String(localized: "Clipped by \(clip.creatorName)", comment: "Clip feed, who made the clip"),
             MediaRowCell.views(clip.viewCount),
             MediaRowCell.relative(clip.createdAt),
-        ].joined(separator: "  ·  ")
+        ].dotted
         duration = clip.duration.isFinite && clip.duration > 0 ? clip.duration : 0
         applyProgress(0, current: 0)
         accessibilityValue = metaLabel.text

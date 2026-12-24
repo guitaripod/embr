@@ -387,7 +387,7 @@ final class LiveAlertsViewController: UIViewController {
         let incident = radar.status?.incidents.first { $0.status != "resolved" && $0.status != "postmortem" }?.name
         content.secondaryText = [parts.isEmpty ? nil : ListFormatter.localizedString(byJoining: parts), incident]
             .compactMap { $0 }
-            .joined(separator: " · ")
+            .dotted
         return content
     }
 

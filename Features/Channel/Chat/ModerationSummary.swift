@@ -63,10 +63,6 @@ extension ModerationLogEntry {
     }
 
     private static func duration(_ seconds: Int) -> String {
-        let formatter = DateComponentsFormatter()
-        formatter.unitsStyle = .abbreviated
-        formatter.maximumUnitCount = 2
-        formatter.allowedUnits = [.weekOfMonth, .day, .hour, .minute, .second]
-        return formatter.string(from: TimeInterval(seconds)) ?? "\(seconds)s"
+        ShortDuration.text(TimeInterval(seconds), in: [.weekOfMonth, .day, .hour, .minute, .second], most: 2) ?? "\(seconds)s"
     }
 }

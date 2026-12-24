@@ -93,7 +93,7 @@ extension ChannelViewController {
         case .mute:
             guard let video = videoController else { return }
             video.toggleMute()
-            fullscreenNotice.show(video.isMuted ? String(localized: "Muted") : String(localized: "Sound On"), for: 1.8)
+            fullscreenNotice.show(video.isMuted ? String(localized: "Sound Off") : String(localized: "Sound On"), for: 1.8)
         case .off:
             break
         }

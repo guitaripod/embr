@@ -86,7 +86,7 @@ final class GameDetailViewController: UIViewController {
         var subtitle: [String] = []
         if let release = data.igdb?.firstRelease { subtitle.append(release.formatted(.dateTime.year())) }
         if let developer = data.igdb?.developers.first { subtitle.append(developer) }
-        hero.subtitleLabel.text = subtitle.joined(separator: " · ")
+        hero.subtitleLabel.text = subtitle.dotted
         hero.subtitleLabel.isHidden = subtitle.isEmpty
         var badges: [UIView] = []
         if let viewers = data.twitch?.viewers ?? (data.liveStreams.isEmpty ? nil : data.liveStreams.reduce(0) { $0 + $1.viewerCount }), viewers > 0 {

@@ -19,6 +19,6 @@ enum AnswerCopy {
     }
 
     static func getting(_ language: String) -> String {
-        String(localized: "Getting \(SubtitleCopy.name(of: language)), about 150 MB")
+        String(localized: "Getting \(SubtitleCopy.named(language)), about 150 MB")
     }
 }

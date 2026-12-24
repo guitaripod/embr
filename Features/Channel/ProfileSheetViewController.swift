@@ -86,7 +86,7 @@ final class StreamerProfileViewController: UIViewController {
         hero.titleLabel.text = data.displayName
         var subtitle = ["@\(login)"]
         if let followers = profile?.followers { subtitle.append(String(localized: "\(DetailStyle.compactNumber(followers)) followers")) }
-        hero.subtitleLabel.text = subtitle.joined(separator: " · ")
+        hero.subtitleLabel.text = subtitle.dotted
         var badges: [UIView] = []
         if let live = profile?.live {
             badges.append(DetailBadge(text: String(localized: "LIVE · \(DetailStyle.compactNumber(live.viewers))"), symbol: "dot.radiowaves.left.and.right", color: .systemRed, filled: true))
@@ -261,7 +261,7 @@ final class StreamerProfileViewController: UIViewController {
             stats.append(.init(value: created.formatted(.dateTime.year()), caption: years > 0 ? String(localized: "On Twitch \(years) years") : String(localized: "Joined Twitch"), symbol: "calendar"))
         }
         if data.profile?.live == nil, let last = data.profile?.lastLiveAt {
-            stats.append(.init(value: last.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)), caption: String(localized: "Last Live"), symbol: "clock"))
+            stats.append(.init(value: TimeAgo.named(last), caption: String(localized: "Last Live"), symbol: "clock"))
         }
         if let habits = data.habits {
             stats.append(.init(value: DetailStyle.hours(habits.averageLength), caption: String(localized: "Average Stream"), symbol: "timer"))
@@ -279,7 +279,7 @@ final class StreamerProfileViewController: UIViewController {
         guard !segments.isEmpty else { return nil }
         let facts = segments.map { segment -> (String, String) in
             let when = segment.startTime.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
-            let what = [segment.title, segment.categoryName ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+            let what = [segment.title, segment.categoryName ?? ""].filter { !$0.isEmpty }.dotted
             return (when, what.isEmpty ? String(localized: "Stream") : what)
         }
         return DetailSection(title: String(localized: "Schedule"), content: [FactList(facts)])
@@ -310,7 +310,7 @@ final class StreamerProfileViewController: UIViewController {
                 let percent = Int((category.share * 100).rounded())
                 let row = BarRow(
                     title: category.name,
-                    value: "\(DetailStyle.hours(category.hours * 3600)) · \(percent)%",
+                    value: [DetailStyle.hours(category.hours * 3600), "\(percent)%"].dotted,
                     fraction: CGFloat(category.share / max(top, 0.0001)),
                     onTap: category.id.isEmpty ? nil : { [weak self] in self?.openGame(id: category.id, name: category.name) }
                 )

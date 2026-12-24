@@ -99,7 +99,7 @@ final class ChannelEventDetailViewController: UIViewController {
             rowViews[index].show(row, kind: tally.kind, phase: tally.phase, color: EventStyle.color(for: tally, row: index), size: .large, gain: index < gains.count ? gains[index] : 0)
             let predictors = row.topContributors.filter { $0.amount > 0 }
             predictorLists[index].isHidden = predictors.isEmpty
-            predictorLists[index].text = predictors.isEmpty ? nil : String(localized: "Biggest: ") + predictors.map { "\($0.name) \(EventStyle.compact($0.amount))" }.joined(separator: " · ")
+            predictorLists[index].text = predictors.isEmpty ? nil : String(localized: "Biggest: ") + predictors.map { "\($0.name) \(EventStyle.compact($0.amount))" }.dotted
         }
         showFacts(tally)
         twitchButton.configuration?.title = tally.phase == .open
@@ -146,12 +146,12 @@ final class ChannelEventDetailViewController: UIViewController {
             if tally.people > 0 { facts.append((String(localized: "Voters"), tally.people.formatted())) }
             facts.append((String(localized: "Choices per Viewer"), tally.multichoice ? String(localized: "Several") : String(localized: "One")))
             facts.append((String(localized: "Extra Votes"), tally.channelPointsCost > 0 ? String(localized: "\(tally.channelPointsCost.formatted()) channel points each") : String(localized: "Off")))
-            if let top = tally.topContributor { facts.append((String(localized: "Most Channel Points"), "\(top.name) · \(top.amount.formatted())")) }
+            if let top = tally.topContributor { facts.append((String(localized: "Most Channel Points"), [top.name, top.amount.formatted()].dotted)) }
         case .prediction:
             facts.append((String(localized: "Points"), tally.total.formatted()))
             facts.append((String(localized: "Predictors"), tally.people.formatted()))
             if let creator = tally.createdBy { facts.append((String(localized: "Started by"), creator)) }
-            if let top = tally.topContributor, top.amount > 0 { facts.append((String(localized: "Biggest Prediction"), "\(top.name) · \(top.amount.formatted())")) }
+            if let top = tally.topContributor, top.amount > 0 { facts.append((String(localized: "Biggest Prediction"), [top.name, top.amount.formatted()].dotted)) }
         }
         if tally.startsAt > 0 { facts.append((String(localized: "Started"), Date(timeIntervalSince1970: tally.startsAt).formatted(time))) }
         if let length { facts.append((tally.kind == .poll ? String(localized: "Length") : String(localized: "Window"), length)) }

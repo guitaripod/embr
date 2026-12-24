@@ -65,7 +65,7 @@ enum ActivityFormat {
             let list = shown.joined(separator: ", ")
             return rest > 0 ? String(localized: "\(list) and \(rest) more", comment: "Studio activity, the names in a wave of follows") : list
         case .person:
-            return moment.chronological.map(phrase).joined(separator: " · ")
+            return moment.chronological.map(phrase).dotted
         }
     }
 
@@ -172,7 +172,7 @@ enum ActivityFormat {
         if totals.raids > 1 { parts.append(String(localized: "\(totals.raids) raids, \(totals.raiders.formatted()) viewers", comment: "Studio activity totals")) }
         if totals.redemptions == 1 { parts.append(String(localized: "1 redemption", comment: "Studio activity totals")) }
         if totals.redemptions > 1 { parts.append(String(localized: "\(totals.redemptions) redemptions", comment: "Studio activity totals")) }
-        return parts.joined(separator: " · ")
+        return parts.dotted
     }
 
     static func filterTitle(_ filter: ActivityFilter, toThank: Int) -> String {
@@ -221,7 +221,7 @@ enum ActivityFormat {
     private static func orderedPeople(_ entries: [ActivityEntry]) -> [Person] {
         var people: [Person] = []
         for entry in entries.sorted(by: { $0.at < $1.at }) {
-            let handle = entry.userLogin.map { "@\($0)" } ?? (entry.userName.isEmpty ? String(localized: "our anonymous gifter", comment: "Studio activity, how a thank-you names an anonymous gifter") : "@\(entry.userName)")
+            let handle = entry.userLogin.map { "@\($0)" } ?? (entry.userName.isEmpty ? String(localized: "our anonymous gifter", comment: "Studio activity, how \"Thank you …!\" names an anonymous gifter, in the case that sentence needs") : "@\(entry.userName)")
             if let index = people.firstIndex(where: { $0.handle == handle }) {
                 people[index].entries.append(entry)
             } else {
@@ -233,18 +233,18 @@ enum ActivityFormat {
 
     private static func gift(_ entry: ActivityEntry) -> String {
         switch entry.kind {
-        case .follow: String(localized: "the follow", comment: "Studio activity thank-you, what is thanked")
-        case .subscription: String(localized: "the sub", comment: "Studio activity thank-you, what is thanked")
-        case .resubscription: String(localized: "\(entry.amount) months", comment: "Studio activity thank-you, what is thanked")
-        case .giftedSub: String(localized: "the gifted sub", comment: "Studio activity thank-you, what is thanked")
+        case .follow: String(localized: "the follow", comment: "Studio activity, what is thanked in \"Thank you … for …!\"; it carries the preposition or case that sentence needs")
+        case .subscription: String(localized: "the sub", comment: "Studio activity, what is thanked in \"Thank you … for …!\"; it carries the preposition or case that sentence needs")
+        case .resubscription: String(localized: "\(entry.amount) months", comment: "Studio activity, what is thanked in \"Thank you … for …!\"; it carries the preposition or case that sentence needs")
+        case .giftedSub: String(localized: "the gifted sub", comment: "Studio activity, what is thanked in \"Thank you … for …!\"; it carries the preposition or case that sentence needs")
         case .giftBomb:
             entry.amount == 1
-                ? String(localized: "the gifted sub", comment: "Studio activity thank-you, what is thanked")
-                : String(localized: "the \(entry.amount) gifted subs", comment: "Studio activity thank-you, what is thanked")
-        case .cheer, .powerUp: String(localized: "the \(entry.amount.formatted()) bits", comment: "Studio activity thank-you, what is thanked")
-        case .raid: String(localized: "the raid", comment: "Studio activity thank-you, what is thanked")
-        case .redemption: String(localized: "redeeming \(entry.detail)", comment: "Studio activity thank-you, what is thanked")
-        case .charity: String(localized: "the donation to \(entry.detail)", comment: "Studio activity thank-you, what is thanked")
+                ? String(localized: "the gifted sub", comment: "Studio activity, what is thanked in \"Thank you … for …!\"; it carries the preposition or case that sentence needs")
+                : String(localized: "the \(entry.amount) gifted subs", comment: "Studio activity, what is thanked in \"Thank you … for …!\"; it carries the preposition or case that sentence needs")
+        case .cheer, .powerUp: String(localized: "the \(entry.amount.formatted()) bits", comment: "Studio activity, what is thanked in \"Thank you … for …!\"; it carries the preposition or case that sentence needs")
+        case .raid: String(localized: "the raid", comment: "Studio activity, what is thanked in \"Thank you … for …!\"; it carries the preposition or case that sentence needs")
+        case .redemption: String(localized: "redeeming \(entry.detail)", comment: "Studio activity, what is thanked in \"Thank you … for …!\"; it carries the preposition or case that sentence needs")
+        case .charity: String(localized: "the donation to \(entry.detail)", comment: "Studio activity, what is thanked in \"Thank you … for …!\"; it carries the preposition or case that sentence needs")
         }
     }
 }

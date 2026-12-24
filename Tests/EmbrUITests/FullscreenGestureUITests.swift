@@ -47,7 +47,7 @@ final class FullscreenGestureUITests: XCTestCase {
         let picture = app.otherElements.matching(identifier: "fullscreen.picture").firstMatch
         XCTAssertTrue(picture.waitForExistence(timeout: 5))
         picture.twoFingerTap()
-        XCTAssertTrue(notice("Muted"), "a two-finger tap on the picture did not mute")
+        XCTAssertTrue(notice("Sound Off"), "a two-finger tap on the picture did not mute")
         snap("01-two-finger-tap-muted")
         pause(1.6)
         picture.twoFingerTap()

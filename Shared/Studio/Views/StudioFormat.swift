@@ -113,10 +113,7 @@ enum StudioFormat {
     }
 
     static func duration(_ interval: TimeInterval) -> String {
-        let formatter = DateComponentsFormatter()
-        formatter.allowedUnits = interval >= 3600 ? [.hour, .minute] : [.minute, .second]
-        formatter.unitsStyle = .abbreviated
-        return formatter.string(from: interval) ?? countdown(interval)
+        ShortDuration.text(interval, in: interval >= 3600 ? [.hour, .minute] : [.minute, .second]) ?? countdown(interval)
     }
 
     static func schedule(_ segment: ScheduleSegment, now: Date) -> String {
