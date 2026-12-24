@@ -1697,22 +1697,22 @@
     "subtitles": {
       "title": [
         "Napisy",
-        "w twoim języku."
+        "w Twoim języku."
       ],
       "accent": 1,
-      "sub": "Zapisywane na twoim urządzeniu, gdy streamer mówi."
+      "sub": "Zapisywane na Twoim urządzeniu, gdy streamer mówi."
     },
     "readaloud": {
       "title": [
         "Czytają",
-        "twoją wiadomość."
+        "Twoją wiadomość."
       ],
       "accent": 1,
       "sub": "Embr da Ci znać kilka sekund, zanim to usłyszysz."
     },
     "again": {
       "title": [
-        "Coś cię ominęło?",
+        "Coś Cię ominęło?",
         "Usłysz to ponownie."
       ],
       "accent": 1,
