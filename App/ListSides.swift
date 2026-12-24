@@ -1,5 +1,14 @@
 import UIKit
 
+extension NSLayoutConstraint {
+    /// Holds a column to its page's width ahead of the words in it. At `.defaultHigh` the two weigh the same, and one long
+    /// name pushes the column to the page's edges instead of being wrapped or cut.
+    func aheadOfWords() -> NSLayoutConstraint {
+        priority = .defaultHigh + 1
+        return self
+    }
+}
+
 /// How the list of a room stands between the sides of its page.
 extension UICollectionView {
     /// Holds the list beside whatever covers one side of `page`, an iPad's sidebar or an iPhone Duo's bars, and lets it reach

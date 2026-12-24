@@ -239,8 +239,7 @@ final class LineupViewController: UIViewController {
         addButton.addAction(UIAction { [weak self] _ in self?.addAll() }, for: .primaryActionTriggered)
         addButton.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(addButton)
-        let wide = addButton.widthAnchor.constraint(equalTo: view.safeAreaLayoutGuide.widthAnchor, constant: -32)
-        wide.priority = .defaultHigh
+        let wide = addButton.widthAnchor.constraint(equalTo: view.safeAreaLayoutGuide.widthAnchor, constant: -32).aheadOfWords()
         NSLayoutConstraint.activate([
             wide,
             addButton.widthAnchor.constraint(lessThanOrEqualToConstant: 420),

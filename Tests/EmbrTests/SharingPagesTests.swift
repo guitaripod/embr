@@ -87,6 +87,21 @@ import UIKit
         #expect(shared == 1)
     }
 
+    /// The address of a moment weighed as much as the page's width, and pushed the card, the emotes and Share past both edges.
+    @Test func aLongAddressIsCutBeforeThePageLosesItsMargins() throws {
+        let recording = RunningRecording(id: "2345678901", createdAt: Date(timeIntervalSince1970: 0))
+        let moment = SharePage.recording(
+            recording, at: 3_723.4, title: "Ranked all night", artwork: URL(string: "https://static-cdn.jtvnw.net/x.jpg"),
+            of: SharePage.Room(id: "1", login: "streamer", name: "Streamer"))
+        let page = ShareComposerViewController(page: moment)
+        page.view.frame = CGRect(x: 0, y: 0, width: 375, height: 667)
+        page.view.layoutIfNeeded()
+        let column = try #require(page.view.descendants(of: UIStackView.self).first)
+        #expect(column.frame.minX == 16 && column.frame.width == 343, "\(column.frame)")
+        let address = try #require(page.view.descendants(of: UILabel.self).first { $0.text?.hasPrefix(SharedLink.host) == true })
+        #expect(address.intrinsicContentSize.width > address.bounds.width && address.convert(address.bounds, to: column).maxX <= 343 - 14)
+    }
+
     @Test func aSharedLineIsDrawnAsChatWithItsWriterOrSomeone() throws {
         let line = try #require(SharedLine(name: "Ville", text: "KEKW he said it"))
         #expect(line.message(at: 0).author.displayName == "Ville")

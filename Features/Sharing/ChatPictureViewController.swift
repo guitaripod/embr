@@ -234,8 +234,7 @@ final class ChatPictureViewController: UIViewController {
         foot.spacing = 14
         foot.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(foot)
-        let wide = foot.widthAnchor.constraint(equalTo: view.safeAreaLayoutGuide.widthAnchor, constant: -32)
-        wide.priority = .defaultHigh
+        let wide = foot.widthAnchor.constraint(equalTo: view.safeAreaLayoutGuide.widthAnchor, constant: -32).aheadOfWords()
         NSLayoutConstraint.activate([
             wide,
             foot.widthAnchor.constraint(lessThanOrEqualToConstant: 460),

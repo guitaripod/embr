@@ -213,8 +213,7 @@ final class ShareComposerViewController: UIViewController {
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.addSubview(content)
         view.addSubview(scroll)
-        let wide = content.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -32)
-        wide.priority = .defaultHigh
+        let wide = content.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -32).aheadOfWords()
         NSLayoutConstraint.activate([
             artwork.widthAnchor.constraint(equalToConstant: 78),
             artwork.heightAnchor.constraint(equalToConstant: 52),

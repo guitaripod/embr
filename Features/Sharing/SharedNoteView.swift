@@ -39,8 +39,7 @@ final class SharedNoteView: UIView {
         let snug = note.heightAnchor.constraint(equalToConstant: 0)
         snug.priority = .defaultLow + 10
         window.addSubview(note)
-        let wide = note.widthAnchor.constraint(equalTo: window.safeAreaLayoutGuide.widthAnchor, constant: -24)
-        wide.priority = .defaultHigh
+        let wide = note.widthAnchor.constraint(equalTo: window.safeAreaLayoutGuide.widthAnchor, constant: -24).aheadOfWords()
         NSLayoutConstraint.activate([
             wide,
             note.widthAnchor.constraint(lessThanOrEqualToConstant: 440),

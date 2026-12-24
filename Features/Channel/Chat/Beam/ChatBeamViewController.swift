@@ -130,8 +130,7 @@ final class ChatBeamViewController: UIViewController {
         separator.backgroundColor = .separator
         separator.translatesAutoresizingMaskIntoConstraints = false
         bar.contentView.addSubview(separator)
-        let wide = content.widthAnchor.constraint(equalTo: bar.contentView.widthAnchor, constant: -40)
-        wide.priority = .defaultHigh
+        let wide = content.widthAnchor.constraint(equalTo: bar.contentView.widthAnchor, constant: -40).aheadOfWords()
         NSLayoutConstraint.activate([
             bar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
