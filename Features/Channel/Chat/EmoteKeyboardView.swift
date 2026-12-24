@@ -35,6 +35,7 @@ final class EmoteKeyboardView: UIInputView {
     private var isLandscape = false
     private var chips: [UIButton] = []
     private var selectedChip = -1
+    private var chipsWidth: CGFloat = 0
     private var repeatTimer: Timer?
     private var repeatTicks = 0
     private let pageGuide = UILayoutGuide()
@@ -118,10 +119,13 @@ final class EmoteKeyboardView: UIInputView {
     }
 
     /// An input view comes up at its frame's height, so the frame takes the height this keyboard wants for the
-    /// orientation before it shows, and again when the orientation changes.
+    /// orientation before it shows, and again when the orientation changes. The system pins the view to the height it
+    /// had when it first came up and never asks again, so a phone turned on its side kept the upright keyboard, over the
+    /// message field: that pin takes the new height too.
     func fitHeight(landscape: Bool) {
         isLandscape = landscape
         let height = intrinsicContentSize.height
+        hostHeightConstraints.forEach { $0.constant = height }
         guard abs(heightConstraint.constant - height) > 0.5 || abs(frame.height - height) > 0.5 else { return }
         frame.size.height = height
         heightConstraint.constant = height
@@ -228,10 +232,20 @@ final class EmoteKeyboardView: UIInputView {
         super.layoutSubviews()
         let shows = isExpanded || canExpand
         if (grabber.alpha == 1) != shows { grabber.alpha = shows ? 1 : 0 }
+        keepClearOfHomeIndicator()
+        guard chipsWidth != chipsScroll.bounds.width else { return }
+        chipsWidth = chipsScroll.bounds.width
+        chipsScroll.layoutIfNeeded()
+        bringChipIntoView(animated: false)
     }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        keepClearOfHomeIndicator()
+    }
+
+    /// Lifts the keyboard's last row over the home indicator, which takes less room on a phone held sideways.
+    private func keepClearOfHomeIndicator() {
         let inset = window?.safeAreaInsets.bottom ?? 0
         guard inset != homeInset else { return }
         homeInset = inset
@@ -339,6 +353,7 @@ final class EmoteKeyboardView: UIInputView {
         ])
         chipsScroll.translatesAutoresizingMaskIntoConstraints = false
         chipsScroll.showsHorizontalScrollIndicator = false
+        chipsScroll.contentInsetAdjustmentBehavior = .never
         chipsStack.axis = .horizontal
         chipsStack.spacing = 6
         chipsStack.alignment = .center
@@ -519,8 +534,13 @@ final class EmoteKeyboardView: UIInputView {
         }
         selectedChip = index
         styleChip(chips[index], title: sections[index].section.title, selected: true)
-        let frame = chips[index].convert(chips[index].bounds, to: chipsScroll).insetBy(dx: -24, dy: 0)
-        chipsScroll.scrollRectToVisible(frame, animated: true)
+        bringChipIntoView(animated: true)
+    }
+
+    private func bringChipIntoView(animated: Bool) {
+        guard chips.indices.contains(selectedChip) else { return }
+        let chip = chips[selectedChip]
+        chipsScroll.scrollRectToVisible(chip.convert(chip.bounds, to: chipsScroll).insetBy(dx: -24, dy: 0), animated: animated)
     }
 
     private func scrollToSection(_ index: Int) {

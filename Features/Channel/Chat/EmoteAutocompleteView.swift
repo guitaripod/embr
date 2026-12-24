@@ -68,6 +68,7 @@ final class EmoteAutocompleteView: UIView {
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.showsHorizontalScrollIndicator = false
         scrollView.alwaysBounceHorizontal = true
+        scrollView.contentInsetAdjustmentBehavior = .never
         addSubview(scrollView)
 
         stack.translatesAutoresizingMaskIntoConstraints = false

@@ -572,6 +572,7 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
         if landscape != lastLandscape {
             lastLandscape = landscape
             if showingEmoteKeyboard, textView.isFirstResponder {
+                emoteKeyboard.collapse()
                 emoteKeyboard.fitHeight(landscape: landscape)
                 textView.reloadInputViews()
             }
