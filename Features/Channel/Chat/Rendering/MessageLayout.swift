@@ -246,14 +246,7 @@ struct MessageLayout {
         ])
     }
 
-    private static let readAloud = unbroken(String(localized: "Read aloud", comment: "The mark after a chat message the streamer read out loud on the stream"))
-
-    /// `text` with no place in it where a line may end, neither at a space nor, in a script written without them, between
-    /// two letters.
-    static func unbroken(_ text: String) -> String {
-        let isSpaced = text.unicodeScalars.allSatisfy { $0.value < 0x0E00 }
-        return text.replacingOccurrences(of: " ", with: "\u{00A0}").map(String.init).joined(separator: isSpaced ? "" : "\u{2060}")
-    }
+    private static let readAloud = String(localized: "Read aloud", comment: "The mark after a chat message the streamer read out loud on the stream").unbroken
 
     private var translationFont: UIFont {
         font.withSize(max(11, font.pointSize - 1))

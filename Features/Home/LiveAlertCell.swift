@@ -141,8 +141,7 @@ final class LiveAlertCell: MarginedListCell {
 
     /// The whole sentence is one translation, with the channel's name set in bold wherever the language puts it.
     private static func headline(_ alert: LiveAlert) -> NSAttributedString {
-        let body = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .systemFont(ofSize: 15))
-        let bold = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .systemFont(ofSize: 15, weight: .semibold))
+        let body = UIFont.heading(.headline, size: 15, weight: .regular), bold = UIFont.heading(.headline, size: 15, weight: .semibold)
         let count = ShortNumber.text(alert.viewerCount)
         let sentence: String = switch alert.kind {
         case .live: String(localized: "\(alert.displayName) went live", comment: "Live alerts inbox, a channel went live")

@@ -24,11 +24,11 @@ import UIKit
         ("Hintergrundaktualisierungen 3", "Hintergrundaktualisierungen 3"), ("1 2 3 4 5 6 7 8 9 10 11 12", "1~2~3~4~5~6~7~8~9 10~11~12"),
         ("von 20,4K gestiegen", "von 20,4K~gestiegen"), ("Quedan 2 aplazamientos", "Quedan 2~aplazamientos"), ("2 Std., 8 Min. übrig", "2~Std.,~8~Min. übrig"),
         ("since 12 Mar 2026, 41 days", "since~12~Mar~2026, 41~days"), ("Clip 3 of 12", "Clip~3~of~12"),
-        ("2,3K visualizaciones", "2,3K visualizaciones"),
+        ("2,3K visualizaciones", "2,3K visualizaciones"), ("視聴者4.1万人", "視聴者4.1^万^人"), ("클립 3개 · 26분", "클립~3^개~· 26^분"),
     ])
     func aNumberStaysBesideWhatItCounts(words: String, held: String) {
         let words = words.replacingOccurrences(of: "~", with: "\u{00A0}")
-        #expect(words.holdingNumbers == held.replacingOccurrences(of: "~", with: "\u{00A0}"))
+        #expect(words.holdingNumbers == held.replacingOccurrences(of: "~", with: "\u{00A0}").replacingOccurrences(of: "^", with: "\u{2060}"))
         #expect(words.holdingNumbers.holdingNumbers == words.holdingNumbers)
         #expect([words].dotted == words.holdingNumbers)
     }
@@ -43,17 +43,23 @@ import UIKit
 
     @Test(arguments: languages)
     func noLineBreaksInsideATimeAgoOrALength(language: String) {
-        let locale = Locale(identifier: language)
+        let locale = Locale(identifier: language), font = UIFont.systemFont(ofSize: 12, weight: .medium)
+        func expectWhole(_ words: String) {
+            let narrow = words.width(in: font) + 4
+            for width in stride(from: narrow, through: narrow + 90, by: 6) {
+                #expect(words.lines(behind: "Just Chatting\u{00A0}· ", font: font, width: width) == 1, "\(language): \(words) at \(width)")
+            }
+        }
         for style in [RelativeDateTimeFormatter.DateTimeStyle.numeric, .named] {
             let formatter = TimeAgo.formatter(style, locale: locale)
             for seconds: TimeInterval in [60, 2_400, 10_800, 432_000, 1_814_400, 34_560_000] {
-                let words = formatter.localizedString(fromTimeInterval: -seconds).holdingNumbers
-                #expect(words.range(of: #"\d \S|\S \d"#, options: .regularExpression) == nil, "\(language): \(words)")
+                expectWhole(formatter.localizedString(fromTimeInterval: -seconds).unbroken)
             }
         }
         for seconds: TimeInterval in [150, 8_040, 100_800] {
             let words = ShortDuration.text(seconds, in: [.day, .hour, .minute, .second], locale: locale) ?? ""
             #expect(words.range(of: #"\d \S"#, options: .regularExpression) == nil, "\(language): \(words)")
+            if words.replacingOccurrences(of: "\u{2060}", with: "").count <= 14 { expectWhole(words) }
         }
     }
 

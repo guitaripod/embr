@@ -86,19 +86,9 @@ struct AnswerWatchTests {
     /// Wherever the line ends, "Read aloud" goes to the next one whole, in scripts with spaces and in those without.
     @Test(arguments: ["Read aloud", "読み上げ済み", "已朗讀", "อ่านออกเสียงแล้ว", "소리 내어 읽음"])
     func theMarkIsNeverCutInTwo(mark: String) {
-        let font = UIFont.systemFont(ofSize: 15), whole = MessageLayout.unbroken(mark) as NSString
-        let storage = NSTextStorage(string: "hello there  " + (whole as String), attributes: [.font: font])
-        let manager = NSLayoutManager(), container = NSTextContainer(size: .zero)
-        storage.addLayoutManager(manager)
-        manager.addTextContainer(container)
-        let range = NSRange(location: storage.length - whole.length, length: whole.length)
-        let narrow = whole.size(withAttributes: [.font: font]).width.rounded(.up) + 12
+        let font = UIFont.systemFont(ofSize: 15), narrow = mark.unbroken.width(in: font) + 12
         for width in stride(from: narrow, through: narrow + 100, by: 5) {
-            container.size = CGSize(width: width, height: .greatestFiniteMagnitude)
-            manager.ensureLayout(for: container)
-            var lines = 0
-            manager.enumerateLineFragments(forGlyphRange: manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)) { _, _, _, _, _ in lines += 1 }
-            #expect(lines == 1, "\(mark) at \(width)")
+            #expect(mark.unbroken.lines(behind: "hello there  ", font: font, width: width) == 1, "\(mark) at \(width)")
         }
     }
 
