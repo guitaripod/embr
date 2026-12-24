@@ -378,7 +378,6 @@ final class ActivityOverviewCell: UICollectionViewListCell {
             heading.text = String(localized: "NO STREAMS KEPT YET", comment: "Studio activity overview heading")
         }
         let totals = section?.totals ?? ActivityTotals()
-        grid.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let tiles: [(Int, String, ActivityEntry.Kind)] = [
             (totals.follows, String(localized: "Followers", comment: "Studio activity overview tile"), .follow),
             (totals.subs, String(localized: "Subs", comment: "Studio activity overview tile"), .subscription),
@@ -386,8 +385,11 @@ final class ActivityOverviewCell: UICollectionViewListCell {
             (totals.bits, String(localized: "Bits", comment: "Studio activity overview tile"), .cheer),
             (totals.raiders, String(localized: "Raiders", comment: "Studio activity overview tile"), .raid),
         ]
-        for (value, label, kind) in tiles {
-            grid.addArrangedSubview(ActivityTotalTile(value: value, word: label, tint: ActivityFormat.tint(kind)))
+        rebuild {
+            grid.arrangedSubviews.forEach { $0.removeFromSuperview() }
+            for (value, label, kind) in tiles {
+                grid.addArrangedSubview(ActivityTotalTile(value: value, word: label, tint: ActivityFormat.tint(kind)))
+            }
         }
         toThank.isHidden = count == 0
         var title = AttributedString(count == 1
@@ -485,6 +487,17 @@ final class ActivityTotalsRow: UIStackView {
     }
 }
 
+private extension UICollectionViewCell {
+    /// Builds parts of a row anew and sets them in place at once. A row shown again during an animated update would
+    /// otherwise draw them growing out of a corner, square until their edges have turned round.
+    func rebuild(_ build: () -> Void) {
+        UIView.performWithoutAnimation {
+            build()
+            contentView.layoutIfNeeded()
+        }
+    }
+}
+
 /// The channel's regulars of the last thirty days, biggest givers first, each a tap from their story.
 final class ActivityRegularsCell: UICollectionViewListCell {
     var onSelect: ((String) -> Void)?
@@ -532,9 +545,11 @@ final class ActivityRegularsCell: UICollectionViewListCell {
     required init?(coder: NSCoder) { fatalError() }
 
     func show(_ people: [ActivityPerson], isSample: Bool, look: ActivityLook) {
-        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for (rank, person) in people.enumerated() {
-            stack.addArrangedSubview(chip(person, rank: rank + 1, member: ActivityMembers.look(for: person.userID, isSample: isSample), look: look))
+        rebuild {
+            stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+            for (rank, person) in people.enumerated() {
+                stack.addArrangedSubview(chip(person, rank: rank + 1, member: ActivityMembers.look(for: person.userID, isSample: isSample), look: look))
+            }
         }
     }
 

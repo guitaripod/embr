@@ -32,4 +32,33 @@ import UIKit
         isDone.withLock { $0 = true }
         window.isHidden = true
     }
+
+    /// A new follow shows both rows again inside the list's own animation. Their numbers and chips are built anew then,
+    /// and used to fly in from a corner as squares.
+    @Test func numbersAndRegularsShownAgainStandWhereTheyBelong() throws {
+        let store = ActivityStore.sample()
+        let people = ActivityTimeline.regulars(entries: store.entries, streams: store.streams, since: .distantPast)
+        #expect(people.count > 1)
+        let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        let regulars = ActivityRegularsCell(frame: CGRect(x: 0, y: 0, width: 375, height: 110))
+        let overview = ActivityOverviewCell(frame: CGRect(x: 0, y: 120, width: 375, height: 200))
+        let show = {
+            regulars.show(people, isSample: true, look: .studio)
+            overview.show(nil, toThank: 3, look: .studio, now: .now)
+            [regulars, overview].forEach { $0.layoutIfNeeded() }
+        }
+        [regulars, overview].forEach(window.addSubview)
+        show()
+        UIView.animate(withDuration: 5, animations: show)
+        for cell in [regulars, overview] {
+            let moving = Self.layers(cell.contentView.layer).filter { !($0.animationKeys() ?? []).isEmpty }
+            #expect(moving.isEmpty, "\(type(of: cell)): \(moving.flatMap { $0.animationKeys() ?? [] })")
+        }
+    }
+
+    private static func layers(_ layer: CALayer) -> [CALayer] {
+        [layer] + (layer.sublayers ?? []).flatMap(layers)
+    }
 }
