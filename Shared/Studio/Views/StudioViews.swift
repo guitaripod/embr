@@ -412,13 +412,13 @@ final class StudioAdClockView: StudioCard {
             setHot(false)
             header.text = String(localized: "NEXT AD BREAK", comment: "Studio ad clock header")
             timeLabel.text = StudioFormat.countdown(at.timeIntervalSince(now))
-            detailLabel.text = String(localized: "\(Int(duration)) s mid-roll · \(snoozeLine)", comment: "Studio ad clock")
+            detailLabel.text = String(localized: "\(Int(duration)) s mid-roll · \(snoozeLine)", comment: "Studio ad clock").holdingNumbers
             setRing(min(1, at.timeIntervalSince(now) / 900))
         case .imminent(let at, let duration):
             setHot(true)
             header.text = String(localized: "AD BREAK IN", comment: "Studio ad clock header")
             timeLabel.text = StudioFormat.countdown(at.timeIntervalSince(now))
-            detailLabel.text = String(localized: "\(Int(duration)) s mid-roll · \(snoozeLine)", comment: "Studio ad clock")
+            detailLabel.text = String(localized: "\(Int(duration)) s mid-roll · \(snoozeLine)", comment: "Studio ad clock").holdingNumbers
             setRing(at.timeIntervalSince(now) / AdBreakClock.imminentWindow)
         case .running(let endsAt, let duration):
             setHot(true)
