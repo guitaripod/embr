@@ -4,7 +4,7 @@ import EmbrCore
 /// One item on the Activity timeline: who, what happened and when, and what it is about: a live stream's picture with
 /// its audience, a highlight's or clip's picture with its length or views, the new emotes themselves, or a game's cover.
 @MainActor
-final class LiveAlertCell: UICollectionViewListCell {
+final class LiveAlertCell: MarginedListCell {
     private let dot = UIView()
     private let avatar = UIImageView()
     private let headline = UILabel()
@@ -316,8 +316,8 @@ final class LiveAlertCell: UICollectionViewListCell {
             viewers.widthAnchor.constraint(greaterThanOrEqualToConstant: 28),
             row.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 10),
             row.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -10),
-            row.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor, constant: 8),
-            row.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
+            row.leadingAnchor.constraint(equalTo: sides.leadingAnchor, constant: 8),
+            row.trailingAnchor.constraint(equalTo: sides.trailingAnchor),
         ])
         isAccessibilityElement = true
         accessibilityTraits = .button

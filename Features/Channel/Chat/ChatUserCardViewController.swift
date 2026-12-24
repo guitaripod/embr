@@ -41,7 +41,7 @@ final class ChatUserCardViewController: UIViewController {
     private let supporterTag = SupporterTag()
     private let historyTitle = UILabel()
     private let emptyLabel = UILabel()
-    private var highlightButton: UIButton?
+    private var highlightButton: WholeWordsButton?
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Int, ChatRow>!
     private var loadedWidth: CGFloat = 0
@@ -102,7 +102,7 @@ final class ChatUserCardViewController: UIViewController {
             collectionView.topAnchor.constraint(equalTo: chatting.bottomAnchor, constant: 6),
             collectionView.leadingAnchor.constraint(equalTo: chatting.leadingAnchor, constant: -8),
             collectionView.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -12),
-            collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            Self.givingWay(collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor)),
             emptyLabel.topAnchor.constraint(equalTo: chatting.bottomAnchor, constant: 12),
             emptyLabel.leadingAnchor.constraint(equalTo: chatting.leadingAnchor),
             emptyLabel.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -20),
@@ -124,6 +124,13 @@ final class ChatUserCardViewController: UIViewController {
             self.applyLayoutForHeight()
             self.openTallWhereShort()
         }
+    }
+
+    /// A foot that gives way before the words above the list do: at half height on the smallest iPhone a chatter with much to
+    /// tell leaves the list no room, and its fixed foot squeezed their name.
+    private static func givingWay(_ foot: NSLayoutConstraint) -> NSLayoutConstraint {
+        foot.priority = UILayoutPriority(UILayoutPriority.defaultHigh.rawValue - 1)
+        return foot
     }
 
     override func viewIsAppearing(_ animated: Bool) {
@@ -351,6 +358,7 @@ final class ChatUserCardViewController: UIViewController {
         historyTitle.font = .preferredFont(forTextStyle: .footnote)
         historyTitle.adjustsFontForContentSizeCategory = true
         historyTitle.textColor = Theme.secondaryText
+        historyTitle.numberOfLines = 0
         historyTitle.text = String(localized: "In this chat")
 
         emptyLabel.text = String(localized: "No messages from them since you opened this chat.")
@@ -498,14 +506,13 @@ final class ChatUserCardViewController: UIViewController {
     private func refreshHighlightButton() {
         guard let button = highlightButton else { return }
         let on = isHighlighted
-        button.configuration?.title = on ? String(localized: "Highlighted") : String(localized: "Highlight")
+        button.words = on ? String(localized: "Highlighted") : String(localized: "Highlight")
         button.configuration?.image = UIImage(systemName: on ? "star.fill" : "star")
         button.accessibilityTraits = on ? [.button, .selected] : .button
     }
 
-    private static func cardButton(_ title: String, symbol: String, tint: UIColor = Theme.accent, action: (() -> Void)?) -> UIButton {
+    private static func cardButton(_ title: String, symbol: String, tint: UIColor = Theme.accent, action: (() -> Void)?) -> WholeWordsButton {
         var configuration = UIButton.Configuration.tinted()
-        configuration.title = title
         configuration.image = UIImage(systemName: symbol)
         configuration.imagePlacement = .top
         configuration.imagePadding = 6
@@ -513,14 +520,10 @@ final class ChatUserCardViewController: UIViewController {
         configuration.baseForegroundColor = tint
         configuration.baseBackgroundColor = tint
         configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .body, scale: .medium)
-        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-            var updated = attributes
-            updated.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12, weight: .semibold))
-            return updated
-        }
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 4, bottom: 10, trailing: 4)
-        let button = UIButton(configuration: configuration)
-        button.titleLabel?.adjustsFontSizeToFitWidth = true
+        let button = WholeWordsButton(title, configuration: configuration) {
+            UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12, weight: .semibold))
+        }
         if let action {
             button.addAction(UIAction { _ in action() }, for: .primaryActionTriggered)
         }

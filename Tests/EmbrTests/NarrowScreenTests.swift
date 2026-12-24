@@ -109,6 +109,91 @@ import UIKit
         page.fitTitle()
         #expect((page.navigationItem.titleView as? FittingTitleView)?.text == (width == .compact ? "Embr Studio" : nil))
     }
+
+    @Test func aNameOnAButtonOfItsOwnWidthGetsSmallerToo() throws {
+        let font = UIFont.systemFont(ofSize: 12, weight: .semibold)
+        let button = WholeWordsButton("Hervorheben", configuration: .plain()) { font }
+        button.frame = CGRect(x: 0, y: 0, width: 72, height: 60)
+        button.layoutIfNeeded()
+        button.updateConfiguration()
+        let insets = try #require(button.configuration?.contentInsets)
+        let smaller = try #require(button.configuration?.attributedTitle?.uiKit.font)
+        #expect(("Hervorheben" as NSString).size(withAttributes: [.font: smaller]).width <= 72 - insets.leading - insets.trailing)
+        button.words = "Mehr"
+        button.updateConfiguration()
+        #expect(button.configuration?.attributedTitle.map { String($0.characters) } == "Mehr")
+        #expect(button.configuration?.attributedTitle?.uiKit.font == font)
+    }
+
+    @Test func aRowsWordsEndAtTheRowsMarginWhateverTheViewInsideLoses() throws {
+        let row = ChatterCell(frame: CGRect(x: 0, y: 0, width: 375, height: 60))
+        row.configure(ChatterCell.Model(
+            name: "tobias_ward", nameColor: .label, picture: UIImage(), badges: [], when: "vor 19 s", line: "gg", lineIsQuote: true, stats: NSAttributedString()
+        ), images: AppContainer.shared.images)
+        row.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 16)
+        row.contentView.preservesSuperviewLayoutMargins = false
+        row.contentView.directionalLayoutMargins = .zero
+        row.layoutIfNeeded()
+        let time = try #require(row.contentView.label(saying: "vor 19 s"))
+        #expect(abs(time.convert(time.bounds, to: row).maxX - 359) < 0.5)
+        row.directionalLayoutMargins.trailing = 40
+        row.layoutIfNeeded()
+        #expect(abs(time.convert(time.bounds, to: row).maxX - 335) < 0.5)
+    }
+
+    @Test func aStudioBandWithoutButtonsGivesItsWordsTheWholeWidth() throws {
+        let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        window.isHidden = false
+        let band = StudioTopMomentView(scale: .phone)
+        band.frame = CGRect(x: 0, y: 0, width: 343, height: 90)
+        window.addSubview(band)
+        let now = Date()
+        band.show(.adSoon(at: now.addingTimeInterval(40)), now: now, canModerate: true)
+        band.layoutIfNeeded()
+        let title = try #require(band.label(saying: nil))
+        #expect(title.bounds.width > 300)
+        band.show(.away(300), now: now, canModerate: true)
+        band.layoutIfNeeded()
+        #expect(title.bounds.width < 260)
+        band.show(.adSoon(at: now.addingTimeInterval(40)), now: now, canModerate: true)
+        band.layoutIfNeeded()
+        #expect(title.bounds.width > 300)
+    }
+
+    @Test func noDotBetweenFactsLeadsALine() {
+        #expect(["@lumenfox", "Partner"].dotted == "@lumenfox\u{00A0}· Partner")
+        #expect(["LIVE"].dotted == "LIVE")
+        let label = UILabel()
+        label.font = .systemFont(ofSize: 12)
+        label.numberOfLines = 0
+        label.text = ["Clip von nimbusnick", "2,0K Aufrufe"].dotted
+        let first = ("Clip von nimbusnick\u{00A0}·" as NSString).size(withAttributes: [.font: label.font as Any]).width.rounded(.up)
+        #expect(label.sizeThatFits(CGSize(width: first + 1, height: .greatestFiniteMagnitude)).height < label.font.lineHeight * 2.5)
+    }
+
+    @Test(arguments: ["da", "de", "en", "es", "fi", "fr", "is", "it", "ja", "ko", "nb", "pl", "pt-BR", "sv", "zh-Hans", "zh-Hant"])
+    func howLongAgoIsSaidInWordsAndNeverAsANegativeNumber(language: String) {
+        for style in [RelativeDateTimeFormatter.DateTimeStyle.numeric, .named] {
+            let formatter = TimeAgo.formatter(style, locale: Locale(identifier: language))
+            for seconds: TimeInterval in [19, 60, 10_800, 432_000, 1_814_400, 17_280_000] {
+                let words = formatter.localizedString(fromTimeInterval: -seconds)
+                #expect(!["-", "−", "–"].contains { words.contains($0) }, "\(language): \(words)")
+                #expect(words.contains { $0.isLetter }, "\(language): \(words)")
+                #expect(words.count <= 16, "\(language): \(words)")
+            }
+        }
+    }
+}
+
+private extension UIView {
+    /// The first label below this view that says `text`, or the first with any words at all.
+    @MainActor func label(saying text: String?) -> UILabel? {
+        for view in subviews {
+            if let label = view as? UILabel, let words = label.text, !words.isEmpty, text == nil || words == text { return label }
+            if let found = view.label(saying: text) { return found }
+        }
+        return nil
+    }
 }
 
 /// A view that always wants the same size.

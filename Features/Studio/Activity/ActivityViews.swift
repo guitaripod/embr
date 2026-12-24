@@ -130,7 +130,7 @@ final class ActivityFilterBar: UIView {
 }
 
 /// One moment of the page: a person's story with what they wrote, or a wave of follows.
-final class ActivityMomentCell: UICollectionViewListCell {
+final class ActivityMomentCell: MarginedListCell {
     var onThank: (() -> Void)?
     private let card = UIView()
     private let avatar = ActivityAvatarView(size: 40)
@@ -215,8 +215,8 @@ final class ActivityMomentCell: UICollectionViewListCell {
         NSLayoutConstraint.activate([
             card.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 4),
             card.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -4),
-            card.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor),
-            card.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
+            card.leadingAnchor.constraint(equalTo: sides.leadingAnchor),
+            card.trailingAnchor.constraint(equalTo: sides.trailingAnchor),
             row.topAnchor.constraint(equalTo: card.topAnchor, constant: 12),
             Self.givingWay(row.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -12)),
             row.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 12),
@@ -308,7 +308,7 @@ final class ActivityMomentCell: UICollectionViewListCell {
 }
 
 /// The page's opening card: the live stream so far, or the last one, in big numbers.
-final class ActivityOverviewCell: UICollectionViewListCell {
+final class ActivityOverviewCell: MarginedListCell {
     var onToThank: (() -> Void)?
     private let card = UIView()
     private let heading = UILabel()
@@ -350,8 +350,8 @@ final class ActivityOverviewCell: UICollectionViewListCell {
         NSLayoutConstraint.activate([
             card.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 6),
             card.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -6),
-            card.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor),
-            card.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
+            card.leadingAnchor.constraint(equalTo: sides.leadingAnchor),
+            card.trailingAnchor.constraint(equalTo: sides.trailingAnchor),
             stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 16),
             stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -16),
             stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
@@ -499,7 +499,7 @@ private extension UICollectionViewCell {
 }
 
 /// The channel's regulars of the last thirty days, biggest givers first, each a tap from their story.
-final class ActivityRegularsCell: UICollectionViewListCell {
+final class ActivityRegularsCell: MarginedListCell {
     var onSelect: ((String) -> Void)?
     private let heading = UILabel()
     private let scroll = UIScrollView()
@@ -527,8 +527,8 @@ final class ActivityRegularsCell: UICollectionViewListCell {
         scroll.addSubview(stack)
         NSLayoutConstraint.activate([
             heading.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 10),
-            heading.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor, constant: 4),
-            heading.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
+            heading.leadingAnchor.constraint(equalTo: sides.leadingAnchor, constant: 4),
+            heading.trailingAnchor.constraint(equalTo: sides.trailingAnchor),
             scroll.topAnchor.constraint(equalTo: heading.bottomAnchor, constant: 8),
             scroll.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
@@ -611,7 +611,7 @@ final class ActivityRegularsCell: UICollectionViewListCell {
 }
 
 /// Where the page offers to wear a Founding Member look: one quiet card, closed for two weeks with its button.
-final class ActivityLookCardCell: UICollectionViewListCell {
+final class ActivityLookCardCell: MarginedListCell {
     var onTry: (() -> Void)?
     var onClose: (() -> Void)?
     private let card = UIView()
@@ -677,8 +677,8 @@ final class ActivityLookCardCell: UICollectionViewListCell {
         NSLayoutConstraint.activate([
             card.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 6),
             card.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -6),
-            card.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor),
-            card.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
+            card.leadingAnchor.constraint(equalTo: sides.leadingAnchor),
+            card.trailingAnchor.constraint(equalTo: sides.trailingAnchor),
             stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 14),
             stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -16),
             stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),

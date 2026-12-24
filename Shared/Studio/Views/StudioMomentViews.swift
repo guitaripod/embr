@@ -38,6 +38,7 @@ final class StudioTopMomentView: UIView {
     private let subtitleLabel = UILabel()
     private let actionButton: UIButton
     private let dismissButton: UIButton
+    private lazy var buttons = UIStackView(arrangedSubviews: [actionButton, dismissButton])
     private var moment: StudioTopMoment?
     private let images: ImageLoading
 
@@ -91,6 +92,7 @@ final class StudioTopMomentView: UIView {
             subtitleLabel.text = String(localized: "Chat and alerts from that time aren't shown.", comment: "Studio away banner")
             dismissButton.isHidden = false
         }
+        buttons.isHidden = actionButton.isHidden && dismissButton.isHidden
         accessibilityLabel = [titleLabel.text, subtitleLabel.text].compactMap { $0 }.joined(separator: ", ")
         if isHidden || changed {
             animate(visible: true)
@@ -200,7 +202,6 @@ final class StudioTopMomentView: UIView {
         let text = UIStackView(arrangedSubviews: [titleLabel, subtitleLabel])
         text.axis = .vertical
         text.spacing = 2
-        let buttons = UIStackView(arrangedSubviews: [actionButton, dismissButton])
         buttons.spacing = scale.spacing
         for view in [buttons, actionButton, dismissButton] {
             view.setContentHuggingPriority(.required, for: .horizontal)

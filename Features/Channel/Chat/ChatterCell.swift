@@ -5,7 +5,7 @@ import EmbrCore
 /// they said last beside a strip of what stands out about them (messages, sub months, bits, Founding Member, first
 /// time here).
 @MainActor
-final class ChatterCell: UICollectionViewListCell {
+final class ChatterCell: MarginedListCell {
     struct Model {
         let name: String
         let nameColor: UIColor
@@ -141,14 +141,13 @@ final class ChatterCell: UICollectionViewListCell {
 
         contentView.addSubview(picture)
         contentView.addSubview(text)
-        let margins = contentView.layoutMarginsGuide
         NSLayoutConstraint.activate([
-            picture.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
+            picture.leadingAnchor.constraint(equalTo: sides.leadingAnchor),
             picture.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
             picture.widthAnchor.constraint(equalToConstant: side),
             picture.heightAnchor.constraint(equalToConstant: side),
             text.leadingAnchor.constraint(equalTo: picture.trailingAnchor, constant: 10),
-            text.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
+            text.trailingAnchor.constraint(equalTo: sides.trailingAnchor),
             text.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 7),
             text.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -7),
             separatorLayoutGuide.leadingAnchor.constraint(equalTo: text.leadingAnchor),

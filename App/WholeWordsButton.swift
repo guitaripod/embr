@@ -4,17 +4,21 @@ import UIKit
 /// button the whole title gets smaller.
 @MainActor
 final class WholeWordsButton: UIButton {
-    private let words: String
     private let font: () -> UIFont
+    private var ownRoom = CGFloat.greatestFiniteMagnitude
 
-    /// The width its title has, which whoever lays the button out sets.
-    var room: CGFloat {
+    var words: String {
+        didSet { if words != oldValue { setNeedsUpdateConfiguration() } }
+    }
+
+    /// The width its title has, where whoever lays the button out knows it. Without it the button goes by its own width.
+    var room: CGFloat? {
         didSet { if room != oldValue { setNeedsUpdateConfiguration() } }
     }
 
     private static let smallest: CGFloat = 0.6
 
-    init(_ words: String, configuration: UIButton.Configuration, room: CGFloat = .greatestFiniteMagnitude, font: @escaping () -> UIFont) {
+    init(_ words: String, configuration: UIButton.Configuration, room: CGFloat? = nil, font: @escaping () -> UIFont) {
         self.words = words
         self.font = font
         self.room = room
@@ -38,10 +42,19 @@ final class WholeWordsButton: UIButton {
     private var fittingFont: UIFont {
         let full = font()
         var fitting = full
-        while longestWord(in: fitting) > room, fitting.pointSize > full.pointSize * Self.smallest {
+        while longestWord(in: fitting) > room ?? ownRoom, fitting.pointSize > full.pointSize * Self.smallest {
             fitting = full.withSize(fitting.pointSize - 0.25)
         }
         return fitting
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let insets = configuration?.contentInsets ?? .zero
+        let width = bounds.width - insets.leading - insets.trailing
+        guard width > 0, width != ownRoom else { return }
+        ownRoom = width
+        if room == nil { setNeedsUpdateConfiguration() }
     }
 
     override func updateConfiguration() {

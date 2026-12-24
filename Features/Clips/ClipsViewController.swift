@@ -194,6 +194,7 @@ final class ClipsViewController: UIViewController {
         loadingIndicator.color = .white
         view.addSubview(loadingIndicator)
         for state in emptyStates {
+            state.overrideUserInterfaceStyle = .dark
             state.translatesAutoresizingMaskIntoConstraints = false
             state.isHidden = true
             view.addSubview(state)

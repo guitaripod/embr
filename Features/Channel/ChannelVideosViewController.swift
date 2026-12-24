@@ -432,7 +432,7 @@ extension ChannelVideosViewController: UICollectionViewDataSourcePrefetching {
 }
 
 @MainActor
-final class MediaRowCell: UICollectionViewListCell {
+final class MediaRowCell: MarginedListCell {
     private let thumbnail = UIImageView()
     private let durationBadge = PaddedBadge()
     private let titleLabel = UILabel()
@@ -501,7 +501,7 @@ final class MediaRowCell: UICollectionViewListCell {
 
         metaLabel.font = .systemFont(ofSize: 12, weight: .regular)
         metaLabel.textColor = Theme.secondaryText
-        metaLabel.numberOfLines = 1
+        metaLabel.numberOfLines = 2
 
         let text = UIStackView(arrangedSubviews: [titleLabel, metaLabel])
         text.axis = .vertical
@@ -514,7 +514,7 @@ final class MediaRowCell: UICollectionViewListCell {
         contentView.addSubview(text)
 
         NSLayoutConstraint.activate([
-            thumbnail.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor),
+            thumbnail.leadingAnchor.constraint(equalTo: sides.leadingAnchor),
             thumbnail.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 8),
             thumbnail.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -8),
             thumbnail.widthAnchor.constraint(equalToConstant: 142),
@@ -522,7 +522,7 @@ final class MediaRowCell: UICollectionViewListCell {
             durationBadge.trailingAnchor.constraint(equalTo: thumbnail.trailingAnchor, constant: -4),
             durationBadge.bottomAnchor.constraint(equalTo: thumbnail.bottomAnchor, constant: -4),
             text.leadingAnchor.constraint(equalTo: thumbnail.trailingAnchor, constant: 12),
-            text.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
+            text.trailingAnchor.constraint(equalTo: sides.trailingAnchor),
             text.centerYAnchor.constraint(equalTo: thumbnail.centerYAnchor)
         ])
     }
@@ -651,7 +651,7 @@ private final class MediaCardCell: UICollectionViewCell {
 }
 
 @MainActor
-private final class ScheduleRowCell: UICollectionViewListCell {
+private final class ScheduleRowCell: MarginedListCell {
     /// In the iPad column grid the row starts on the layout margin; in the phone list it keeps
     /// the list's own content margins.
     var alignsWithMargins = false {
@@ -740,9 +740,9 @@ private final class ScheduleRowCell: UICollectionViewListCell {
         contentView.addSubview(dateBlock)
         contentView.addSubview(text)
 
-        leadingToMargin = dateBlock.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor)
+        leadingToMargin = dateBlock.leadingAnchor.constraint(equalTo: sides.leadingAnchor)
         leadingToEdge = dateBlock.leadingAnchor.constraint(equalTo: contentView.leadingAnchor)
-        trailingToMargin = text.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor)
+        trailingToMargin = text.trailingAnchor.constraint(equalTo: sides.trailingAnchor)
         trailingToEdge = text.trailingAnchor.constraint(equalTo: contentView.trailingAnchor)
         NSLayoutConstraint.activate([
             leadingToMargin,
