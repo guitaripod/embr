@@ -8402,7 +8402,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subskrypcja nadal trafia do twojego streamera i odblokowuje jego emotki oraz odznaki, mimo że nie usuwa reklam w Embr. Jeśli zależy ci na oglądaniu bez reklam, oficjalna aplikacja Twitcha uwzględnia twoją subskrypcję Turbo."
+            "value": "Subskrypcja nadal trafia do Twojego streamera i odblokowuje jego emotki oraz odznaki, mimo że nie usuwa reklam w Embr. Jeśli zależy Ci na oglądaniu bez reklam, oficjalna aplikacja Twitcha uwzględnia Twoją subskrypcję Turbo."
           }
         },
         "da": {
@@ -9642,7 +9642,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permitir Notificações"
+            "value": "Permitir notificações"
           }
         },
         "sv": {
@@ -21307,7 +21307,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Każdy oglądający w Embr widzi tak twoją odznakę z płomieniem i nazwę."
+            "value": "Każdy oglądający w Embr widzi tak Twoją odznakę z płomieniem i nazwę."
           }
         },
         "pt-BR": {
@@ -30379,7 +30379,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grają w to %lld z twoich kanałów"
+            "value": "Grają w to %lld z Twoich kanałów"
           }
         },
         "pt-BR": {
@@ -31592,7 +31592,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pesquisas recentes"
+            "value": "Buscas recentes"
           }
         },
         "pl": {
@@ -33388,7 +33388,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parar Alertas ao Vivo"
+            "value": "Parar alertas ao vivo"
           }
         },
         "pl": {
@@ -35566,7 +35566,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Twitch pozwala głosować i typować tylko we własnych aplikacjach, więc Embr pokazuje wszystkie ankiety i przewidywania i przenosi cię na Twitcha, aby wziąć w nich udział."
+            "value": "Twitch pozwala głosować i typować tylko we własnych aplikacjach, więc Embr pokazuje wszystkie ankiety i przewidywania i przenosi Cię na Twitcha, aby wziąć w nich udział."
           }
         },
         "da": {
@@ -39292,13 +39292,13 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retour haptique"
+            "value": "Vibrations"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Respuesta háptica"
+            "value": "Vibración"
           }
         },
         "it": {
@@ -39334,7 +39334,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resposta háptica"
+            "value": "Resposta tátil"
           }
         },
         "pl": {
@@ -41509,7 +41509,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wzmianka o tobie"
+            "value": "Wzmianka o Tobie"
           }
         },
         "da": {
@@ -44628,7 +44628,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jeden zakup, dostępny na każdym urządzeniu z kontem Apple. Numery założycielskie przydzielamy po kolei i zostają przy tobie."
+            "value": "Jeden zakup, dostępny na każdym urządzeniu z kontem Apple. Numery założycielskie przydzielamy po kolei i zostają przy Tobie."
           }
         },
         "pt-BR": {
@@ -47821,7 +47821,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zgłoszenia są sprawdzane, a ten użytkownik zniknie z twojego czatu."
+            "value": "Zgłoszenia są sprawdzane, a ten użytkownik zniknie z Twojego czatu."
           }
         },
         "da": {
@@ -51685,7 +51685,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wspieranie twojego streamera nadal ma znaczenie"
+            "value": "Wspieranie Twojego streamera nadal ma znaczenie"
           }
         },
         "da": {
@@ -53770,7 +53770,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Korzyść Turbo w postaci braku reklam jest powiązana z twoim kontem wewnątrz oficjalnych aplikacji Twitcha i włącza się w momencie, gdy oficjalny odtwarzacz żąda streamu. Embr łączy się jako niezależny klient i nie może przekazać tego uprawnienia systemowi reklamowemu Twitcha. Klienci innych firm kiedyś przekazywali logowanie webowe, aby zażądać streamu bez reklam, ale Twitch zamknął tę drogę — dziś negocjacja odtwarzania zwraca „reklamy włączone” dla wszystkich: członków Turbo, subskrybentów i niezalogowanych widzów."
+            "value": "Korzyść Turbo w postaci braku reklam jest powiązana z Twoim kontem wewnątrz oficjalnych aplikacji Twitcha i włącza się w momencie, gdy oficjalny odtwarzacz żąda streamu. Embr łączy się jako niezależny klient i nie może przekazać tego uprawnienia systemowi reklamowemu Twitcha. Klienci innych firm kiedyś przekazywali logowanie webowe, aby zażądać streamu bez reklam, ale Twitch zamknął tę drogę — dziś negocjacja odtwarzania zwraca „reklamy włączone” dla wszystkich: członków Turbo, subskrybentów i niezalogowanych widzów."
           }
         },
         "da": {
@@ -63673,7 +63673,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Obraźliwe wiadomości są ukrywane. Użytkownicy, których blokujesz, są ukrywani na twoim czacie i zgłaszani twórcy."
+            "value": "Obraźliwe wiadomości są ukrywane. Użytkownicy, których blokujesz, są ukrywani na Twoim czacie i zgłaszani twórcy."
           }
         },
         "pt-BR": {
@@ -67059,7 +67059,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Embr nie zawiera reklam ani śledzenia, a deweloper nie sprzedaje ani nie udostępnia twoich danych. Liczniki użycia i raporty o awariach, które aplikacja wysyła, są anonimowe i opisane poniżej."
+            "value": "Embr nie zawiera reklam ani śledzenia, a deweloper nie sprzedaje ani nie udostępnia Twoich danych. Liczniki użycia i raporty o awariach, które aplikacja wysyła, są anonimowe i opisane poniżej."
           }
         },
         "pt-BR": {
@@ -70592,7 +70592,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Háptica"
+            "value": "Vibración"
           }
         },
         "fi": {
@@ -70604,7 +70604,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Haptique"
+            "value": "Vibration"
           }
         },
         "is": {
@@ -70646,7 +70646,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Háptico"
+            "value": "Resposta tátil"
           }
         },
         "sv": {
@@ -70664,7 +70664,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "觸感回饋"
+            "value": "觸覺回饋"
           }
         }
       }
@@ -72887,7 +72887,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wiadomości, które cię wspominają, zawierają twoje wyróżnione słowa lub pochodzą od wyróżnionych osób, pojawiają się tutaj ze wszystkich otwartych czatów."
+            "value": "Wiadomości, które Cię wspominają, zawierają Twoje wyróżnione słowa lub pochodzą od wyróżnionych osób, pojawiają się tutaj ze wszystkich otwartych czatów."
           }
         },
         "pt-BR": {
@@ -80040,7 +80040,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wylogowuje cię, cofa dostęp Embr do konta Twitch i usuwa wszystko, co Embr przechowuje na tym urządzeniu."
+            "value": "Wylogowuje Cię, cofa dostęp Embr do konta Twitch i usuwa wszystko, co Embr przechowuje na tym urządzeniu."
           }
         },
         "pt-BR": {
@@ -80498,13 +80498,13 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Twitchアカウント · @%@"
+            "value": "Twitch⁠アカウント · @%@"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Twitch 계정 · @%@"
+            "value": "Twitch 계정 · @%@"
           }
         },
         "nb": {
@@ -80534,13 +80534,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Twitch 账户 · @%@"
+            "value": "Twitch 账户 · @%@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Twitch 帳號 · @%@"
+            "value": "Twitch 帳號 · @%@"
           }
         }
       }
@@ -85939,7 +85939,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ekran dla twojego kanału na Twitchu podczas transmisji: czat, następna przerwa na reklamy oraz każdy nowy obserwujący, subskrypcja, raid i Hype Train. Działa też na Apple TV."
+            "value": "Ekran dla Twojego kanału na Twitchu podczas transmisji: czat, następna przerwa na reklamy oraz każdy nowy obserwujący, subskrypcja, raid i Hype Train. Działa też na Apple TV."
           }
         },
         "pt-BR": {
@@ -88990,7 +88990,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Czat, który przeczytasz z drugiego końca pokoju, odliczanie do następnej przerwy na reklamy oraz każdy nowy obserwujący, subskrypcja, raid i Hype Train na bieżąco. Dla twojego kanału na Twitchu lub kanału, który moderujesz. Studio nie pokazuje wideo."
+            "value": "Czat, który przeczytasz z drugiego końca pokoju, odliczanie do następnej przerwy na reklamy oraz każdy nowy obserwujący, subskrypcja, raid i Hype Train na bieżąco. Dla Twojego kanału na Twitchu lub kanału, który moderujesz. Studio nie pokazuje wideo."
           }
         },
         "pt-BR": {
@@ -91361,7 +91361,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Obserwujący na twoim kanale lub kanale, który moderujesz"
+            "value": "Obserwujący na Twoim kanale lub kanale, który moderujesz"
           }
         },
         "pt-BR": {
@@ -95848,7 +95848,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Brak transmisji w twoim harmonogramie."
+            "value": "Brak transmisji w Twoim harmonogramie."
           }
         },
         "pt-BR": {
@@ -96987,7 +96987,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wybierz, co Studio może czytać i robić na twoim kanale. Twitch poprosi cię o zatwierdzenie dokładnie tych uprawnień w telefonie. Możesz je zmienić później w Ustawieniach."
+            "value": "Wybierz, co Studio może czytać i robić na Twoim kanale. Twitch poprosi Cię o zatwierdzenie dokładnie tych uprawnień w telefonie. Możesz je zmienić później w Ustawieniach."
           }
         },
         "pt-BR": {
@@ -104393,7 +104393,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Studio Pro jest twoje"
+            "value": "Studio Pro jest Twoje"
           }
         },
         "pt-BR": {
@@ -105196,7 +105196,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Studio potrzebuje twojego konta Twitch, aby pokazać kanał. Embr nigdy nie widzi twojego hasła."
+            "value": "Studio potrzebuje Twojego konta Twitch, aby pokazać kanał. Embr nigdy nie widzi Twojego hasła."
           }
         },
         "pt-BR": {
@@ -105291,7 +105291,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Studio pokazuje twój kanał lub kanał, który moderujesz. Uprawnienia decydują, co Studio może czytać i robić na Twitchu."
+            "value": "Studio pokazuje Twój kanał lub kanał, który moderujesz. Uprawnienia decydują, co Studio może czytać i robić na Twitchu."
           }
         },
         "pt-BR": {
@@ -106435,7 +106435,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Następny blok reklam i twoje odłożenia"
+            "value": "Następny blok reklam i Twoje odłożenia"
           }
         },
         "pt-BR": {
@@ -108930,7 +108930,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Twitch prosi o zatwierdzenie dokładnie wybranych uprawnień. Embr nigdy nie widzi twojego hasła."
+            "value": "Twitch prosi o zatwierdzenie dokładnie wybranych uprawnień. Embr nigdy nie widzi Twojego hasła."
           }
         },
         "pt-BR": {
@@ -110966,7 +110966,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transmisja zakończyła się o %@. Jeśli to nie ty, sprawdź swoje oprogramowanie do streamingu."
+            "value": "Transmisja zakończyła się o %@. Jeśli to nie Ty, sprawdź swoje oprogramowanie do streamingu."
           }
         },
         "pt-BR": {
@@ -111907,7 +111907,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Centrum dowodzenia twojej transmisji, na telewizorze."
+            "value": "Centrum dowodzenia Twojej transmisji, na telewizorze."
           }
         },
         "pt-BR": {
@@ -113049,7 +113049,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Motywy, kolory akcentu, czcionki czatu i odznaka z płomieniem, którą wszyscy w Embr widzą obok twojej nazwy, z numerem założycielskim, który zostaje przy tobie. Wypróbuj je poniżej. Studio nigdy niczego z tego nie wymaga."
+            "value": "Motywy, kolory akcentu, czcionki czatu i odznaka z płomieniem, którą wszyscy w Embr widzą obok Twojej nazwy, z numerem założycielskim, który zostaje przy Tobie. Wypróbuj je poniżej. Studio nigdy niczego z tego nie wymaga."
           }
         },
         "pt-BR": {
@@ -113237,7 +113237,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jesteś Członkiem Założycielem #%lld. Każdy wygląd jest twój."
+            "value": "Jesteś Członkiem Założycielem #%lld. Każdy wygląd jest Twój."
           }
         },
         "pt-BR": {
@@ -113331,7 +113331,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jesteś Członkiem Założycielem. Każdy wygląd jest twój."
+            "value": "Jesteś Członkiem Założycielem. Każdy wygląd jest Twój."
           }
         },
         "pt-BR": {
@@ -114278,7 +114278,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Każda funkcja Studio Pro jest twoja na iPhonie, iPadzie i Apple TV."
+            "value": "Każda funkcja Studio Pro jest Twoja na iPhonie, iPadzie i Apple TV."
           }
         },
         "pt-BR": {
@@ -114657,7 +114657,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Członek Założyciel\nCzłonek Założyciel to opcjonalny jednorazowy zakup przez Apple, który odblokowuje tylko wygląd. Jeśli jesteś zalogowany na Twitchu, twój identyfikator użytkownika Twitch jest zapisywany z zakupem, wraz z numerem założycielskim oraz wybranym kolorem odznaki i stylem nazwy, aby obok twojej nazwy na czacie mogła pojawić się odznaka z płomieniem. Są one publikowane wszystkim użytkownikom Embr, aby ich aplikacja mogła je pokazywać. Twój token Twitch jest używany jednorazowo do potwierdzenia konta i nie jest przechowywany."
+            "value": "Członek Założyciel\nCzłonek Założyciel to opcjonalny jednorazowy zakup przez Apple, który odblokowuje tylko wygląd. Jeśli jesteś zalogowany na Twitchu, Twój identyfikator użytkownika Twitch jest zapisywany z zakupem, wraz z numerem założycielskim oraz wybranym kolorem odznaki i stylem nazwy, aby obok Twojej nazwy na czacie mogła pojawić się odznaka z płomieniem. Są one publikowane wszystkim użytkownikom Embr, aby ich aplikacja mogła je pokazywać. Twój token Twitch jest używany jednorazowo do potwierdzenia konta i nie jest przechowywany."
           }
         },
         "pt-BR": {
@@ -124793,7 +124793,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ta wiadomość jest już w twoim języku."
+            "value": "Ta wiadomość jest już w Twoim języku."
           }
         },
         "pt-BR": {
@@ -125169,7 +125169,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tłumacz czat pokazuje pod wiadomościami w innym języku tłumaczenie na twój, wykonane na urządzeniu, dla każdego języka pobranego w Ustawieniach › Aplikacje › Tłumacz."
+            "value": "Tłumacz czat pokazuje pod wiadomościami w innym języku tłumaczenie na Twój, wykonane na urządzeniu, dla każdego języka pobranego w Ustawieniach › Aplikacje › Tłumacz."
           }
         },
         "pt-BR": {
@@ -125269,7 +125269,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrir em Nova Janela"
+            "value": "Abrir em nova janela"
           }
         },
         "sv": {
@@ -129926,25 +129926,25 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld osoba napisała od twojego dołączenia"
+                  "value": "%lld osoba napisała od Twojego dołączenia"
                 }
               },
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld osoby napisały od twojego dołączenia"
+                  "value": "%lld osoby napisały od Twojego dołączenia"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld osób napisało od twojego dołączenia"
+                  "value": "%lld osób napisało od Twojego dołączenia"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld osób napisało od twojego dołączenia"
+                  "value": "%lld osób napisało od Twojego dołączenia"
                 }
               }
             }
@@ -134602,7 +134602,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Czaty pozostają tu połączone bez wideo, przy każdym widać, co cię ominęło, a każdy ma własny styl. Na iPadzie mieszczą się trzy obok siebie."
+            "value": "Czaty pozostają tu połączone bez wideo, przy każdym widać, co Cię ominęło, a każdy ma własny styl. Na iPadzie mieszczą się trzy obok siebie."
           }
         },
         "pt-BR": {
@@ -142107,7 +142107,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Motywy, kolory akcentu, czcionki czatu, ikony aplikacji i odznaka z płomieniem, którą wszyscy w Embr widzą obok twojej nazwy, z numerem założycielskim, który zostaje przy tobie, a także eksperymentalne Hyper niskie opóźnienie. Wypróbuj wyglądy poniżej. Oglądanie pozostaje bezpłatne."
+            "value": "Motywy, kolory akcentu, czcionki czatu, ikony aplikacji i odznaka z płomieniem, którą wszyscy w Embr widzą obok Twojej nazwy, z numerem założycielskim, który zostaje przy Tobie, a także eksperymentalne Hyper niskie opóźnienie. Wypróbuj wyglądy poniżej. Oglądanie pozostaje bezpłatne."
           }
         },
         "pt-BR": {
@@ -145275,7 +145275,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Członkowie Założyciele ubierają Embr we własny motyw, kolor i czcionkę czatu, a ta strona też się w nie ubiera. Przymierz dziś jeden wygląd właśnie tutaj. Zobaczysz go tylko ty."
+            "value": "Członkowie Założyciele ubierają Embr we własny motyw, kolor i czcionkę czatu, a ta strona też się w nie ubiera. Przymierz dziś jeden wygląd właśnie tutaj. Zobaczysz go tylko Ty."
           }
         },
         "pt-BR": {
@@ -149518,7 +149518,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ さん、%@ ありがとう！💜"
+            "value": "%@ さん、%@ありがとう！💜"
           }
         },
         "ko": {
@@ -151240,7 +151240,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wypróbuj ten wygląd w swoim czacie w jednej transmisji dziennie. Widzisz go tylko ty, dopóki nie wyjdziesz z transmisji."
+            "value": "Wypróbuj ten wygląd w swoim czacie w jednej transmisji dziennie. Widzisz go tylko Ty, dopóki nie wyjdziesz z transmisji."
           }
         },
         "pt-BR": {
@@ -151335,7 +151335,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wypróbuj ten wygląd na swojej stronie aktywności raz dziennie. Widzisz go tylko ty, dopóki nie wyjdziesz ze strony."
+            "value": "Wypróbuj ten wygląd na swojej stronie aktywności raz dziennie. Widzisz go tylko Ty, dopóki nie wyjdziesz ze strony."
           }
         },
         "pt-BR": {
@@ -152193,7 +152193,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wypróbowujesz wygląd Członka Założyciela w swoim czacie. Widzisz go tylko ty, dopóki nie wyjdziesz z tej transmisji."
+            "value": "Wypróbowujesz wygląd Członka Założyciela w swoim czacie. Widzisz go tylko Ty, dopóki nie wyjdziesz z tej transmisji."
           }
         },
         "pt-BR": {
@@ -159915,7 +159915,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zapisz klip, aby zostawał tutaj, a poprzednie transmisje zachowaj do obejrzenia później. Transmisja, którą przerwiesz w połowie, też czeka tutaj, na każdym z twoich urządzeń."
+            "value": "Zapisz klip, aby zostawał tutaj, a poprzednie transmisje zachowaj do obejrzenia później. Transmisja, którą przerwiesz w połowie, też czeka tutaj, na każdym z Twoich urządzeń."
           }
         },
         "pt-BR": {
@@ -163456,7 +163456,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aurora Boreal"
+            "value": "Aurora boreal"
           }
         },
         "sv": {
@@ -163930,7 +163930,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Linha Vermelha"
+            "value": "Linha vermelha"
           }
         },
         "sv": {
@@ -165161,7 +165161,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fofo & gostoso"
+            "value": "Fofo e aconchegante"
           }
         },
         "sv": {
@@ -171253,7 +171253,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostrar ou Ocultar Chat"
+            "value": "Mostrar ou ocultar chat"
           }
         },
         "pl": {
@@ -171347,7 +171347,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Próximo Layout"
+            "value": "Próximo layout"
           }
         },
         "pl": {
@@ -171441,7 +171441,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ampliar para Preencher"
+            "value": "Ampliar para preencher"
           }
         },
         "pl": {
@@ -171535,7 +171535,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alterar Opacidade"
+            "value": "Alterar opacidade"
           }
         },
         "pl": {
@@ -171629,7 +171629,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Redefinir Tamanho"
+            "value": "Redefinir tamanho"
           }
         },
         "pl": {
@@ -171911,7 +171911,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tocar Duas Vezes"
+            "value": "Tocar duas vezes"
           }
         },
         "pl": {
@@ -172005,7 +172005,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toque com Dois Dedos"
+            "value": "Toque com dois dedos"
           }
         },
         "pl": {
@@ -172099,7 +172099,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinçar para Ampliar"
+            "value": "Pinçar para ampliar"
           }
         },
         "pl": {
@@ -172193,7 +172193,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslizar Entre Layouts"
+            "value": "Deslizar entre layouts"
           }
         },
         "pl": {
@@ -172381,7 +172381,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinçar para Redimensionar"
+            "value": "Pinçar para redimensionar"
           }
         },
         "pl": {
@@ -172475,7 +172475,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mover com Dois Dedos"
+            "value": "Mover com dois dedos"
           }
         },
         "pl": {
@@ -172569,7 +172569,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslizar para Dentro para Mostrar o Chat"
+            "value": "Deslizar para dentro para mostrar o chat"
           }
         },
         "pl": {
@@ -172851,7 +172851,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Encaixar nos Tamanhos"
+            "value": "Encaixar nos tamanhos"
           }
         },
         "pl": {
@@ -172945,7 +172945,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Puxar Além da Borda para Ocultar"
+            "value": "Puxar além da borda para ocultar"
           }
         },
         "pl": {
@@ -173039,7 +173039,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desativar Todos os Gestos"
+            "value": "Desativar todos os gestos"
           }
         },
         "pl": {
@@ -173133,7 +173133,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restaurar Gestos Padrão"
+            "value": "Restaurar gestos padrão"
           }
         },
         "pl": {
@@ -173603,7 +173603,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ampliado para Preencher"
+            "value": "Ampliado para preencher"
           }
         },
         "pl": {
@@ -173697,7 +173697,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajustar à Tela"
+            "value": "Ajustar à tela"
           }
         },
         "pl": {
@@ -174073,7 +174073,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tudo Ativado"
+            "value": "Tudo ativado"
           }
         },
         "pl": {
@@ -174555,7 +174555,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Posłuchaj, twoja wiadomość jest następna"
+            "value": "Posłuchaj, Twoja wiadomość jest następna"
           }
         },
         "pt-BR": {
@@ -174649,7 +174649,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wiedz, kiedy streamer przeczyta twoją wiadomość"
+            "value": "Wiedz, kiedy streamer przeczyta Twoją wiadomość"
           }
         },
         "pt-BR": {
@@ -174931,7 +174931,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ czyta twoją wiadomość"
+            "value": "%@ czyta Twoją wiadomość"
           }
         },
         "pt-BR": {
@@ -175025,7 +175025,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Embr może słuchać na tym urządzeniu i wibrować tuż przed tym, jak %@ przeczyta twoją wiadomość na głos."
+            "value": "Embr może słuchać na tym urządzeniu i wibrować tuż przed tym, jak %@ przeczyta Twoją wiadomość na głos."
           }
         },
         "pt-BR": {
@@ -175689,7 +175689,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Napisy i wiadomości czytane na głos\nEmbr słucha dźwięku transmisji na twoim urządzeniu i zapisuje to, co zostało powiedziane, gdy napisy są włączone, gdy otwarta jest lista „Co powiedziano” oraz przez około minutę po tym, jak napiszesz coś na czacie, aby oznaczać wiadomości czytane na głos przez streamera i zawibrować tuż przed twoją. Oznaczenia możesz wyłączyć w Ustawienia › Napisy. Dźwięk i słowa są tylko w pamięci operacyjnej, nigdy nie opuszczają urządzenia i znikają, gdy wyjdziesz z transmisji. Embr nigdy nie używa mikrofonu. Modele mowy i tłumaczeń pochodzą od Apple i działają na urządzeniu."
+            "value": "Napisy i wiadomości czytane na głos\nEmbr słucha dźwięku transmisji na Twoim urządzeniu i zapisuje to, co zostało powiedziane, gdy napisy są włączone, gdy otwarta jest lista „Co powiedziano” oraz przez około minutę po tym, jak napiszesz coś na czacie, aby oznaczać wiadomości czytane na głos przez streamera i zawibrować tuż przed Twoją. Oznaczenia możesz wyłączyć w Ustawienia › Napisy. Dźwięk i słowa są tylko w pamięci operacyjnej, nigdy nie opuszczają urządzenia i znikają, gdy wyjdziesz z transmisji. Embr nigdy nie używa mikrofonu. Modele mowy i tłumaczeń pochodzą od Apple i działają na urządzeniu."
           }
         },
         "pt-BR": {
@@ -177757,7 +177757,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gdy streamer przeczyta wiadomość z czatu na głos, Embr oznaczy ją na czacie. Embr słyszy transmisję kilka sekund przed tobą, więc może zawibrować tuż przed odczytaniem twojej. Bez napisów słucha przez minutę po tym, jak napiszesz."
+            "value": "Gdy streamer przeczyta wiadomość z czatu na głos, Embr oznaczy ją na czacie. Embr słyszy transmisję kilka sekund przed Tobą, więc może zawibrować tuż przed odczytaniem Twojej. Bez napisów słucha przez minutę po tym, jak napiszesz."
           }
         },
         "pt-BR": {
@@ -179167,7 +179167,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Embr zapisuje to na twoim urządzeniu i zapomina, gdy wyjdziesz z transmisji."
+            "value": "Embr zapisuje to na Twoim urządzeniu i zapomina, gdy wyjdziesz z transmisji."
           }
         },
         "pt-BR": {
@@ -179261,7 +179261,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Embr może zapisać na twoim urządzeniu, co mówi streamer, abyś mógł to przeczytać i wrócić do dowolnej linijki."
+            "value": "Embr może zapisać na Twoim urządzeniu, co mówi streamer, abyś mógł to przeczytać i wrócić do dowolnej linijki."
           }
         },
         "pt-BR": {
@@ -184531,7 +184531,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Motywy, kolory akcentu, czcionki czatu, własny styl dla każdego czatu i dla napisów, ikony aplikacji i odznaka z płomieniem, którą wszyscy w Embr widzą obok twojej nazwy, z numerem założycielskim, który zostaje przy tobie, a także eksperymentalne Hyper niskie opóźnienie. Wypróbuj wyglądy poniżej; oglądanie pozostaje darmowe."
+            "value": "Motywy, kolory akcentu, czcionki czatu, własny styl dla każdego czatu i dla napisów, ikony aplikacji i odznaka z płomieniem, którą wszyscy w Embr widzą obok Twojej nazwy, z numerem założycielskim, który zostaje przy Tobie, a także eksperymentalne Hyper niskie opóźnienie. Wypróbuj wyglądy poniżej; oglądanie pozostaje darmowe."
           }
         },
         "pt-BR": {
@@ -188129,7 +188129,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Udostępniane strony\nGdy udostępniasz kanał, klip, transmisję, kategorię lub zestaw kanałów, Embr tworzy link do strony w embr.midgarcorp.cc. Dodana wiadomość z czatu i imię, którym ją podpisujesz, są zapisane w samym linku, więc może je przeczytać każdy, kto ma link. Serwer Midgar pokazuje stronę i nie przechowuje ani tych słów, ani dziennika otwartych linków. Wiadomość z czatu udostępniana jako obraz jest rysowana na twoim urządzeniu."
+            "value": "Udostępniane strony\nGdy udostępniasz kanał, klip, transmisję, kategorię lub zestaw kanałów, Embr tworzy link do strony w embr.midgarcorp.cc. Dodana wiadomość z czatu i imię, którym ją podpisujesz, są zapisane w samym linku, więc może je przeczytać każdy, kto ma link. Serwer Midgar pokazuje stronę i nie przechowuje ani tych słów, ani dziennika otwartych linków. Wiadomość z czatu udostępniana jako obraz jest rysowana na Twoim urządzeniu."
           }
         },
         "pt-BR": {
