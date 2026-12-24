@@ -120,6 +120,7 @@ final class ChatsViewController: UIViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         isOnScreen = false
+        navigationController?.setNavigationBarHidden(false, animated: animated)
         updateComposerAccessory(animated: animated)
     }
 
@@ -205,12 +206,14 @@ final class ChatsViewController: UIViewController {
     }
 
     /// On a phone held sideways the strip, the chats' headers and the keyboard left no room for the message field, let
-    /// alone for a line of chat, so both step aside while a chat is written in. Only the keyboard's latest frame counts:
+    /// alone for a line of chat, so they step aside while a chat is written in, and there the page's bar with them. Only the keyboard's latest frame counts:
     /// halfway through a turn UIKit also tells of one that is far too tall, and a keyboard pulled down slowly is told of
     /// once the finger lets go.
     private func makeRoomToWrite() {
         let isWriting = shown.contains { controllers[$0]?.isComposing == true }
-        let makes = isWriting && (writingRoom?.height).map { $0 < roomToKeepStrip } ?? false
+        let isLow = OrientationCoordinator.isSideways(view.bounds.size)
+        let makes = isWriting && (writingRoom?.height).map { (makesRoom && isLow) || $0 < roomToKeepStrip } ?? false
+        if isOnScreen { navigationController?.setNavigationBarHidden(makes && isLow, animated: true) }
         guard makes != makesRoom else { return }
         makesRoom = makes
         columnsUnderStrip.isActive = false
