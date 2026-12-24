@@ -25801,25 +25801,25 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "お気に入りの配信中"
+            "value": "いつものチャンネルが配信中"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "내 채널 라이브"
+            "value": "자주 보는 채널 라이브"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的频道正在直播"
+            "value": "你常看的频道正在直播"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的頻道正在直播"
+            "value": "你常看的頻道正在直播"
           }
         },
         "pt-BR": {
@@ -30361,13 +30361,13 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "あなたのチャンネルのうち%lld件でプレイ"
+            "value": "いつものチャンネルのうち%lld件でプレイ"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "내 채널 %lld곳에서 플레이"
+            "value": "자주 보는 채널 %lld곳에서 플레이"
           }
         },
         "nb": {
@@ -30397,13 +30397,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你有 %lld 个频道在玩"
+            "value": "你常看的频道中有 %lld 个在玩"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你有 %lld 個頻道在玩"
+            "value": "你常看的頻道中有 %lld 個在玩"
           }
         }
       }
@@ -37524,25 +37524,25 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "あなたのチャンネル"
+            "value": "いつものチャンネル"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "내 채널"
+            "value": "자주 보는 채널"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的频道"
+            "value": "你常看的频道"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的頻道"
+            "value": "你常看的頻道"
           }
         },
         "pt-BR": {
@@ -156432,13 +156432,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 开播了"
+            "value": "%@ 开⁠播⁠了"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 開台了"
+            "value": "%@ 開⁠台⁠了"
           }
         }
       }
