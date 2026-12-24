@@ -568,32 +568,11 @@ final class TVStudioViewController: UIViewController {
     }
 
     func showMomentForScreenshot(_ moment: String) {
-        let now = Date()
-        switch moment {
-        case "raid":
-            session.apply(.raid(StudioRaid(raiderID: "sample-nightjar", raiderName: "Nightjar", raiderLogin: "nightjar", viewers: 312, profileImageURL: nil)), at: now)
-        case "gift":
-            session.apply(.giftBomb(StudioGiftBomb(id: "shot-gift", gifterID: "sample-copperlark", gifterName: "copperlark", count: 10, tier: .one)), at: now)
-        case "hype":
-            session.apply(.hypeTrain(StudioHypeTrain(id: "shot-hype", phase: .running, level: 3, progress: 680, goal: 1000, total: 2680, expiresAt: now.addingTimeInterval(221), topContributors: [StudioContributor(userName: "copperlark", kind: .subscription, total: 5000), StudioContributor(userName: "quillandmoss", kind: .bits, total: 500)], isGolden: false)), at: now)
-        case "poll":
-            session.apply(.poll(StudioPoll(id: "shot-poll", title: "Next painting?", choices: [StudioChoice(id: "a", title: "Stormy harbour", votes: 58), StudioChoice(id: "b", title: "Northern lights", votes: 31), StudioChoice(id: "c", title: "Foggy forest", votes: 11)], endsAt: now.addingTimeInterval(80), phase: .open)), at: now)
-        case "prediction":
-            session.apply(.prediction(StudioPrediction(id: "shot-prediction", title: "Does the lighthouse get its light tonight?", outcomes: [StudioChoice(id: "y", title: "Yes", votes: 41_200), StudioChoice(id: "n", title: "Not yet", votes: 18_900)], locksAt: now.addingTimeInterval(95), phase: .open)), at: now)
-        case "adsoon":
-            session.seedAdForScreenshot(nextIn: 48)
-        case "adrun":
-            session.apply(.adBreakBegan(StudioAdBreak(startedAt: now.addingTimeInterval(-18), duration: 90, isAutomatic: true)), at: now)
-        case "offline":
-            session.showOfflineForScreenshot()
-        case "actions":
-            Task { [weak self] in
-                try? await Task.sleep(for: .seconds(1))
-                guard let self, let message = self.latestMessageForScreenshot() else { return }
-                self.showActions(for: message)
-            }
-        default:
-            break
+        guard moment == "actions" else { return session.pose(moment) }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard let self, let message = self.latestMessageForScreenshot() else { return }
+            self.showActions(for: message)
         }
     }
 

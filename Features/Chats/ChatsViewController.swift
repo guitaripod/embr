@@ -26,7 +26,7 @@ final class ChatsViewController: UIViewController {
     private var stripHeight: NSLayoutConstraint!
     private var columnsUnderStrip: NSLayoutConstraint!
     private var columnsAtTop: NSLayoutConstraint!
-    private var keyboardFrame: CGRect?
+    private var writingRoom: WritingRoom?
     private var makesRoom = false
     private var stripSource: UICollectionViewDiffableDataSource<Int, StripItem>!
     private var chipStates: [StripItem: ChipState] = [:]
@@ -210,7 +210,7 @@ final class ChatsViewController: UIViewController {
     /// once the finger lets go.
     private func makeRoomToWrite() {
         let isWriting = shown.contains { controllers[$0]?.isComposing == true }
-        let makes = isWriting && roomOverKeyboard.map { $0 < roomToKeepStrip } ?? false
+        let makes = isWriting && (writingRoom?.height).map { $0 < roomToKeepStrip } ?? false
         guard makes != makesRoom else { return }
         makesRoom = makes
         columnsUnderStrip.isActive = false
@@ -221,33 +221,11 @@ final class ChatsViewController: UIViewController {
         view.layoutIfNeeded()
     }
 
-    /// The page's height between its bar and the keyboard, or nil while no keyboard stands at the page's foot. It comes
-    /// from the keyboard's notices, because this page must not own a keyboard guide: UIKit lays out every view that owns
-    /// one as another of them enters the window, as each chat does for its message field, and so laid out the page halfway
-    /// through taking a chat in, with its column still without a place, and never came to rest.
-    private var roomOverKeyboard: CGFloat? {
-        guard let keyboardFrame, let screen = view.window?.windowScene?.screen else { return nil }
-        let keyboard = view.convert(keyboardFrame, from: screen.coordinateSpace)
-        guard keyboard.minY < view.bounds.maxY, keyboard.maxY >= view.bounds.maxY else { return nil }
-        return keyboard.minY - view.safeAreaInsets.top
-    }
-
-    /// The strip and the headers leave and come back inside the keyboard's own movement.
-    @objc private func keyboardWillMove(_ notification: Notification) {
-        guard let info = notification.userInfo,
-              let frame = info[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return } // duo-audit:ignore decides whether the strip of chats steps aside; each chat's composer follows keyboardLayoutGuide
-        keyboardFrame = frame
-        let duration = info[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
-        let curve = info[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt ?? 7
-        let options: UIView.AnimationOptions = [UIView.AnimationOptions(rawValue: curve << 16), .beginFromCurrentState, .allowUserInteraction]
-        UIView.animate(withDuration: duration, delay: 0, options: options) { self.makeRoomToWrite() }
-    }
-
     /// What the strip, the headers, the message field and three lines of chat need between the page's bar and the
     /// keyboard.
     private var roomToKeepStrip: CGFloat {
         let headers = shown.count > 1 ? ChatColumnView.headerRoom : 0
-        return stripHeight.constant + headers + UIFontMetrics(forTextStyle: .body).scaledValue(for: 130)
+        return stripHeight.constant + headers + WritingRoom.needed
     }
 
     private func showHeaders() {
@@ -385,7 +363,7 @@ final class ChatsViewController: UIViewController {
             columns.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             columns.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
         ])
-        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillMove(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil) // duo-audit:ignore decides whether the strip of chats steps aside; each chat's composer follows keyboardLayoutGuide
+        writingRoom = WritingRoom(on: view) { [weak self] in self?.makeRoomToWrite() }
     }
 
     private func setUpEmptyState() {

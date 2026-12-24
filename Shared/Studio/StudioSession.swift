@@ -292,6 +292,11 @@ final class StudioSession {
         publish()
     }
 
+    func warnForScreenshot(ofSpam spam: Bool = false, away: TimeInterval? = nil) {
+        (snapshot.spamWave, snapshot.awayFor) = (spam, away)
+        publish()
+    }
+
     func showOfflineForScreenshot() {
         let now = Date()
         var recap = SessionTally(startedAt: now.addingTimeInterval(-(3 * 3600 + 27 * 60) - 7200))

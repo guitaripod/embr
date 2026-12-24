@@ -39,6 +39,8 @@ final class StudioTopMomentView: UIView {
     private let actionButton: UIButton
     private let dismissButton: UIButton
     private lazy var buttons = UIStackView(arrangedSubviews: [actionButton, dismissButton])
+    private lazy var words = UIStackView(arrangedSubviews: [titleLabel, subtitleLabel])
+    private lazy var row = UIStackView(arrangedSubviews: [avatar, words, buttons])
     private var moment: StudioTopMoment?
     private let images: ImageLoading
 
@@ -55,6 +57,12 @@ final class StudioTopMomentView: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     var focusTargets: [UIView] { [actionButton, dismissButton].filter { !$0.isHidden && !isHidden } }
+
+    /// Whether the chat under the band is a phone's or a narrow window's. Two buttons beside the words leave these no room
+    /// there and stand under them instead.
+    var isNarrow = false {
+        didSet { if isNarrow != oldValue { arrange() } }
+    }
 
     func show(_ moment: StudioTopMoment?, now: Date, canModerate: Bool) {
         let changed = moment.map { self.moment.map { Self.kind($0) } != Self.kind($0) } ?? (self.moment != nil)
@@ -93,11 +101,23 @@ final class StudioTopMomentView: UIView {
             dismissButton.isHidden = false
         }
         buttons.isHidden = actionButton.isHidden && dismissButton.isHidden
+        arrange()
         accessibilityLabel = [titleLabel.text, subtitleLabel.text].compactMap { $0 }.joined(separator: ", ")
         if isHidden || changed {
             animate(visible: true)
             if changed { UIAccessibility.post(notification: .announcement, argument: titleLabel.text) }
         }
+    }
+
+    /// Beside the words a button keeps its title on one line: one that may wrap asks only for the width it had last, and that
+    /// is none at all for a moment while a phone stands up again.
+    private func arrange() {
+        let isUnder = isNarrow && !actionButton.isHidden
+        row.axis = isUnder ? .vertical : .horizontal
+        row.alignment = isUnder ? .fill : .center
+        actionButton.configuration?.titleLineBreakMode = isUnder ? .byWordWrapping : .byTruncatingTail
+        actionButton.setContentHuggingPriority(isUnder ? .defaultLow : .required, for: .horizontal)
+        actionButton.setContentCompressionResistancePriority(isUnder ? .defaultHigh : .required, for: .horizontal)
     }
 
     private func fill(_ event: StudioEvent) {
@@ -188,9 +208,8 @@ final class StudioTopMomentView: UIView {
         avatar.clipsToBounds = true
         avatar.contentMode = .scaleAspectFill
         titleLabel.font = scale.heading(scale.body * 1.25, .heavy, style: .title3)
-        titleLabel.numberOfLines = 3
         subtitleLabel.font = scale.heading(scale.caption * 1.1, .semibold, style: .subheadline)
-        subtitleLabel.numberOfLines = 2
+        [titleLabel, subtitleLabel].forEach { $0.numberOfLines = 0 }
         actionButton.addAction(UIAction { [weak self] _ in
             guard let self, let moment = self.moment else { return }
             self.onAction?(moment)
@@ -199,19 +218,14 @@ final class StudioTopMomentView: UIView {
             guard let self, let moment = self.moment else { return }
             self.onDismiss?(moment)
         }, for: .primaryActionTriggered)
-        let text = UIStackView(arrangedSubviews: [titleLabel, subtitleLabel])
-        text.axis = .vertical
-        text.spacing = 2
+        words.axis = .vertical
+        words.spacing = 2
         buttons.spacing = scale.spacing
-        for view in [buttons, actionButton, dismissButton] {
-            view.setContentHuggingPriority(.required, for: .horizontal)
-            view.setContentCompressionResistancePriority(.required, for: .horizontal)
-        }
-        text.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        let row = UIStackView(arrangedSubviews: [avatar, text, buttons])
+        dismissButton.configuration?.titleLineBreakMode = .byTruncatingTail
+        dismissButton.setContentHuggingPriority(.required, for: .horizontal)
+        dismissButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         row.spacing = scale.spacing
-        row.alignment = .center
-        text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        arrange()
         row.translatesAutoresizingMaskIntoConstraints = false
         addSubview(row)
         NSLayoutConstraint.activate([
@@ -235,6 +249,7 @@ final class StudioLiveMomentView: UIView {
     private let glass = UIView()
     private let titleLabel = UILabel()
     private let trailingLabel = UILabel()
+    private lazy var header = UIStackView(arrangedSubviews: [titleLabel, trailingLabel])
     private let bar = StudioProgressBar()
     private let footLabel = UILabel()
     private let rows = UIStackView()
@@ -298,6 +313,15 @@ final class StudioLiveMomentView: UIView {
         accessibilityLabel = [titleLabel.text, trailingLabel.text, footLabel.text].compactMap { $0 }.joined(separator: ", ")
     }
 
+    /// In large letters the time left stands under the question instead of taking half of its line. There it is as wide as the
+    /// card and must not hold the card to its own width.
+    private func arrange() {
+        let stacks = traitCollection.stacksRows
+        header.axis = stacks ? .vertical : .horizontal
+        trailingLabel.setContentHuggingPriority(stacks ? .defaultLow : .required, for: .horizontal)
+        header.alignment = stacks ? .fill : .firstBaseline
+    }
+
     private func choiceRow(_ title: String, value: Double, winner: Bool) -> UIView {
         let label = UILabel()
         label.text = winner ? "✓ \(title)" : title
@@ -334,19 +358,18 @@ final class StudioLiveMomentView: UIView {
         layer.shadowColor = UIColor.black.cgColor
         titleLabel.font = scale.heading(scale.body * 1.1, .heavy, style: .headline)
         titleLabel.textColor = StudioPalette.text
-        titleLabel.numberOfLines = 2
+        titleLabel.numberOfLines = 3
         trailingLabel.font = scale.digits(scale.body, .semibold)
         trailingLabel.textColor = StudioPalette.muted
-        trailingLabel.setContentHuggingPriority(.required, for: .horizontal)
         trailingLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         footLabel.font = scale.font(scale.caption, style: .footnote)
         footLabel.textColor = StudioPalette.muted
         footLabel.numberOfLines = 2
         rows.axis = .vertical
         rows.spacing = scale.spacing * 0.6
-        let header = UIStackView(arrangedSubviews: [titleLabel, trailingLabel])
         header.spacing = scale.spacing
-        header.alignment = .firstBaseline
+        arrange()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitHorizontalSizeClass.self]) { (card: Self, _) in card.arrange() }
         let column = UIStackView(arrangedSubviews: [header, bar, rows, footLabel])
         column.axis = .vertical
         column.spacing = scale.spacing * 0.7

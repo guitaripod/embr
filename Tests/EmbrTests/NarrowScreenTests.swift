@@ -236,6 +236,50 @@ import UIKit
         #expect(title.bounds.width > 300)
     }
 
+    /// Studio's chat has no width at all for a moment while a phone stands up again, and the button on its band, one letter to
+    /// a line by then, stayed that way.
+    @Test func aStudioBandsButtonIsWholeAgainAfterItHadNoRoom() throws {
+        let window = try Self.window(CGSize(width: 402, height: 400))
+        let band = StudioTopMomentView(scale: .phone), now = Date()
+        band.frame = CGRect(x: 0, y: 0, width: 362, height: 120)
+        window.addSubview(band)
+        band.show(.away(300), now: now, canModerate: true)
+        band.layoutIfNeeded()
+        let button = try #require(band.descendants(of: UIButton.self).first { !$0.isHidden }), fresh = button.bounds.size
+        #expect(fresh.width > fresh.height)
+        for room in [CGFloat(0), 60, 120] {
+            band.frame.size.width = room
+            band.layoutIfNeeded()
+            band.frame.size.width = 362
+            band.layoutIfNeeded()
+            #expect(abs(button.bounds.width - fresh.width) < 1 && abs(button.bounds.height - fresh.height) < 1, "\(button.bounds.size) after \(room) points, \(fresh) before")
+        }
+    }
+
+    /// Two buttons beside a warning's words left these one letter a line on a small iPhone.
+    @Test(arguments: [UIContentSizeCategory.large, .extraExtraExtraLarge])
+    func aStudioWarningHasItsButtonsUnderItsWordsInAPhonesChat(letters: UIContentSizeCategory) throws {
+        let window = try Self.window(CGSize(width: 375, height: 400))
+        window.traitOverrides.preferredContentSizeCategory = letters
+        let band = StudioTopMomentView(scale: .phone)
+        band.isNarrow = true
+        band.translatesAutoresizingMaskIntoConstraints = false
+        window.addSubview(band)
+        NSLayoutConstraint.activate([band.widthAnchor.constraint(equalToConstant: 335), band.topAnchor.constraint(equalTo: window.topAnchor)])
+        band.show(.spamWave, now: Date(), canModerate: true)
+        window.layoutIfNeeded()
+        let buttons = band.descendants(of: UIButton.self).filter { !$0.isHidden }.map { $0.convert($0.bounds, to: band) }
+        let words = band.descendants(of: UILabel.self).filter { label in
+            label.text?.isEmpty == false && !sequence(first: label.superview, next: { $0?.superview }).contains { $0 is UIButton }
+        }
+        #expect(buttons.count == 2 && words.count == 2)
+        #expect(buttons.map(\.minY).min() ?? 0 >= words.map { $0.convert($0.bounds, to: band).maxY }.max() ?? .infinity)
+        #expect(abs(buttons.reduce(0) { $0 + $1.width } + StudioScale.phone.spacing - 311) < 1, "\(buttons)")
+        for label in words {
+            #expect(label.bounds.width == 311 && label.bounds.height >= label.sizeThatFits(CGSize(width: 311, height: CGFloat.greatestFiniteMagnitude)).height - 1, "\(label.text ?? "")")
+        }
+    }
+
     @Test(arguments: languages)
     func everySegmentInASmallPhonesBarShowsItsWholeWord(language: String) throws {
         let bundle = try #require(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))

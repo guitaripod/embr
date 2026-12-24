@@ -28,10 +28,17 @@ final class StudioViewController: UIViewController {
     private let switcher = UISegmentedControl(items: [String(localized: "Chat", comment: "Studio iPhone switch"), String(localized: "Alerts", comment: "Studio iPhone switch")])
     private let chatArea = UIView()
     private let rail = UIStackView()
+    private let alerts = UIStackView()
     private let offlineLabel = UILabel()
+    private let offlineScroll = UIScrollView()
     private let sampleBadge = UILabel()
     private var cancellables = Set<AnyCancellable>()
     private var wide = false
+    private var isLow = false
+    private var makesRoom = false
+    private var writingRoom: WritingRoom?
+    private var chatUnderRest: NSLayoutConstraint?
+    private lazy var chatAtBar = chatArea.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8)
     private var layoutConstraints: [NSLayoutConstraint] = []
     private var shownLive: Bool?
 
@@ -52,7 +59,7 @@ final class StudioViewController: UIViewController {
             isAnonymous: isAnonymous,
             currentUserLogin: userLogin,
             broadcasterLogin: session.snapshot.channel.broadcasterLogin,
-            readOnly: session.snapshot.isSample
+            readOnly: session.snapshot.isSample && isAnonymous
         )
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .fullScreen
@@ -107,6 +114,7 @@ final class StudioViewController: UIViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        navigationController?.setNavigationBarHidden(false, animated: animated)
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
@@ -135,8 +143,11 @@ final class StudioViewController: UIViewController {
             $0.translatesAutoresizingMaskIntoConstraints = false
             chatArea.addSubview($0)
         }
-        feedScroll.addSubview(feed)
-        feed.translatesAutoresizingMaskIntoConstraints = false
+        alerts.axis = .vertical
+        alerts.spacing = 12
+        alerts.addArrangedSubview(feed)
+        alerts.translatesAutoresizingMaskIntoConstraints = false
+        feedScroll.addSubview(alerts)
         feedScroll.alwaysBounceVertical = true
         rail.axis = .vertical
         rail.spacing = scale.spacing
@@ -147,7 +158,9 @@ final class StudioViewController: UIViewController {
         offlineLabel.textColor = StudioPalette.muted
         offlineLabel.numberOfLines = 0
         offlineLabel.textAlignment = .center
-        offlineLabel.isHidden = true
+        offlineLabel.translatesAutoresizingMaskIntoConstraints = false
+        offlineScroll.addSubview(offlineLabel)
+        offlineScroll.isHidden = true
         sampleBadge.text = "  " + String(localized: "SAMPLE STREAM", comment: "Studio sample stream badge") + "  "
         sampleBadge.font = scale.font(scale.caption, .heavy, style: .caption1)
         sampleBadge.backgroundColor = StudioPalette.emberLight
@@ -155,37 +168,35 @@ final class StudioViewController: UIViewController {
         sampleBadge.layer.cornerRadius = 6
         sampleBadge.clipsToBounds = true
         sampleBadge.isHidden = true
-        [onAir, sampleBadge, rail, switcher, chatArea, feedScroll, offlineLabel].forEach {
+        [onAir, sampleBadge, rail, switcher, chatArea, feedScroll, offlineScroll].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview($0)
         }
-        let restingPlace = liveMoment.bottomAnchor.constraint(equalTo: chatArea.bottomAnchor, constant: -84)
-        restingPlace.priority = .defaultHigh - 1
-        let foot = liveMoment.bottomAnchor.constraint(lessThanOrEqualTo: chatArea.bottomAnchor, constant: -scale.spacing)
-        foot.priority = .required - 1
+        let offlineHeight = offlineScroll.contentLayoutGuide.heightAnchor.constraint(equalTo: offlineScroll.safeAreaLayoutGuide.heightAnchor)
+        offlineHeight.priority = .defaultLow
+        writingRoom = WritingRoom(on: view) { [weak self] in self?.makeRoomToWrite() }
         NSLayoutConstraint.activate([
             chatController.view.topAnchor.constraint(equalTo: chatArea.topAnchor),
             chatController.view.leadingAnchor.constraint(equalTo: chatArea.leadingAnchor),
             chatController.view.trailingAnchor.constraint(equalTo: chatArea.trailingAnchor),
             chatController.view.bottomAnchor.constraint(equalTo: chatArea.bottomAnchor),
-            topMoment.topAnchor.constraint(equalTo: chatArea.topAnchor, constant: scale.spacing),
-            topMoment.leadingAnchor.constraint(equalTo: chatArea.leadingAnchor, constant: scale.spacing),
-            topMoment.trailingAnchor.constraint(equalTo: chatArea.trailingAnchor, constant: -scale.spacing),
-            liveMoment.leadingAnchor.constraint(equalTo: chatArea.leadingAnchor, constant: scale.spacing),
-            liveMoment.trailingAnchor.constraint(equalTo: chatArea.trailingAnchor, constant: -scale.spacing),
-            liveMoment.topAnchor.constraint(greaterThanOrEqualTo: chatArea.topAnchor, constant: scale.spacing),
-            restingPlace,
-            foot,
-            feed.topAnchor.constraint(equalTo: feedScroll.contentLayoutGuide.topAnchor),
-            feed.leadingAnchor.constraint(equalTo: feedScroll.frameLayoutGuide.leadingAnchor),
-            feed.trailingAnchor.constraint(equalTo: feedScroll.frameLayoutGuide.trailingAnchor),
-            feed.bottomAnchor.constraint(equalTo: feedScroll.contentLayoutGuide.bottomAnchor),
+            alerts.topAnchor.constraint(equalTo: feedScroll.contentLayoutGuide.topAnchor),
+            alerts.leadingAnchor.constraint(equalTo: feedScroll.frameLayoutGuide.leadingAnchor),
+            alerts.trailingAnchor.constraint(equalTo: feedScroll.frameLayoutGuide.trailingAnchor),
+            alerts.bottomAnchor.constraint(equalTo: feedScroll.contentLayoutGuide.bottomAnchor),
             feedScroll.upAndDownOnly(),
             sampleBadge.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 2),
             sampleBadge.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            offlineLabel.centerXAnchor.constraint(equalTo: chatArea.centerXAnchor),
-            offlineLabel.centerYAnchor.constraint(equalTo: chatArea.centerYAnchor),
-            offlineLabel.leadingAnchor.constraint(greaterThanOrEqualTo: chatArea.leadingAnchor, constant: 24),
+            offlineScroll.topAnchor.constraint(equalTo: chatArea.topAnchor),
+            offlineScroll.leadingAnchor.constraint(equalTo: chatArea.leadingAnchor),
+            offlineScroll.trailingAnchor.constraint(equalTo: chatArea.trailingAnchor),
+            offlineScroll.bottomAnchor.constraint(equalTo: chatArea.bottomAnchor),
+            offlineScroll.upAndDownOnly(),
+            offlineHeight,
+            offlineLabel.centerYAnchor.constraint(equalTo: offlineScroll.contentLayoutGuide.centerYAnchor),
+            offlineLabel.topAnchor.constraint(greaterThanOrEqualTo: offlineScroll.contentLayoutGuide.topAnchor, constant: 12),
+            offlineLabel.centerXAnchor.constraint(equalTo: offlineScroll.frameLayoutGuide.centerXAnchor),
+            offlineLabel.widthAnchor.constraint(equalTo: offlineScroll.frameLayoutGuide.widthAnchor, constant: -48).aheadOfWords(),
         ])
         adClock.onSnooze = { [weak self] in self?.snooze() }
         adClock.onRunAd = { [weak self] in self?.runAd() }
@@ -202,32 +213,46 @@ final class StudioViewController: UIViewController {
         }
     }
 
-    /// Side by side when there is room for a 340-point rail beside a usable chat, stacked otherwise.
-    private func relayout(for size: CGSize) {
-        wide = size.width >= 760
+    /// Side by side when there is room for a rail beside a usable chat, stacked otherwise. A phone lying on its side has no
+    /// height for the ad clock and a switch over the chat, so it is side by side too, and there everything but the chat stands
+    /// in one column that scrolls: nothing is squeezed, and no card covers the few lines of chat.
+    func relayout(for size: CGSize) {
+        isLow = OrientationCoordinator.isSideways(size)
+        wide = isLow || size.width >= 760
+        onAir.isNarrow = !isLow
+        topMoment.isNarrow = !isLow && (wide ? size.width - 416 : size.width) < 600
         NSLayoutConstraint.deactivate(layoutConstraints)
         let guide = view.safeAreaLayoutGuide
-        let margin: CGFloat = wide ? 20 : 12
+        let margin: CGFloat = wide && !isLow ? 20 : 12
+        placeCards(margin: margin)
         var constraints = [
-            onAir.topAnchor.constraint(equalTo: guide.topAnchor, constant: wide ? 12 : 8),
+            onAir.topAnchor.constraint(equalTo: guide.topAnchor, constant: wide && !isLow ? 12 : 8),
             onAir.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: margin),
             onAir.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -margin),
+            chatArea.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: margin),
         ]
         if wide {
+            let usual = feedScroll.widthAnchor.constraint(equalToConstant: 360)
+            usual.priority = .required - 1
             constraints += [
-                chatArea.topAnchor.constraint(equalTo: onAir.bottomAnchor, constant: 16),
-                chatArea.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: margin),
-                chatArea.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -margin),
-                rail.topAnchor.constraint(equalTo: chatArea.topAnchor),
-                rail.leadingAnchor.constraint(equalTo: chatArea.trailingAnchor, constant: 16),
-                rail.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -margin),
-                rail.widthAnchor.constraint(equalToConstant: 360),
-                feedScroll.topAnchor.constraint(equalTo: rail.bottomAnchor, constant: 12),
-                feedScroll.leadingAnchor.constraint(equalTo: rail.leadingAnchor),
-                feedScroll.trailingAnchor.constraint(equalTo: rail.trailingAnchor),
-                feedScroll.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -margin),
+                usual,
+                chatArea.widthAnchor.constraint(greaterThanOrEqualTo: feedScroll.widthAnchor, multiplier: 1.1),
+                feedScroll.leadingAnchor.constraint(equalTo: chatArea.trailingAnchor, constant: 16),
+                feedScroll.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -margin),
                 switcher.topAnchor.constraint(equalTo: onAir.bottomAnchor),
                 switcher.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
+            ]
+            constraints += isLow ? [
+                chatArea.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+                feedScroll.topAnchor.constraint(equalTo: chatArea.topAnchor),
+                feedScroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            ] : [
+                chatArea.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -margin),
+                rail.topAnchor.constraint(equalTo: chatArea.topAnchor),
+                rail.leadingAnchor.constraint(equalTo: feedScroll.leadingAnchor),
+                rail.trailingAnchor.constraint(equalTo: feedScroll.trailingAnchor),
+                feedScroll.topAnchor.constraint(equalTo: rail.bottomAnchor, constant: 12),
+                feedScroll.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -margin),
             ]
         } else {
             constraints += [
@@ -237,8 +262,6 @@ final class StudioViewController: UIViewController {
                 switcher.topAnchor.constraint(equalTo: rail.bottomAnchor, constant: 10),
                 switcher.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: margin),
                 switcher.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -margin),
-                chatArea.topAnchor.constraint(equalTo: switcher.bottomAnchor, constant: 10),
-                chatArea.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: margin),
                 chatArea.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -margin),
                 chatArea.bottomAnchor.constraint(equalTo: view.bottomAnchor),
                 feedScroll.topAnchor.constraint(equalTo: chatArea.topAnchor),
@@ -247,16 +270,75 @@ final class StudioViewController: UIViewController {
                 feedScroll.bottomAnchor.constraint(equalTo: guide.bottomAnchor),
             ]
         }
-        layoutConstraints = constraints
-        NSLayoutConstraint.activate(constraints)
+        layoutConstraints = constraints + cardConstraints(margin: margin)
+        chatUnderRest?.isActive = false
+        chatAtBar.isActive = false
+        chatUnderRest = wide
+            ? chatArea.topAnchor.constraint(equalTo: onAir.bottomAnchor, constant: isLow ? 10 : 16)
+            : chatArea.topAnchor.constraint(equalTo: switcher.bottomAnchor, constant: 10)
+        NSLayoutConstraint.activate(layoutConstraints)
+        (makesRoom ? chatAtBar : chatUnderRest)?.isActive = true
         switcher.isHidden = wide
+        rail.isHidden = adClock.isHidden && (isLow || !wide)
         showSegment()
+    }
+
+    /// The band and the card of a moment stand over the chat, the ad clock beside or above it. On a low page the band runs
+    /// across both columns, and the card and the clock lead the alerts.
+    private func placeCards(margin: CGFloat) {
+        if isLow {
+            view.addSubview(topMoment)
+            alerts.adopt(liveMoment, at: 0)
+            alerts.adopt(rail, at: 1)
+        } else {
+            if topMoment.superview !== chatArea { chatArea.addSubview(topMoment) }
+            if liveMoment.superview !== chatArea { chatArea.addSubview(liveMoment) }
+            if rail.superview !== view { view.insertSubview(rail, belowSubview: chatArea) }
+        }
+    }
+
+    private func cardConstraints(margin: CGFloat) -> [NSLayoutConstraint] {
+        let gap = scale.spacing
+        let band = [
+            topMoment.topAnchor.constraint(equalTo: chatArea.topAnchor, constant: gap),
+            topMoment.leadingAnchor.constraint(equalTo: chatArea.leadingAnchor, constant: gap),
+            topMoment.trailingAnchor.constraint(equalTo: isLow ? feedScroll.trailingAnchor : chatArea.trailingAnchor, constant: -gap),
+        ]
+        guard !isLow else { return band }
+        let restingPlace = liveMoment.bottomAnchor.constraint(equalTo: chatArea.bottomAnchor, constant: -84)
+        restingPlace.priority = .defaultHigh - 1
+        let foot = liveMoment.bottomAnchor.constraint(lessThanOrEqualTo: chatArea.bottomAnchor, constant: -gap)
+        foot.priority = .required - 1
+        return band + [
+            liveMoment.leadingAnchor.constraint(equalTo: chatArea.leadingAnchor, constant: gap),
+            liveMoment.trailingAnchor.constraint(equalTo: chatArea.trailingAnchor, constant: -gap),
+            liveMoment.topAnchor.constraint(greaterThanOrEqualTo: chatArea.topAnchor, constant: gap),
+            restingPlace,
+            foot,
+        ]
+    }
+
+    /// Where the keyboard leaves no room for the message field and a few lines of chat, what stands over the chat steps aside
+    /// while the streamer writes, and stays away until they are done. On a phone lying on its side the page's bar goes too.
+    private func makeRoomToWrite() {
+        let clock = rail.isHidden ? 0 : rail.bounds.height + 10
+        let above = onAir.bounds.height + 18 + (wide ? 0 : clock + switcher.bounds.height + 10)
+        let makes = chatController.isComposing && (writingRoom?.height).map { makesRoom || $0 < above + WritingRoom.needed } ?? false
+        guard makes != makesRoom else { return }
+        makesRoom = makes
+        chatUnderRest?.isActive = false
+        chatAtBar.isActive = false
+        (makes ? chatAtBar : chatUnderRest)?.isActive = true
+        ([onAir] + (wide ? [] : [rail, switcher])).forEach { $0.alpha = makes ? 0 : 1 }
+        navigationController?.setNavigationBarHidden(makes && isLow, animated: true)
+        view.layoutIfNeeded()
     }
 
     private func showSegment() {
         let alerts = !wide && switcher.selectedSegmentIndex == 1
         chatArea.isHidden = alerts
         feedScroll.isHidden = !wide && !alerts
+        offlineScroll.isHidden = alerts || session.snapshot.isLive || session.snapshot.isSample
     }
 
     private func bind() {
@@ -312,8 +394,8 @@ final class StudioViewController: UIViewController {
             : String(localized: "Embr Studio", comment: "Studio screen title")
         fitTitle()
         let live = snapshot.isLive || snapshot.isSample
-        rail.isHidden = adClock.isHidden && wide == false
-        offlineLabel.isHidden = live
+        rail.isHidden = adClock.isHidden && (isLow || !wide)
+        offlineScroll.isHidden = live || chatArea.isHidden
         if !live {
             var lines = [String(localized: "You're offline. Studio comes alive the moment you go live.", comment: "Studio iOS offline")]
             if let segment = snapshot.nextStream {
@@ -511,19 +593,12 @@ final class StudioViewController: UIViewController {
 
     #if DEBUG
     func showMomentForScreenshot(_ moment: String) {
-        let now = Date()
         switch moment {
-        case "raid":
-            session.apply(.raid(StudioRaid(raiderID: "sample-nightjar", raiderName: "Nightjar", raiderLogin: "nightjar", viewers: 312, profileImageURL: nil)), at: now)
-        case "hype":
-            session.apply(.hypeTrain(StudioHypeTrain(id: "shot-hype", phase: .running, level: 3, progress: 680, goal: 1000, total: 2680, expiresAt: now.addingTimeInterval(221), topContributors: [StudioContributor(userName: "copperlark", kind: .subscription, total: 5000)], isGolden: false)), at: now)
-        case "poll":
-            session.apply(.poll(StudioPoll(id: "shot-poll", title: "Next painting?", choices: [StudioChoice(id: "a", title: "Stormy harbour", votes: 58), StudioChoice(id: "b", title: "Northern lights", votes: 31), StudioChoice(id: "c", title: "Foggy forest", votes: 11)], endsAt: now.addingTimeInterval(80), phase: .open)), at: now)
-        case "adsoon":
-            session.seedAdForScreenshot(nextIn: 48)
         case "alerts":
             switcher.selectedSegmentIndex = 1
             showSegment()
+        case "writing", "writingemotes":
+            chatController.raiseKeyboardForScreenshot(emotes: moment == "writingemotes")
         case "activity", "activityperson", "activitythank", "activitytothank", "activitywear":
             openActivity()
             let pose = String(moment.dropFirst("activity".count))
@@ -532,7 +607,7 @@ final class StudioViewController: UIViewController {
                 (self?.navigationController?.topViewController as? ActivityViewController)?.poseForScreenshot(pose)
             }
         default:
-            break
+            session.pose(moment)
         }
     }
     #endif

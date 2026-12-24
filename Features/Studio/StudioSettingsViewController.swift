@@ -9,6 +9,10 @@ import MidgarCore
 @MainActor
 enum StudioLauncher {
     static func openSample(from presenter: UIViewController) {
+        present(samplePage(), from: presenter)
+    }
+
+    static func samplePage() -> StudioViewController {
         let chat = ChatViewModel(room: AppContainer.shared.makeChatRoom(channel: StudioSample.channel, loggedIn: false, mode: .sample))
         let session = StudioSession(
             channel: StudioSample.channel,
@@ -22,7 +26,12 @@ enum StudioLauncher {
             preferences: StudioSettingsStore.shared.current.effectiveAlerts,
             hasPro: { true }
         )
-        present(StudioViewController(session: session, isAnonymous: true, userLogin: nil), from: presenter)
+        #if DEBUG
+        if ScreenshotRouter.option("StudioMoment")?.hasPrefix("writing") == true {
+            return StudioViewController(session: session, isAnonymous: false, userLogin: StudioSample.channel.broadcasterLogin)
+        }
+        #endif
+        return StudioViewController(session: session, isAnonymous: true, userLogin: nil)
     }
 
     static func openOwn(from presenter: UIViewController) async {

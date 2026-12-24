@@ -238,11 +238,17 @@ final class StudioOnAirStripView: UIView {
             .compactMap { $0 }.joined(separator: ", ")
     }
 
-    /// In large letters a phone's line has no room for the channel's name beside its numbers, so these take the place of the
-    /// stream's title under it, of which two words would be left.
+    /// Whether the page is as narrow as an upright phone's.
+    var isNarrow = true {
+        didSet { if isNarrow != oldValue { arrange() } }
+    }
+
+    /// In large letters a narrow page's line has no room for the channel's name beside its numbers, so these take the place of
+    /// the stream's title under it, of which two words would be left. A page wide enough for both on one line is low, and
+    /// leaves the title out for the chat's sake.
     private func arrange() {
-        let stacks = isCompact && traitCollection.stacksRows
-        titleLabel.isHidden = stacks
+        let isLarge = isCompact && traitCollection.stacksRows, stacks = isLarge && isNarrow
+        titleLabel.isHidden = isLarge
         who.alignment = stacks ? .leading : .fill
         (stacks ? who : top).adopt(numbers)
     }
@@ -500,7 +506,7 @@ final class StudioAdClockView: StudioCard {
         timeLabel.minimumScaleFactor = 0.6
         detailLabel.font = scale.font(scale.caption, style: .footnote)
         detailLabel.textColor = StudioPalette.muted
-        detailLabel.numberOfLines = 2
+        detailLabel.numberOfLines = 3
         let middle = scale.ring / 2
         let circle = UIBezierPath(arcCenter: CGPoint(x: middle, y: middle), radius: scale.ring * 0.44, startAngle: -.pi / 2, endAngle: .pi * 1.5, clockwise: true)
         for line in [track, ring] {
@@ -557,9 +563,12 @@ enum StudioButton {
         configuration.titleAlignment = .center
         configuration.image = symbol.flatMap { UIImage(systemName: $0) }
         configuration.imagePadding = 8
+        let centered = NSMutableParagraphStyle()
+        centered.alignment = .center
         configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var updated = attributes
             updated.font = scale.font(scale.caption * 1.05, .semibold, style: .callout)
+            updated.paragraphStyle = centered
             return updated
         }
         let button = UIButton(configuration: configuration)
@@ -577,6 +586,7 @@ final class StudioAlertFeedView: UIView {
     private let fitsWholeRows: Bool
     private var rows: [StudioAlertRowView] = []
     private var shownIDs: [String] = []
+    private lazy var emptyFoot = bottomAnchor.constraint(greaterThanOrEqualTo: empty.bottomAnchor, constant: scale.spacing)
 
     /// `fitsWholeRows` is for a feed given a fixed height rather than a scroll view: it lays its rows out by hand, never
     /// asks for more height than it is given, and shows only the rows that fit whole.
@@ -644,6 +654,7 @@ final class StudioAlertFeedView: UIView {
     func show(_ items: [StudioFeedItem], now: Date) {
         let visible = Array(items.prefix(limit))
         empty.isHidden = !visible.isEmpty
+        emptyFoot.isActive = !fitsWholeRows && visible.isEmpty
         let ids = visible.map { "\($0.id)-\($0.moreFollowers.count)" }
         guard ids != shownIDs else {
             for (row, item) in zip(rows, visible) {
