@@ -144,6 +144,17 @@ final class SearchViewController: UIViewController {
         widthWatch.invalidateIfNeeded(collectionView)
     }
 
+    /// Turning a phone moves the field between the bar and the line under it, and the keyboard goes as it leaves its old
+    /// place. Whoever was typing goes on typing.
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        guard searchController.searchBar.searchTextField.isEditing else { return }
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            guard let self, self.searchController.isActive else { return }
+            self.searchController.searchBar.becomeFirstResponder()
+        }
+    }
+
     /// ⌘F lands here with the field ready to type into.
     func focusSearchField() {
         navigationController?.popToViewController(self, animated: false)

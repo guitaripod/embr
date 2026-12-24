@@ -59,6 +59,7 @@ final class StreamCell: UICollectionViewCell {
     }
 
     func configure(with stream: LiveStream, avatarURL: URL? = nil) {
+        applyThumbnailWidth()
         currentStreamID = stream.id
         currentStream = stream
         nameLabel.text = stream.userName
@@ -149,7 +150,7 @@ final class StreamCell: UICollectionViewCell {
     }
 
     /// The thumbnail follows the window's shape: a sideways row is 80 points tall, which a
-    /// 148-point thumbnail would overflow.
+    /// 148-point thumbnail would overflow. A row made in a sideways window hears of no change, so every row asks as it is filled.
     private func applyThumbnailWidth() {
         let width = Self.thumbnailWidth(for: traitCollection)
         guard thumbnailWidthConstraint.constant != width else { return }

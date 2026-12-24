@@ -259,7 +259,9 @@ final class ChannelVideosViewController: UIViewController {
             view.addSubview(v)
             NSLayoutConstraint.activate([
                 v.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-                v.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+                v.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+                v.leadingAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 32),
+                v.trailingAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -32),
             ])
         }
         emptyView.isHidden = true

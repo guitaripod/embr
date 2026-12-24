@@ -476,7 +476,10 @@ final class EmptyStateView: UIView {
             stack.topAnchor.constraint(equalTo: topAnchor),
             stack.bottomAnchor.constraint(equalTo: bottomAnchor),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor)
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            label.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            footnoteLabel.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            wishForRoom(),
         ])
 
         iconView.isAccessibilityElement = false
@@ -486,6 +489,14 @@ final class EmptyStateView: UIView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    /// As wide as the page lets it be. A message that wrapped is only as wide as its longest line and never learns that the
+    /// page has grown around it, so after a turn it kept to the narrow column of an upright phone.
+    private func wishForRoom() -> NSLayoutConstraint {
+        let wish = widthAnchor.constraint(equalToConstant: 2_000)
+        wish.priority = .defaultLow + 10
+        return wish
+    }
 
     /// A filled primary button under the message, with an optional smaller note beneath it.
     func setAction(title: String, footnote: String?, handler: @escaping () -> Void) {
