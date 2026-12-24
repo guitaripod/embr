@@ -384,9 +384,9 @@ final class StudioViewController: UIViewController {
     /// A quick message beyond the first shows a lock without Studio Pro and opens the paywall instead of sending.
     private func quickMessageAction(_ text: String, locked: Bool) -> UIAction {
         if locked {
-            return UIAction(title: text, subtitle: String(localized: "Studio Pro", comment: "Studio quick message locked"), image: UIImage(systemName: "lock.fill")) { [weak self] _ in self?.showPro() }
+            return UIAction(title: text.holdingNumbers, subtitle: String(localized: "Studio Pro", comment: "Studio quick message locked"), image: UIImage(systemName: "lock.fill")) { [weak self] _ in self?.showPro() }
         }
-        return UIAction(title: text) { [weak self] _ in
+        return UIAction(title: text.holdingNumbers) { [weak self] _ in
             self?.perform({ [weak self] in _ = try await self?.session.chat.send(text) }, success: String(localized: "Sent to chat", comment: "Studio toast"))
         }
     }

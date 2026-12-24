@@ -347,7 +347,7 @@ final class StudioQuickMessagesViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "cell", for: indexPath)
         var content = cell.defaultContentConfiguration()
-        content.text = messages[indexPath.row]
+        content.text = messages[indexPath.row].holdingNumbers
         content.textProperties.numberOfLines = 0
         cell.contentConfiguration = content
         return cell

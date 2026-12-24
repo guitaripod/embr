@@ -185600,7 +185600,7 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tilføj en chatbesked"
+            "value": "Tilføj en chat­besked"
           }
         },
         "de": {
@@ -185773,13 +185773,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拷贝 Twitch 链接"
+            "value": "拷贝 Twitch 链⁠接"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "拷貝 Twitch 連結"
+            "value": "拷貝 Twitch 連⁠結"
           }
         }
       }

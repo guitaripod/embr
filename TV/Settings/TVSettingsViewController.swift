@@ -504,7 +504,7 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
             studio.update { $0.announcesAds.toggle() }
         case .quickMessages:
             navigationController?.pushViewController(
-                TVTextViewController(title: String(localized: "Quick Messages", comment: "Studio settings row"), text: studio.quickMessages.map { "• \($0)" }.joined(separator: "\n\n") + "\n\n" + String(localized: "Write your own in Embr on iPhone or iPad: Settings > Embr Studio > Quick Messages. They reach the Apple TV through iCloud.", comment: "Studio quick messages help")),
+                TVTextViewController(title: String(localized: "Quick Messages", comment: "Studio settings row"), text: studio.quickMessages.map { "• \($0.holdingNumbers)" }.joined(separator: "\n\n") + "\n\n" + String(localized: "Write your own in Embr on iPhone or iPad: Settings > Embr Studio > Quick Messages. They reach the Apple TV through iCloud.", comment: "Studio quick messages help")),
                 animated: true
             )
         case .account:
