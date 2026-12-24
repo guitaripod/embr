@@ -59,8 +59,10 @@ public struct HelixRequestFactory: Sendable {
         get("games", items: [("igdb_id", String(igdbID))], token: token)
     }
 
+    /// The streams of those of `ids` (Helix takes up to 100) that are live. The page size is named because the one
+    /// Twitch documents for a request without it is 20, fewer than a search or a list of favorites asks about.
     public func streamsByUserIDs(_ ids: [String], token: String) -> HTTPRequest {
-        get("streams", items: [("type", "live")] + ids.map { ("user_id", $0) }, token: token)
+        get("streams", items: [("type", "live"), ("first", "100")] + ids.map { ("user_id", $0) }, token: token)
     }
 
     public func topGames(first: Int = 20, after: String? = nil, token: String) -> HTTPRequest {

@@ -21,6 +21,17 @@ struct HelixListsTests {
         #expect(items.contains(URLQueryItem(name: "after", value: "CURSOR")))
     }
 
+    @Test("live streams by channel ask for a page that holds every channel named")
+    func streamsByUserIDsRequest() throws {
+        let ids = (1...60).map(String.init)
+        let request = factory.streamsByUserIDs(ids, token: "tok")
+        let components = try #require(URLComponents(url: request.url, resolvingAgainstBaseURL: false))
+        #expect(components.path == "/helix/streams")
+        let items = components.queryItems ?? []
+        #expect(items.filter { $0.name == "user_id" }.compactMap(\.value) == ids)
+        #expect(items.contains(URLQueryItem(name: "first", value: "100")))
+    }
+
     @Test("userEmotes names the user and optionally the broadcaster, with no page size")
     func userEmotesRequest() throws {
         let request = factory.userEmotes(userID: "7", broadcasterID: "9", after: "NEXT", token: "tok")
