@@ -131,6 +131,7 @@ final class WhisperThreadViewController: UIViewController {
             column.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -8),
             column.leadingAnchor.constraint(equalTo: scroll.frameLayoutGuide.leadingAnchor, constant: 16),
             column.trailingAnchor.constraint(equalTo: scroll.frameLayoutGuide.trailingAnchor, constant: -16),
+            scroll.upAndDownOnly(),
             column.heightAnchor.constraint(greaterThanOrEqualTo: scroll.safeAreaLayoutGuide.heightAnchor, constant: -24),
             field.heightAnchor.constraint(greaterThanOrEqualToConstant: 40),
             bar.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor),

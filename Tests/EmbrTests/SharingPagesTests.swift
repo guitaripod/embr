@@ -102,6 +102,32 @@ import UIKit
         #expect(address.intrinsicContentSize.width > address.bounds.width && address.convert(address.bounds, to: column).maxX <= 343 - 14)
     }
 
+    /// The line as the friend will see it stands over the fields, so each row it wrapped onto pushed them behind the keyboard.
+    @Test func whatIsWrittenStaysInViewWhileItGrows() throws {
+        let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        let host = UIViewController(), page = ShareComposerViewController(page: .clip(clip(url: nil)))
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        host.addChild(page)
+        host.view.addSubview(page.view)
+        page.didMove(toParent: host)
+        page.view.frame = CGRect(x: 0, y: 0, width: 375, height: 320)
+        page.view.layoutIfNeeded()
+        let fields = page.view.descendants(of: UITextField.self), scroll = try #require(page.view.descendants(of: UIScrollView.self).first)
+        try #require(fields.count == 2 && fields[0].becomeFirstResponder())
+        page.write("he walks into the boss room", signed: "Mika")
+        page.view.layoutIfNeeded()
+        let resting = scroll.contentOffset.y
+        page.write("he walks into the boss room with no potions, no shield, one heart left and all of chat yelling stop", signed: "Mika")
+        page.view.layoutIfNeeded()
+        #expect(scroll.contentOffset.y > resting, "\(resting) then \(scroll.contentOffset.y) of \(scroll.contentSize.height)")
+        for field in fields {
+            let place = field.convert(field.bounds, to: page.view)
+            #expect(place.minY >= scroll.frame.minY && place.maxY <= scroll.frame.maxY, "\(place) in \(scroll.frame)")
+        }
+    }
+
     @Test func aSharedLineIsDrawnAsChatWithItsWriterOrSomeone() throws {
         let line = try #require(SharedLine(name: "Ville", text: "KEKW he said it"))
         #expect(line.message(at: 0).author.displayName == "Ville")

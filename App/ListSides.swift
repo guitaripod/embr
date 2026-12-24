@@ -9,6 +9,15 @@ extension NSLayoutConstraint {
     }
 }
 
+extension UIScrollView {
+    /// Makes what a page scrolls as wide as the page, for a column that is held to the page's own sides. Left without a width
+    /// the content is zero points wide: a finger scrolls it all the same, but UIKit passes over every call to bring a part of
+    /// it into view, such as the field a keyboard covers.
+    func upAndDownOnly() -> NSLayoutConstraint {
+        contentLayoutGuide.widthAnchor.constraint(equalTo: frameLayoutGuide.widthAnchor)
+    }
+}
+
 /// How the list of a room stands between the sides of its page.
 extension UICollectionView {
     /// Holds the list beside whatever covers one side of `page`, an iPad's sidebar or an iPhone Duo's bars, and lets it reach

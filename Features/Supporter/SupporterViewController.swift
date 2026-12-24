@@ -171,6 +171,7 @@ final class SupporterViewController: UIViewController {
             stack.widthAnchor.constraint(lessThanOrEqualTo: scrollView.frameLayoutGuide.widthAnchor),
             stack.widthAnchor.constraint(lessThanOrEqualToConstant: 600),
             stack.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor).withPriority(.defaultHigh),
+            scrollView.upAndDownOnly(),
         ])
     }
 

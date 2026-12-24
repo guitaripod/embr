@@ -181,6 +181,7 @@ final class ChannelEventDetailViewController: UIViewController {
             stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -28),
             stack.leadingAnchor.constraint(equalTo: scroll.frameLayoutGuide.leadingAnchor, constant: 20),
             stack.trailingAnchor.constraint(equalTo: scroll.frameLayoutGuide.trailingAnchor, constant: -20),
+            scroll.upAndDownOnly(),
             stack.widthAnchor.constraint(lessThanOrEqualToConstant: 640),
         ])
 

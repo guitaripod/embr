@@ -45,6 +45,7 @@ final class ActivityPersonViewController: UIViewController {
             stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -32),
             stack.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor),
+            scroll.upAndDownOnly(),
         ])
         store.changes
             .receive(on: DispatchQueue.main)

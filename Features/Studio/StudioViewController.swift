@@ -180,6 +180,7 @@ final class StudioViewController: UIViewController {
             feed.leadingAnchor.constraint(equalTo: feedScroll.frameLayoutGuide.leadingAnchor),
             feed.trailingAnchor.constraint(equalTo: feedScroll.frameLayoutGuide.trailingAnchor),
             feed.bottomAnchor.constraint(equalTo: feedScroll.contentLayoutGuide.bottomAnchor),
+            feedScroll.upAndDownOnly(),
             sampleBadge.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 2),
             sampleBadge.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             offlineLabel.centerXAnchor.constraint(equalTo: chatArea.centerXAnchor),

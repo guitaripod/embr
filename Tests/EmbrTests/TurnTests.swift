@@ -403,6 +403,27 @@ private final class TurningWindow {
         #expect(heights[1] < heights[0] && heights[2] == heights[0], "\(heights)")
     }
 
+    /// A column held to its page's sides leaves what the page scrolls zero points wide, and UIKit then passes over every call to
+    /// bring a part of it into view.
+    @Test(arguments: ["Founding Member", "Studio Pro", "Subtitle Look", "Chat Message"])
+    func aPageBringsItsFootIntoView(name: String) async throws {
+        let clip = Clip(id: "a", broadcasterID: "1", broadcasterName: "Moss", creatorName: "Crane", title: "Farm", viewCount: 1, createdAt: .now, thumbnailURL: nil, url: nil)
+        let page: UIViewController = switch name {
+        case "Founding Member": SupporterViewController(placement: .settings)
+        case "Studio Pro": StudioProViewController()
+        case "Subtitle Look": SubtitleLookViewController(subtitles: nil)
+        default: ShareComposerViewController(page: .clip(clip))
+        }
+        let window = try TurningWindow(page)
+        defer { window.close() }
+        let scroll = try #require(page.view.subviews.compactMap { $0 as? UIScrollView }.first)
+        try await window.turn(to: CGSize(width: 375, height: 300)) { scroll.contentSize.height > 400 }
+        let foot = CGRect(x: 40, y: scroll.contentSize.height - 20, width: 20, height: 20)
+        #expect(!scroll.bounds.intersects(foot))
+        scroll.scrollRectToVisible(foot, animated: false)
+        #expect(scroll.bounds.contains(foot) && scroll.contentSize.width == scroll.bounds.width, "\(foot) in \(scroll.bounds) of \(scroll.contentSize)")
+    }
+
     /// A phone hangs an integrated search field from the toolbar, which Settings does not have: the field lay across the page's
     /// first row from one edge of the screen to the other.
     @Test func settingsSearchFieldStandsInTheBarOnAPhonesSide() async throws {

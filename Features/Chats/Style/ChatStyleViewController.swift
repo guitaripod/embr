@@ -119,6 +119,7 @@ final class ChatStyleViewController: UIViewController {
             controls.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
             controls.leadingAnchor.constraint(equalTo: readable.leadingAnchor, constant: -20),
             controls.trailingAnchor.constraint(equalTo: readable.trailingAnchor, constant: 20),
+            scrollView.upAndDownOnly(),
         ])
     }
 

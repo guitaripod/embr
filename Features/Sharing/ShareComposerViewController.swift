@@ -73,18 +73,19 @@ final class ShareComposerViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        guard scroll.bounds.height != pageHeight else { return }
+        pageHeight = scroll.bounds.height
         keepFieldsInView()
     }
 
-    /// What is being written stays above the keyboard: both fields where there is room for them, else the one in use.
+    /// What is being written stays above the keyboard, also when a line that wraps makes the card over it higher: both fields
+    /// where there is room for them, else the one in use.
     private func keepFieldsInView() {
-        guard scroll.bounds.height != pageHeight else { return }
-        pageHeight = scroll.bounds.height
         guard let input = [field, nameField].first(where: \.isFirstResponder) else { return }
         scroll.layoutIfNeeded()
         let room = scroll.bounds.inset(by: scroll.adjustedContentInset).height
-        let shown: UIView = fields.bounds.height + 24 <= room ? fields : input
-        scroll.scrollRectToVisible(scroll.convert(shown.bounds, from: shown).insetBy(dx: 0, dy: -12), animated: false)
+        let gap = content.customSpacing(after: fields), shown: UIView = fields.bounds.height + 2 * gap <= room ? fields : input
+        scroll.scrollRectToVisible(scroll.convert(shown.bounds, from: shown).insetBy(dx: 0, dy: -gap), animated: false)
     }
 
     #if DEBUG
@@ -110,6 +111,7 @@ final class ShareComposerViewController: UIViewController {
         shareButton.isEnabled = line != nil
         noteLabel.text = Self.note(for: refusal, length: text.unicodeScalars.count)
         noteLabel.textColor = refusal == nil || refusal == .empty ? Theme.secondaryText : NoticePalette.problem.color
+        keepFieldsInView()
     }
 
     private static func note(for refusal: SharedLine.Refusal?, length: Int) -> String {
@@ -218,7 +220,7 @@ final class ShareComposerViewController: UIViewController {
             artwork.widthAnchor.constraint(equalToConstant: 78),
             artwork.heightAnchor.constraint(equalToConstant: 52),
             rule.heightAnchor.constraint(equalToConstant: 1 / max(1, traitCollection.displayScale)),
-            scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scroll.topAnchor.constraint(equalTo: view.topAnchor),
             scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scroll.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
@@ -227,6 +229,7 @@ final class ShareComposerViewController: UIViewController {
             content.centerXAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerXAnchor),
             content.widthAnchor.constraint(lessThanOrEqualToConstant: 520),
             wide,
+            scroll.upAndDownOnly(),
         ])
     }
 
