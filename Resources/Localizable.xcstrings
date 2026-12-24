@@ -836,7 +836,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 방송 중"
+            "value": "%@⁠님이 방송 중"
           }
         },
         "zh-Hans": {
@@ -930,7 +930,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님은 오프라인입니다."
+            "value": "%@⁠님은 오프라인입니다."
           }
         },
         "zh-Hans": {
@@ -1119,7 +1119,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님은 지금 방송 중이 아닙니다."
+            "value": "%@⁠님은 지금 방송 중이 아닙니다."
           }
         },
         "zh-Hans": {
@@ -2352,7 +2352,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님의 방송이 종료되었습니다"
+            "value": "%@⁠님의 방송이 종료되었습니다"
           }
         },
         "zh-Hans": {
@@ -10832,7 +10832,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님을 밴했습니다"
+            "value": "%@⁠님을 밴했습니다"
           }
         },
         "zh-Hans": {
@@ -11591,7 +11591,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님을 차단했습니다"
+            "value": "%@⁠님을 차단했습니다"
           }
         },
         "zh-Hans": {
@@ -11685,7 +11685,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님을 차단했습니다."
+            "value": "%@⁠님을 차단했습니다."
           }
         },
         "zh-Hans": {
@@ -11779,7 +11779,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님을 차단했습니다. 이제 해당 사용자의 메시지는 숨겨집니다."
+            "value": "%@⁠님을 차단했습니다. 이제 해당 사용자의 메시지는 숨겨집니다."
           }
         },
         "zh-Hans": {
@@ -27982,7 +27982,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@로 된 “%2$@” 검색 결과가 없습니다."
+            "value": "%1$@⁠로 된 “%2$@” 검색 결과가 없습니다."
           }
         },
         "zh-Hans": {
@@ -30443,7 +30443,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@에서 재생 중"
+            "value": "%@⁠에서 재생 중"
           }
         },
         "zh-Hans": {
@@ -36033,7 +36033,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이전 %@에서 상승"
+            "value": "이전 %@⁠에서 상승"
           }
         },
         "nb": {
@@ -36600,7 +36600,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님에게 귓속말"
+            "value": "%@⁠님에게 귓속말"
           }
         },
         "nb": {
@@ -44504,7 +44504,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@부터 Twitch 이용"
+            "value": "%@⁠부터 Twitch 이용"
           }
         },
         "zh-Hans": {
@@ -47233,7 +47233,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님에게 답장"
+            "value": "%@⁠님에게 답장"
           }
         },
         "zh-Hans": {
@@ -47609,7 +47609,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님을 신고했습니다."
+            "value": "%@⁠님을 신고했습니다."
           }
         },
         "zh-Hans": {
@@ -47703,7 +47703,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님을 신고했습니다. 이제 해당 사용자의 메시지는 숨겨집니다."
+            "value": "%@⁠님을 신고했습니다. 이제 해당 사용자의 메시지는 숨겨집니다."
           }
         },
         "zh-Hans": {
@@ -53463,7 +53463,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@님을 %2$lld초 동안 타임아웃했습니다"
+            "value": "%1$@⁠님을 %2$lld초 동안 타임아웃했습니다"
           }
         },
         "zh-Hans": {
@@ -54034,7 +54034,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님의 밴을 해제했습니다"
+            "value": "%@⁠님의 밴을 해제했습니다"
           }
         },
         "zh-Hans": {
@@ -54222,7 +54222,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님의 차단을 해제했습니다 · 채팅을 다시 열면 표시됩니다"
+            "value": "%@⁠님의 차단을 해제했습니다 · 채팅을 다시 열면 표시됩니다"
           }
         },
         "zh-Hans": {
@@ -57621,7 +57621,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님의 클립"
+            "value": "%@⁠님의 클립"
           }
         },
         "zh-Hans": {
@@ -65730,7 +65730,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@(으)로 로그인됨"
+            "value": "%@⁠(으)로 로그인됨"
           }
         },
         "nb": {
@@ -68740,7 +68740,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "@%@를 밴할까요?"
+            "value": "@%@⁠를 밴할까요?"
           }
         },
         "nb": {
@@ -73157,7 +73157,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 %@님을 밴했습니다"
+            "value": "%@⁠님이 %@⁠님을 밴했습니다"
           }
         },
         "nb": {
@@ -73251,7 +73251,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 %@님의 밴을 해제했습니다"
+            "value": "%@⁠님이 %@⁠님의 밴을 해제했습니다"
           }
         },
         "nb": {
@@ -73345,7 +73345,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 %@님을 %@ 동안 타임아웃했습니다"
+            "value": "%@⁠님이 %@⁠님을 %@ 동안 타임아웃했습니다"
           }
         },
         "nb": {
@@ -73439,7 +73439,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 %@님을 타임아웃했습니다"
+            "value": "%@⁠님이 %@⁠님을 타임아웃했습니다"
           }
         },
         "nb": {
@@ -73533,7 +73533,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 %@님의 타임아웃을 해제했습니다"
+            "value": "%@⁠님이 %@⁠님의 타임아웃을 해제했습니다"
           }
         },
         "nb": {
@@ -73627,7 +73627,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 %@님의 메시지를 삭제했습니다"
+            "value": "%@⁠님이 %@⁠님의 메시지를 삭제했습니다"
           }
         },
         "nb": {
@@ -73721,7 +73721,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 %@님에게 경고했습니다"
+            "value": "%@⁠님이 %@⁠님에게 경고했습니다"
           }
         },
         "nb": {
@@ -73815,7 +73815,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 %@님을 모더레이터로 지정했습니다"
+            "value": "%@⁠님이 %@⁠님을 모더레이터로 지정했습니다"
           }
         },
         "nb": {
@@ -73909,7 +73909,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 %@님의 모더레이터를 해제했습니다"
+            "value": "%@⁠님이 %@⁠님의 모더레이터를 해제했습니다"
           }
         },
         "nb": {
@@ -74003,7 +74003,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 %@님을 VIP로 지정했습니다"
+            "value": "%@⁠님이 %@⁠님을 VIP로 지정했습니다"
           }
         },
         "nb": {
@@ -74097,7 +74097,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 %@님의 VIP를 해제했습니다"
+            "value": "%@⁠님이 %@⁠님의 VIP를 해제했습니다"
           }
         },
         "nb": {
@@ -74191,7 +74191,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 %@님에게 레이드했습니다"
+            "value": "%@⁠님이 %@⁠님에게 레이드했습니다"
           }
         },
         "nb": {
@@ -74285,7 +74285,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 레이드를 취소했습니다"
+            "value": "%@⁠님이 레이드를 취소했습니다"
           }
         },
         "nb": {
@@ -74379,7 +74379,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 채팅을 지웠습니다"
+            "value": "%@⁠님이 채팅을 지웠습니다"
           }
         },
         "nb": {
@@ -74473,7 +74473,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 슬로우 모드를 켰습니다 (%@)"
+            "value": "%@⁠님이 슬로우 모드를 켰습니다 (%@)"
           }
         },
         "nb": {
@@ -74567,7 +74567,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 슬로우 모드를 켰습니다"
+            "value": "%@⁠님이 슬로우 모드를 켰습니다"
           }
         },
         "nb": {
@@ -74661,7 +74661,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 슬로우 모드를 껐습니다"
+            "value": "%@⁠님이 슬로우 모드를 껐습니다"
           }
         },
         "nb": {
@@ -74755,7 +74755,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 팔로워 전용 채팅을 켰습니다"
+            "value": "%@⁠님이 팔로워 전용 채팅을 켰습니다"
           }
         },
         "nb": {
@@ -74849,7 +74849,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 팔로워 전용 채팅을 껐습니다"
+            "value": "%@⁠님이 팔로워 전용 채팅을 껐습니다"
           }
         },
         "nb": {
@@ -74943,7 +74943,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 이모티콘 전용 채팅을 켰습니다"
+            "value": "%@⁠님이 이모티콘 전용 채팅을 켰습니다"
           }
         },
         "nb": {
@@ -75037,7 +75037,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 이모티콘 전용 채팅을 껐습니다"
+            "value": "%@⁠님이 이모티콘 전용 채팅을 껐습니다"
           }
         },
         "nb": {
@@ -75131,7 +75131,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 구독자 전용 채팅을 켰습니다"
+            "value": "%@⁠님이 구독자 전용 채팅을 켰습니다"
           }
         },
         "nb": {
@@ -75225,7 +75225,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 구독자 전용 채팅을 껐습니다"
+            "value": "%@⁠님이 구독자 전용 채팅을 껐습니다"
           }
         },
         "nb": {
@@ -75319,7 +75319,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 중복 금지 모드를 켰습니다"
+            "value": "%@⁠님이 중복 금지 모드를 켰습니다"
           }
         },
         "nb": {
@@ -75413,7 +75413,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 중복 금지 모드를 껐습니다"
+            "value": "%@⁠님이 중복 금지 모드를 껐습니다"
           }
         },
         "nb": {
@@ -75507,7 +75507,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 AutoMod 규칙을 변경했습니다"
+            "value": "%@⁠님이 AutoMod 규칙을 변경했습니다"
           }
         },
         "nb": {
@@ -75601,7 +75601,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 %@님의 밴 해제 요청에 답했습니다"
+            "value": "%@⁠님이 %@⁠님의 밴 해제 요청에 답했습니다"
           }
         },
         "nb": {
@@ -75696,7 +75696,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 %@을(를) 사용했습니다"
+            "value": "%@⁠님이 %@⁠을(를) 사용했습니다"
           }
         },
         "nb": {
@@ -78224,7 +78224,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@님에게 답장: %2$@"
+            "value": "%1$@⁠님에게 답장: %2$@"
           }
         },
         "pl": {
@@ -81355,7 +81355,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님이 구독을 연장했어요"
+            "value": "%@⁠님이 구독을 연장했어요"
           }
         },
         "nb": {
@@ -81450,7 +81450,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님이 %@ 기부했어요"
+            "value": "%@⁠님이 %@ 기부했어요"
           }
         },
         "nb": {
@@ -81545,7 +81545,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님이 팔로우했어요"
+            "value": "%@⁠님이 팔로우했어요"
           }
         },
         "nb": {
@@ -81804,7 +81804,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님이 구독 %lld개를 선물했어요"
+            "value": "%@⁠님이 구독 %lld개를 선물했어요"
           }
         },
         "pl": {
@@ -82077,7 +82077,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님이 %@ 님에게 구독을 선물했어요"
+            "value": "%@⁠님이 %@⁠님에게 구독을 선물했어요"
           }
         },
         "nb": {
@@ -82172,7 +82172,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님이 오프라인이에요"
+            "value": "%@⁠님이 오프라인이에요"
           }
         },
         "nb": {
@@ -82267,7 +82267,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님이 %@명과 함께 레이드 중이에요"
+            "value": "%@⁠님이 %@명과 함께 레이드 중이에요"
           }
         },
         "nb": {
@@ -82552,7 +82552,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님이 선물을 이어 나눴어요"
+            "value": "%@⁠님이 선물을 이어 나눴어요"
           }
         },
         "nb": {
@@ -82837,7 +82837,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님이 %@명과 함께 레이드했어요"
+            "value": "%@⁠님이 %@명과 함께 레이드했어요"
           }
         },
         "nb": {
@@ -83026,7 +83026,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님이 %@ 교환했어요"
+            "value": "%@⁠님이 %@ 교환했어요"
           }
         },
         "nb": {
@@ -83139,7 +83139,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님이 재구독 · %lld개월"
+            "value": "%@⁠님이 재구독 · %lld개월"
           }
         },
         "nb": {
@@ -83234,7 +83234,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님이 구독했어요"
+            "value": "%@⁠님이 구독했어요"
           }
         },
         "nb": {
@@ -83329,7 +83329,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님이 Prime으로 구독했어요"
+            "value": "%@⁠님이 Prime으로 구독했어요"
           }
         },
         "nb": {
@@ -83424,7 +83424,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님이 10분 동안 타임아웃됨"
+            "value": "%@⁠님이 10분 동안 타임아웃됨"
           }
         },
         "nb": {
@@ -84605,7 +84605,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld/%lld"
+            "value": "%lld / %lld"
           }
         }
       }
@@ -86550,43 +86550,43 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reklamepause om %@"
+            "value": "Reklamepause om %@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Werbepause in %@"
+            "value": "Werbepause in %@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pausa publicitaria en %@"
+            "value": "Pausa publicitaria en %@"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mainostauko %@ kuluttua"
+            "value": "Mainostauko %@ kuluttua"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause publicitaire dans %@"
+            "value": "Pause publicitaire dans %@"
           }
         },
         "is": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auglýsingahlé eftir %@"
+            "value": "Auglýsingahlé eftir %@"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pubblicità tra %@"
+            "value": "Pubblicità tra %@"
           }
         },
         "ja": {
@@ -86604,25 +86604,25 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reklamepause om %@"
+            "value": "Reklamepause om %@"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Przerwa na reklamy za %@"
+            "value": "Przerwa na reklamy za %@"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Intervalo de anúncios em %@"
+            "value": "Intervalo de anúncios em %@"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Annonspaus om %@"
+            "value": "Annonspaus om %@"
           }
         },
         "zh-Hans": {
@@ -88028,7 +88028,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님을 밴할까요?"
+            "value": "%@⁠님을 밴할까요?"
           }
         },
         "nb": {
@@ -89299,7 +89299,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "剪輯 %lld/%lld"
+            "value": "剪輯 %lld / %lld"
           }
         }
       }
@@ -89453,7 +89453,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님이 만든 클립"
+            "value": "%@⁠님이 만든 클립"
           }
         },
         "nb": {
@@ -92297,7 +92297,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ハイプトレイン · レベル %lld"
+            "value": "ハイプトレイン · レ⁠ベ⁠ル %lld"
           }
         },
         "ko": {
@@ -95171,7 +95171,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "다음 광고가 %@로 옮겨졌어요"
+            "value": "다음 광고가 %@⁠로 옮겨졌어요"
           }
         },
         "nb": {
@@ -95741,7 +95741,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "남은 미루기가 없어요. 하나가 %@에 돌아와요."
+            "value": "남은 미루기가 없어요. 하나가 %@⁠에 돌아와요."
           }
         },
         "nb": {
@@ -101914,7 +101914,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님과 공유 중"
+            "value": "%@⁠님과 공유 중"
           }
         },
         "nb": {
@@ -109701,7 +109701,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "보통 내 시간 기준 %@쯤 방송을 시작합니다."
+            "value": "보통 내 시간 기준 %@⁠쯤 방송을 시작합니다."
           }
         },
         "nb": {
@@ -109796,7 +109796,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "시청자가 %@에 돌아와요"
+            "value": "시청자가 %@⁠에 돌아와요"
           }
         },
         "nb": {
@@ -110954,7 +110954,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@에 오프라인이 되었어요. 본인이 아니라면 방송 소프트웨어를 확인해 주세요."
+            "value": "%@⁠에 오프라인이 되었어요. 본인이 아니라면 방송 소프트웨어를 확인해 주세요."
           }
         },
         "nb": {
@@ -112855,7 +112855,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stiftende medlem nr. %lld"
+            "value": "Stiftende medlem nr. %lld"
           }
         },
         "pl": {
@@ -112961,7 +112961,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deixe o Embr com a sua cara"
+            "value": "Deixe o Embr com a sua cara"
           }
         },
         "sv": {
@@ -113231,7 +113231,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Du er stiftende medlem nr. %lld. Alle lookene er dine."
+            "value": "Du er stiftende medlem nr. %lld. Alle lookene er dine."
           }
         },
         "pl": {
@@ -113983,7 +113983,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@에 잠금 해제"
+            "value": "%@⁠에 잠금 해제"
           }
         },
         "nb": {
@@ -116937,7 +116937,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "W pakiecie Członka Założyciela"
+            "value": "W pakiecie Członka Założyciela"
           }
         },
         "pt-BR": {
@@ -116949,7 +116949,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ingår med Grundande medlem"
+            "value": "Ingår med Grundande medlem"
           }
         },
         "zh-Hans": {
@@ -124123,7 +124123,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@의 열이 식을 때까지 자동은 최대 480p로 재생합니다."
+            "value": "%@⁠의 열이 식을 때까지 자동은 최대 480p로 재생합니다."
           }
         },
         "nb": {
@@ -124217,7 +124217,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@의 열이 식을 때까지 자동은 최대 720p로 재생합니다."
+            "value": "%@⁠의 열이 식을 때까지 자동은 최대 720p로 재생합니다."
           }
         },
         "nb": {
@@ -124499,7 +124499,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@에서 번역"
+            "value": "%@⁠에서 번역"
           }
         },
         "nb": {
@@ -127163,7 +127163,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님과 가장 많이 대화"
+            "value": "%@⁠님과 가장 많이 대화"
           }
         },
         "nb": {
@@ -127586,7 +127586,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@부터 팔로우 중"
+            "value": "%@⁠부터 팔로우 중"
           }
         },
         "nb": {
@@ -130779,7 +130779,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@에게 답장"
+            "value": "%@⁠에게 답장"
           }
         },
         "nb": {
@@ -133078,7 +133078,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@의 레이아웃을 저장했습니다"
+            "value": "%@⁠의 레이아웃을 저장했습니다"
           }
         },
         "nb": {
@@ -133172,7 +133172,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Embr가 %@의 이 레이아웃을 기억합니다. 설정 › 전체 화면에서 끌 수 있습니다."
+            "value": "Embr가 %@⁠의 이 레이아웃을 기억합니다. 설정 › 전체 화면에서 끌 수 있습니다."
           }
         },
         "nb": {
@@ -133266,7 +133266,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@용 레이아웃"
+            "value": "%@⁠용 레이아웃"
           }
         },
         "nb": {
@@ -133360,7 +133360,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@에 기본 레이아웃을 사용합니다"
+            "value": "%@⁠에 기본 레이아웃을 사용합니다"
           }
         },
         "nb": {
@@ -133548,7 +133548,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@용으로 저장됨"
+            "value": "%@⁠용으로 저장됨"
           }
         },
         "nb": {
@@ -142142,19 +142142,19 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": " Stiftende medlem nr. %lld af Embr"
+            "value": " Stiftende medlem nr. %lld af Embr"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": " Gründungsmitglied Nr. %lld von Embr"
+            "value": " Gründungsmitglied Nr. %lld von Embr"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": " Miembro fundador n.º %lld de Embr"
+            "value": " Miembro fundador n.º %lld de Embr"
           }
         },
         "fi": {
@@ -142166,7 +142166,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": " Membre fondateur n° %lld d’Embr"
+            "value": " Membre fondateur n° %lld d’Embr"
           }
         },
         "is": {
@@ -142178,7 +142178,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": " Membro fondatore n. %lld di Embr"
+            "value": " Membro fondatore n. %lld di Embr"
           }
         },
         "ja": {
@@ -142202,19 +142202,19 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": " Członek Założyciel Embr nr %lld"
+            "value": " Członek Założyciel Embr nr %lld"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": " Membro Fundador nº %lld do Embr"
+            "value": " Membro Fundador nº %lld do Embr"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": " Grundande medlem nr %lld i Embr"
+            "value": " Grundande medlem nr %lld i Embr"
           }
         },
         "zh-Hans": {
@@ -144586,7 +144586,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@를 %@에 기부"
+            "value": "%@⁠를 %@⁠에 기부"
           }
         },
         "nb": {
@@ -145168,7 +145168,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@부터 팔로우, %lld일"
+            "value": "%@⁠부터 팔로우, %lld일"
           }
         },
         "nb": {
@@ -145679,7 +145679,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@에게 구독 선물"
+            "value": "%@⁠에게 구독 선물"
           }
         },
         "nb": {
@@ -146642,7 +146642,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deixe esta página com a sua cara"
+            "value": "Deixe esta página com a sua cara"
           }
         },
         "sv": {
@@ -154026,7 +154026,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@에서"
+            "value": "%@⁠에서"
           }
         },
         "nb": {
@@ -154406,7 +154406,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 채널이 %2$@에 방송 시작"
+            "value": "%1$@ 채널이 %2$@⁠에 방송 시작"
           }
         },
         "nb": {
@@ -154501,7 +154501,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 채널이 %3$@에 %2$@(으)로 전환"
+            "value": "%1$@ 채널이 %3$@⁠에 %2$@⁠(으)로 전환"
           }
         },
         "nb": {
@@ -155830,7 +155830,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 채널이 %@(으)로 전환"
+            "value": "%@ 채널이 %@⁠(으)로 전환"
           }
         },
         "nb": {
@@ -157816,7 +157816,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@의 새 영상: %@, %@"
+            "value": "%@⁠의 새 영상: %@, %@"
           }
         },
         "nb": {
@@ -159049,7 +159049,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@부터 재개"
+            "value": "%@⁠부터 재개"
           }
         },
         "nb": {
@@ -174819,7 +174819,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ダウンロードが止まりました。もう一度お試しください"
+            "value": "ダウンロードが止まりました。も⁠う⁠一⁠度お試しください"
           }
         },
         "ko": {
@@ -180753,7 +180753,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@에서 %2$@ 번역은 아직 없어요"
+            "value": "%1$@⁠에서 %2$@ 번역은 아직 없어요"
           }
         },
         "nb": {
@@ -180971,13 +180971,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用移动数据显示字幕，每小时约 72 MB"
+            "value": "使用移动数据显示字⁠幕，每小时约 72 MB"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用行動數據顯示字幕，每小時約 72 MB"
+            "value": "使用行動數據顯示字⁠幕，每小時約 72 MB"
           }
         }
       }
@@ -181317,7 +181317,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@처럼 들리지 않아요"
+            "value": "%@⁠처럼 들리지 않아요"
           }
         },
         "nb": {
@@ -181499,7 +181499,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "字幕が止まりました。もう一度お試しください"
+            "value": "字幕が止まりました。も⁠う⁠一⁠度お試しください"
           }
         },
         "ko": {

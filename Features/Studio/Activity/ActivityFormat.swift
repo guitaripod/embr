@@ -168,7 +168,7 @@ enum ActivityFormat {
         if totals.subs > 1 { parts.append(String(localized: "\(totals.subs) subs", comment: "Studio activity totals")) }
         if totals.gifted > 0 { parts.append(String(localized: "\(totals.gifted) gifted", comment: "Studio activity totals")) }
         if totals.bits > 0 { parts.append(String(localized: "\(totals.bits) bits", comment: "Studio activity totals")) }
-        if totals.raids == 1 { parts.append(String(localized: "a raid of \(totals.raiders)", comment: "Studio activity totals, one raid and its viewers")) }
+        if totals.raids == 1 { parts.append(String(localized: "a raid of \(totals.raiders)", comment: "Studio activity totals, one raid and its viewers").unbroken) }
         if totals.raids > 1 { parts.append(String(localized: "\(totals.raids) raids, \(totals.raiders.formatted()) viewers", comment: "Studio activity totals")) }
         if totals.redemptions == 1 { parts.append(String(localized: "1 redemption", comment: "Studio activity totals")) }
         if totals.redemptions > 1 { parts.append(String(localized: "\(totals.redemptions) redemptions", comment: "Studio activity totals")) }

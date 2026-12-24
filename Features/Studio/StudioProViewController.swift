@@ -120,7 +120,7 @@ final class StudioProViewController: UIViewController {
     /// reader would grow a second time.
     private func label(_ text: String, style: UIFont.TextStyle, weight: UIFont.Weight, color: UIColor) -> UILabel {
         let label = UILabel()
-        label.text = text
+        label.text = text.holdingNames
         let size = UIFont.preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize
         label.font = .heading(style, size: size, weight: weight)
         label.adjustsFontForContentSizeCategory = true
@@ -158,7 +158,7 @@ final class StudioProViewController: UIViewController {
         if pro.isSubscriber {
             buyButton.configuration?.title = String(localized: "Studio Pro Is Yours", comment: "Paywall button")
             buyButton.isEnabled = false
-            status.text = String(localized: "Every Studio Pro feature is yours on iPhone, iPad and Apple TV.", comment: "Studio Pro settings")
+            status.text = String(localized: "Every Studio Pro feature is yours on iPhone, iPad and Apple TV.", comment: "Studio Pro settings").holdingNames
             return
         }
         buyButton.configuration?.title = selected == StudioProStore.lifetimeID

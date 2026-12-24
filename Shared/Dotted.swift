@@ -42,6 +42,12 @@ extension String {
             .joiningLetters { $0.isNumber && $1.endsLinesAnywhere }
     }
 
+    /// The same words with a product's name of two words held on one line, so that none ends in "Apple" and leaves "TV" to
+    /// the next.
+    var holdingNames: String {
+        ["Apple TV", "Studio Pro"].reduce(self) { $0.replacingOccurrences(of: $1, with: $1.unbroken) }
+    }
+
     /// The same words with no place in them where a line may end, neither at a space nor, in a script whose lines may end
     /// after any letter, between two letters.
     var unbroken: String {

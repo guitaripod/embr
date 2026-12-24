@@ -33,6 +33,24 @@ import UIKit
         #expect([words].dotted == words.holdingNumbers)
     }
 
+    @Test func aProductsNameOfTwoWordsStaysOnOneLine() {
+        #expect("Den virker også på Apple TV.".holdingNames == "Den virker også på Apple\u{00A0}TV.")
+        #expect("Studio Pro auf iPhone und Apple TV".holdingNames == "Studio\u{00A0}Pro auf iPhone und Apple\u{00A0}TV")
+    }
+
+    /// A Korean name and the particle or the honour behind it are one word, so that no line begins with "님이" alone. What is
+    /// sent to chat holds no joiner.
+    @Test func aKoreanNameIsWrittenTogetherWithItsHonour() throws {
+        let bundle = try #require(Bundle.main.path(forResource: "ko", ofType: "lproj").flatMap(Bundle.init(path:)))
+        let table = try #require(bundle.path(forResource: "Localizable", ofType: "strings").flatMap { NSDictionary(contentsOfFile: $0) as? [String: String] })
+        #expect(table.count > 1000)
+        let loose = table.filter { $0.value.range(of: #"@( 님|님|에|의|을|를|로|\(으\)로|부터|쯤|처럼)"#, options: .regularExpression) != nil }
+        #expect(loose.keys.allSatisfy { $0.hasPrefix("Thank you") || $0.hasPrefix("the ") }, "\(loose)")
+        let sent = table.filter { $0.key.hasPrefix("Thank you") || $0.key.hasPrefix("the ") }
+        #expect(sent.count > 4)
+        #expect(sent.values.allSatisfy { !$0.contains("\u{2060}") && !$0.contains("\u{00A0}") })
+    }
+
     @Test func aSpaceDividesSentencesOnlyWhereTheirStopBringsNone() {
         #expect(["You wore a beam today.", "One purchase."].sentences == "You wore a beam today. One purchase.")
         #expect(["今日はもう使いました。", "一度だけの購入です。"].sentences == "今日はもう使いました。一度だけの購入です。")

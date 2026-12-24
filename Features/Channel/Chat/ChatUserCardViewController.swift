@@ -403,7 +403,7 @@ final class ChatUserCardViewController: UIViewController {
         }
         detailLabel.text = details.dotted
         if let created = user.createdAt {
-            sinceLabel.text = String(localized: "On Twitch since \(created.formatted(.dateTime.month(.abbreviated).year()))")
+            sinceLabel.text = String(localized: "On Twitch since \(created.formatted(.dateTime.month(.abbreviated).year()).unbroken)")
             sinceLabel.isHidden = false
         }
         supporterTag.show(userID: user.id)
@@ -468,7 +468,7 @@ final class ChatUserCardViewController: UIViewController {
         guard let tenure else { return }
         var parts: [String] = []
         if let followed = tenure.followedAt {
-            parts.append(String(localized: "Following since \(followed.formatted(.dateTime.month(.abbreviated).year()))"))
+            parts.append(String(localized: "Following since \(followed.formatted(.dateTime.month(.abbreviated).year()).unbroken)"))
         } else if !context.isSelf, context.user.login.lowercased() != context.channelLogin?.lowercased() {
             parts.append(String(localized: "Not following"))
         }

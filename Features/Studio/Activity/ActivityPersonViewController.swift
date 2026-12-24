@@ -127,9 +127,9 @@ final class ActivityPersonViewController: UIViewController {
             let days = Calendar.current.dateComponents([.day], from: followed, to: Date()).day ?? 0
             if days == 0 { return String(localized: "Followed today", comment: "Studio activity, a person who followed today") }
             if days == 1 { return String(localized: "Followed yesterday", comment: "Studio activity, a person who followed yesterday") }
-            return String(localized: "Following since \(followed.formatted(date: .abbreviated, time: .omitted)), \(days) days", comment: "Studio activity, how long a person has followed")
+            return String(localized: "Following since \(followed.formatted(date: .abbreviated, time: .omitted).unbroken), \(days) days", comment: "Studio activity, how long a person has followed").holdingNumbers
         }
-        return String(localized: "First seen \(person.firstSeen.formatted(date: .abbreviated, time: .omitted))", comment: "Studio activity, when a person first showed up")
+        return String(localized: "First seen \(person.firstSeen.formatted(date: .abbreviated, time: .omitted).unbroken)", comment: "Studio activity, when a person first showed up")
     }
 
     private func stats(_ person: ActivityPerson, look: ActivityLook) -> UIView {
