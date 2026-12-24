@@ -61,6 +61,13 @@ import Testing
 }
 
 @Suite("Room for subtitles") struct SubtitleRoomTests {
+    @Test("a row holds eight full-width letters, however big the viewer likes them", arguments: [190.0, 343, 375, 1194])
+    func rowsHoldWords(width: Double) {
+        let type = SubtitleRoom.largestType(in: width)
+        let typesetter = SubtitleTypesetter(width: width - 2 * type, rows: 2) { Double($0.count) * type }
+        #expect(typesetter.pages(of: "聞こえますか？あの小さな音、", from: 0, to: 1).map(\.rows) == [["聞こえますか？", "あの小さな音、"]])
+    }
+
     private let picture = CGRect(x: 0, y: 0, width: 800, height: 400)
 
     @Test("a card of chat takes its side") func card() {

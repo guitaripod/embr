@@ -449,10 +449,10 @@ final class SubtitleController {
         settleOwnCaptions()
         let preferences = store.current.subtitlePreferences
         let onTop = preferences.atTop == true, isWriting = choice != .off || isDressing
-        let points = Self.typeSize(on: picture.height, style: style) * preferences.textScale
         let taken = taken(in: page), controls = page.overlay.controlFrames.map { page.view.convert($0, from: page.overlay) }
-        let raised = room(on: picture, in: page, clearOf: taken + controls)
-        let room = page.overlay.controlsVisible ? raised : room(on: picture, in: page, clearOf: taken)
+        let raised = room(on: picture, in: page, clearOf: taken + controls), open = room(on: picture, in: page, clearOf: taken)
+        let room = page.overlay.controlsVisible ? raised : open
+        let points = min(Self.typeSize(on: picture.height, style: style) * preferences.textScale, SubtitleRoom.largestType(in: open.width))
         let notice = isWriting && !isDressing && !page.overlay.isScrubbing ? pillContent : nil
         pill.show(notice)
         let written: CGRect? = if notice != nil {

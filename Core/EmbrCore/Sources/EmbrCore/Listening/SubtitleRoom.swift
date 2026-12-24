@@ -7,6 +7,15 @@ public nonisolated enum SubtitleRoom {
     static let smallest = CGSize(width: 150, height: 40)
     /// Kept between a subtitle and the buttons that step aside for it.
     static let gap: CGFloat = 4
+    /// The letters a row holds at least: full-width ones as in Japanese, about twice as many Latin ones.
+    static let rowLetters: CGFloat = 8
+
+    /// The biggest type of which a row in a room this wide still holds a few words, with a letter's space at both ends.
+    /// Bigger letters, as the largest size beside a card of chat on a small phone would have them, leave pages of a word or
+    /// two that are gone before they are read.
+    public static func largestType(in width: CGFloat) -> CGFloat {
+        width / (rowLetters + 2)
+    }
 
     /// The part of `picture` left once each obstacle has taken the side it lies on: of the four ways to stay clear of
     /// one, the one that keeps most of the picture.

@@ -102,6 +102,40 @@ struct SubtitleTypesetterTests {
         #expect(rows.allSatisfy { width($0) <= 24 && !($0.first.map { "。、っー".contains($0) } ?? true) }, "\(rows)")
     }
 
+    @Test("A particle, an ending and a helping verb stay with the word before them, and but and so begin a phrase", arguments: [
+        (["ここ", "の", "コツ", "は、", "床", "が", "毎回", "同じ", "順番", "で", "崩れる", "こと", "です。"], ["ここの", "コツは、", "床が", "毎回", "同じ", "順番で", "崩れることです。"]),
+        (["五分", "だけ", "待って", "ください。", "でも", "、", "今日", "でも", "いい", "よ。"], ["五分だけ", "待ってください。", "でも、", "今日でも", "いいよ。"]),
+        (["これ", "を", "お願い", "します", "って", "言った", "のに"], ["これを", "お願いしますって", "言ったのに"]),
+        (["ボス", "に", "挑戦", "して", "みよう", "と", "思います。"], ["ボスに", "挑戦してみようと", "思います。"]),
+        (["なに", "が", "あった", "か", "話す", "ね。"], ["なにが", "あったか", "話すね。"]),
+        (["我们", "的", "首领", "，", "准备", "好", "了", "吗", "？"], ["我们的", "首领，", "准备", "好了吗？"])
+    ])
+    func phrases(words: [String], pieces: [String]) {
+        #expect(SpokenPhrases.joined(words) { $0.count <= 12 } == pieces)
+    }
+
+    @Test("A phrase too wide for a row is broken between its words, and one that would cost a page too")
+    func phrasesGiveWay() {
+        #expect(SpokenPhrases.joined(["挑戦", "して", "みよう", "と"]) { $0.count <= 4 } == ["挑戦して", "みようと"])
+        #expect(SpokenPhrases.joined(["床", "が", "毎回", "、"]) { _ in false } == ["床", "が", "毎回、"])
+    }
+
+    #if canImport(Darwin)
+    @Test("No row of Japanese or Chinese begins with a loose particle", arguments: [20, 26, 32, 40])
+    func rowsBeginWithWords(widest: Int) {
+        let lines = [
+            "ここのコツは、床が毎回同じ順番で崩れることです。", "エビ屋のおじさんはもう私を覚えていて、いいのを取っておいてくれるし、遅れると叱られます。",
+            "十二分。その間に、市場であったことを話しますね。", "這裡的地板每次都會按照同樣的順序塌下來的。", "我们今天要挑战最后一个首领，大家准备好了吗？"
+        ]
+        for line in lines {
+            let rows = typesetter(Double(widest)).pages(of: line, from: 0, to: 6).flatMap(\.rows)
+            #expect(rows.joined() == line)
+            #expect(rows.allSatisfy { width($0) <= widest })
+            #expect(rows.dropFirst().allSatisfy { row in !["は", "が", "を", "に", "の", "で", "と", "的", "了", "吗", "个"].contains { row.hasPrefix($0) } }, "\(rows)")
+        }
+    }
+    #endif
+
     @Test("Nothing to say makes no page, and a word wider than the picture is broken")
     func edges() {
         #expect(typesetter(20).pages(of: "  ", from: 0, to: 1).isEmpty)

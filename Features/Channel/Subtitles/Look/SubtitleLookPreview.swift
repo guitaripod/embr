@@ -70,7 +70,7 @@ final class SubtitleLookPreview: UIView {
     private func drawLine() {
         guard bounds.width > 0, let end = ledger.lines.last?.to else { return }
         let time = Motion.reduced ? Self.stillMoment : (CACurrentMediaTime() - began).truncatingRemainder(dividingBy: end + 0.8)
-        let points = SubtitleController.typeSize(on: Self.phonePicture, style: style) * scale
+        let points = min(SubtitleController.typeSize(on: Self.phonePicture, style: style) * scale, SubtitleRoom.largestType(in: bounds.width))
         let font = style.font(of: points)
         let typesetter = SubtitleTypesetter(width: min(bounds.width - points * 2, points * 24).rounded(.down), rows: 2) {
             ($0 as NSString).size(withAttributes: [.font: font]).width

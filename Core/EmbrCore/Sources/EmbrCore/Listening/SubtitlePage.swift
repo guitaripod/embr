@@ -32,7 +32,6 @@ public nonisolated struct SubtitleTypesetter {
 
     /// How much of a page's share of the line a break may move to end the page at a comma or a full stop.
     private static let clausePull = 0.28
-    private static let clauseEnds: Set<Character> = [",", ";", ":", ".", "?", "!", "…", "、", "，", "。", "？", "！", "।", "؟", "،", "—"]
 
     /// `measure` tells how wide a piece of text is drawn; `width` is the widest a row may be.
     public init(width: Double, rows: Int, measure: @escaping (String) -> Double) {
@@ -43,10 +42,9 @@ public nonisolated struct SubtitleTypesetter {
 
     /// The pages of `text`, said between `from` and `to`, each with its share of that time.
     public func pages(of text: String, from: Double, to: Double) -> [SubtitlePage] {
-        let pieces = pieces(of: text)
-        guard !pieces.isEmpty else { return [] }
         let space = measure(" ")
-        let breaks = pageBreaks(pieces, space: space)
+        let (pieces, breaks) = cut(text, space: space)
+        guard !pieces.isEmpty else { return [] }
         let total = pieces.reduce(0) { $0 + $1.weight }
         var pages: [SubtitlePage] = [], said = 0.0, start = 0
         for end in breaks + [pieces.count] {
@@ -60,6 +58,15 @@ public nonisolated struct SubtitleTypesetter {
             start = end
         }
         return pages
+    }
+
+    /// The text in pieces and the places where new pages begin. Phrases are kept whole unless that takes a page more,
+    /// since every page less stands longer.
+    private func cut(_ text: String, space: Double) -> (pieces: [Piece], breaks: [Int]) {
+        let phrases = pieces(of: text, keepingPhrases: true), breaks = pageBreaks(phrases, space: space)
+        guard !breaks.isEmpty, text.contains(where: SpokenLanguage.isUnspaced) else { return (phrases, breaks) }
+        let words = pieces(of: text, keepingPhrases: false), fewer = pageBreaks(words, space: space)
+        return fewer.count < breaks.count ? (words, fewer) : (phrases, breaks)
     }
 
     /// Where new pages begin: as few pages as hold the text, of about the same length.
@@ -134,52 +141,22 @@ public nonisolated struct SubtitleTypesetter {
         return rows
     }
 
-    private func pieces(of text: String) -> [Piece] {
+    private func pieces(of text: String, keepingPhrases: Bool) -> [Piece] {
         text.split(whereSeparator: \.isWhitespace).flatMap { word -> [Piece] in
-            let parts = Self.parts(of: String(word), fitting: width, measure: measure)
-            return parts.enumerated().map { index, part in
+            parts(of: String(word), keepingPhrases: keepingPhrases).enumerated().map { index, part in
                 Piece(
                     text: part, isSpaced: index == 0, width: measure(part), weight: SpokenLanguage.effort(of: part) + (index == 0 ? 0.5 : 0),
-                    endsClause: part.last.map(Self.clauseEnds.contains) ?? false
+                    endsClause: part.last.map(SpokenPhrases.clauseEnds.contains) ?? false
                 )
             }
         }
     }
 
-    /// The parts a row may be broken between inside a run of letters without spaces: words in Japanese, Chinese and
-    /// Thai, and single letters of a word too long for a row.
-    private static func parts(of run: String, fitting width: Double, measure: (String) -> Double) -> [String] {
-        guard run.contains(where: SpokenLanguage.isUnspaced) else {
-            return measure(run) <= width ? [run] : run.map(String.init)
-        }
-        var parts: [String] = []
-        for word in wordsWithoutSpaces(run) {
-            if let first = word.first, !parts.isEmpty, clings(first) || word.allSatisfy({ !$0.isLetter && !$0.isNumber }) {
-                parts[parts.count - 1] += word
-            } else {
-                parts.append(word)
-            }
-        }
-        return parts
-    }
-
-    /// Whether a mark may not begin a row: small kana, the long vowel mark and closing marks.
-    private static func clings(_ letter: Character) -> Bool {
-        "ぁぃぅぇぉっゃゅょァィゥェォッャュョーゝゞ々」』）】〉》".contains(letter) || clauseEnds.contains(letter)
-    }
-
-    private static func wordsWithoutSpaces(_ run: String) -> [String] {
-        #if canImport(Darwin)
-        var words: [String] = [], reached = run.startIndex
-        run.enumerateSubstrings(in: run.startIndex ..< run.endIndex, options: .byWords) { word, range, _, _ in
-            if range.lowerBound > reached { words.append(String(run[reached ..< range.lowerBound])) }
-            if let word { words.append(word) }
-            reached = range.upperBound
-        }
-        if reached < run.endIndex { words.append(String(run[reached...])) }
-        return words
-        #else
-        return run.map(String.init)
-        #endif
+    /// The parts a row may be broken between inside a run of letters without spaces: phrases or words in Japanese, Chinese
+    /// and Thai, and single letters of a word too long for a row.
+    private func parts(of run: String, keepingPhrases: Bool) -> [String] {
+        let fits = { (part: String) in self.measure(part) <= self.width }
+        let parts = run.contains(where: SpokenLanguage.isUnspaced) ? SpokenPhrases.pieces(of: run) { keepingPhrases && fits($0) } : [run]
+        return parts.flatMap { fits($0) ? [$0] : $0.map(String.init) }
     }
 }
