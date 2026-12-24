@@ -122,7 +122,7 @@ final class StudioProViewController: UIViewController {
         let label = UILabel()
         label.text = text
         let size = UIFont.preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize
-        label.font = UIFontMetrics(forTextStyle: style).scaledFont(for: .systemFont(ofSize: size, weight: weight))
+        label.font = .heading(style, size: size, weight: weight)
         label.adjustsFontForContentSizeCategory = true
         label.textColor = color
         label.numberOfLines = 0

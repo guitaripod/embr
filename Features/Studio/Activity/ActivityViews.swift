@@ -687,7 +687,7 @@ final class ActivityLookCardCell: MarginedListCell {
         }
         let title = UILabel()
         title.text = String(localized: "Make this page yours", comment: "Studio activity, the Founding Member card's title")
-        title.font = UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 17, weight: .bold), maximumPointSize: 26)
+        title.font = .heading(.headline, size: 17, weight: .bold, most: 26)
         title.adjustsFontForContentSizeCategory = true
         title.textColor = StudioPalette.text
         title.numberOfLines = 0
@@ -754,7 +754,7 @@ final class ActivitySectionHeaderView: UICollectionReusableView {
         live.backgroundColor = StudioPalette.live
         live.layer.cornerRadius = 4
         live.translatesAutoresizingMaskIntoConstraints = false
-        title.font = UIFontMetrics(forTextStyle: .title3).scaledFont(for: .systemFont(ofSize: 20, weight: .heavy), maximumPointSize: 30)
+        title.font = .heading(.title3, size: 20, weight: .heavy, most: 30)
         title.adjustsFontForContentSizeCategory = true
         title.textColor = StudioPalette.text
         title.numberOfLines = 0

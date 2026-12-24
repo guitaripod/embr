@@ -14,7 +14,7 @@ final class ClipFeedTrailerView: UIView {
     init(trailer: ClipFeedTrailer) {
         super.init(frame: .zero)
 
-        titleLabel.font = UIFontMetrics(forTextStyle: .title3).scaledFont(for: .systemFont(ofSize: 20, weight: .bold))
+        titleLabel.font = .heading(.title3, size: 20, weight: .bold)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = .white
         titleLabel.textAlignment = .center

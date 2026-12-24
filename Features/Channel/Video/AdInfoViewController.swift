@@ -97,7 +97,7 @@ final class AdInfoViewController: UIViewController {
     }
 
     private static func font(_ style: UIFont.TextStyle, size: CGFloat, weight: UIFont.Weight = .regular) -> UIFont {
-        UIFontMetrics(forTextStyle: style).scaledFont(for: .systemFont(ofSize: size, weight: weight))
+        .heading(style, size: size, weight: weight)
     }
 
     private func makeHeader() -> UIView {

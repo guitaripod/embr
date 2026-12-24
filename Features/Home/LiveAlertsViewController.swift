@@ -220,7 +220,7 @@ final class LiveAlertsViewController: UIViewController {
             guard let self, let section = self.dataSource.sectionIdentifier(for: path.section) else { return }
             var content = UIListContentConfiguration.header()
             content.text = self.headerTitle(section)
-            content.textProperties.font = UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 17, weight: .bold))
+            content.textProperties.font = .heading(.headline, size: 17, weight: .bold)
             content.textProperties.color = Theme.primaryText
             content.textProperties.transform = .none
             content.axesPreservingSuperviewLayoutMargins = .vertical
@@ -377,7 +377,7 @@ final class LiveAlertsViewController: UIViewController {
         var content = UIListContentConfiguration.subtitleCell()
         content.image = UIImage(systemName: "exclamationmark.triangle.fill")
         content.imageProperties.tintColor = NoticePalette.caution.color
-        content.textProperties.font = UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 16, weight: .semibold))
+        content.textProperties.font = .heading(.headline, size: 16, weight: .semibold)
         content.secondaryTextProperties.color = Theme.secondaryText
         content.secondaryTextProperties.numberOfLines = 0
         content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 14, leading: Self.edge + 14, bottom: 14, trailing: Self.edge + 14)
@@ -394,7 +394,7 @@ final class LiveAlertsViewController: UIViewController {
         var content = UIListContentConfiguration.subtitleCell()
         content.image = UIImage(systemName: "bubble.left.and.text.bubble.right.fill")
         content.imageProperties.tintColor = Theme.accent
-        content.textProperties.font = UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 16, weight: .semibold))
+        content.textProperties.font = .heading(.headline, size: 16, weight: .semibold)
         content.secondaryTextProperties.color = Theme.secondaryText
         content.secondaryTextProperties.numberOfLines = 0
         content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: Self.edge + 14, bottom: 16, trailing: Self.edge + 14)
@@ -444,7 +444,7 @@ final class LiveAlertsViewController: UIViewController {
         var content = UIListContentConfiguration.subtitleCell()
         content.image = UIImage(systemName: center.mode == .off ? "bell.slash.fill" : "bell.badge.fill")
         content.imageProperties.tintColor = Theme.accent
-        content.textProperties.font = UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 16, weight: .semibold))
+        content.textProperties.font = .heading(.headline, size: 16, weight: .semibold)
         content.secondaryTextProperties.color = Theme.secondaryText
         content.secondaryTextProperties.numberOfLines = 0
         content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: Self.edge + 14, bottom: 16, trailing: Self.edge + 14)

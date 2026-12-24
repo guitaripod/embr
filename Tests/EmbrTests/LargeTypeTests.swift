@@ -242,6 +242,15 @@ import UIKit
         #expect(letters.pointSize > UIFont.preferredFont(forTextStyle: .body, compatibleWith: page.traitCollection).pointSize)
     }
 
+    /// The text style is what a label ends the rows of a Japanese heading after a phrase by.
+    @Test func aHeadingsFontKeepsItsTextStyle() {
+        let page = UIFont.heading(.title1, size: 26, weight: .bold), card = UIFont.heading(.headline, size: 100, weight: .heavy, most: 40)
+        #expect(page.fontDescriptor.object(forKey: .textStyle) as? String == UIFont.TextStyle.title1.rawValue)
+        #expect(page.pointSize == UIFontMetrics(forTextStyle: .title1).scaledFont(for: .systemFont(ofSize: 26, weight: .bold)).pointSize)
+        #expect(page.fontName == UIFont.systemFont(ofSize: 26, weight: .bold).fontName)
+        #expect(card.pointSize == 40)
+    }
+
     /// Whether a line shows all of its text, in smaller letters at the most.
     private static func fits(_ label: UILabel) -> Bool {
         label.intrinsicContentSize.width * (label.adjustsFontSizeToFitWidth ? label.minimumScaleFactor : 1) <= label.bounds.width + 0.5

@@ -168,7 +168,7 @@ final class HyperLatencyInfoViewController: UIViewController {
 
         let title = UILabel()
         title.text = String(localized: "Hyper Low Latency")
-        title.font = UIFontMetrics(forTextStyle: .title1).scaledFont(for: Self.roundedBold(size: 28))
+        title.font = .heading(.title1, size: 28, weight: .bold, design: .rounded)
         title.adjustsFontForContentSizeCategory = true
         title.textColor = Theme.primaryText
         title.textAlignment = .center
@@ -509,12 +509,6 @@ final class HyperLatencyInfoViewController: UIViewController {
             icon.centerYAnchor.constraint(equalTo: container.centerYAnchor),
         ])
         return container
-    }
-
-    private static func roundedBold(size: CGFloat) -> UIFont {
-        let base = UIFont.systemFont(ofSize: size, weight: .bold)
-        guard let descriptor = base.fontDescriptor.withDesign(.rounded) else { return base }
-        return UIFont(descriptor: descriptor, size: size)
     }
 
     private func makeDoneButton() -> UIButton {
