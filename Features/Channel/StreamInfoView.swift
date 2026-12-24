@@ -173,9 +173,20 @@ final class StreamInfoView: UIView {
         if bounds.width != fittedWidth {
             fittedWidth = bounds.width
             tagChips.arrangedSubviews.forEach { $0.isHidden = false }
+            rewrapTitle()
             super.layoutSubviews()
         }
         dropClippedTags()
+    }
+
+    /// A title on two lines is only as wide as the longer of them and never finds out that its strip has grown, so it is
+    /// measured on one line first.
+    private func rewrapTitle() {
+        let lines = titleLabel.numberOfLines
+        guard lines > 1 else { return }
+        titleLabel.numberOfLines = 1
+        titleControl.layoutIfNeeded()
+        titleLabel.numberOfLines = lines
     }
 
     /// A tag that would be cut short says nothing, so tags leave the line from the end until every one left fits whole.

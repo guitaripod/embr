@@ -388,6 +388,16 @@ extension ChannelViewController {
         installDivider()
     }
 
+    /// The chat keeps its share of the page when the sidebar comes or goes beside it and when its window grows or shrinks
+    /// without a transition. A column that ends at the fold or is under a finger is left alone.
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        guard let state = appliedLayout, state.arrangement == .sideBySide, state.fold == nil, let constraint = chatWidthConstraint,
+              dividerPan.state != .began, dividerPan.state != .changed else { return }
+        let width = clampedChatWidth(chatColumnWidth, windowWidth: view.bounds.width)
+        if constraint.constant != width { constraint.constant = width }
+    }
+
     /// The chat column starts near a third of the window, and whatever width the reader drags
     /// it to is kept for the next channel, within bounds that leave the video usable.
     func clampedChatWidth(_ proposed: CGFloat, windowWidth: CGFloat) -> CGFloat {
