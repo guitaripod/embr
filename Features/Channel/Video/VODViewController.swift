@@ -209,6 +209,7 @@ final class VODViewController: UIViewController {
             ])
             controller.didMove(toParent: self)
             self.watchForAnswers(in: controller)
+            self.video.setFloatingChat(controller)
             if self.isFullscreenApplied {
                 controller.view.backgroundColor = .clear
                 self.applyOverlayStageConfiguration(reapplyBackdrop: true)

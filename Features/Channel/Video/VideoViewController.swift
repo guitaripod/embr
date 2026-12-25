@@ -165,6 +165,8 @@ final class VideoViewController: UIViewController {
         bindPlayer()
         observeLifecycle()
         observeLatencySetting()
+        observeFloating()
+        observeFloatingSetting()
         listening = ListeningController(page: self)
         subtitles = makeSubtitles()
         startPlayback()
@@ -172,10 +174,12 @@ final class VideoViewController: UIViewController {
         applyScreenshotExternalRoute()
         listening?.beginCheckIfAsked()
         poseRewindIfAsked()
+        poseFloatingIfAsked()
         #endif
     }
 
     var isPiPActive = false
+    weak var floatingChat: FloatingChatSource?
     var returnsFromBackground = false
     var pendingAudioOnlyOnPiPStop = false
     var externalRoute: ExternalRoute?
@@ -189,6 +193,14 @@ final class VideoViewController: UIViewController {
             .compactMap { [weak self] in self?.requestedLatency }
             .removeDuplicates()
             .sink { [weak self] latency in self?.switchLatency(to: latency) }
+            .store(in: &cancellables)
+    }
+
+    private func observeFloatingSetting() {
+        store.changes.map(\.floatingChat)
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.settleFloating() }
             .store(in: &cancellables)
     }
 
@@ -225,6 +237,7 @@ final class VideoViewController: UIViewController {
     @objc func handleBackground() {
         guard !isPiPActive, !isPlayingExternally,
               (player as? HLSVideoPlayer)?.isPictureInPictureActive != true else { return }
+        (player as? HLSVideoPlayer)?.floatingCalledOff()
         if store.current.backgroundAudio == false {
             player.pause()
         } else {
@@ -252,6 +265,7 @@ final class VideoViewController: UIViewController {
             returnsFromBackground = false
             reclaimPictureInPicture(on: "return to the app")
         }
+        if !isPiPActive { (player as? HLSVideoPlayer)?.floatingCalledOff() }
         guard streamActive, !isResolving, !showingError else { return }
         switch currentState {
         case .idle, .ended:
@@ -339,6 +353,7 @@ final class VideoViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         player.view.frame = playerFrame
+        (player as? HLSVideoPlayer)?.floating?.stage.frame = playerFrame
     }
 
     /// A video that has the page to itself sits in the top region while the device is folded like a
@@ -680,6 +695,7 @@ final class VideoViewController: UIViewController {
             setLayerAttached(true)
             (player as? HLSVideoPlayer)?.setAudioOnly(false)
         }
+        if !isPiPActive { settleFloating() }
         MidgarLog.info("audio-only \(on ? "enabled" : "disabled")", category: .playback)
         onAudioOnlyChanged?(on)
     }

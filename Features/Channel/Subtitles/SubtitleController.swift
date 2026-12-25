@@ -345,7 +345,7 @@ final class SubtitleController {
     /// ours cannot be drawn: on a TV, in the floating bar's thumbnail, or over other apps when the player has no place for them.
     private func settleOwnCaptions() {
         guard let page, let player = page.player as? HLSVideoPlayer else { return }
-        let canDraw = page.isPiPActive ? floating?.canDraw == true : page.subtitlePicture != nil && !page.isPlayingExternally
+        let canDraw = page.isPiPActive ? player.floatsWithChat || floating?.canDraw == true : page.subtitlePicture != nil && !page.isPlayingExternally
         player.withholdsOwnCaptions = choice != .off && listening.status.value == .listening && canDraw
     }
 
@@ -526,13 +526,7 @@ final class SubtitleController {
     private func drawLines(at time: Double?, points: CGFloat, in room: CGRect, onTop: Bool, picture: CGRect, page: VideoViewController) {
         guard let time else { return view.show(SubtitlePainter(blocks: [], style: style, points: points)) }
         let width = min(room.width - points * 2, points * 24).rounded(.down)
-        let next = Setting(width: width, points: points, style: style, wording: wording)
-        if next != setting {
-            setting = next
-            stage.removeAll()
-        }
-        let font = style.font(of: points)
-        let typesetter = SubtitleTypesetter(width: width, rows: Self.rows) { ($0 as NSString).size(withAttributes: [.font: font]).width }
+        let typesetter = typesetter(width: width, points: points)
         let rowLimit = picture.height >= Self.lowPicture ? 4 : page.overlay.controlsVisible ? Self.rows : 3
         var blocks = choice == .off ? [] : stage.blocks(of: listening.listener.ledger, at: time, setting: typesetter, rowLimit: rowLimit) { [self] in text(of: $0) }
         if !blocks.isEmpty, !hasShownLine {
@@ -550,6 +544,23 @@ final class SubtitleController {
         )
         move(view, to: place, gently: painter == view.painter)
         view.show(painter)
+    }
+
+    private func typesetter(width: CGFloat, points: CGFloat) -> SubtitleTypesetter {
+        let next = Setting(width: width, points: points, style: style, wording: wording)
+        if next != setting {
+            setting = next
+            stage.removeAll()
+        }
+        let font = style.font(of: points)
+        return SubtitleTypesetter(width: width, rows: Self.rows) { ($0 as NSString).size(withAttributes: [.font: font]).width }
+    }
+
+    /// What stands on a picture drawn elsewhere at `time`.
+    func painter(at time: Double, points: CGFloat, width: CGFloat, rowLimit: Int) -> SubtitlePainter {
+        let typesetter = typesetter(width: width.rounded(.down), points: points)
+        let blocks = stage.blocks(of: listening.listener.ledger, at: time, setting: typesetter, rowLimit: rowLimit) { [self] in text(of: $0) }
+        return SubtitlePainter(blocks: blocks, style: style, points: points)
     }
 
     /// Tells a viewer who turned subtitles on in Hyper Low Latency why they come late, and what helps.

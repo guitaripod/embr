@@ -26,15 +26,21 @@ final class LaidOutTextView: UIView {
 
     override func draw(_ rect: CGRect) {
         guard let attributedText, bounds.width > textInset * 2 else { return }
-        let storage = NSTextStorage(attributedString: attributedText)
+        attributedText.drawAsLaidOut(in: bounds.width - textInset * 2, at: CGPoint(x: textInset, y: textInset))
+    }
+}
+
+extension NSAttributedString {
+    /// Draws the text broken into lines at `width` just as `MessageLayout` measured it.
+    func drawAsLaidOut(in width: CGFloat, at origin: CGPoint) {
+        let storage = NSTextStorage(attributedString: self)
         let manager = NSLayoutManager()
-        let container = NSTextContainer(size: CGSize(width: bounds.width - textInset * 2, height: .greatestFiniteMagnitude))
+        let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
         container.lineBreakMode = .byWordWrapping
         manager.addTextContainer(container)
         storage.addLayoutManager(manager)
         let glyphs = manager.glyphRange(for: container)
-        let origin = CGPoint(x: textInset, y: textInset)
         manager.drawBackground(forGlyphRange: glyphs, at: origin)
         manager.drawGlyphs(forGlyphRange: glyphs, at: origin)
     }

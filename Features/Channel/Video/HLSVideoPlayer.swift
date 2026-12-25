@@ -55,7 +55,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     let rewind = RewindState()
     /// Where the page writes the subtitles the player draws by itself, on a device that can write them.
     let captions = ListeningLanguages.isOffered ? CaptionFeed() : nil
-    private let playerView = PlayerView()
+    let playerView = PlayerView()
     let player = AVPlayer()
     private let stateSubject = CurrentValueSubject<VideoState, Never>(.idle)
     private let latencySubject = CurrentValueSubject<TimeInterval?, Never>(nil)
@@ -80,6 +80,10 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     private var notificationObservers: [NSObjectProtocol] = []
     private var latencyTimer: Timer?
     private var pictureInPictureController: AVPictureInPictureController?
+    private var isPictureInPictureSuspended = false
+    /// The stream together with its chat, for a page that has one to float with.
+    var floating: FloatingPicture?
+    private var isCappedForWindow = false
     private weak var storedPictureInPictureDelegate: AVPictureInPictureControllerDelegate?
     private var isMuted = false
     private var preferredQualityName: String?
@@ -164,7 +168,18 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     /// The largest picture AVPlayer may pick: the heat cap under Auto, nothing for a quality the viewer chose or
     /// Hyper's pinned variant.
     private var maximumResolution: CGSize {
-        currentQuality == nil && !pinsVariant ? heatCap.maximumResolution : .zero
+        guard currentQuality == nil, !pinsVariant else { return .zero }
+        let cap = heatCap.maximumResolution
+        return isCappedForWindow && cap == .zero ? Self.windowResolution : cap
+    }
+
+    /// A small window shows no more than this, and a player without a layer of its own would take the most there is.
+    private static let windowResolution = CGSize(width: 1280, height: 720)
+
+    func capForWindow(_ isSmall: Bool) {
+        guard isSmall != isCappedForWindow else { return }
+        isCappedForWindow = isSmall
+        currentItem?.preferredMaximumResolution = maximumResolution
     }
 
     private func handleInterruption(typeValue: UInt?, optionsValue: UInt?) {
@@ -314,6 +329,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         attach(item)
         playerView.holdPicture()
         player.replaceCurrentItem(with: item)
+        floating?.follow(item)
         playbackIntended = playing
         if playing { player.play() } else { player.pause() }
         startLatencySampling()
@@ -452,6 +468,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         player.pause()
         player.replaceCurrentItem(with: nil)
         pictureInPictureController = nil
+        floating?.end()
         adBreakSubject.send(nil)
         progressSubject.send(.empty)
         stateSubject.send(.idle)
@@ -578,12 +595,28 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     func setPictureInPictureSuspended(_ suspended: Bool) {
         if suspended {
             guard pictureInPictureController?.isPictureInPictureActive != true else { return }
+            isPictureInPictureSuspended = true
             pictureInPictureController = nil
-        } else if pictureInPictureController == nil {
-            configurePictureInPicture()
-            pictureInPictureController?.delegate = storedPictureInPictureDelegate
+        } else if isPictureInPictureSuspended {
+            isPictureInPictureSuspended = false
+            renewPictureInPicture()
         }
     }
+
+    /// Whether the window shows what `floating` draws rather than the player's layer.
+    var drawsWindow: Bool {
+        pictureInPictureController?.contentSource?.sampleBufferDisplayLayer != nil
+    }
+
+    /// Makes picture in picture anew for what it shows now.
+    func renewPictureInPicture() {
+        guard !isPictureInPictureSuspended else { return }
+        configurePictureInPicture()
+        pictureInPictureController?.delegate = storedPictureInPictureDelegate
+    }
+
+    /// Whether a TV has the picture.
+    var playsElsewhere: Bool { externalRouteSubject.value != nil }
 
     private func swapVariant(to quality: StreamQuality) {
         if pinsVariant { pinnedQuality = quality }
@@ -688,6 +721,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         @unknown default:
             break
         }
+        floatingPlayback()
     }
 
     /// AVPlayer says what plays is at its end.
@@ -838,7 +872,12 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             MidgarLog.info("HLS PiP unsupported on device", category: .playback)
             return
         }
-        pictureInPictureController = AVPictureInPictureController(playerLayer: playerView.playerLayer)
+        if let floating {
+            pictureInPictureController = AVPictureInPictureController(contentSource: floating.source)
+            floating.controller = pictureInPictureController
+        } else {
+            pictureInPictureController = AVPictureInPictureController(playerLayer: playerView.playerLayer)
+        }
         pictureInPictureController?.canStartPictureInPictureAutomaticallyFromInline = externalRouteSubject.value == nil
         #endif
     }
@@ -890,6 +929,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         let duration = item.duration
         let hasDuration = duration.isNumeric && duration.seconds.isFinite && duration.seconds > 0
         let current = time.seconds.isFinite ? max(0, time.seconds) : 0
+        floating?.keepTime(current)
         progressSubject.send(PlaybackProgress(current: current, duration: hasDuration ? duration.seconds : 0, isLive: !hasDuration))
     }
 

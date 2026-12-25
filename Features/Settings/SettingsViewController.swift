@@ -438,6 +438,12 @@ final class SettingsViewController: SettingsPageViewController {
                 toggle("backgroundAudio", String(localized: "Background Audio"), settings.backgroundAudio ?? true) { $0.backgroundAudio = $1 },
                 toggle("keepScreenAwake", String(localized: "Keep Screen Awake"), settings.keepScreenAwake) { $0.keepScreenAwake = $1 },
             ]),
+            SettingsSection(id: "video.pictureInPicture", header: String(localized: "Picture in Picture"), footer: String(localized: "The chat goes along when a stream or a past broadcast floats over your other apps."), items: [
+                choiceItem(
+                    "pictureInPictureChat", String(localized: "Chat"), FloatingChatChoice.allCases, chosen: settings.floatingChat, title: \.title,
+                    keywords: [String(localized: "Picture in Picture"), String(localized: "Chat Layout")]
+                ) { $0.floatingChat = $1 },
+            ]),
             SettingsSection(id: "video.latency", header: String(localized: "Live Latency"), footer: String(localized: "A Founding Member perk: plays live streams as little as 3 seconds behind the streamer instead of about 10, one quality at a time. Tap Experimental to read more."), items: [
                 hyperLatencyItem(settings),
             ]),

@@ -14,12 +14,9 @@ extension SubtitleController {
     /// head of the picture, and `SHOT_LOOKSHEET=<seconds>` opens the sheet with it on. `SHOT_SUBTITLECHOOSE=<seconds>` turns subtitles on as a viewer does in the menu, and
     /// `SHOT_SUBTITLEWAIT=<seconds>,<seconds>` turns Wait for Subtitles on and off again. The choice is saved as the viewer's,
     /// so this works in the demo only, which starts from nothing, or with `SHOT_SUBTITLESPOSED=1` over a real stream in a
-    /// simulator. `SHOT_PIPAT=<seconds>` starts picture in picture there, and `SHOT_SUBTITLENEED=<seconds>` has the subtitles
+    /// simulator. `SHOT_SUBTITLENEED=<seconds>` has the subtitles
     /// need the picture that much farther behind live than the stream plays, as on a slower device.
     func poseForScreenshotIfAsked() {
-        if let at = ScreenshotRouter.option("PipAt").flatMap(Double.init) {
-            ScreenshotRouter.after(at) { [weak self] in (self?.page?.player as? HLSVideoPlayer)?.startPictureInPicture() }
-        }
         guard page?.player is DemoVideoPlayer || ScreenshotRouter.option("SubtitlesPosed") != nil, let pose = ScreenshotRouter.option("Subtitles") else { return }
         listening.isPosed = true
         let choice: SubtitleChoice = pose == "off" ? .off : pose == "spoken" ? .asSpoken : .translated(pose)

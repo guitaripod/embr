@@ -56,7 +56,7 @@ final class EmoteAnimator {
         registered.removeValue(forKey: ObjectIdentifier(view))
     }
 
-    private static var animationAllowed: Bool {
+    static var animationAllowed: Bool {
         #if os(iOS)
         return SettingsStore.shared.current.animateEmotes && !ProcessInfo.processInfo.isLowPowerModeEnabled
         #else

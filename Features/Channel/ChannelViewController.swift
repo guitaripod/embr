@@ -485,6 +485,7 @@ final class ChannelViewController: UIViewController {
             avatar: avatarImage
         )
         let scene = navigationController?.view.window?.windowScene
+        video.setFloatingChat(nil)
         video.willMove(toParent: nil)
         video.view.removeFromSuperview()
         video.removeFromParent()
@@ -954,6 +955,7 @@ final class ChannelViewController: UIViewController {
         chatController = chat
         watchForAnswers(in: chat, viewer: user?.login)
         followPicture(with: chat)
+        videoController?.setFloatingChat(chat)
         infoView.follow(viewModel.presence)
         chatLoggedIn = loggedIn
         applyImmersive(currentLayout.arrangement == .immersive)

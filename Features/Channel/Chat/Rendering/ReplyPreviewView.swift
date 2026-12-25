@@ -7,9 +7,10 @@ final class ReplyPreviewView: UIView {
     private let hookLayer = CAShapeLayer()
     private let label = UILabel()
 
-    private let hookX: CGFloat = 6
-    private let hookReach: CGFloat = 10
-    private let textGap: CGFloat = 6
+    private static let hookX: CGFloat = 6
+    private static let hookReach: CGFloat = 10
+    private static let hookWidth: CGFloat = 1.5
+    private static let textLeading = hookX + hookReach + 6
 
     #if os(tvOS)
     private static let fontSize: CGFloat = 11
@@ -20,7 +21,7 @@ final class ReplyPreviewView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         hookLayer.fillColor = UIColor.clear.cgColor
-        hookLayer.lineWidth = 1.5
+        hookLayer.lineWidth = Self.hookWidth
         hookLayer.lineCap = .round
         hookLayer.lineJoin = .round
         layer.addSublayer(hookLayer)
@@ -30,7 +31,7 @@ final class ReplyPreviewView: UIView {
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: hookX + hookReach + textGap),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.textLeading),
             label.trailingAnchor.constraint(equalTo: trailingAnchor),
             label.topAnchor.constraint(equalTo: topAnchor),
             label.bottomAnchor.constraint(equalTo: bottomAnchor),
@@ -41,33 +42,54 @@ final class ReplyPreviewView: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     func configure(with reply: ReplyContext) {
+        label.attributedText = Self.text(for: reply)
+    }
+
+    private static func text(for reply: ReplyContext) -> NSAttributedString {
         let text = NSMutableAttributedString(
             string: "@\(reply.parentDisplayName) ",
             attributes: [
-                .font: UIFont.systemFont(ofSize: Self.fontSize, weight: .semibold),
+                .font: UIFont.systemFont(ofSize: fontSize, weight: .semibold),
                 .foregroundColor: Theme.secondaryText,
             ]
         )
         text.append(NSAttributedString(
             string: reply.parentText,
             attributes: [
-                .font: UIFont.systemFont(ofSize: Self.fontSize),
+                .font: UIFont.systemFont(ofSize: fontSize),
                 .foregroundColor: Theme.secondaryText,
             ]
         ))
-        label.attributedText = text
+        return text
+    }
+
+    private static func hook(in bounds: CGRect) -> UIBezierPath {
+        let path = UIBezierPath()
+        let x = bounds.minX + hookX, mid = bounds.midY
+        let radius: CGFloat = 5
+        path.move(to: CGPoint(x: x, y: bounds.maxY + 2))
+        path.addLine(to: CGPoint(x: x, y: mid + radius))
+        path.addQuadCurve(to: CGPoint(x: x + radius, y: mid), controlPoint: CGPoint(x: x, y: mid))
+        path.addLine(to: CGPoint(x: x + hookReach, y: mid))
+        return path
+    }
+
+    /// Draws the line into the current context, for a chat drawn outside of its list.
+    static func draw(_ reply: ReplyContext, in bounds: CGRect) {
+        let path = hook(in: bounds)
+        path.lineWidth = hookWidth
+        path.lineCapStyle = .round
+        path.lineJoinStyle = .round
+        UIColor.tertiaryLabel.setStroke()
+        path.stroke()
+        let text = text(for: reply), height = text.size().height
+        let frame = CGRect(x: bounds.minX + textLeading, y: bounds.midY - height / 2, width: bounds.width - textLeading, height: height)
+        text.draw(with: frame, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let path = UIBezierPath()
-        let mid = bounds.midY
-        let radius: CGFloat = 5
-        path.move(to: CGPoint(x: hookX, y: bounds.height + 2))
-        path.addLine(to: CGPoint(x: hookX, y: mid + radius))
-        path.addQuadCurve(to: CGPoint(x: hookX + radius, y: mid), controlPoint: CGPoint(x: hookX, y: mid))
-        path.addLine(to: CGPoint(x: hookX + hookReach, y: mid))
-        hookLayer.path = path.cgPath
+        hookLayer.path = Self.hook(in: bounds).cgPath
         hookLayer.strokeColor = UIColor.tertiaryLabel.resolvedColor(with: traitCollection).cgColor
     }
 

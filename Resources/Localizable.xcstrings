@@ -192259,6 +192259,194 @@
           }
         }
       }
+    },
+    "Chat in Picture in Picture": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat i billede-i-billede"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat in Bild-in-Bild"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat en imagen dentro de imagen"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat kuva kuvassa -ikkunassa"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat dans l’image dans l’image"
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spjall í mynd í mynd"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat in Picture in Picture"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ピクチャインピクチャのチャット"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIP 채팅"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat i bilde-i-bilde"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Czat w obrazie w obrazie"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat no Picture in Picture"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chatt i bild-i-bild"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画中画里的聊天"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "子母畫面中的聊天"
+          }
+        }
+      }
+    },
+    "The chat goes along when a stream or a past broadcast floats over your other apps.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chatten følger med, når en stream eller en tidligere udsendelse svæver over dine andre apps."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Chat kommt mit, wenn ein Stream oder eine frühere Übertragung über deinen anderen Apps schwebt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El chat también aparece cuando un directo o una emisión anterior flota sobre tus otras apps."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat kulkee mukana, kun striimi tai aiempi lähetys kelluu muiden sovellusten päällä."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le chat reste affiché quand un stream ou une diffusion passée flotte au-dessus de vos autres apps."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spjallið fylgir með þegar streymi eða fyrri útsending svífur yfir öðrum forritum."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La chat resta visibile quando una diretta o una trasmissione passata è in primo piano sulle altre app."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配信や過去の配信をほかのアプリの上に表示しているときも、チャットが一緒に表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "방송이나 지난 방송을 다른 앱 위에 띄우면 채팅도 함께 표시됩니다."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chatten blir med når en stream eller en tidligere sending svever over de andre appene dine."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Czat pozostaje widoczny, gdy transmisja na żywo lub poprzednia transmisja jest wyświetlana nad innymi aplikacjami."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O chat acompanha a transmissão, ao vivo ou anterior, quando ela flutua sobre os outros apps."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chatten följer med när en stream eller en tidigare sändning svävar över dina andra appar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直播或往期直播悬浮在其他 App 上方时，聊天也会一起显示。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直播或過往直播浮在其他 App 上方時，聊天也會一起顯示。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

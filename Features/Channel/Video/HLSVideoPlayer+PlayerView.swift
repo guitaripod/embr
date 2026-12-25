@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import UIKit
 
 extension HLSVideoPlayer {
@@ -18,6 +19,8 @@ extension HLSVideoPlayer {
         private var readiness: NSKeyValueObservation?
         private var patience: DispatchWorkItem?
         private static let longestHold: TimeInterval = 5
+        private var landing: AnyCancellable?
+        private static let longestLanding: TimeInterval = 2
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -45,6 +48,25 @@ extension HLSVideoPlayer {
             let work = DispatchWorkItem { [weak self] in self?.letGo() }
             patience = work
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.longestHold, execute: work)
+        }
+
+        /// Runs `body` once the layer shows a frame of the stream, or after a while without one. Until then what stands behind
+        /// this view is seen through it.
+        func whenReady(_ body: @escaping () -> Void) {
+            guard !playerLayer.isReadyForDisplay else { return body() }
+            backgroundColor = .clear
+            var isDone = false
+            let finish = { [weak self] in
+                guard !isDone else { return }
+                isDone = true
+                self?.landing = nil
+                self?.backgroundColor = .black
+                body()
+            }
+            landing = playerLayer.publisher(for: \.isReadyForDisplay).filter { $0 }.first()
+                .receive(on: DispatchQueue.main)
+                .sink { _ in finish() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.longestLanding) { finish() }
         }
 
         private func letGo() {

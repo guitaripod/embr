@@ -348,6 +348,11 @@ final class VideoOverlayView: UIView {
         pipButton.alpha = enabled ? 1.0 : 0.4
     }
 
+    /// What a press on the picture in picture button offers.
+    func setPictureInPictureMenu(_ menu: UIMenu?) {
+        pipButton.menu = menu
+    }
+
     func setPictureInPictureActive(_ active: Bool) {
         let symbol = active ? "pip.exit" : "pip.enter"
         pipButton.setImage(

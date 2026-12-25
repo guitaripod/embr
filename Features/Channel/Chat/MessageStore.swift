@@ -162,6 +162,11 @@ actor MessageStore {
         currentSnapshot()
     }
 
+    /// The newest messages the chat has where the picture is, whatever the viewer reads in the list.
+    func newest(_ count: Int) -> [ChatMessage] {
+        timeline.rows.suffix(count).map(\.message)
+    }
+
     /// The chat as it stands, for a screen that starts showing it; nil until anything arrived.
     func replaySnapshot() -> ChatSnapshot? {
         guard !timeline.rows.isEmpty else { return nil }

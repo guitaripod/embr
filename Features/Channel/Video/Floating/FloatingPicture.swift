@@ -1,0 +1,347 @@
+import AVKit
+import EmbrCore
+import MidgarCore
+import UIKit
+
+/// A stream's picture together with its chat, for picture in picture. The system floats whatever a sample buffer layer
+/// shows, so while the picture floats this draws every frame of the stream, the newest messages and the subtitles into one.
+///
+/// On the page its layer stands behind the player, where it holds a black picture of the right shape for the system to
+/// start from. It takes frames only from the moment the viewer leaves until the player's own layer is back.
+@MainActor
+final class FloatingPicture: NSObject {
+    final class Stage: UIView {
+        override static var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
+        var displayLayer: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
+    }
+
+    /// What the window's own buttons do, which the page knows.
+    struct Buttons {
+        let play: () -> Void
+        let pause: () -> Void
+        let skip: (TimeInterval) -> Void
+    }
+
+    let stage = Stage()
+    let source: AVPictureInPictureController.ContentSource
+    var buttons: Buttons?
+    /// Where the chat goes while there is one.
+    var arrangement: FloatingLayout.Arrangement {
+        didSet { if arrangement != oldValue { settle() } }
+    }
+
+    private(set) var isRunning = false
+    private(set) weak var chat: FloatingChatSource?
+    private weak var player: AVPlayer?
+    private let compositor: FloatingCompositor
+    private let answers: Answers
+    private let images: ImageLoading
+    private var painter: FloatingChatPainter?
+    private var layout: FloatingLayout
+    private var output: AVPlayerItemVideoOutput?
+    private var item: AVPlayerItem?
+    private var shape: NSKeyValueObservation?
+    private var caption: SubtitlePainter?
+    private var settling: DispatchWorkItem?
+    private var reports: Timer?
+    private var processorTime = 0.0
+    private var isDark = false
+    /// The window is on its way back to its page, where the chat stands by itself.
+    var isLanding = false {
+        didSet { if isLanding != oldValue { settle() } }
+    }
+
+    /// The window's size in points once the system has said it, kept for the next one.
+    private static var lastSize: [FloatingLayout.Arrangement: CGSize] = [:]
+    /// How wide the system opens the window, before it has said so itself.
+    private static func usualWidth(_ arrangement: FloatingLayout.Arrangement) -> CGFloat {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        return arrangement == .beside ? (isPad ? 353 : 271) : (isPad ? 240 : 212)
+    }
+
+    private static let settleTime = 0.2
+    private static let reportEvery: TimeInterval = 60
+
+    init(player: AVPlayer, arrangement: FloatingLayout.Arrangement, images: ImageLoading) {
+        self.player = player
+        self.arrangement = arrangement
+        self.images = images
+        layout = FloatingLayout(arrangement, aspect: 16.0 / 9, width: Int(Self.usualWidth(arrangement) * 2))
+        let layer = stage.displayLayer
+        layer.videoGravity = .resizeAspect
+        layer.preventsDisplaySleepDuringVideoPlayback = false
+        compositor = FloatingCompositor(renderer: layer.sampleBufferRenderer, layout: layout)
+        answers = Answers()
+        source = AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: layer, playbackDelegate: answers)
+        super.init()
+        answers.picture = self
+        stage.backgroundColor = .black
+        stage.isUserInteractionEnabled = false
+        settle()
+        compositor.drawOnce()
+    }
+
+    /// Whether there is a chat to show.
+    private var shown: FloatingLayout.Arrangement { chat == nil || isLanding ? .pictureOnly : arrangement }
+
+    func setChat(_ chat: FloatingChatSource?) {
+        guard chat !== self.chat else { return }
+        self.chat = chat
+        painter?.stop()
+        painter = nil
+        settle()
+    }
+
+    /// Starts to take the stream's frames, before the page goes out of sight.
+    func begin() {
+        guard !isRunning, let player, player.currentItem != nil else { return }
+        isRunning = true
+        processorTime = Self.processorTimeUsed()
+        player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
+        settle()
+        follow(player.currentItem)
+        compositor.start()
+        reports = Timer.scheduledTimer(withTimeInterval: Self.reportEvery, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.report() }
+        }
+    }
+
+    /// Stops once the player shows the stream itself again, and lets go of everything it drew.
+    func end() {
+        guard isRunning else { return }
+        report()
+        isRunning = false
+        reports?.invalidate()
+        reports = nil
+        painter?.stop()
+        painter = nil
+        caption = nil
+        compositor.stop()
+        compositor.forget()
+        dropOutput()
+        item = nil
+        shape = nil
+        player?.audiovisualBackgroundPlaybackPolicy = .automatic
+        compositor.drawOnce()
+    }
+
+    /// The player has another item, for a new session of the stream, another quality or another moment.
+    func follow(_ item: AVPlayerItem?) {
+        guard isRunning, item !== self.item else { return }
+        dropOutput()
+        self.item = item
+        shape = item?.observe(\.presentationSize, options: [.new]) { [weak self] _, _ in
+            Task { @MainActor in self?.settle() }
+        }
+        settle()
+        takeOutput()
+        tellPlayback()
+    }
+
+    /// Nobody can see the window of a locked device, so it rests, and the stream goes on as sound.
+    func setDark(_ dark: Bool) {
+        guard dark != isDark else { return }
+        isDark = dark
+        guard isRunning else { return }
+        MidgarLog.info("PiP with chat \(dark ? "rests while the device is locked" : "draws again")", category: .playback)
+        guard dark else {
+            compositor.start()
+            settle()
+            return takeOutput()
+        }
+        dropOutput()
+        compositor.stop()
+        painter?.stop()
+        painter = nil
+    }
+
+    /// Tells the system that the stream plays, stands still or has another length. It asks beforehand too, since it opens a
+    /// window by itself only for a stream that plays.
+    func tellPlayback() {
+        setClock()
+        controller?.invalidatePlaybackState()
+    }
+
+    /// Sets the window's clock right after a jump the player says nothing about.
+    func keepTime(_ seconds: TimeInterval) {
+        guard hasEnd, let clock = stage.displayLayer.controlTimebase, abs(CMTimebaseGetTime(clock).seconds - seconds) > 0.8 else { return }
+        tellPlayback()
+    }
+
+    weak var controller: AVPictureInPictureController? {
+        didSet {
+            wasMadeStanding = stands
+            tellPlayback()
+        }
+    }
+    /// Whether the stream stood still when picture in picture was made for it.
+    private(set) var wasMadeStanding = false
+
+    /// The window's size in points, however far the viewer has pinched it.
+    fileprivate func windowBecame(_ size: CGSize) {
+        guard size.width > 1, size.height > 1 else { return }
+        if !isLanding { Self.lastSize[shown] = size }
+        settling?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.settle() }
+        settling = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.settleTime, execute: work)
+    }
+
+    /// Works out how large everything is for the window as it stands, and draws anew what has another size.
+    private func settle() {
+        let scale = stage.window?.screen.scale ?? stage.traitCollection.displayScale.nonZero ?? 3
+        let shape = item?.presentationSize ?? .zero, aspect = shape.height > 0 ? shape.width / shape.height : 16.0 / 9
+        let width = Self.lastSize[shown]?.width ?? Self.usualWidth(shown)
+        let next = FloatingLayout(shown, aspect: aspect, width: Int(width * scale))
+        let isNew = next != layout
+        layout = next
+        if isNew {
+            compositor.take(next)
+            caption = nil
+            if isRunning, !isDark { takeOutput() }
+            if !isRunning { compositor.drawOnce() }
+        }
+        guard isRunning, !isDark, let box = next.chat, let chat else { return }
+        let painter = painter ?? FloatingChatPainter(source: chat, images: images) { [compositor] in compositor.take($0) }
+        self.painter = painter
+        painter.move(to: .init(width: box.width, height: box.height, scale: scale))
+    }
+
+    /// Has the player hand over frames of the picture's size. The output before stays until the new one has its first.
+    private func takeOutput() {
+        guard isRunning, !isDark, let item else { return }
+        let old = output, new = AVPlayerItemVideoOutput(outputSettings: FloatingCompositor.outputSettings(for: layout.picture))
+        new.suppressesPlayerRendering = false
+        item.add(new)
+        output = new
+        let drop = Handed((item: item, output: old)), since = CACurrentMediaTime(), isFirst = old == nil
+        compositor.take(new) {
+            if let output = drop.value.output { MainActor.assumeIsolated { drop.value.item.remove(output) } }
+            guard isFirst else { return }
+            MidgarLog.info("PiP with chat has its first frame after \(Int((CACurrentMediaTime() - since) * 1000)) ms", category: .playback)
+        }
+    }
+
+    private func dropOutput() {
+        guard let item, output != nil else { return }
+        for case let output as AVPlayerItemVideoOutput in item.outputs { item.remove(output) }
+        output = nil
+    }
+
+    /// The window's clock. Past broadcasts have a beginning and an end, which the window shows as a bar with where the
+    /// picture is on it. A live stream only needs the clock to run: iOS 18 takes from it whether the stream plays,
+    /// and looks again only after a pause, so the clock runs on while the stream loads.
+    private func setClock() {
+        guard let player else { return }
+        let layer = stage.displayLayer
+        if layer.controlTimebase == nil {
+            var made: CMTimebase?
+            CMTimebaseCreateWithSourceClock(allocator: nil, sourceClock: CMClockGetHostTimeClock(), timebaseOut: &made)
+            layer.controlTimebase = made
+        }
+        guard let clock = layer.controlTimebase else { return }
+        CMTimebaseSetTime(clock, time: hasEnd ? player.currentTime() : CMClockGetTime(CMClockGetHostTimeClock()))
+        CMTimebaseSetRate(clock, rate: stands ? 0 : Double(player.rate))
+    }
+
+    private var hasEnd: Bool { player?.currentItem?.duration.isNumeric == true }
+
+    fileprivate var range: CMTimeRange {
+        guard hasEnd, let item = player?.currentItem else { return CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity) }
+        return CMTimeRange(start: .zero, duration: item.duration)
+    }
+
+    fileprivate var stands: Bool { player?.timeControlStatus == .paused }
+
+    private func report() {
+        let painted = painter?.readTally() ?? .init(), size = "\(layout.width)x\(layout.height)"
+        let used = Self.processorTimeUsed(), processor = used - processorTime
+        processorTime = used
+        compositor.readTally { tally in
+            let time = max(CACurrentMediaTime() - tally.since, 0.001), frames = Double(max(tally.frames, 1))
+            let pictures = "\(Self.rounded(Double(tally.frames) / time)) pictures a second of \(size), \(Self.rounded(Double(tally.fromStream) / time)) of them new from the stream"
+            let cost = "\(Self.rounded(tally.seconds / frames * 1000)) ms each, worst \(Self.rounded(tally.worst * 1000)), \(tally.failures) failures"
+            let chat = "chat drawn \(painted.pictures) times, \(Self.rounded(painted.seconds / Double(max(painted.pictures, 1)) * 1000)) ms each, worst \(Self.rounded(painted.worst * 1000))"
+            let share = "\(Self.rounded(processor / time * 100)) % of a processor core"
+            MidgarLog.info("PiP with chat: \(pictures), \(cost); \(chat); \(share), thermal=\(ProcessInfo.processInfo.thermalState.rawValue)", category: .playback)
+        }
+    }
+
+    /// How many seconds the app has kept a processor core busy since its launch.
+    private static func processorTimeUsed() -> Double {
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        return Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1_000_000
+    }
+
+    private nonisolated static func rounded(_ value: Double) -> String {
+        String(format: "%.1f", value)
+    }
+}
+
+extension FloatingPicture {
+    /// The height of the stream's own part of the window in points, which subtitles are sized by; nil while nothing floats.
+    var pictureSize: CGSize? {
+        guard isRunning else { return nil }
+        let zoom = zoom
+        return CGSize(width: CGFloat(layout.picture.width) / zoom, height: CGFloat(layout.picture.height) / zoom)
+    }
+
+    private var zoom: CGFloat {
+        CGFloat(layout.width) / (Self.lastSize[shown]?.width ?? Self.usualWidth(shown))
+    }
+
+    /// Lays subtitles over the picture, or takes them away with nil.
+    func write(_ painter: SubtitlePainter?, onTop: Bool) {
+        let painter = painter.flatMap { $0.blocks.isEmpty ? nil : $0 }
+        guard painter != caption else { return }
+        caption = painter
+        guard let painter else { return compositor.take(FloatingCompositor.Caption?.none) }
+        let zoom = zoom, size = painter.size, box = layout.picture
+        let width = Self.even(size.width * zoom), height = Self.even(size.height * zoom)
+        let inset = Self.even(CGFloat(box.height) * 0.03 - painter.bleed * zoom)
+        let picture = PlanarPicture(width: width, height: height, isOpaque: false) { context in
+            UIGraphicsPushContext(context)
+            context.scaleBy(x: zoom, y: zoom)
+            painter.draw(in: CGRect(origin: .zero, size: size))
+            UIGraphicsPopContext()
+        }
+        compositor.take(picture.map {
+            FloatingCompositor.Caption(picture: $0, x: Self.even(CGFloat(box.width - width) / 2), y: onTop ? inset : box.height - inset - height)
+        })
+    }
+
+    private static func even(_ length: CGFloat) -> Int {
+        Int((length / 2).rounded(.up)) * 2
+    }
+}
+
+/// Answers the window's questions and buttons. The content source holds on to it, so it holds the picture weakly.
+private final class Answers: NSObject, @preconcurrency AVPictureInPictureSampleBufferPlaybackDelegate {
+    @MainActor weak var picture: FloatingPicture?
+
+    @MainActor func pictureInPictureController(_ controller: AVPictureInPictureController, setPlaying playing: Bool) {
+        playing ? picture?.buttons?.play() : picture?.buttons?.pause()
+    }
+
+    @MainActor func pictureInPictureControllerTimeRangeForPlayback(_ controller: AVPictureInPictureController) -> CMTimeRange {
+        picture?.range ?? CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity)
+    }
+
+    @MainActor func pictureInPictureControllerIsPlaybackPaused(_ controller: AVPictureInPictureController) -> Bool {
+        picture?.stands ?? true
+    }
+
+    @MainActor func pictureInPictureController(_ controller: AVPictureInPictureController, didTransitionToRenderSize newRenderSize: CMVideoDimensions) {
+        picture?.windowBecame(CGSize(width: CGFloat(newRenderSize.width), height: CGFloat(newRenderSize.height)))
+    }
+
+    @MainActor func pictureInPictureController(_ controller: AVPictureInPictureController, skipByInterval skipInterval: CMTime, completion completionHandler: @escaping () -> Void) {
+        picture?.buttons?.skip(skipInterval.seconds)
+        completionHandler()
+    }
+}
+
+private extension CGFloat {
+    var nonZero: CGFloat? { self > 0 ? self : nil }
+}

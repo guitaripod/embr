@@ -76,6 +76,7 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     /// How the In Chat list is sorted, as its `Sort` raw value; nil is Recent.
     var chattersSort: String?
     var chatBeam: Bool?
+    var pictureInPictureChat: String?
     var notifications: NotificationPreferences?
     var gestures: FullscreenGestures?
     var subtitles: SubtitlePreferences?
@@ -136,6 +137,12 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     /// Whether the beam of light runs along the foot of a stream's chat.
     var chatBeamEnabled: Bool {
         chatBeam ?? true
+    }
+
+    /// Whether and where a stream's chat goes along into picture in picture.
+    var floatingChat: FloatingChatChoice {
+        get { pictureInPictureChat.flatMap(FloatingChatChoice.init(rawValue:)) ?? .below }
+        set { pictureInPictureChat = newValue == .below ? nil : newValue.rawValue }
     }
 
     /// Whether chat written in another language is translated on the device as it arrives.
@@ -406,5 +413,20 @@ nonisolated enum ControlsHideDelay: Double, CaseIterable, Sendable {
 
     var title: String {
         Measurement(value: rawValue, unit: UnitDuration.seconds).formatted(.measurement(width: .abbreviated, numberFormatStyle: .number))
+    }
+}
+
+/// Where the chat stands in picture in picture.
+nonisolated enum FloatingChatChoice: String, CaseIterable, Sendable {
+    case below
+    case beside
+    case off
+
+    var title: String {
+        switch self {
+        case .below: String(localized: "Below")
+        case .beside: String(localized: "Beside")
+        case .off: String(localized: "Off")
+        }
     }
 }

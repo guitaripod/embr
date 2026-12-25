@@ -268,36 +268,13 @@ final class MessageCell: UICollectionViewCell {
         self.laidOut?.attributedText === laidOut.attributedText && self.message?.id == message.id && self.message?.moderation == message.moderation
     }
 
-    /// A tinted card behind rows that stand out: mentions and highlight words in the accent with its bar, channel
-    /// notices in their own color with a bar of it, cheers, channel-point highlights and messages the streamer read
-    /// aloud as a plain tint.
     private func applyCard(for laidOut: LaidOutMessage) {
-        let fill: UIColor?
-        let bar: UIColor?
-        if laidOut.highlight != nil {
-            fill = Theme.mentionBackground
-            bar = Theme.accent
-        } else if let notice = laidOut.notice {
-            fill = Theme.noticeCard(notice)
-            bar = Theme.noticeColor(notice)
-        } else if laidOut.isCheer {
-            fill = Theme.cheerHighlight
-            bar = nil
-        } else if laidOut.isHighlighted || laidOut.isAnnouncement || laidOut.readAloudRange != nil {
-            fill = Theme.highlightedMessage
-            bar = nil
-        } else if let bubble = laidOut.bubble {
-            fill = bubble
-            bar = nil
-        } else {
-            fill = nil
-            bar = nil
-        }
-        highlightView.isHidden = fill == nil
-        highlightView.backgroundColor = fill
-        highlightView.layer.cornerRadius = fill != nil && fill === laidOut.bubble ? ChatMetrics.bubbleRadius : ChatMetrics.cardRadius
-        highlightBar.isHidden = bar == nil
-        highlightBar.backgroundColor = bar
+        let card = laidOut.card
+        highlightView.isHidden = card == nil
+        highlightView.backgroundColor = card?.fill
+        highlightView.layer.cornerRadius = card?.radius ?? ChatMetrics.cardRadius
+        highlightBar.isHidden = card?.bar == nil
+        highlightBar.backgroundColor = card?.bar
     }
 
     /// Lets a light run over the row's card from its first word to its last while the streamer reads the message.
@@ -508,7 +485,7 @@ final class MessageCell: UICollectionViewCell {
     }
 
     private func place(_ laidOut: LaidOutMessage) {
-        highlightView.frame = bounds.insetBy(dx: ChatMetrics.cardInset, dy: laidOut.bubble == nil ? 1 : 2)
+        highlightView.frame = laidOut.cardFrame(in: bounds.size)
         highlightBar.frame = CGRect(x: 0, y: 0, width: ChatMetrics.cardBar, height: highlightView.bounds.height)
         #if os(iOS)
         let iconSide: CGFloat = 26
@@ -517,12 +494,7 @@ final class MessageCell: UICollectionViewCell {
         #endif
 
         if !replyPreview.isHidden {
-            replyPreview.frame = CGRect(
-                x: ChatMetrics.edge,
-                y: laidOut.rowInset - 2,
-                width: bounds.width - ChatMetrics.edge * 2,
-                height: laidOut.replyHeight
-            )
+            replyPreview.frame = laidOut.replyFrame(in: bounds.width)
         }
 
         let room = RoomyLabel.room

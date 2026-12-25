@@ -15,17 +15,26 @@ extension VideoViewController: @MainActor AVPictureInPictureControllerDelegate {
 
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController, failedToStartPictureInPictureWithError error: Error) {
         MidgarLog.error("PiP failed: \(error.localizedDescription)", category: .playback)
+        guard isPiPActive else { return }
+        pictureInPictureControllerDidStopPictureInPicture(pictureInPictureController)
     }
 
     func pictureInPictureControllerWillStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
         isPiPActive = true
         overlay.setPictureInPictureActive(true)
         overlay.hideControls()
+        (player as? HLSVideoPlayer)?.floatingBegan()
         setImmersiveState(false)
+    }
+
+    func pictureInPictureControllerWillStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        (player as? HLSVideoPlayer)?.floatingLands()
     }
 
     func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
         isPiPActive = false
+        (player as? HLSVideoPlayer)?.floatingEnded()
+        settleFloating()
         overlay.setPictureInPictureActive(false)
         setImmersiveState(hostImmersiveState?() ?? restoredStandaloneImmersiveState)
         if pendingAudioOnlyOnPiPStop {
