@@ -282,7 +282,7 @@ final class VideoViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         view.window?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
-        if !isSessionOwned { PlayerTurns.take(self) }
+        if !isMiniPlayer { PlayerTurns.take(self) }
         reclaimPictureInPicture(on: "return to the stream")
     }
 
@@ -316,6 +316,8 @@ final class VideoViewController: UIViewController {
         return false
     }
 
+    /// From here on the stream outlives the view it plays in, until a page that shows it has come to rest: leaving the
+    /// floating player for that page is told to the player late, sometimes as if it were going away for good.
     func beginSessionOwnership() {
         isSessionOwned = true
     }

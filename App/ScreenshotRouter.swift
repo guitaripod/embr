@@ -103,6 +103,48 @@ enum ScreenshotRouter {
         return true
     }
 
+    /// Takes the floating player through its sizes, a step every `-screenshotFloatStep` seconds from two seconds after it
+    /// came: `-screenshotFloat fold,open,close,scroll,chatting,reopen,back` or a room's name.
+    private static func poseFloatingPlayer(on tabBar: RootTabBarController, after start: TimeInterval) {
+        let step = option("FloatStep").flatMap(Double.init) ?? 1.5
+        for (index, pose) in (option("Float") ?? "").split(separator: ",").enumerated() {
+            after(start + 2 + step * Double(index)) {
+                switch pose {
+                case "fold": tabBar.floatingPlayer.setFolded(true)
+                case "open": tabBar.floatingPlayer.setFolded(false)
+                case "close": PlaybackSession.shared.stop()
+                case "scroll": scrollRoomToEnd(of: tabBar)
+                case "chatting":
+                    ChatsModel.shared.seedForScreenshots(["paperlantern", "kitsunetea"].compactMap { login in
+                        DemoWorld.channel(login: login).map { ChatsModel.Entry(id: $0.id, login: $0.login, name: $0.name) }
+                    })
+                    tabBar.select(.chats)
+                case "reopen": tabBar.openFloatingChannel()
+                case "back": tabBar.selectedNavigationController?.popToRootViewController(animated: true)
+                default: RootTabBarController.Tab(rawValue: String(pose)).map(tabBar.select)
+                }
+                after(step - 0.4) { logFloat(pose: String(pose), on: tabBar) }
+            }
+        }
+    }
+
+    private static func logFloat(pose: String, on tabBar: RootTabBarController) {
+        let room = tabBar.selectedNavigationController, player = tabBar.floatingPlayer.view.frame.integral
+        let facts = "player \(player), covers \(Int(tabBar.floatingPlayer.covers)), room adds \(Int(room?.additionalSafeAreaInsets.bottom ?? 0)), \(PlaybackSession.shared.isRunning ? "playing" : "nothing playing")"
+        MidgarLog.info("float check: \(pose), \(facts)", category: .ui)
+    }
+
+    private static func scrollRoomToEnd(of tabBar: RootTabBarController) {
+        var views: [UIView] = [tabBar.selectedNavigationController?.topViewController?.view].compactMap { $0 }
+        while let view = views.popLast() {
+            guard let list = view as? UIScrollView, list.contentSize.height > list.bounds.height else {
+                views.append(contentsOf: view.subviews)
+                continue
+            }
+            return list.setContentOffset(CGPoint(x: 0, y: list.contentSize.height - list.bounds.height + list.adjustedContentInset.bottom), animated: false)
+        }
+    }
+
     private static func applyAppearance() {
         if let theme = option("Theme") {
             SettingsStore.shared.update { $0.theme = theme == "dark" ? .dark : (theme == "light" ? .light : .system) }
@@ -549,6 +591,7 @@ enum ScreenshotRouter {
             after(popAt) {
                 tabBar.selectedNavigationController?.popToRootViewController(animated: true)
             }
+            poseFloatingPlayer(on: tabBar, after: popAt)
             if let reopenAt = option("ReopenAt").flatMap(Double.init) {
                 after(reopenAt) { tabBar.reopenFloatingChannelForScreenshot() }
             }

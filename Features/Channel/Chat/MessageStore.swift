@@ -162,6 +162,25 @@ actor MessageStore {
         currentSnapshot()
     }
 
+    /// The newest messages nobody removed, oldest first, or the newest written by a moment on the stream's clock. A chat
+    /// that does not reach back that far has none.
+    func newest(_ count: Int, by moment: Double? = nil) -> [ChatMessage] {
+        let rows = (live ?? timeline).rows
+        let limit = moment.map(Date.init(timeIntervalSince1970:)) ?? .distantFuture
+        var newest: [ChatMessage] = []
+        for row in rows.reversed() where row.message.moderation == .visible && row.message.timestamp <= limit {
+            newest.append(row.message)
+            if newest.count == count { break }
+        }
+        return newest.reversed()
+    }
+
+    /// Leaves reading back, a search and the past for the live chat, as a chat does whose page has gone.
+    func settle() {
+        _ = showLive()
+        follow()
+    }
+
     /// The chat as it stands, for a screen that starts showing it; nil until anything arrived.
     func replaySnapshot() -> ChatSnapshot? {
         guard !timeline.rows.isEmpty else { return nil }

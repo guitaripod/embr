@@ -182,6 +182,7 @@ struct PlayerTurnsTests {
         live.video.viewDidAppear(false)
         await settled()
         #expect(live.video.isHeld && past.player.states.value == .playing)
+        live.video.setMiniPlayerMode(false)
         live.video.endSessionOwnership()
         live.video.viewDidAppear(false)
         await settled()

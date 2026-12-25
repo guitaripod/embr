@@ -32,6 +32,12 @@ final class PlaybackSession {
         }
     }
 
+    /// The chat that goes along with the stream, still connected, and who reads it.
+    struct Chat {
+        let model: ChatViewModel
+        let viewer: String?
+    }
+
     /// Fires whenever the session starts, ends or changes hands, so the floating bar can catch up.
     let changes = PassthroughSubject<Void, Never>()
 
@@ -41,6 +47,7 @@ final class PlaybackSession {
 
     private(set) var channel: Channel?
     private(set) var player: VideoViewController?
+    private(set) var chat: Chat?
     /// The window whose floating bar carries the stream, so a second main window on iPad leaves it alone.
     private(set) weak var scene: UIWindowScene?
 
@@ -54,32 +61,45 @@ final class PlaybackSession {
     /// Takes a player whose page is going away, so the stream keeps playing in the floating bar.
     /// A player that has nothing left to play, or has given up, is refused and torn down by its page.
     @discardableResult
-    func adopt(_ player: VideoViewController, channel: Channel, in scene: UIWindowScene? = nil) -> Bool {
+    func adopt(_ player: VideoViewController, channel: Channel, chat: Chat? = nil, in scene: UIWindowScene? = nil) -> Bool {
         guard player.canHandOff else { return false }
         if let existing = self.player, existing !== player {
             stop()
         }
         self.player = player
         self.channel = channel
+        self.chat = chat
+        chat?.model.settle()
         self.scene = scene
         player.beginSessionOwnership()
         changes.send()
         return true
     }
 
-    /// Hands the player back to a channel page for `id`, or nothing when another channel is playing.
-    /// The page reattaches it and its own controls come back.
-    func takePlayer(for id: String) -> VideoViewController? {
+    /// Hands the player and its chat back to a channel page for `id`, or nothing when another channel is playing.
+    /// The page reattaches them and its own controls come back, and ends the session's hold on the player once it has
+    /// appeared.
+    func take(for id: String) -> (player: VideoViewController, chat: Chat?)? {
         guard channel?.id == id, let player else { return nil }
+        let chat = chat
         clear()
-        player.endSessionOwnership()
         player.setMiniPlayerMode(false)
-        return player
+        return (player, chat)
+    }
+
+    /// Gives the stream the chat of whoever signed in or out while it floats.
+    func replaceChat(with chat: Chat) {
+        guard player != nil else { return chat.model.stop() }
+        self.chat?.model.stop()
+        self.chat = chat
+        chat.model.start()
+        changes.send()
     }
 
     func stop() {
         guard let player else { return }
         if let channel { NowPlaying.shared.clear(channel.id) }
+        chat?.model.stop()
         clear()
         player.setMiniPlayerMode(false)
         player.teardownPlayerIfNeeded()
@@ -118,6 +138,7 @@ final class PlaybackSession {
     private func clear() {
         player = nil
         channel = nil
+        chat = nil
         pausedForOtherPlayer = false
         changes.send()
     }
