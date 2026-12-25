@@ -15,7 +15,7 @@ extension VideoViewController {
         overlay.setPictureInPictureMenu(floatingChat == nil ? nil : floatingMenu)
         hls.float(with: arrangement == nil ? nil : floatingChat, arrangement ?? .pictureOnly, buttons: floatingButtons) { [unowned self] stage in
             stage.frame = player.view.frame
-            view.insertSubview(stage, belowSubview: player.view)
+            mirror.insertSubview(stage, belowSubview: player.view)
         }
     }
 

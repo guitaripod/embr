@@ -38,6 +38,7 @@ final class VideoViewController: UIViewController {
 
     let overlay = VideoOverlayView()
     let poster = UIImageView()
+    let mirror = PictureMirrorView()
     var hasShownPicture = false
     let openedAt = CACurrentMediaTime()
     private var cancellables = Set<AnyCancellable>()
@@ -160,7 +161,7 @@ final class VideoViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = .black
         Fold.relayout(view)
-        installPlayerView()
+        installMirror()
         installOverlay()
         bindPlayer()
         observeLifecycle()
@@ -349,6 +350,7 @@ final class VideoViewController: UIViewController {
         swipeDown.isEnabled = !mini
         if mini {
             overlay.hideControls()
+            setReflecting(false)
         }
     }
 
@@ -403,13 +405,6 @@ final class VideoViewController: UIViewController {
 
     var isStandaloneFullscreen = false
     var isPlaying: Bool { currentState == .playing }
-
-    private func installPlayerView() {
-        let playerView = player.view
-        playerView.frame = view.bounds
-        playerView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(playerView)
-    }
 
     private func installOverlay() {
         overlay.delegate = self
@@ -539,10 +534,7 @@ final class VideoViewController: UIViewController {
         overlay.setHyperLatency(false)
         overlay.setCaptions(available: false)
         overlay.setSeekable(false)
-        let playerView = web.view
-        playerView.frame = view.bounds
-        playerView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.insertSubview(playerView, belowSubview: overlay)
+        installPlayerView()
         bindPlayer()
         applyExternalRoute(nil)
 

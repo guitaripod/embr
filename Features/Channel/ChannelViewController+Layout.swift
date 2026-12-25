@@ -185,6 +185,7 @@ extension ChannelViewController {
             containerStack.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
 
+        setUpReflection()
         Fold.relayout(view)
         setUpFullscreenChatControl()
         applyLayout()
@@ -296,7 +297,7 @@ extension ChannelViewController {
         } else {
             tabBar?.beginPlayback()
         }
-        setNeedsStatusBarAppearanceUpdate()
+        applyReflection()
         setNeedsUpdateOfHomeIndicatorAutoHidden()
         view.layoutIfNeeded()
     }
