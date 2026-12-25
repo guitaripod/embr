@@ -15,7 +15,7 @@ extension VideoViewController {
         overlay.setPictureInPictureMenu(floatingChat == nil ? nil : floatingMenu)
         hls.float(with: arrangement == nil ? nil : floatingChat, arrangement ?? .pictureOnly, buttons: floatingButtons) { [unowned self] stage in
             stage.frame = player.view.frame
-            mirror.insertSubview(stage, belowSubview: player.view)
+            view.insertSubview(stage, belowSubview: player.view)
         }
     }
 
@@ -88,7 +88,7 @@ extension VideoViewController {
     func poseFloatingIfAsked() {
         if let choice = ScreenshotRouter.option("PipChat").flatMap(FloatingChatChoice.init(rawValue:)) { store.update { $0.floatingChat = choice } }
         if let at = ScreenshotRouter.option("PipAt").flatMap(Double.init) {
-            ScreenshotRouter.after(at) { [weak self] in (self?.player as? HLSVideoPlayer)?.startPictureInPicture() }
+            ScreenshotRouter.after(at) { [weak self] in (self?.player as? HLSVideoPlayer)?.openWindow() }
         }
         if let at = ScreenshotRouter.option("PipBackAt").flatMap(Double.init) {
             ScreenshotRouter.after(at) { [weak self] in (self?.player as? HLSVideoPlayer)?.stopPictureInPicture() }

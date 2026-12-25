@@ -146,9 +146,9 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
         }
     }
 
-    /// Draws one picture at once, whatever there is.
-    func drawOnce() {
-        queue.async { [self] in compose(at: CACurrentMediaTime()) }
+    /// Takes the last picture off the screen, so that nothing of it stands behind the player.
+    func clear() {
+        queue.async { [self] in renderer.flush(removingDisplayedImage: true) }
     }
 
     func readTally(_ read: @escaping @Sendable (Tally) -> Void) {

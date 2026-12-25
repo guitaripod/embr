@@ -6,8 +6,9 @@ import UIKit
 /// A stream's picture together with its chat, for picture in picture. The system floats whatever a sample buffer layer
 /// shows, so while the picture floats this draws every frame of the stream, the newest messages and the subtitles into one.
 ///
-/// On the page its layer stands behind the player, where it holds a black picture of the right shape for the system to
-/// start from. It takes frames only from the moment the viewer leaves until the player's own layer is back.
+/// On the page its layer stands behind the player with nothing in it, so the player's is the only video there. It takes
+/// frames only from the moment the viewer leaves until the player's own layer is back, and draws its first picture, black
+/// if need be, as the window is asked for.
 @MainActor
 final class FloatingPicture: NSObject {
     final class Stage: UIView {
@@ -82,7 +83,6 @@ final class FloatingPicture: NSObject {
         stage.backgroundColor = .black
         stage.isUserInteractionEnabled = false
         settle()
-        compositor.drawOnce()
     }
 
     /// Whether there is a chat to show.
@@ -126,7 +126,7 @@ final class FloatingPicture: NSObject {
         item = nil
         shape = nil
         player?.audiovisualBackgroundPlaybackPolicy = .automatic
-        compositor.drawOnce()
+        compositor.clear()
     }
 
     /// The player has another item, for a new session of the stream, another quality or another moment.
@@ -203,7 +203,6 @@ final class FloatingPicture: NSObject {
             compositor.take(next)
             caption = nil
             if isRunning, !isDark { takeOutput() }
-            if !isRunning { compositor.drawOnce() }
         }
         guard isRunning, !isDark, let box = next.chat, let chat else { return }
         let painter = painter ?? FloatingChatPainter(source: chat, images: images) { [compositor] in compositor.take($0) }

@@ -896,7 +896,6 @@ final class ChannelViewController: UIViewController {
         takeOver(video)
         video.setBackButtonHidden(!currentLayout.showsOverlayBackButton)
         video.setTopInset(currentLayout.showsPlayerChrome ? PlayerChromeView.bandHeight : 0)
-        applyReflection()
         wireSubtitles(of: video)
         wireRewind(of: video)
 

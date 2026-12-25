@@ -8,6 +8,10 @@ extension ChannelViewController {
 
     func setUpReflection() {
         reflection.translatesAutoresizingMaskIntoConstraints = false
+        reflection.picture = { [weak self] in
+            guard let self, let video = videoController else { return .nothing }
+            return video.reflectedPicture(in: reflection)
+        }
         view.insertSubview(reflection, aboveSubview: containerStack)
         NSLayoutConstraint.activate([
             reflection.topAnchor.constraint(equalTo: view.topAnchor),
@@ -23,7 +27,6 @@ extension ChannelViewController {
 
     @objc func applyReflection() {
         reflection.isHidden = !reflectsPicture
-        videoController?.setReflecting(reflectsPicture)
         setNeedsStatusBarAppearanceUpdate()
     }
 }

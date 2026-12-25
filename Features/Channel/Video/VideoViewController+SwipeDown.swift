@@ -35,7 +35,7 @@ extension VideoViewController {
     func triggerPictureInPicture() {
         Haptics.impact(.medium)
         if let hls = player as? HLSVideoPlayer, hls.canStartPictureInPicture {
-            hls.startPictureInPicture()
+            hls.openWindow()
         }
     }
 

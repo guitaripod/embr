@@ -15,7 +15,10 @@ extension VideoViewController: @MainActor AVPictureInPictureControllerDelegate {
 
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController, failedToStartPictureInPictureWithError error: Error) {
         MidgarLog.error("PiP failed: \(error.localizedDescription)", category: .playback)
-        guard isPiPActive else { return }
+        guard isPiPActive else {
+            (player as? HLSVideoPlayer)?.floatingCalledOff()
+            return
+        }
         pictureInPictureControllerDidStopPictureInPicture(pictureInPictureController)
     }
 
