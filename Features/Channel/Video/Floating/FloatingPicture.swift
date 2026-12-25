@@ -12,8 +12,23 @@ import UIKit
 @MainActor
 final class FloatingPicture: NSObject {
     final class Stage: UIView {
-        override static var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
-        var displayLayer: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
+        private final class Screen: UIView {
+            override static var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
+        }
+
+        private var screen = Screen()
+        var displayLayer: AVSampleBufferDisplayLayer { screen.layer as! AVSampleBufferDisplayLayer }
+
+        /// Puts a new layer in the place of the one before.
+        func renew() {
+            screen.removeFromSuperview()
+            screen = Screen(frame: bounds)
+            screen.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            screen.backgroundColor = .black
+            displayLayer.videoGravity = .resizeAspect
+            displayLayer.preventsDisplaySleepDuringVideoPlayback = false
+            addSubview(screen)
+        }
     }
 
     /// What the window's own buttons do, which the page knows.
@@ -24,7 +39,6 @@ final class FloatingPicture: NSObject {
     }
 
     let stage = Stage()
-    let source: AVPictureInPictureController.ContentSource
     var buttons: Buttons?
     /// Where the chat goes while there is one.
     var arrangement: FloatingLayout.Arrangement {
@@ -72,17 +86,22 @@ final class FloatingPicture: NSObject {
         self.arrangement = arrangement
         self.images = images
         layout = FloatingLayout(arrangement, aspect: 16.0 / 9, width: Int(Self.usualWidth(arrangement) * 2))
-        let layer = stage.displayLayer
-        layer.videoGravity = .resizeAspect
-        layer.preventsDisplaySleepDuringVideoPlayback = false
-        compositor = FloatingCompositor(renderer: layer.sampleBufferRenderer, layout: layout)
+        compositor = FloatingCompositor(renderer: stage.displayLayer.sampleBufferRenderer, layout: layout)
         answers = Answers()
-        source = AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: layer, playbackDelegate: answers)
         super.init()
         answers.picture = self
-        stage.backgroundColor = .black
         stage.isUserInteractionEnabled = false
         settle()
+    }
+
+    /// What a new controller floats, on a layer no controller has had before. AVKit leaves a player of its own on the layer
+    /// without holding on to it, so a second controller for the same layer reads one that went with the first, and the app
+    /// crashes.
+    func makeSource() -> AVPictureInPictureController.ContentSource {
+        stage.renew()
+        compositor.take(stage.displayLayer.sampleBufferRenderer)
+        setClock()
+        return AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: stage.displayLayer, playbackDelegate: answers)
     }
 
     /// Whether there is a chat to show.
@@ -107,6 +126,14 @@ final class FloatingPicture: NSObject {
         compositor.start()
         reports = Timer.scheduledTimer(withTimeInterval: Self.reportEvery, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.report() }
+        }
+    }
+
+    /// Told once the layer has a picture on it, or after half a second without one.
+    func whenShown(_ act: @escaping () -> Void) {
+        Task {
+            for _ in 0..<60 where !stage.displayLayer.isReadyForDisplay { try? await Task.sleep(for: .milliseconds(8)) }
+            act()
         }
     }
 

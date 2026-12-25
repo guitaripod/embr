@@ -58,7 +58,7 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
     private static let lead = 1.0 / 60
 
     private let queue = DispatchQueue(label: "com.guitaripod.embr.floating", qos: .userInteractive)
-    private let renderer: AVSampleBufferVideoRenderer
+    private var renderer: AVSampleBufferVideoRenderer
     private var timer: DispatchSourceTimer?
     private var layout: FloatingLayout
     private var output: AVPlayerItemVideoOutput?
@@ -108,6 +108,15 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
             strip = nil
             caption = nil
             pool = nil
+        }
+    }
+
+    /// Draws on another layer from the next picture on.
+    func take(_ renderer: AVSampleBufferVideoRenderer) {
+        let renderer = Handed(renderer)
+        queue.async { [self] in
+            self.renderer = renderer.value
+            isStale = true
         }
     }
 

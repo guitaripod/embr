@@ -56,10 +56,15 @@ extension HLSVideoPlayer {
         floating?.begin()
     }
 
-    /// Opens the window for a viewer who asks for it on the page, with its first picture on the way.
+    /// Opens the window for a viewer who asks for it on the page. The system refuses a layer that has shown nothing yet, so
+    /// the window waits for its first picture, which a stream that stands still gets as well.
     func openWindow() {
-        getReadyToFloat()
-        startPictureInPicture()
+        guard let floating, drawsWindow, canStartPictureInPicture, !playsElsewhere, !isPictureInPictureActive else { return startPictureInPicture() }
+        floating.begin()
+        floating.whenShown { [weak self] in
+            guard let self else { return }
+            drawsWindow ? startPictureInPicture() : floatingCalledOff()
+        }
     }
 
     /// The window opens: it has the picture from now on, and the page shows what the system puts in its place.

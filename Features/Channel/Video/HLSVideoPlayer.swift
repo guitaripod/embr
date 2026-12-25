@@ -874,7 +874,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             return
         }
         if let floating {
-            pictureInPictureController = AVPictureInPictureController(contentSource: floating.source)
+            pictureInPictureController = AVPictureInPictureController(contentSource: floating.makeSource())
             floating.controller = pictureInPictureController
         } else {
             pictureInPictureController = AVPictureInPictureController(playerLayer: playerView.playerLayer)
