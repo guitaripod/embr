@@ -54,7 +54,7 @@ final class FloatingPlayerController: UIViewController {
     private lazy var buttonsMiddle = buttons.centerYAnchor.constraint(equalTo: slot.topAnchor)
     private lazy var chatHeight = chatView.heightAnchor.constraint(equalToConstant: 0)
 
-    private var attached: VideoViewController?
+    var attached: VideoViewController?
     private var feed: FloatingChatFeed?
     private var stateObservation: AnyCancellable?
     private var catalogObservation: AnyCancellable?
@@ -376,7 +376,7 @@ final class FloatingPlayerController: UIViewController {
     }
 
     /// Audio alone has no picture to show, so the channel's avatar stands where it was rather than a black rectangle.
-    private func updateAudioAppearance() {
+    func updateAudioAppearance() {
         let audioOnly = attached?.isAudioOnly ?? PlaybackSession.shared.isAudioOnly
         avatarView.isHidden = !audioOnly
         slot.backgroundColor = audioOnly ? Theme.surfaceElevated : .black
@@ -388,7 +388,7 @@ final class FloatingPlayerController: UIViewController {
         onExpand?()
     }
 
-    private func dismissSession() {
+    func dismissSession() {
         PlaybackSession.shared.stop()
     }
 }
@@ -398,7 +398,7 @@ extension FloatingPlayerController {
     var covers: CGFloat { isShown ? restingHeight : 0 }
 
     private var isFolded: Bool { defaults.bool(forKey: Self.foldedKey) }
-    private var restsOpen: Bool { !isFolded && dock.canOpen(shape) }
+    var restsOpen: Bool { !isFolded && dock.canOpen(shape) }
     private var restingHeight: CGFloat { restsOpen ? shape.open : shape.folded }
 
     /// Holds the player to `host`, whose tab bar it grows out of.
@@ -556,7 +556,7 @@ extension FloatingPlayerController {
     }
 
     /// The other size the player can take, in words, for its menu and for VoiceOver.
-    private var foldAction: (title: String, symbol: String)? {
+    var foldAction: (title: String, symbol: String)? {
         guard dock.canOpen(shape) else { return nil }
         return restsOpen
             ? (String(localized: "Hide Chat"), "rectangle.compress.vertical")
@@ -578,49 +578,5 @@ extension FloatingPlayerController {
 extension FloatingPlayerController: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         !touch.isOnControl
-    }
-}
-
-extension FloatingPlayerController: UIContextMenuInteractionDelegate {
-    func contextMenuInteraction(
-        _ interaction: UIContextMenuInteraction,
-        configurationForMenuAtLocation location: CGPoint
-    ) -> UIContextMenuConfiguration? {
-        guard let channel = PlaybackSession.shared.channel else { return nil }
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
-            self?.menu(for: channel)
-        }
-    }
-
-    private func menu(for channel: PlaybackSession.Channel) -> UIMenu {
-        let audioOnly = PlaybackSession.shared.isAudioOnly
-        let fold = foldAction.map { action in
-            UIAction(title: action.title, image: UIImage(systemName: action.symbol)) { [weak self] _ in
-                guard let self else { return }
-                Haptics.selection()
-                self.setFolded(self.restsOpen)
-            }
-        }
-        return UIMenu(children: [
-            UIAction(title: String(localized: "Open Channel"), image: UIImage(systemName: "arrow.up.forward.app")) { [weak self] _ in
-                Haptics.selection()
-                self?.onExpand?()
-            },
-            UIAction(
-                title: audioOnly ? String(localized: "Show Video") : String(localized: "Audio Only"),
-                image: UIImage(systemName: audioOnly ? "tv" : "speaker.wave.2"),
-                state: audioOnly ? .on : .off
-            ) { [weak self] _ in
-                Haptics.selection()
-                guard let player = self?.attached else { return }
-                player.setAudioOnly(!audioOnly)
-                self?.updateAudioAppearance()
-            },
-            fold,
-            UIAction(title: String(localized: "Close Player"), image: UIImage(systemName: "xmark"), attributes: .destructive) { [weak self] _ in
-                Haptics.impact(.medium)
-                self?.dismissSession()
-            }
-        ].compactMap { $0 })
     }
 }
