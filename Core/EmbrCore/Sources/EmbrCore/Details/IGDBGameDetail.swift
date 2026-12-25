@@ -179,6 +179,9 @@ public nonisolated struct IGDBGameDetail: Sendable, Equatable {
     /// The wide picture behind the page's title: an artwork if the game has one, else a screenshot.
     public var backdropImageID: String? { artworkImageIDs.first ?? screenshotImageIDs.first }
 
+    /// The Wikipedia article, which stands in when Grokipedia has no page about the game.
+    public var wikipediaURL: URL? { websites.first { $0.kind == .wikipedia }?.url }
+
     /// The links worth showing, at most one of each kind, in ``WebsiteKind/rank`` order.
     public var orderedWebsites: [Website] {
         var seen = Set<WebsiteKind>()

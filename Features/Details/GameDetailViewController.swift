@@ -155,7 +155,7 @@ final class GameDetailViewController: UIViewController {
             DetailBlock("clips", data.clips.map(\.id).joined(separator: ",")) { [unowned self] in data.clips.isEmpty ? nil : clipsSection() },
             DetailBlock("expansions", igdb) { [unowned self] in relatedSection(title: String(localized: "Expansions"), games: data.igdb?.expansions ?? []) },
             DetailBlock("similar", igdb) { [unowned self] in relatedSection(title: String(localized: "Games Like This"), games: data.igdb?.similar ?? []) },
-            DetailBlock("links", "\(igdb)|\(article)") { [unowned self] in linksSection() },
+            DetailBlock("links", "\(igdb)|\(article)|\(data.finished)") { [unowned self] in linksSection() },
             DetailBlock("foot", data.finished ? sourcesLine() : "loading") { [unowned self] in footer() },
         ]
     }
@@ -443,6 +443,8 @@ final class GameDetailViewController: UIViewController {
         }
         if let url = data.article?.pageURL {
             rows.append(.init(title: "Grokipedia", subtitle: url.host(), symbol: "books.vertical") { [weak self] in self?.openWebLink(url) })
+        } else if data.finished, let url = data.igdb?.wikipediaURL {
+            rows.append(.init(title: "Wikipedia", subtitle: url.host(), symbol: "books.vertical") { [weak self] in self?.openWebLink(url) })
         }
         if let url = data.igdb?.pageURL {
             rows.append(.init(title: "IGDB", subtitle: url.host(), symbol: "list.bullet.rectangle") { [weak self] in self?.openWebLink(url) })

@@ -29,7 +29,8 @@ struct DetailPagesTests {
         #expect(game.expansions.map(\.name) == ["Elden Ring: Shadow of the Erdtree"])
         #expect(game.firstRelease == Date(timeIntervalSince1970: 1_645_747_200))
         #expect(game.orderedWebsites.first?.kind == .official || game.orderedWebsites.first?.kind == .steam)
-        #expect(!game.orderedWebsites.contains { $0.kind == .twitch })
+        #expect(!game.orderedWebsites.contains { $0.kind == .twitch || $0.kind == .wikipedia })
+        #expect(game.wikipediaURL?.absoluteString == "https://en.wikipedia.org/wiki/Elden_Ring")
         #expect(IGDBGameDetail.imageURL("co4jni", size: "cover_big")?.absoluteString == "https://images.igdb.com/igdb/image/upload/t_cover_big/co4jni.jpg")
     }
 
