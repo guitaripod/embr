@@ -105,6 +105,11 @@ import EmbrCore
 
 @MainActor
 @Suite struct FullscreenChatStageViewTests {
+    /// Hidden, but never without a size, which would end the app as a list that took in messages meanwhile comes back.
+    private func isOutOfSight(_ pane: UIView) -> Bool {
+        pane.isHidden && !pane.bounds.isEmpty
+    }
+
     private func stage(_ layout: FullscreenChatLayout, size: CGSize, band: CGFloat = 227, width: CGFloat = 340) -> FullscreenChatStageView {
         let stage = FullscreenChatStageView()
         stage.layout = layout
@@ -181,14 +186,14 @@ import EmbrCore
         let upright = CGRect(x: 0, y: 0, width: 669, height: 455)
         let ground = try #require(view.subviews.first { $0 !== view.videoPane && $0.backgroundColor == .black })
         #expect(view.videoPane.frame == upright)
-        #expect(view.chatPane.frame == chat)
+        #expect(chat.isEmpty ? isOutOfSight(view.chatPane) : view.chatPane.frame == chat)
         #expect(ground.frame == view.bounds)
         #expect(view.overlayResizeHandle.isHidden)
         #expect(cover == PictureCover())
         view.hidesChat = true
         view.layoutIfNeeded()
         #expect(view.videoPane.frame == upright)
-        #expect(view.chatPane.frame == .zero)
+        #expect(isOutOfSight(view.chatPane))
         #expect(ground.frame == view.bounds)
         view.fold = nil
         view.layoutIfNeeded()
@@ -236,7 +241,7 @@ import EmbrCore
     @Test func theTickerLeavesTheWholeWindowToThePicture() {
         let view = stage(.ticker, size: CGSize(width: 951, height: 669))
         #expect(view.videoPane.frame == CGRect(x: 0, y: 0, width: 951, height: 669))
-        #expect(view.chatPane.frame == .zero)
+        #expect(isOutOfSight(view.chatPane))
     }
 
     @Test func aDraggedOverlayWidthOverridesThePresetInsideTheSafeArea() {
@@ -258,7 +263,7 @@ import EmbrCore
         let view = stage(.page, size: CGSize(width: 951, height: 669))
         view.hidesChat = true
         view.layoutIfNeeded()
-        #expect(view.chatPane.frame == .zero)
+        #expect(isOutOfSight(view.chatPane))
         #expect(view.videoPane.frame == CGRect(x: 0, y: 0, width: 951, height: 669))
     }
 

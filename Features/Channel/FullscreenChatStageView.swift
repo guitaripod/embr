@@ -168,11 +168,18 @@ final class FullscreenChatStageView: UIView {
         }
         pictureGround.frame = ground.integral
         videoPane.frame = video.integral
-        place(chatPane, in: chat.integral)
+        place(chatPane, in: chat.isEmpty ? unseenChat : chat.integral)
         videoPane.isHidden = video.isEmpty
         chatPane.isHidden = chat.isEmpty
         layoutOverlayResizeHandle(in: chat.integral)
         onPictureCovered?(pictureCover(by: chat.integral))
+    }
+
+    /// Where the chat stands while nobody sees it: where it was, or over the whole stage before it had a place. In a list
+    /// without a size UIKit leaves the messages that arrive out of the layout, and ends the app over the first of them as
+    /// the chat comes back.
+    private var unseenChat: CGRect {
+        chatPane.bounds.isEmpty ? bounds : chatPane.frame
     }
 
     /// The half of a device folded like a laptop that lies on the table, where it is tall enough for a chat.
