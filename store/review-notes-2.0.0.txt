@@ -15,7 +15,9 @@ GOING BACK in a live stream works without an account on every device: tap the pi
 
 SUBTITLE LOOKS are part of Founding Member (CC > Style and Size): every look can be tried on over a running stream, and one worn on a stream a day without buying. No prices, products or purchase flows changed.
 
-ALSO NEW: sharing a channel, clip, broadcast moment, category or lineup as a link; pages for games and streamers; Report a Bug in Settings is a chat with me.
+ALSO NEW since 1.8.1, the version on the store (1.8.2 was withdrawn from review for this one): a page for every game (public data from IGDB, Steam and Grokipedia) and fuller streamer profiles; sharing a channel, clip, broadcast moment, category or lineup as a link to embr.midgarcorp.cc; notifications with the channel's picture; fixes for a crash in the background and a freeze in Studio's Activity.
+
+REPORT A BUG: Write to Me at the top of Settings replaces the support email: a person writes to me, the developer, and reads my answer there. Nothing is sent until they press send, See What Goes Along lists every fact included, and an AI helper (Anthropic's Claude) reads a report only after they agree on the page (Guideline 5.1.2(i)). Conversations are private. The App Privacy label covers it.
 
 UNCHANGED
 HYPER LOW LATENCY, an experimental perk of Founding Member: Settings > Video > Live Latency, or the quality menu of a live stream. Without Founding Member it offers one stream a day.
