@@ -80,6 +80,43 @@ struct ChatThreadTests {
         #expect(bare.id == "a")
     }
 
+    private func reply(_ fragments: [ChatFragment], to parent: ChatMessage) -> ChatMessage {
+        ChatMessage(
+            id: "a", channelID: "c", timestamp: Self.start.addingTimeInterval(5), author: user("bo"), fragments: fragments,
+            reply: ReplyContext(
+                parentMessageID: parent.id, parentUserID: parent.author.id, parentLogin: parent.author.login,
+                parentDisplayName: parent.author.displayName, parentText: parent.plainText, threadParentMessageID: "r"
+            )
+        )
+    }
+
+    @Test(arguments: [
+        ([.mention(MentionRef(userID: "id-ana", login: "ana", displayName: "Ana")), .text(" did you")], "did you"),
+        ([.text("@ana did you")], "did you"),
+        ([.text("@ANA  @Ana did you")], "did you"),
+        ([.mention(MentionRef(userID: "id-dee", login: "dee", displayName: "Dee")), .text(" look")], "@Dee look"),
+        ([.text("@anabel look")], "@anabel look"),
+        ([.text("did you, @ana")], "did you, @ana"),
+        ([.text("@ana")], "@ana"),
+        ([.text("@ana ")], "@ana "),
+    ] as [([ChatFragment], String)])
+    func aReplyDoesNotNameWhomItAnswers(fragments: [ChatFragment], shown: String) {
+        let root = message("r", by: "ana", at: 0)
+        let thread = ChatThread(rootID: "r", in: [root, reply(fragments, to: root)])
+        #expect(thread?.shownReplies.map(\.plainText) == [shown])
+        #expect(thread?.shownReplies.first?.reply == nil)
+    }
+
+    @Test func aReplyToAReplyQuotesItWithoutTheName() {
+        let root = message("r", by: "ana", at: 0)
+        let first = message("a", by: "bo", at: 5, text: "@ana first", replyTo: root, thread: "r")
+        let nested = message("b", by: "cy", at: 9, text: "@bo second", replyTo: first, thread: "r")
+        let whole = ChatThread(rootID: "r", in: [root, first, nested])?.shownReplies.last
+        #expect(whole?.plainText == "second")
+        #expect(whole?.reply?.parentText == "first")
+        #expect(ChatThread(rootID: "r", in: [root, nested])?.shownReplies.last?.reply?.parentText == "first")
+    }
+
     @Test func indexCountsRepliesAndFindsEachOnesThread() {
         let root = message("r", by: "ana", at: 0)
         let first = message("a", by: "bo", at: 1, replyTo: root)

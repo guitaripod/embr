@@ -40,9 +40,9 @@ final class ReplyPreviewView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func configure(with reply: ReplyContext) {
+    func configure(with reply: ReplyContext, marksName: Bool = true) {
         let text = NSMutableAttributedString(
-            string: "@\(reply.parentDisplayName) ",
+            string: (marksName ? "@" : "") + reply.parentDisplayName + (marksName ? " " : "  "),
             attributes: [
                 .font: UIFont.systemFont(ofSize: Self.fontSize, weight: .semibold),
                 .foregroundColor: Theme.secondaryText,

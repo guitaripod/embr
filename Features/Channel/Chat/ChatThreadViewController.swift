@@ -12,6 +12,9 @@ final class ChatThreadViewController: UIViewController {
 
     private static let replyIndent: CGFloat = 24
     private static let spineX: CGFloat = 11
+    private static let replySpacing: CGFloat = 8
+    private static let foot: CGFloat = 8
+    private static let head: CGFloat = 10
     private static let rootMaxHeight: CGFloat = 168
     private static let maxLength = 500
 
@@ -34,7 +37,9 @@ final class ChatThreadViewController: UIViewController {
     private var cancellables = Set<AnyCancellable>()
 
     private let spine = UIView()
-    private var dots: [UIView] = []
+    private var dots: [String: UIView] = [:]
+    /// The list is on its way to its newest reply, so it counts as being there.
+    private var isGliding = false
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
 
@@ -116,6 +121,7 @@ final class ChatThreadViewController: UIViewController {
         collectionView.contentInsetAdjustmentBehavior = .never // duo-audit:ignore flipped thread scrolled between its title and its composer inside a sheet
         collectionView.keyboardDismissMode = .interactive
         collectionView.alwaysBounceVertical = true
+        collectionView.delegate = self
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         view.insertSubview(collectionView, belowSubview: composer)
 
@@ -130,7 +136,7 @@ final class ChatThreadViewController: UIViewController {
         }
 
         NSLayoutConstraint.activate([
-            collectionView.topAnchor.constraint(equalTo: rootList.bottomAnchor, constant: 4),
+            collectionView.topAnchor.constraint(equalTo: rootList.bottomAnchor),
             collectionView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 8),
             collectionView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -8),
             collectionView.bottomAnchor.constraint(equalTo: composer.topAnchor)
@@ -140,6 +146,7 @@ final class ChatThreadViewController: UIViewController {
     private func cellRegistration(swipeReplies: Bool) -> UICollectionView.CellRegistration<MessageCell, ChatRow> {
         UICollectionView.CellRegistration<MessageCell, ChatRow> { [weak self] cell, _, row in
             guard let self, let laidOut = row.laidOut else { return }
+            cell.marksQuotedName = false
             cell.configure(with: laidOut, message: row.message, images: self.images, animator: self.animator)
             cell.onTapUser = { [weak self] user in self?.onTapUser?(user, row.message) }
             cell.onTapLink = { [weak self] url in self?.onTapLink?(url) }
@@ -191,7 +198,7 @@ final class ChatThreadViewController: UIViewController {
         return items.map { row in
             let height = row.laidOut?.height ?? 1
             let frame = CGRect(x: Self.replyIndent, y: y, width: max(1, width - Self.replyIndent), height: height)
-            y += height
+            y += height + Self.replySpacing
             return frame
         }
     }
@@ -207,12 +214,14 @@ final class ChatThreadViewController: UIViewController {
         return NSCollectionLayoutSection(group: group)
     }
 
+    /// Gathers what arrives within a moment into one look, which a chat full of replies cannot put off.
     private func scheduleReload() {
-        reloadTask?.cancel()
+        guard reloadTask == nil else { return }
         reloadTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled else { return }
-            self?.reload(announce: true)
+            try? await Task.sleep(for: .milliseconds(100))
+            guard let self else { return }
+            self.reloadTask = nil
+            self.reload(announce: true)
         }
     }
 
@@ -222,6 +231,7 @@ final class ChatThreadViewController: UIViewController {
         Task { [weak self] in
             guard let self else { return }
             let rows = await self.viewModel.thread(self.rootID, rootWidth: max(self.rootList.bounds.width, width), replyWidth: width - Self.replyIndent)
+            guard self.collectionView.bounds.width == width else { return }
             self.apply(rows, announce: announce, drawsAnew: !announce)
         }
     }
@@ -233,27 +243,37 @@ final class ChatThreadViewController: UIViewController {
             if thread == nil { showGone() }
             return
         }
-        let previous = Set(thread?.replies.map(\.id) ?? [])
+        let isFirst = thread == nil
+        let previous = Set(items.map(\.id))
         let arrived = rows.replies.filter { !previous.contains($0.id) }
+        let own = currentUserLogin?.lowercased()
+        let places = visiblePlaces()
+        let follows = isAtNewest || arrived.contains { $0.message.author.login.lowercased() == own }
         thread = rows
         items = rows.replies.reversed()
-        applyRoot(rows.root, drawsAnew: drawsAnew)
-        var snapshot = NSDiffableDataSourceSnapshot<Int, ChatRow>()
-        snapshot.appendSections([0])
-        snapshot.appendItems(items, toSection: 0)
-        if drawsAnew {
-            dataSource.applySnapshotUsingReloadData(snapshot) { [weak self] in self?.settle() }
-        } else {
-            let animate = announce && !arrived.isEmpty && !Motion.reduced
-            dataSource.apply(snapshot, animatingDifferences: animate) { [weak self] in self?.settle() }
-        }
-        collectionView.collectionViewLayout.invalidateLayout()
-        updateTitle(rows)
+        hintLabel.isHidden = !rows.replies.isEmpty || !canReply
+        updateTitle(rows, fades: !isFirst)
         updateComposerPlaceholder()
-        if announce, arrived.contains(where: { $0.message.author.login.lowercased() != currentUserLogin?.lowercased() }) {
+        UIView.performWithoutAnimation {
+            applyRoot(rows.root, drawsAnew: drawsAnew)
+            var snapshot = NSDiffableDataSourceSnapshot<Int, ChatRow>()
+            snapshot.appendSections([0])
+            snapshot.appendItems(items, toSection: 0)
+            if drawsAnew {
+                dataSource.applySnapshotUsingReloadData(snapshot)
+            } else {
+                dataSource.apply(snapshot, animatingDifferences: false)
+            }
+            collectionView.collectionViewLayout.invalidateLayout()
+            view.layoutIfNeeded()
+            settle()
+        }
+        if !isFirst, !drawsAnew {
+            move(from: places, arrived: Set(arrived.map(\.id)), follows: follows)
+        }
+        if announce, arrived.contains(where: { $0.message.author.login.lowercased() != own }) {
             Haptics.selection()
         }
-        hintLabel.isHidden = !rows.replies.isEmpty || !canReply
     }
 
     private func applyRoot(_ root: ChatRow?, drawsAnew: Bool) {
@@ -272,58 +292,157 @@ final class ChatThreadViewController: UIViewController {
         rootList.collectionViewLayout.invalidateLayout()
     }
 
-    private func updateTitle(_ rows: ChatThreadRows) {
+    private func updateTitle(_ rows: ChatThreadRows, fades: Bool) {
         let replies = String(localized: "\(rows.replies.count) replies")
         let people = String(localized: "\(rows.participantCount) people")
-        subtitleLabel.text = rows.replies.isEmpty ? people : [replies, people].dotted
-        navigationItem.titleView?.accessibilityLabel = String(localized: "Thread") + ", " + (subtitleLabel.text ?? "")
+        let text = rows.replies.isEmpty ? people : [replies, people].dotted
+        guard text != subtitleLabel.text else { return }
+        if fades {
+            UIView.transition(with: subtitleLabel, duration: 0.25, options: [.transitionCrossDissolve, .allowUserInteraction]) {
+                self.subtitleLabel.text = text
+            }
+        } else {
+            subtitleLabel.text = text
+        }
+        navigationItem.titleView?.accessibilityLabel = String(localized: "Thread") + ", " + text
     }
 
     private func showGone() {
         subtitleLabel.text = String(localized: "This thread has left chat")
     }
 
-    /// Keeps a short thread under its first message rather than at the foot of the sheet, and puts the line and its
-    /// dots where the replies are.
+    /// Keeps a short thread under its first message rather than at the foot of the sheet, a thread that stands at its
+    /// newest reply there, and the line and its dots where the replies are.
     private func settle() {
         let content = collectionView.collectionViewLayout.collectionViewContentSize.height
-        let inset = 8 + max(0, collectionView.bounds.height - 16 - content)
+        let inset = Self.foot + max(0, collectionView.bounds.height - Self.foot - Self.head - content)
         if abs(collectionView.contentInset.top - inset) > 0.5 {
-            collectionView.contentInset = UIEdgeInsets(top: inset, left: 0, bottom: 8, right: 0)
+            let stays = isAtNewest && !isGliding && !collectionView.isTracking
+            collectionView.contentInset = UIEdgeInsets(top: inset, left: 0, bottom: Self.head, right: 0)
+            if stays { collectionView.contentOffset.y = -inset }
         }
         placeDecorations()
     }
 
+    private var isAtNewest: Bool {
+        isGliding || collectionView.contentOffset.y <= 24 - collectionView.contentInset.top
+    }
+
+    /// Where the top of a reply stands on the page; the list is upside down.
+    private func place(of frame: CGRect) -> CGFloat {
+        collectionView.frame.maxY - (frame.maxY - collectionView.contentOffset.y)
+    }
+
+    private func visiblePlaces() -> [String: CGFloat] {
+        let seen = collectionView.bounds
+        return Dictionary(
+            zip(items, frames(width: seen.width)).filter { $1.intersects(seen) }.map { ($0.id, place(of: $1)) },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }
+
+    /// Brings new replies in without a jump: what the reader sees stays where it stood, a new reply fades in under it as
+    /// the line grows down to it, and only a thread longer than its page then glides on to its newest reply, unless the
+    /// reader has gone back in it. Whatever changed its height eases the replies under it to their new place.
+    private func move(from places: [String: CGFloat], arrived: Set<String>, follows: Bool) {
+        let frames = frames(width: collectionView.bounds.width)
+        let newest = -collectionView.contentInset.top
+        if let index = items.firstIndex(where: { places[$0.id] != nil }), let before = places[items[index].id] {
+            let wanted = collectionView.contentOffset.y + before - place(of: frames[index])
+            let oldest = max(newest, collectionView.contentSize.height + collectionView.contentInset.bottom - collectionView.bounds.height)
+            UIView.performWithoutAnimation {
+                collectionView.contentOffset.y = min(max(wanted, newest), oldest)
+                collectionView.layoutIfNeeded()
+            }
+        }
+        for (index, row) in items.enumerated() {
+            let layers = [collectionView.cellForItem(at: IndexPath(item: index, section: 0))?.layer, dots[row.id]?.layer].compactMap { $0 }
+            if arrived.contains(row.id) {
+                layers.forEach(Self.fadeIn)
+                if !Motion.reduced { layers.forEach { Self.ease($0, by: -Self.rise) } }
+            } else if let before = places[row.id], !Motion.reduced {
+                let shift = place(of: frames[index]) - before
+                if abs(shift) > 0.5 { layers.forEach { Self.ease($0, by: shift) } }
+            }
+        }
+        growSpine(past: arrived)
+        guard follows, collectionView.contentOffset.y > newest + 0.5 else { return }
+        isGliding = !Motion.reduced
+        collectionView.setContentOffset(CGPoint(x: 0, y: newest), animated: !Motion.reduced)
+    }
+
+    private static let rise: CGFloat = 14
+
+    /// Starts a layer off its place by `distance` in the upside-down list and springs it back. It adds to whatever
+    /// still moves the layer, so replies that come one after another never cut each other short.
+    private static func ease(_ layer: CALayer, by distance: CGFloat) {
+        let spring = CASpringAnimation(perceptualDuration: 0.4, bounce: 0)
+        spring.keyPath = "position.y"
+        spring.isAdditive = true
+        spring.fromValue = distance
+        spring.toValue = 0
+        spring.duration = spring.settlingDuration
+        layer.add(spring, forKey: nil)
+    }
+
+    private static func fadeIn(_ layer: CALayer) {
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.duration = 0.28
+        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        layer.add(fade, forKey: "arrival")
+    }
+
+    /// Lets the line grow from the newest reply that was there down to the ones that came.
+    private func growSpine(past arrived: Set<String>) {
+        guard !Motion.reduced, !spine.isHidden, let first = items.first, arrived.contains(first.id),
+              let known = items.first(where: { !arrived.contains($0.id) }), let start = dots[known.id]?.center.y else { return }
+        let whole = spine.frame
+        UIView.performWithoutAnimation {
+            spine.frame = CGRect(x: whole.minX, y: start, width: whole.width, height: max(0, whole.maxY - start))
+        }
+        UIView.animate(springDuration: 0.4, bounce: 0, options: .allowUserInteraction) { self.spine.frame = whole }
+    }
+
     private func placeDecorations() {
         let replyFrames = frames(width: collectionView.bounds.width)
-        let replyRows = items
-        let centers = zip(replyFrames, replyRows).map { frame, row in
-            CGPoint(x: Self.spineX, y: frame.maxY - (row.laidOut?.textOrigin.y ?? 0) - 10)
+        let centers = zip(replyFrames, items).map { frame, row in
+            CGPoint(x: Self.spineX, y: frame.maxY - (row.laidOut.map(Self.nameLineMiddle) ?? 0))
         }
         spine.isHidden = centers.isEmpty
-        if let lowest = centers.map(\.y).min() {
+        if let lowest = centers.first?.y {
             let top = (replyFrames.last?.maxY ?? lowest) + collectionView.bounds.height
             spine.frame = CGRect(x: Self.spineX - 1, y: lowest, width: 2, height: max(0, top - lowest))
             collectionView.sendSubviewToBack(spine)
         }
-        while dots.count < centers.count {
-            let dot = UIView()
-            dot.layer.cornerRadius = 4.5
-            dot.layer.borderWidth = 2
-            collectionView.addSubview(dot)
-            dots.append(dot)
+        let present = Set(items.map(\.id))
+        for (id, dot) in dots where !present.contains(id) {
+            dot.removeFromSuperview()
+            dots[id] = nil
         }
-        for (index, dot) in dots.enumerated() {
-            guard index < centers.count else {
-                dot.isHidden = true
-                continue
-            }
-            dot.isHidden = false
-            dot.bounds = CGRect(x: 0, y: 0, width: 9, height: 9)
-            dot.center = centers[index]
-            dot.backgroundColor = Theme.readableUsernameColor(replyRows[index].message.author.color)
+        for (center, row) in zip(centers, items) {
+            let dot = dots[row.id] ?? makeDot(for: row.id)
+            dot.center = center
+            dot.backgroundColor = Theme.readableUsernameColor(row.message.author.color)
             dot.layer.borderColor = Theme.background.resolvedColor(with: traitCollection).cgColor
         }
+    }
+
+    /// How far under the top of a reply the middle of its name stands, where its dot belongs.
+    private static func nameLineMiddle(_ laidOut: LaidOutMessage) -> CGFloat {
+        let text = laidOut.attributedText
+        let font = text.length > 0 ? text.attribute(.font, at: 0, effectiveRange: nil) as? UIFont : nil
+        return laidOut.textOrigin.y + (font?.lineHeight ?? 20) / 2
+    }
+
+    private func makeDot(for id: String) -> UIView {
+        let dot = UIView(frame: CGRect(x: 0, y: 0, width: 11, height: 11))
+        dot.layer.cornerRadius = 5.5
+        dot.layer.borderWidth = 2
+        dot.isUserInteractionEnabled = false
+        collectionView.addSubview(dot)
+        dots[id] = dot
+        return dot
     }
 
     private func setUpComposer() {
@@ -383,7 +502,7 @@ final class ChatThreadViewController: UIViewController {
 
         let bottom = canReply
             ? composer.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
-            : composer.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            : composer.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
         NSLayoutConstraint.activate([
             composer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             composer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -416,7 +535,9 @@ final class ChatThreadViewController: UIViewController {
     }
 
     private func updateComposerPlaceholder() {
-        let name = target?.author.displayName ?? thread?.root?.message.author.displayName
+        let root = thread?.root?.message.author
+        let isOwn = root != nil && root?.login.lowercased() == currentUserLogin?.lowercased()
+        let name = target?.author.displayName ?? (isOwn ? nil : root?.displayName)
         field.placeholder = name.map { String(localized: "Reply to \($0)") } ?? String(localized: "Reply in thread")
     }
 
@@ -457,6 +578,16 @@ final class ChatThreadViewController: UIViewController {
         targetLabel.text = reason.map { String(localized: "Not sent: \($0)") } ?? String(localized: "Not sent")
         targetRow.isHidden = false
         targetRow.alpha = 1
+    }
+}
+
+extension ChatThreadViewController: UICollectionViewDelegate {
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
+        isGliding = false
+    }
+
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        isGliding = false
     }
 }
 

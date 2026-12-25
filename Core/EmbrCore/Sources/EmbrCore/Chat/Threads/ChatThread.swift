@@ -48,6 +48,24 @@ public struct ChatThread: Sendable, Equatable {
         return current
     }
 
+    /// The replies as a thread shows them. Twitch puts the name of whoever is answered in front of every reply, which
+    /// says nothing under the message it answers, so it goes; a reply to another reply keeps the line quoting that one.
+    public var shownReplies: [ChatMessage] {
+        let byID = Dictionary(replies.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return replies.map { message in
+            guard let reply = message.reply else { return message }
+            let words = message.withoutAddress(to: reply)
+            guard reply.parentMessageID != rootID else { return words.withoutReplyLine() }
+            let quote = byID[reply.parentMessageID].map { parent in
+                parent.reply.map { parent.withoutAddress(to: $0).plainText } ?? parent.plainText
+            } ?? ChatMessage.withoutLeadingName(reply.parentText)
+            return words.replacing(reply: ReplyContext(
+                parentMessageID: reply.parentMessageID, parentUserID: reply.parentUserID, parentLogin: reply.parentLogin,
+                parentDisplayName: reply.parentDisplayName, parentText: quote, threadParentMessageID: reply.threadParentMessageID
+            ))
+        }
+    }
+
     /// The root as the first reply that answered it quoted it, in the colors and badges its author chats with.
     private static func recall(_ rootID: String, from replies: [ChatMessage], authors messages: [ChatMessage]) -> ChatMessage? {
         guard let quoting = replies.first(where: { $0.reply?.parentMessageID == rootID }), let quote = quoting.reply else { return nil }
@@ -112,13 +130,75 @@ public struct ChatThreadIndex: Sendable {
 extension ChatMessage {
     /// The message without the line naming what it answers, for a reply shown right under the message it answers.
     public func withoutReplyLine() -> ChatMessage {
-        guard reply != nil else { return self }
+        reply == nil ? self : replacing(reply: nil)
+    }
+
+    /// The message without the name of the person it answers in front, however often it stands there. A message that
+    /// is nothing but the name keeps it, and so does one that names somebody else.
+    func withoutAddress(to reply: ReplyContext) -> ChatMessage {
+        var rest = fragments[...]
+        var removed = false
+        while let first = rest.first {
+            switch first {
+            case .mention(let ref) where Self.isSame(ref, as: reply):
+                rest.removeFirst()
+                removed = true
+                continue
+            case .text(let value):
+                let words = value.drop(while: \.isWhitespace)
+                if words.isEmpty {
+                    rest.removeFirst()
+                    continue
+                }
+                if let after = Self.dropName(from: words, of: reply) {
+                    rest[rest.startIndex] = .text(String(after))
+                    removed = true
+                    continue
+                }
+                if removed { rest[rest.startIndex] = .text(String(words)) }
+            default:
+                break
+            }
+            break
+        }
+        return removed && !rest.isEmpty ? replacing(fragments: Array(rest), reply: reply) : self
+    }
+
+    /// A quote without the name it begins with, for one whose own message has left the chat.
+    static func withoutLeadingName(_ text: String) -> String {
+        guard text.hasPrefix("@"), let end = text.firstIndex(where: \.isWhitespace) else { return text }
+        let rest = text[end...].drop(while: \.isWhitespace)
+        return rest.isEmpty ? text : String(rest)
+    }
+
+    func replacing(reply: ReplyContext?) -> ChatMessage {
+        replacing(fragments: fragments, reply: reply)
+    }
+
+    private func replacing(fragments: [ChatFragment], reply: ReplyContext?) -> ChatMessage {
         var copy = ChatMessage(
             id: id, channelID: channelID, timestamp: timestamp, author: author, fragments: fragments, badges: badges,
-            messageType: messageType, isAction: isAction, bits: bits, reply: nil, notice: notice,
+            messageType: messageType, isAction: isAction, bits: bits, reply: reply, notice: notice,
             sharedChatSource: sharedChatSource, moderation: moderation
         )
         copy.translation = translation
+        copy.readAloud = readAloud
         return copy
+    }
+
+    private static func isSame(_ ref: MentionRef, as reply: ReplyContext) -> Bool {
+        (!ref.userID.isEmpty && ref.userID == reply.parentUserID) || names(ref.login, reply) || names(ref.displayName, reply)
+    }
+
+    private static func dropName(from words: Substring, of reply: ReplyContext) -> Substring? {
+        guard words.first == "@" else { return nil }
+        let end = words.firstIndex(where: \.isWhitespace) ?? words.endIndex
+        guard names(String(words[..<end].dropFirst()), reply) else { return nil }
+        return words[end...]
+    }
+
+    private static func names(_ name: String, _ reply: ReplyContext) -> Bool {
+        let name = name.lowercased()
+        return !name.isEmpty && (name == reply.parentLogin.lowercased() || name == reply.parentDisplayName.lowercased())
     }
 }
