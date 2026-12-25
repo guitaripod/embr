@@ -38,8 +38,7 @@ struct ChatActivity: Sendable {
     let highlights: [ChatRow]
 }
 
-/// A thread laid out for its view: the root across the full width, the replies narrower beside the thread's line. A
-/// reply that answers the root loses the line naming it, since the root is right above.
+/// A thread laid out for its view: the root across the full width, the replies narrower beside the thread's line.
 struct ChatThreadRows: Sendable {
     let rootID: String
     let root: ChatRow?
@@ -51,10 +50,7 @@ struct ChatThreadRows: Sendable {
         rootID = thread.rootID
         root = thread.root.map { ChatRow(message: $0, laidOut: rootLayout.layout($0)) }
         isRootRecalled = thread.isRootRecalled
-        replies = thread.replies.map { reply in
-            let shown = reply.reply?.parentMessageID == thread.rootID ? reply.withoutReplyLine() : reply
-            return ChatRow(message: shown, laidOut: replyLayout.layout(shown))
-        }
+        replies = thread.shownReplies.map { ChatRow(message: $0, laidOut: replyLayout.layout($0)) }
         participantCount = thread.participantCount
     }
 }

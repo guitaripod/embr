@@ -274,8 +274,8 @@ actor MessageStore {
 
     func thread(_ rootID: String, rootWidth: CGFloat, replyWidth: CGFloat) -> ChatThreadRows? {
         guard rootWidth > 0, let thread = ChatThread(rootID: rootID, in: timeline.messages.filter { !isSuppressed($0) }) else { return nil }
-        let rootLayout = MessageLayout(width: rootWidth, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin, style: style)
-        let replyLayout = MessageLayout(width: replyWidth, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin, style: style)
+        let rootLayout = MessageLayout(width: rootWidth, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin, style: style, stacksName: true)
+        let replyLayout = MessageLayout(width: replyWidth, settings: settings, catalog: catalog, badges: badges, currentUserLogin: currentUserLogin, style: style, stacksName: true)
         return ChatThreadRows(thread: thread, rootLayout: rootLayout, replyLayout: replyLayout)
     }
 

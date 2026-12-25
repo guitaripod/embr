@@ -33,6 +33,9 @@ struct MessageLayout {
     private let preview: Preview?
     private let style: ChatStyle?
     private let ink: StyleInk
+    /// The name stands on a line of its own over the words, which all begin at the same edge however many badges
+    /// somebody wears: how a thread is read.
+    private let stacksName: Bool
 
     private let horizontalInset = ChatMetrics.edge
     private let verticalInset: CGFloat
@@ -40,7 +43,7 @@ struct MessageLayout {
     private let emoteSidePadding: CGFloat = 1
     private let replyLineHeight: CGFloat = 16
 
-    init(width: CGFloat, settings: Settings, catalog: EmoteCatalog, badges: BadgeCatalog, currentUserLogin: String? = nil, preview: Preview? = nil, style: ChatStyle? = nil) {
+    init(width: CGFloat, settings: Settings, catalog: EmoteCatalog, badges: BadgeCatalog, currentUserLogin: String? = nil, preview: Preview? = nil, style: ChatStyle? = nil, stacksName: Bool = false) {
         let resolved: MessageLayoutSettings = settings
         let fontSize = max(10, (resolved.chatMessageFontSize * CGFloat(style?.textScale ?? 1)).rounded())
         self.width = width
@@ -51,6 +54,7 @@ struct MessageLayout {
         self.lineSpacing = Self.lineSpacing(resolved.chatLineSpacing, density: style?.density)
         self.verticalInset = Self.rowInset(for: style)
         self.style = style
+        self.stacksName = stacksName
         self.ink = StyleInk(style)
         self.highlighter = settings.makeHighlighter(login: currentUserLogin)
         self.showsSupporterNameEffects = preview != nil || resolved.chatShowsSupporterNameEffects
@@ -88,7 +92,8 @@ struct MessageLayout {
             }
         }
 
-        if showsTimestamps {
+        let stacks = stacksName && message.notice == nil
+        if showsTimestamps, !stacks {
             let stamp = Self.timestampString(message.timestamp)
             attributed.append(NSAttributedString(string: stamp + " ", attributes: [
                 .font: timestampFont,
@@ -114,10 +119,14 @@ struct MessageLayout {
             }
             attributed.append(NSAttributedString(string: message.author.displayName, attributes: nameAttributes))
             usernameRange = NSRange(location: usernameStart, length: attributed.length - usernameStart)
-            attributed.append(NSAttributedString(string: separator, attributes: [
-                .font: usernameFont,
-                .foregroundColor: usernameColor,
-            ]))
+            if stacks {
+                attributed.append(endOfNameLine(message.timestamp))
+            } else {
+                attributed.append(NSAttributedString(string: separator, attributes: [
+                    .font: usernameFont,
+                    .foregroundColor: usernameColor,
+                ]))
+            }
         }
 
         let bodyColor = message.isAction ? usernameColor : (ink.text ?? Theme.primaryText)
@@ -180,8 +189,13 @@ struct MessageLayout {
         paragraph.lineBreakMode = .byWordWrapping
         attributed.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: attributed.length))
 
-        let textOriginX = horizontalInset + badgePrefixWidth
-        let textWidth = max(1, availableWidth - badgePrefixWidth)
+        if stacks {
+            indentNameLine(of: attributed, by: badgePrefixWidth, like: paragraph)
+        }
+
+        let textIndent = stacks ? 0 : badgePrefixWidth
+        let textOriginX = horizontalInset + textIndent
+        let textWidth = max(1, availableWidth - textIndent)
         let textOriginY = verticalInset + replyHeight
 
         let (textHeight, emotePlacements) = layoutText(
@@ -221,6 +235,24 @@ struct MessageLayout {
             bubble: ink.bubble,
             rowInset: verticalInset
         )
+    }
+
+    /// What follows a name on a line of its own: when it was said, for a viewer who has times on, and the line's end.
+    private func endOfNameLine(_ date: Date) -> NSAttributedString {
+        let stamp = showsTimestamps ? "  " + Self.timestampString(date) : ""
+        return NSAttributedString(string: stamp + "\n", attributes: [
+            .font: timestampFont,
+            .foregroundColor: Theme.secondaryText,
+        ])
+    }
+
+    /// Moves the name's own line behind the badges, which stand at the edge the words begin at.
+    private func indentNameLine(of text: NSMutableAttributedString, by indent: CGFloat, like paragraph: NSParagraphStyle) {
+        guard let line = paragraph.mutableCopy() as? NSMutableParagraphStyle else { return }
+        line.firstLineHeadIndent = indent
+        line.headIndent = indent
+        line.paragraphSpacing = 1
+        text.addAttribute(.paragraphStyle, value: line, range: (text.string as NSString).paragraphRange(for: NSRange(location: 0, length: 0)))
     }
 
     /// The translation under a message: a new line led by an arrow, in the secondary color, so it reads as the app's

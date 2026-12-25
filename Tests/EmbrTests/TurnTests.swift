@@ -216,6 +216,49 @@ final class TurningWindow {
         }
     }
 
+    /// A reply that arrives must not move the ones being read: in a short thread they stay where they stand, and the new one
+    /// comes in under them. A long thread goes on to it, unless the reader has gone back.
+    @Test func aThreadsRepliesStayInPlaceAsOneArrives() async throws {
+        let model = try await chat()
+        let thread = ChatThreadViewController(viewModel: model, rootID: "m0", images: AppContainer.shared.images, canReply: false, currentUserLogin: nil)
+        let window = try TurningWindow(thread)
+        defer { window.close() }
+        let cells = { thread.view.descendants(of: MessageCell.self) }
+        let places = { Dictionary(cells().filter { !$0.isHidden }.compactMap { cell in cell.message.map { ($0.id, cell.convert(cell.bounds, to: thread.view).minY) } }, uniquingKeysWith: { first, _ in first }) }
+        try await window.turn(to: CGSize(width: 402, height: 640)) { cells().count == 4 }
+        let list = try #require(thread.view.descendants(of: UICollectionView.self).first { $0.numberOfItems(inSection: 0) == 3 })
+        let before = places()
+        try await arrive(4 ..< 5, in: model) { list.numberOfItems(inSection: 0) == 4 }
+        let after = places()
+        for (id, place) in before { #expect(abs((after[id] ?? .infinity) - place) < 0.5, "\(id) went from \(place) to \(String(describing: after[id]))") }
+        #expect((after["m4"] ?? 0) > (after["m3"] ?? .infinity))
+        try await arrive(5 ..< 20, in: model) { list.numberOfItems(inSection: 0) == 19 }
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(abs(list.contentOffset.y + list.contentInset.top) < 1)
+        list.contentOffset.y += 300
+        list.layoutIfNeeded()
+        let read = places()
+        try await arrive(20 ..< 21, in: model) { list.numberOfItems(inSection: 0) == 20 }
+        try await Task.sleep(for: .milliseconds(500))
+        let still = places()
+        let kept = read.keys.filter { still[$0] != nil }
+        #expect(kept.count > 2)
+        for id in kept { #expect(abs((still[id] ?? 0) - (read[id] ?? 0)) < 0.5, "\(id) went from \(read[id] ?? 0) to \(still[id] ?? 0) with the list at \(list.contentOffset.y) of \(list.contentSize.height)") }
+    }
+
+    private func arrive(_ numbers: Range<Int>, in model: ChatViewModel, until shown: () -> Bool) async throws {
+        let messages = numbers.map { number in
+            ChatMessage(
+                id: "m\(number)", channelID: "c", timestamp: Date(timeIntervalSinceNow: Double(number) - 200),
+                author: ChatUser(id: "8", login: "u8", displayName: "U8"), fragments: [.text("@U7 reply \(number)")],
+                reply: ReplyContext(parentMessageID: "m0", parentUserID: "7", parentLogin: "u7", parentDisplayName: "U7", parentText: "message 0", threadParentMessageID: "m0"))
+        }
+        _ = await model.store.append(messages)
+        model.arrivalsSubject.send(messages)
+        for _ in 0 ..< 100 where !shown() { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(shown())
+    }
+
     /// The picture over a category or a streamer filled a phone held sideways, and the name stood under the screen's edge. The
     /// poster stood under the camera, away from the sections' column, and after a turn the row kept its upright height, with
     /// nothing under the name.
