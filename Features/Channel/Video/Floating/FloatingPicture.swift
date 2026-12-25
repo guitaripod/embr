@@ -51,6 +51,10 @@ final class FloatingPicture: NSObject {
         didSet { if isLanding != oldValue { settle() } }
     }
 
+    /// The app closes the window itself, for its page or for the sound alone. The system then pauses the stream as if the
+    /// viewer had closed it, which they did not.
+    var isCalledBack = false
+
     /// The window's size in points once the system has said it, kept for the next one.
     private static var lastSize: [FloatingLayout.Arrangement: CGSize] = [:]
     /// How wide the system opens the window, before it has said so itself.
@@ -321,7 +325,8 @@ private final class Answers: NSObject, @preconcurrency AVPictureInPictureSampleB
     @MainActor weak var picture: FloatingPicture?
 
     @MainActor func pictureInPictureController(_ controller: AVPictureInPictureController, setPlaying playing: Bool) {
-        playing ? picture?.buttons?.play() : picture?.buttons?.pause()
+        guard let picture, playing || !picture.isCalledBack else { return }
+        playing ? picture.buttons?.play() : picture.buttons?.pause()
     }
 
     @MainActor func pictureInPictureControllerTimeRangeForPlayback(_ controller: AVPictureInPictureController) -> CMTimeRange {

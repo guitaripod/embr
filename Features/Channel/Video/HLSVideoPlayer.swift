@@ -577,6 +577,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     }
 
     func stopPictureInPicture() {
+        floating?.isCalledBack = isPictureInPictureActive
         pictureInPictureController?.stopPictureInPicture()
     }
 

@@ -2,6 +2,8 @@ import Combine
 import CoreVideo
 import EmbrCore
 import Foundation
+import ImageIO
+import SDWebImage
 import Testing
 import UIKit
 
@@ -62,6 +64,36 @@ struct FloatingPictureTests {
                 let isInside = (8..<24).contains(y) && (4..<20).contains(x)
                 #expect(near(planes.luma[y * planes.lumaRowBytes + x], isInside ? 235 : 16))
             }
+        }
+    }
+
+    /// A picture that is white for a tenth of a second and black for the next.
+    private func blinking() throws -> SDAnimatedImage {
+        let data = NSMutableData()
+        let file = try #require(CGImageDestinationCreateWithData(data, "com.compuserve.gif" as CFString, 2, nil))
+        for color in [UIColor.white, .black] {
+            let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { context in
+                color.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+            }
+            let delay = [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 0.1]] as CFDictionary
+            CGImageDestinationAddImage(file, try #require(image.cgImage), delay)
+        }
+        #expect(CGImageDestinationFinalize(file))
+        return try #require(SDAnimatedImage(data: data as Data))
+    }
+
+    @Test func emotesMove() async throws {
+        let reel = EmoteReel(try blinking(), width: 8, height: 8)
+        func brightness(at time: Double) throws -> UInt8 {
+            let buffer = try frame(8, 8), planes = try #require(VideoPlanes(buffer))
+            reel.frame(at: time)?.put(into: planes, x: 0, y: 0, rows: 0..<8, columns: 0..<8)
+            return planes.luma[4 * planes.lumaRowBytes + 4]
+        }
+        for _ in 0..<200 where try brightness(at: 0.15) != 16 || brightness(at: 0.05) != 235 { try await Task.sleep(for: .milliseconds(10)) }
+        for turn in 0..<3 {
+            #expect(near(try brightness(at: Double(turn) * 0.2 + 0.05), 235))
+            #expect(near(try brightness(at: Double(turn) * 0.2 + 0.15), 16))
         }
     }
 

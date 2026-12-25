@@ -59,6 +59,7 @@ extension HLSVideoPlayer {
     /// The window opens: it has the picture from now on, and the page shows what the system puts in its place.
     func floatingBegan() {
         guard let floating else { return }
+        floating.isCalledBack = false
         floating.begin()
         playerView.isHidden = true
         capForWindow(true)
@@ -74,6 +75,7 @@ extension HLSVideoPlayer {
     func floatingEnded() {
         capForWindow(false)
         guard let floating else { return }
+        floating.isCalledBack = false
         playerView.isHidden = false
         guard floating.isRunning, UIApplication.shared.applicationState != .background else {
             floating.end()
