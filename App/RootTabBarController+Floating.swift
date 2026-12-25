@@ -53,13 +53,16 @@ extension RootTabBarController {
     }
 
     /// The bar across the bottom of the window as it is drawn: the glass that holds the rooms, together with a composer
-    /// folded into it, or before Liquid Glass the whole bar. Nil where the rooms stand elsewhere or are away.
+    /// folded into it, or before Liquid Glass the whole bar. A phone on its side keeps an empty place for a button beside
+    /// the rooms, which is no part of it. Nil where the rooms stand elsewhere or are away.
     private var tabBarBody: TabBarBody? {
         guard !VerticalBar.isPresent(in: traitCollection), !tabBar.isHidden, tabBar.alpha > 0, !coversTabBar, tabBar.isDescendant(of: view) else { return nil }
         let bar = tabBar.convert(tabBar.bounds, to: view)
         guard bar.width > view.bounds.width / 2, bar.minY > view.bounds.height / 2, bar.minY < view.bounds.height - 1 else { return nil }
         guard #available(iOS 26.0, *) else { return TabBarBody(frame: bar, radius: 22, isFlush: true) }
-        let pieces = tabBar.subviews.filter { !$0.isHidden && $0.bounds.height >= 40 && $0.bounds.width < tabBar.bounds.width }
+        let pieces = tabBar.subviews.filter { piece in
+            piece.bounds.height >= 40 && piece.bounds.width < tabBar.bounds.width && !piece.isHidden && piece.subviews.contains { !$0.isHidden }
+        }
         guard let first = pieces.first else { return nil }
         let glass = pieces.dropFirst().reduce(first.frame) { $0.union($1.frame) }
         var frame = tabBar.convert(glass, to: view)
