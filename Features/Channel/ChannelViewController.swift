@@ -14,12 +14,15 @@ final class ChannelViewController: UIViewController {
     let store: SettingsStore
 
     private(set) var chatController: ChatViewController?
-    private(set) var videoController: VideoViewController?
+    var videoController: VideoViewController?
     private var chatLoggedIn: Bool?
     var mode = ChannelPlaybackMode()
     let miniPlayer = MiniPlayerBarView()
     var cancellables = Set<AnyCancellable>()
     private var clipsSuppressed = false
+    /// The chat that went along with the stream while it floated, until this page shows it again.
+    var chatTakenBack: PlaybackSession.Chat?
+    private var hasLeft = false
 
     lazy var screenBar = ScreenBar(controller: self)
     private lazy var chatOnlyItem = UIBarButtonItem(
@@ -419,7 +422,6 @@ final class ChannelViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         settleBackButton()
-        videoController?.endSessionOwnership()
         scheduleWatchCount()
         liveSince = Date()
         navigationController?.setNavigationBarHidden(currentLayout.hidesNavigationBar, animated: animated)
@@ -436,6 +438,7 @@ final class ChannelViewController: UIViewController {
     /// Stage Manager and the app switcher label the window with the channel being watched.
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        videoController?.endSessionOwnership()
         restoreNavigationChrome()
         MidgarSignals.noteScreen("channel", feature: true)
         view.window?.windowScene?.title = channel.broadcasterName
@@ -445,9 +448,12 @@ final class ChannelViewController: UIViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         guard navigationController?.viewControllers.contains(where: { $0 === self }) != true else { return }
+        hasLeft = true
         stopWatchingForAnswers()
         pastChat?.stop()
         if handOffPlayback() { return }
+        chatController?.endSession()
+        chatTakenBack?.model.stop()
         NowPlaying.shared.clear(channel.id)
     }
 
@@ -470,32 +476,6 @@ final class ChannelViewController: UIViewController {
         NowPlaying.shared.clear(channel.id)
         videoController?.teardownPlayerIfNeeded()
         MidgarLog.info("stream window closed for \(channel.broadcasterLogin)", category: .ui)
-    }
-
-    /// A page leaving the stack hands its live player to the floating bar rather than stopping it,
-    /// so browsing continues with the stream still playing. The bar reopens this page on the same
-    /// player when the viewer taps it.
-    private func handOffPlayback() -> Bool {
-        guard let video = videoController, video.canHandOff, !StreamWindow.contains(navigationController?.view) else { return false }
-        let session = PlaybackSession.Channel(
-            id: channel.id,
-            login: channel.broadcasterLogin,
-            name: channel.broadcasterName,
-            title: lastAppliedTitle ?? channel.title,
-            avatar: avatarImage
-        )
-        let scene = navigationController?.view.window?.windowScene
-        video.setFloatingChat(nil)
-        video.willMove(toParent: nil)
-        video.view.removeFromSuperview()
-        video.removeFromParent()
-        videoController = nil
-        guard PlaybackSession.shared.adopt(video, channel: session, in: scene) else {
-            video.endSessionOwnership()
-            video.teardownPlayerIfNeeded()
-            return false
-        }
-        return true
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -640,7 +620,7 @@ final class ChannelViewController: UIViewController {
     private var avatarURL: URL?
     /// The picture a share of this page leads with: the stream while it is live, else the channel's face.
     private(set) var shareArtwork: URL?
-    private var avatarImage: UIImage?
+    var avatarImage: UIImage?
 
     private func loadStreamInfo() {
         infoView.configure(channel: channel)
@@ -852,7 +832,9 @@ final class ChannelViewController: UIViewController {
     var pastChat: PastChatController?
 
     private func loadChildren() {
-        let adopted = PlaybackSession.shared.takePlayer(for: channel.id)
+        let taken = PlaybackSession.shared.take(for: channel.id)
+        let adopted = taken?.player
+        chatTakenBack = taken?.chat
         if adopted == nil, PlaybackSession.shared.isRunning {
             PlaybackSession.shared.stop()
         }
@@ -920,6 +902,7 @@ final class ChannelViewController: UIViewController {
             guard let self else { return }
             let user = await self.auth.currentUser()
             await self.holdForOpening()
+            guard !self.hasLeft else { return }
             #if DEBUG
             self.attachChat(user: user ?? Self.posedChatUser)
             #else
@@ -930,8 +913,8 @@ final class ChannelViewController: UIViewController {
 
     private func attachChat(user: AuthenticatedUser?) {
         let loggedIn = user != nil
-        let room = AppContainer.shared.makeChatRoom(channel: channel, loggedIn: loggedIn)
-        let viewModel = ChatViewModel(room: room, currentUserLogin: user?.login)
+        let kept = keptChat(for: user)
+        let viewModel = kept ?? .live(in: channel, viewer: user?.login)
         let chat = ChatViewController(viewModel: viewModel, isAnonymous: !loggedIn, currentUserLogin: user?.login, broadcasterLogin: channel.broadcasterLogin)
         chat.delegate = self
         chat.setComposerDock(.foot)
@@ -953,6 +936,7 @@ final class ChannelViewController: UIViewController {
         ])
         chat.didMove(toParent: self)
         chatController = chat
+        if kept != nil { viewModel.replay() }
         watchForAnswers(in: chat, viewer: user?.login)
         followPicture(with: chat)
         videoController?.setFloatingChat(chat)

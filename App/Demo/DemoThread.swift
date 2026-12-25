@@ -57,7 +57,7 @@ enum DemoThread {
         let parentIndex = count - places[place].parent
         let rootIndex = count - rootDistance
         guard earlier.indices.contains(parentIndex), earlier.indices.contains(rootIndex) else { return nil }
-        return (story.answers[place], reply(to: earlier[parentIndex], root: earlier[rootIndex].id))
+        return (address(earlier[parentIndex]) + story.answers[place], reply(to: earlier[parentIndex], root: earlier[rootIndex].id))
     }
 
     static func arrivals(for channel: ChannelInfo, into continuation: AsyncStream<ChatEvent>.Continuation) -> Task<Void, Never> {
@@ -77,12 +77,17 @@ enum DemoThread {
                     channelID: channel.id,
                     timestamp: Date(),
                     author: DemoChat.user(chatter, index: time.chatter % DemoChat.chatters.count),
-                    fragments: [.text(text.replacingOccurrences(of: "@streamer", with: "@" + channel.broadcasterLogin))],
+                    fragments: [.text(address(root) + text.replacingOccurrences(of: "@streamer", with: "@" + channel.broadcasterLogin))],
                     badges: DemoChatters.badges(of: chatter),
                     reply: reply(to: root, root: root.id)
                 )))
             }
         }
+    }
+
+    /// The name Twitch puts in front of every reply.
+    private static func address(_ parent: ChatMessage) -> String {
+        "@\(parent.author.displayName) "
     }
 
     private static func reply(to parent: ChatMessage, root: String) -> ReplyContext {

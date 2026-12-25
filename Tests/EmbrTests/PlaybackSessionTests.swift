@@ -31,9 +31,38 @@ import UIKit
         #expect(session.adopt(player, channel: channel()))
         #expect(session.isRunning)
         #expect(session.channel?.name == "LumenFox")
-        #expect(session.takePlayer(for: "6784940198") === player)
+        #expect(session.take(for: "6784940198")?.player === player)
         #expect(!session.isRunning)
-        #expect(!player.isSessionOwned)
+        #expect(!player.isMiniPlayer)
+        #expect(player.isSessionOwned)
+        player.endSessionOwnership()
+        player.teardownPlayerIfNeeded()
+    }
+
+    /// The farewell of the view in the bar can reach the player after the page has taken it.
+    @Test func aLateFarewellFromTheBarDoesNotEndAStreamItsPageTook() {
+        let session = PlaybackSession.shared
+        session.stop()
+        let player = makePlayer()
+        #expect(session.adopt(player, channel: channel()))
+        #expect(session.take(for: "6784940198")?.player === player)
+        player.viewDidDisappear(false)
+        #expect(!player.didTeardownPlayer)
+        player.endSessionOwnership()
+        player.teardownPlayerIfNeeded()
+    }
+
+    @Test func theChatGoesAlongWithTheStreamAndComesBackWithIt() {
+        let session = PlaybackSession.shared
+        session.stop()
+        let player = makePlayer(), room = channel()
+        let chat = PlaybackSession.Chat(model: .live(in: room.info, viewer: nil), viewer: nil)
+        #expect(session.adopt(player, channel: room, chat: chat))
+        #expect(session.chat?.model === chat.model)
+        #expect(session.take(for: room.id)?.chat?.model === chat.model)
+        #expect(session.chat == nil)
+        player.endSessionOwnership()
+        player.teardownPlayerIfNeeded()
     }
 
     @Test func anotherChannelCannotTakeThePlayer() {
@@ -41,7 +70,7 @@ import UIKit
         session.stop()
         let player = makePlayer()
         #expect(session.adopt(player, channel: channel()))
-        #expect(session.takePlayer(for: "someone-else") == nil)
+        #expect(session.take(for: "someone-else") == nil)
         #expect(session.isRunning)
         session.stop()
     }

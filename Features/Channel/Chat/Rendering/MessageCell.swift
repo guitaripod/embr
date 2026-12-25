@@ -27,6 +27,8 @@ final class MessageCell: UICollectionViewCell {
     private weak var animator: EmoteAnimator?
     /// How large a picture of each emote is drawn from; a shared picture of chat asks for more than a chat needs.
     var emoteScale = EmoteScale.x2
+    /// Whether the line above a reply writes the name it quotes with an @, as chat does and a thread does not.
+    var marksQuotedName = true
     private var laidOut: LaidOutMessage? { didSet { isPlaced = false } }
     private var isPlaced = false
     private(set) var message: ChatMessage?
@@ -252,7 +254,7 @@ final class MessageCell: UICollectionViewCell {
 
         if let reply = message.reply {
             replyPreview.isHidden = false
-            replyPreview.configure(with: reply)
+            replyPreview.configure(with: reply, marksName: marksQuotedName)
         } else {
             replyPreview.isHidden = true
         }

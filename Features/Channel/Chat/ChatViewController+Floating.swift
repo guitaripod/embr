@@ -9,7 +9,7 @@ extension ChatViewController: FloatingChatSource {
     }
 
     func floatingMessages(_ count: Int) async -> [ChatMessage] {
-        await viewModel.store.newest(count)
+        await viewModel.store.newestShown(count)
     }
 
     var floatingLook: FloatingChatLook {

@@ -41,13 +41,13 @@ final class ReplyPreviewView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func configure(with reply: ReplyContext) {
-        label.attributedText = Self.text(for: reply)
+    func configure(with reply: ReplyContext, marksName: Bool = true) {
+        label.attributedText = Self.text(for: reply, marksName: marksName)
     }
 
-    private static func text(for reply: ReplyContext) -> NSAttributedString {
+    private static func text(for reply: ReplyContext, marksName: Bool) -> NSAttributedString {
         let text = NSMutableAttributedString(
-            string: "@\(reply.parentDisplayName) ",
+            string: (marksName ? "@" : "") + reply.parentDisplayName + (marksName ? " " : "  "),
             attributes: [
                 .font: UIFont.systemFont(ofSize: fontSize, weight: .semibold),
                 .foregroundColor: Theme.secondaryText,
@@ -82,7 +82,7 @@ final class ReplyPreviewView: UIView {
         path.lineJoinStyle = .round
         UIColor.tertiaryLabel.setStroke()
         path.stroke()
-        let text = text(for: reply), height = text.size().height
+        let text = text(for: reply, marksName: true), height = text.size().height
         let frame = CGRect(x: bounds.minX + textLeading, y: bounds.midY - height / 2, width: bounds.width - textLeading, height: height)
         text.draw(with: frame, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
     }

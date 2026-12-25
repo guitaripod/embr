@@ -82,6 +82,11 @@ final class ChatViewModel {
             .store(in: &cancellables)
     }
 
+    /// A channel's live chat as `viewer` reads it, or as someone signed out does.
+    static func live(in channel: ChannelInfo, viewer: String?) -> ChatViewModel {
+        ChatViewModel(room: AppContainer.shared.makeChatRoom(channel: channel, loggedIn: viewer != nil), currentUserLogin: viewer)
+    }
+
     /// Empties the moderation queue once Moderator Tools is turned off, which hides its bar and closes the queue.
     private func clearModeration() {
         guard !moderation.isEmpty else { return }
@@ -353,6 +358,12 @@ final class ChatViewModel {
                 snapshotSubject.send(snapshot)
             }
         }
+    }
+
+    /// Leaves whatever its page was showing for the live chat, as the page goes and the chat runs on without it.
+    func settle() {
+        replyParentID = nil
+        Task { await store.settle() }
     }
 
     func setPaused(_ paused: Bool) {
