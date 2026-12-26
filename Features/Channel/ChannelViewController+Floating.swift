@@ -7,7 +7,7 @@ extension ChannelViewController {
     /// from its first frame. While a finger leads the way back the player stands there with a still and the page keeps the
     /// picture until the finger lets go. Without a transition the page hands the stream over once it is gone.
     func leaveWithPlayback() {
-        guard let video = videoController, video.canHandOff else { return }
+        guard goesOnAfterLeaving, let video = videoController, video.canHandOff else { return }
         video.beginSessionOwnership()
         guard let way = transitionCoordinator, !StreamWindow.contains(navigationController?.view) else { return }
         way.animate(alongsideTransition: { [weak self] way in
@@ -20,6 +20,9 @@ extension ChannelViewController {
             if way.isCancelled { stayWithPlayback() } else { letGoOfPicture() }
         }
     }
+
+    /// Whether the viewer wants a stream to play on once its page is gone.
+    private var goesOnAfterLeaving: Bool { SettingsStore.shared.current.leavingStream != .stop }
 
     /// A viewer who turned around half-way finds the stream where it was.
     func stayWithPlayback() {
@@ -51,7 +54,7 @@ extension ChannelViewController {
     /// the stream still playing. The bar reopens this page on the same player when the viewer taps it.
     func handOffPlayback(underFinger: Bool = false) -> Bool {
         if letGoOfPicture() { return true }
-        guard !hasHandedOff, let video = videoController, video.canHandOff, !StreamWindow.contains(navigationController?.view) else { return false }
+        guard goesOnAfterLeaving, !hasHandedOff, let video = videoController, video.canHandOff, !StreamWindow.contains(navigationController?.view) else { return false }
         let session = PlaybackSession.Channel(
             id: channel.id,
             login: channel.broadcasterLogin,

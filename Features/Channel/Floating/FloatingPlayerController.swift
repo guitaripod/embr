@@ -15,7 +15,6 @@ final class FloatingPlayerController: UIViewController {
     /// Asked for the place to stand on as the player is about to appear, while the page it comes from is still leaving.
     var onArrive: (() -> Void)?
 
-    private static let foldedKey = "floatingPlayer.folded"
     private static let button: CGFloat = 38
     private static let buttonGap: CGFloat = 8
     /// How long the still stays over the stream's own picture once that has moved in, which takes it a frame or two.
@@ -27,7 +26,7 @@ final class FloatingPlayerController: UIViewController {
     private var ticked = false
     /// How much of the player stands above the tab bar right now.
     private var height: CGFloat = 0
-    private let defaults: UserDefaults
+    private let store: SettingsStore
 
     private let glass: UIVisualEffectView
     private let content = UIView()
@@ -71,8 +70,8 @@ final class FloatingPlayerController: UIViewController {
     private var isShown = false
     private var currentTitle = ""
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
+    init(store: SettingsStore = .shared) {
+        self.store = store
         glass = Self.makeGlass()
         super.init(nibName: nil, bundle: nil)
     }
@@ -105,9 +104,9 @@ final class FloatingPlayerController: UIViewController {
         PlaybackSession.shared.changes
             .sink { [weak self] in MainActor.assumeIsolated { self?.sync() } }
             .store(in: &cancellables)
-        SettingsStore.shared.changes
+        store.changes
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in MainActor.assumeIsolated { self?.reshape() } }
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.takeSettings() } }
             .store(in: &cancellables)
         followViewer()
     }
@@ -446,7 +445,7 @@ extension FloatingPlayerController {
     /// How much of a room the player covers above the tab bar once it has come to rest.
     var covers: CGFloat { isShown ? restingHeight : 0 }
 
-    private var isFolded: Bool { defaults.bool(forKey: Self.foldedKey) }
+    private var isFolded: Bool { store.current.leavingStream == .small }
     var restsOpen: Bool { !isFolded && dock.canOpen(shape) }
     private var restingHeight: CGFloat { restsOpen ? shape.open : shape.folded }
 
@@ -471,8 +470,21 @@ extension FloatingPlayerController {
     }
 
     private func reshape() {
-        shape = FloatingPlayerShape(width: dock.width, chat: FloatingChatView.height)
+        fitShape()
         draw(isShown ? restingHeight : 0)
+    }
+
+    /// A stream that plays in here while its viewer goes through the settings shows each of them at once.
+    private func takeSettings() {
+        fitShape()
+        guard isShown, height != restingHeight else { return draw(height) }
+        settle(velocity: 0)
+    }
+
+    private func fitShape() {
+        shape = dock.fitting(store.current.floatingChatLines) { lines in
+            FloatingPlayerShape(width: dock.width, chat: FloatingChatView.height(of: lines))
+        }
     }
 
     /// Sets everything that depends on how tall the player stands, so a finger, a spring and a turn all lead through the
@@ -519,16 +531,18 @@ extension FloatingPlayerController {
     }
 
     /// Stands there at its size at once, with the rooms already clear of it, so the page a viewer comes back to is complete
-    /// from the first frame of the way back and nothing on it moves afterwards.
+    /// from the first frame of the way back and nothing on it moves afterwards. A viewer who would rather see it come has it
+    /// rise into the room kept for it.
     private func appear() {
+        let rises = store.current.floatingPlayerRisesEnabled && !Motion.reduced
         UIView.performWithoutAnimation {
             view.isHidden = false
             onArrive?()
-            draw(restingHeight)
+            draw(rises ? 0 : restingHeight)
             view.superview?.layoutIfNeeded()
             onCover?()
         }
-        describeActions()
+        rises ? settle(velocity: 0) : describeActions()
     }
 
     /// Springs to the size the player rests at: open, folded, or back into the bar.
@@ -561,7 +575,7 @@ extension FloatingPlayerController {
     }
 
     func setFolded(_ folded: Bool, velocity: CGFloat = 0) {
-        defaults.set(folded, forKey: Self.foldedKey)
+        store.update { $0.leavingStream = folded ? .small : .withChat }
         settle(velocity: velocity)
     }
 

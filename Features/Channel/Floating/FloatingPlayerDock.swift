@@ -21,4 +21,13 @@ nonisolated struct FloatingPlayerDock: Equatable, Sendable {
     func canOpen(_ shape: FloatingPlayerShape) -> Bool {
         allowsOpen && room - shape.open >= FloatingPlayerShape.roomAbove
     }
+
+    /// The player with as many lines of chat as are wished for, or as many of them as leave it room to open.
+    func fitting(_ lines: Int, shape: (Int) -> FloatingPlayerShape) -> FloatingPlayerShape {
+        for count in stride(from: lines, to: 0, by: -1) {
+            let fitted = shape(count)
+            if canOpen(fitted) { return fitted }
+        }
+        return shape(lines)
+    }
 }

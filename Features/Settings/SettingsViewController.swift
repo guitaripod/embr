@@ -20,6 +20,9 @@ final class SettingsViewController: SettingsPageViewController {
     private var avatarUserID: String?
     private var enablingModeratorTools = false
     weak var gestureDemo: GestureDemoView?
+    weak var floatingDemo: FloatingDemoView?
+    weak var leavingChoices: FloatingChoicesView?
+    weak var floatingChatChoices: FloatingChoicesView?
     /// The languages subtitles can be translated into, once they are known.
     var subtitleTargets: [Locale.Language] = []
     private var observers = Set<AnyCancellable>()
@@ -114,7 +117,7 @@ final class SettingsViewController: SettingsPageViewController {
 
     /// The areas with a page of their own, in the order they appear.
     private enum Page: CaseIterable {
-        case general, home, chat, video, subtitles, fullscreen, gestures, notifications, safety, help, about, account
+        case general, home, chat, video, floating, subtitles, fullscreen, gestures, notifications, safety, help, about, account
 
         var title: String {
             switch self {
@@ -122,6 +125,7 @@ final class SettingsViewController: SettingsPageViewController {
             case .home: String(localized: "Home")
             case .chat: String(localized: "Chat")
             case .video: String(localized: "Video")
+            case .floating: String(localized: "Floating Player")
             case .subtitles: SubtitleCopy.title
             case .fullscreen: String(localized: "Full Screen")
             case .gestures: String(localized: "Gestures")
@@ -139,6 +143,7 @@ final class SettingsViewController: SettingsPageViewController {
             case .home: SettingsIcon(symbol: "house.fill", color: .systemBlue)
             case .chat: SettingsIcon(symbol: "bubble.left.and.bubble.right.fill", color: .systemPurple)
             case .video: SettingsIcon(symbol: "play.rectangle.fill", color: .systemRed)
+            case .floating: SettingsIcon(symbol: "pip.fill", color: .systemBlue)
             case .subtitles: SettingsIcon(symbol: "captions.bubble.fill", color: .systemGreen)
             case .fullscreen: SettingsIcon(symbol: "arrow.up.left.and.arrow.down.right", color: .systemOrange)
             case .gestures: SettingsIcon(symbol: "hand.draw.fill", color: .systemPink)
@@ -157,6 +162,7 @@ final class SettingsViewController: SettingsPageViewController {
         case .home: homeSections()
         case .chat: chatSections()
         case .video: videoSections()
+        case .floating: floatingSections()
         case .subtitles: ListeningLanguages.isOffered ? subtitleSections() : []
         case .fullscreen: fullscreenSections()
         case .gestures: gestureSections()
@@ -438,16 +444,19 @@ final class SettingsViewController: SettingsPageViewController {
                 toggle("backgroundAudio", String(localized: "Background Audio"), settings.backgroundAudio ?? true) { $0.backgroundAudio = $1 },
                 toggle("keepScreenAwake", String(localized: "Keep Screen Awake"), settings.keepScreenAwake) { $0.keepScreenAwake = $1 },
             ]),
-            SettingsSection(id: "video.pictureInPicture", header: String(localized: "Picture in Picture"), footer: String(localized: "The chat goes along when a stream or a past broadcast floats over your other apps."), items: [
-                choiceItem(
-                    "pictureInPictureChat", String(localized: "Chat"), FloatingChatChoice.allCases, chosen: settings.floatingChat, title: \.title,
-                    keywords: [String(localized: "Picture in Picture"), String(localized: "Chat Layout")]
-                ) { $0.floatingChat = $1 },
+            SettingsSection(id: "video.floating", footer: String(localized: "How a stream plays on when you leave its page or Embr."), items: [
+                floatingLink(settings),
             ]),
             SettingsSection(id: "video.latency", header: String(localized: "Live Latency"), footer: String(localized: "A Founding Member perk: plays live streams as little as 3 seconds behind the streamer instead of about 10, one quality at a time. Tap Experimental to read more."), items: [
                 hyperLatencyItem(settings),
             ]),
         ]
+    }
+
+    private func floatingLink(_ settings: Settings) -> SettingsItem {
+        var link = pageLink(.floating, value: settings.leavingStream.title)
+        link.keywords = [String(localized: "Picture in Picture"), String(localized: "Chat Layout"), String(localized: "Chat")]
+        return link
     }
 
     private func fullscreenSections() -> [SettingsSection] {

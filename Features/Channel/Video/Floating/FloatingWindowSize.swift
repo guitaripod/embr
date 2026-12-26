@@ -16,12 +16,23 @@ struct FloatingWindowSize {
 
     let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    let store: SettingsStore
+
+    init(defaults: UserDefaults = .standard, store: SettingsStore = .shared) {
         self.defaults = defaults
+        self.store = store
     }
 
     /// Whether the next window opens as wide as the device allows.
-    var opensWide: Bool { !defaults.bool(forKey: Self.smallKey) }
+    var opensWide: Bool { opensWide(with: store.current.floatingWindowOpening) }
+
+    func opensWide(with opening: FloatingWindowOpening) -> Bool {
+        switch opening {
+        case .asLeft: !defaults.bool(forKey: Self.smallKey)
+        case .wide: true
+        case .small: false
+        }
+    }
 
     /// The longer side of the widest window there was on this device, in points.
     var widest: CGFloat? {

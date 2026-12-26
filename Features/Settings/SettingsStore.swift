@@ -19,6 +19,17 @@ final class SettingsStore {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.current = Self.load(from: defaults, key: "settings")
+        takeOverFold()
+    }
+
+    /// Until the floating player had settings of its own, the size it was left at stood by itself.
+    private func takeOverFold() {
+        let key = "floatingPlayer.folded"
+        guard defaults.object(forKey: key) != nil else { return }
+        let folded = defaults.bool(forKey: key)
+        if folded, current.floatingPlayer == nil { current.leavingStream = .small }
+        defaults.removeObject(forKey: key)
+        if folded { persist(current) }
     }
 
     func update(_ mutate: (inout Settings) -> Void) {

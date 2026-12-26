@@ -11,7 +11,6 @@ final class FloatingChatView: UIView {
         let height: CGFloat
     }
 
-    private static let rows: CGFloat = 3
     private static let letters: ClosedRange<CGFloat> = 13...20
     private static let edge: CGFloat = 14
 
@@ -61,9 +60,9 @@ final class FloatingChatView: UIView {
     }
 
     /// The room a few lines take at the viewer's own chat size, held to what still leaves the player a player.
-    static var height: CGFloat {
+    static func height(of rows: Int) -> CGFloat {
         let font = SettingsStore.shared.current.chatMessageFont.font(ofSize: letterSize)
-        return (rows * (font.lineHeight + ChatMetrics.rowVertical * 2)).rounded(.up)
+        return (CGFloat(rows) * (font.lineHeight + ChatMetrics.rowVertical * 2)).rounded(.up)
     }
 
     private static var letterSize: CGFloat {
@@ -105,7 +104,7 @@ final class FloatingChatView: UIView {
     /// Keeps the cell of every line that stays, so its emotes play on, and lays out only the ones that came.
     private func redraw(anew: Bool) {
         emptyLabel.isHidden = !messages.isEmpty
-        accessibilityLabel = messages.isEmpty ? emptyLabel.text : messages.suffix(3).map { "\($0.author.displayName): \($0.plainText)" }.joined(separator: ". ")
+        accessibilityLabel = messages.isEmpty ? emptyLabel.text : messages.suffix(SettingsStore.shared.current.floatingChatLines).map { "\($0.author.displayName): \($0.plainText)" }.joined(separator: ". ")
         guard bounds.width > 0 else { return }
         drawnWidth = bounds.width
         drawnLetters = Self.letterSize
