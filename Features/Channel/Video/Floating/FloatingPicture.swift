@@ -70,6 +70,15 @@ final class FloatingPicture: NSObject {
     /// viewer had closed it, which they did not.
     var isCalledBack = false
 
+    /// Where a window that opens wide has got to: a strip until it is open, then growing until its size holds still.
+    private enum Opening {
+        case strip
+        case growing
+        case over
+    }
+
+    private var opening = Opening.over
+    private let windowSize = FloatingWindowSize()
     /// The window's size in points once the system has said it, kept for the next one.
     private static var lastSize: [FloatingLayout.Arrangement: CGSize] = [:]
     /// How wide the system opens the window, before it has said so itself.
@@ -77,6 +86,15 @@ final class FloatingPicture: NSObject {
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         return arrangement == .beside ? (isPad ? 353 : 271) : (isPad ? 240 : 212)
     }
+
+    /// How wide the widest window is, before there was one: on a phone nearly as wide as the screen.
+    private static func usualWidest(on screen: UIScreen?) -> CGFloat {
+        guard UIDevice.current.userInterfaceIdiom == .phone, let size = screen?.bounds.size else { return 467 }
+        return min(size.width, size.height) - 24
+    }
+
+    /// A phone with little memory has an old processor, which would not draw a full-width window 60 times a second.
+    private static let mostPixels = ProcessInfo.processInfo.physicalMemory < 5_000_000_000 ? 600_000 : FloatingLayout.mostPixels
 
     private static let settleTime = 0.2
     private static let reportEvery: TimeInterval = 60
@@ -119,6 +137,7 @@ final class FloatingPicture: NSObject {
     func begin() {
         guard !isRunning, let player, player.currentItem != nil else { return }
         isRunning = true
+        prepareOpening()
         processorTime = Self.processorTimeUsed()
         player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
         settle()
@@ -127,6 +146,21 @@ final class FloatingPicture: NSObject {
         reports = Timer.scheduledTimer(withTimeInterval: Self.reportEvery, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.report() }
         }
+    }
+
+    /// Has the window open wide unless the viewer wants it small.
+    private func prepareOpening() {
+        guard shown != .pictureOnly, windowSize.opensWide else { return opening = .over }
+        opening = .strip
+        let width = windowSize.widest ?? Self.usualWidest(on: stage.window?.screen)
+        Self.lastSize[shown] = CGSize(width: width, height: width / FloatingLayout.shape(of: shown, aspect: aspect))
+    }
+
+    /// The window is open, so it gets its whole height. Before that it would only keep the strip's own.
+    func opened() {
+        guard opening == .strip else { return }
+        opening = .growing
+        compositor.show(only: nil)
     }
 
     /// Told once the layer has a picture on it, or after half a second without one.
@@ -142,6 +176,10 @@ final class FloatingPicture: NSObject {
         guard isRunning else { return }
         report()
         isRunning = false
+        opening = .over
+        settling?.cancel()
+        settling = nil
+        compositor.show(only: nil)
         reports?.invalidate()
         reports = nil
         painter?.stop()
@@ -210,31 +248,49 @@ final class FloatingPicture: NSObject {
 
     /// The window's size in points, however far the viewer has pinched it.
     fileprivate func windowBecame(_ size: CGSize) {
-        guard size.width > 1, size.height > 1 else { return }
-        if !isLanding { Self.lastSize[shown] = size }
+        guard size.width > 1, size.height > 1, opening != .strip else { return }
+        if !isLanding, opening == .over { Self.lastSize[shown] = size }
         settling?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.settle() }
+        let work = DispatchWorkItem { [weak self] in self?.windowRested(at: size) }
         settling = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.settleTime, execute: work)
+    }
+
+    /// The window has held still for a moment, so this is its size and not a step on the way to it.
+    private func windowRested(at size: CGSize) {
+        if isRunning, !isLanding, shown != .pictureOnly, controller?.isPictureInPictureActive == true {
+            let isNew = opening == .growing
+            opening = .over
+            Self.lastSize[shown] = size
+            windowSize.rested(at: size, afterOpeningWide: isNew)
+            if isNew { MidgarLog.info("PiP with chat opened \(Int(size.width)) by \(Int(size.height)) points", category: .playback) }
+        }
+        settle()
+    }
+
+    /// The stream's width over its height.
+    private var aspect: CGFloat {
+        let shape = item?.presentationSize ?? player?.currentItem?.presentationSize ?? .zero
+        return shape.height > 0 ? shape.width / shape.height : 16.0 / 9
     }
 
     /// Works out how large everything is for the window as it stands, and draws anew what has another size.
     private func settle() {
         let scale = stage.window?.screen.scale ?? stage.traitCollection.displayScale.nonZero ?? 3
-        let shape = item?.presentationSize ?? .zero, aspect = shape.height > 0 ? shape.width / shape.height : 16.0 / 9
         let width = Self.lastSize[shown]?.width ?? Self.usualWidth(shown)
-        let next = FloatingLayout(shown, aspect: aspect, width: Int(width * scale))
+        let next = FloatingLayout(shown, aspect: aspect, width: Int(width * scale), mostPixels: Self.mostPixels)
         let isNew = next != layout
         layout = next
+        if isNew { compositor.take(next) }
+        compositor.show(only: opening == .strip ? next.opening : nil)
         if isNew {
-            compositor.take(next)
             caption = nil
             if isRunning, !isDark { takeOutput() }
         }
         guard isRunning, !isDark, let box = next.chat, let chat else { return }
         let painter = painter ?? FloatingChatPainter(source: chat, images: images) { [compositor] in compositor.take($0) }
         self.painter = painter
-        painter.move(to: .init(width: box.width, height: box.height, scale: scale))
+        painter.move(to: .init(width: box.width, height: box.height, scale: zoom))
     }
 
     /// Has the player hand over frames of the picture's size. The output before stays until the new one has its first.

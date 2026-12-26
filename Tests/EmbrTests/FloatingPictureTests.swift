@@ -158,6 +158,34 @@ struct FloatingPictureTests {
         return (0..<picture.height).reduce(0) { sum, y in (0..<picture.width).reduce(sum) { $0 + Int(planes.luma[y * planes.lumaRowBytes + $1]) } }
     }
 
+    @Test func aStripHoldsTheRowsItIsCutFrom() throws {
+        let whole = try frame(16, 32), from = try #require(VideoPlanes(whole))
+        for row in 0..<32 { memset(from.luma + row * from.lumaRowBytes, Int32(row), 16) }
+        for row in 0..<16 { memset(from.chroma + row * from.chromaRowBytes, Int32(100 + row), 16) }
+        let cut = try frame(16, 8), to = try #require(VideoPlanes(cut))
+        to.put(rows: 12..<20, of: from)
+        #expect((0..<8).map { to.luma[$0 * to.lumaRowBytes + 15] } == Array(12..<20))
+        #expect((0..<4).map { to.chroma[$0 * to.chromaRowBytes + 15] } == Array(106..<110))
+    }
+
+    @MainActor @Test func aWindowOpensWideUntilTheViewerMakesItSmaller() throws {
+        let name = "FloatingWindowSizeTests", defaults = try #require(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        defer { defaults.removePersistentDomain(forName: name) }
+        let size = FloatingWindowSize(defaults: defaults)
+        #expect(size.opensWide && size.widest == nil)
+        size.rested(at: CGSize(width: 212, height: 212), afterOpeningWide: false)
+        #expect(size.opensWide)
+        size.rested(at: CGSize(width: 397, height: 149), afterOpeningWide: true)
+        #expect(size.opensWide && size.widest == 397)
+        size.rested(at: CGSize(width: 380, height: 380), afterOpeningWide: false)
+        #expect(size.opensWide)
+        size.rested(at: CGSize(width: 271, height: 102), afterOpeningWide: false)
+        #expect(!size.opensWide && size.widest == 397)
+        size.rested(at: CGSize(width: 397, height: 149), afterOpeningWide: false)
+        #expect(size.opensWide)
+    }
+
     @Test func theChatGoesBelowUnlessTheViewerSaysOtherwise() {
         var settings = Settings.default
         #expect(settings.floatingChat == .below)

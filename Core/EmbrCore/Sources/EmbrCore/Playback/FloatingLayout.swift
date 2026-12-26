@@ -28,15 +28,18 @@ public struct FloatingLayout: Equatable, Sendable {
     private static let besideShare = 0.89
     /// A picture is between these shapes, whatever a stream says before it knows.
     private static let aspects = 0.4...3.0
-    /// The most pixels a frame may have; a larger window shows them a little larger.
-    private static let mostPixels = 1_500_000.0
+    /// The most pixels a frame may have unless a device can do with fewer; a larger window shows them a little larger.
+    public static let mostPixels = 1_000_000.0
+    /// How many times wider than high a window opens, so that its least height, about 100 points on a phone and 140 on an
+    /// iPad, asks for more width than there is.
+    private static let openingShape = 5.0
 
     /// - Parameter aspect: the picture's width over its height.
     /// - Parameter width: the whole width in pixels.
-    public init(_ arrangement: Arrangement, aspect: Double, width: Int) {
+    public init(_ arrangement: Arrangement, aspect: Double, width: Int, mostPixels: Double = Self.mostPixels) {
         let aspect = Self.sane(aspect), full = Double(max(width, 64))
         let shape = Self.shape(of: arrangement, aspect: aspect)
-        let limited = min(full, (Self.mostPixels * shape).squareRoot())
+        let limited = min(full, (mostPixels * shape).squareRoot())
         switch Self.settled(arrangement, aspect: aspect) {
         case .pictureOnly:
             picture = Box(x: 0, y: 0, width: Self.even(limited), height: Self.even(limited / aspect))
@@ -50,6 +53,15 @@ public struct FloatingLayout: Equatable, Sendable {
             picture = Box(x: 0, y: 0, width: width, height: height)
             chat = Box(x: width, y: 0, width: max(Self.even(limited) - width, 2), height: height)
         }
+    }
+
+    /// The rows a window shows as it opens, a strip around the middle of the stream's picture; nil where all of it is no
+    /// higher than that.
+    public var opening: Range<Int>? {
+        let rows = Self.even(Double(width) / Self.openingShape)
+        guard rows < height else { return nil }
+        let top = min(max(Self.even(Double(picture.y) + Double(picture.height - rows) / 2), 0), height - rows)
+        return top..<top + rows
     }
 
     /// The whole picture's width over its height.

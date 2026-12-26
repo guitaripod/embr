@@ -168,6 +168,17 @@ nonisolated struct VideoPlanes {
         vImageScale_CbCr8(&color, &colorTarget, nil, vImage_Flags(kvImageNoFlags))
     }
 
+    /// Puts `rows` of a frame as wide as this one, both ends even, at the top.
+    func put(rows: Range<Int>, of frame: VideoPlanes) {
+        let first = rows.lowerBound
+        for row in 0..<min(rows.count, height) {
+            memcpy(luma + row * lumaRowBytes, frame.luma + (first + row) * frame.lumaRowBytes, min(width, frame.width))
+        }
+        for row in 0..<min(rows.count, height) / 2 {
+            memcpy(chroma + row * chromaRowBytes, frame.chroma + (first / 2 + row) * frame.chromaRowBytes, min(width, frame.width))
+        }
+    }
+
     private func buffer(of plane: UnsafeMutablePointer<UInt8>, _ width: Int, _ height: Int, _ rowBytes: Int) -> vImage_Buffer {
         vImage_Buffer(data: plane, height: vImagePixelCount(height), width: vImagePixelCount(width), rowBytes: rowBytes)
     }

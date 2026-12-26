@@ -42,7 +42,7 @@ struct FloatingLayoutTests {
                     #expect(box.width > 0 && box.height > 0)
                 }
                 #expect(boxes.reduce(0) { $0 + $1.width * $1.height } == layout.width * layout.height)
-                #expect(layout.width * layout.height <= 1_520_000)
+                #expect(layout.width * layout.height <= 1_020_000)
             }
         }
     }
@@ -55,6 +55,25 @@ struct FloatingLayoutTests {
                 #expect(abs(Double(layout.width) / Double(layout.height) - shape) < 0.03)
             }
         }
+    }
+
+    @Test(arguments: [FloatingLayout.Arrangement.below, .beside])
+    func aWindowOpensAsAStripOfThePicture(_ arrangement: FloatingLayout.Arrangement) throws {
+        for aspect in [4.0 / 3, 1.6, Self.wide, 2.37] {
+            for width in stride(from: 400, through: 1600, by: 50) {
+                let layout = FloatingLayout(arrangement, aspect: aspect, width: width)
+                let rows = try #require(layout.opening)
+                #expect(rows.lowerBound.isMultiple(of: 2) && rows.count.isMultiple(of: 2))
+                #expect(rows.lowerBound >= layout.picture.y && rows.upperBound <= layout.picture.y + layout.picture.height)
+                #expect(Double(layout.width) / Double(rows.count) > 4.8)
+            }
+        }
+    }
+
+    @Test func aFrameHasNoMorePixelsThanTheDeviceCanDraw() {
+        let layout = FloatingLayout(.below, aspect: Self.wide, width: 1191, mostPixels: 600_000)
+        #expect(layout.width * layout.height <= 605_000)
+        #expect(layout.width == layout.height)
     }
 
     @Test func lettersGrowMoreSlowlyThanTheWindow() {

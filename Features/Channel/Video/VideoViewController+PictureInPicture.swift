@@ -30,6 +30,10 @@ extension VideoViewController: @MainActor AVPictureInPictureControllerDelegate {
         setImmersiveState(false)
     }
 
+    func pictureInPictureControllerDidStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        (player as? HLSVideoPlayer)?.floatingOpened()
+    }
+
     func pictureInPictureControllerWillStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
         (player as? HLSVideoPlayer)?.floatingLands()
     }

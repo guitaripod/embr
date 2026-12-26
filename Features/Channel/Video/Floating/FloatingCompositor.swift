@@ -35,6 +35,14 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
         var since = CACurrentMediaTime()
     }
 
+    /// Makes frames of one size.
+    private struct Pool {
+        let pool: CVPixelBufferPool
+        let format: CMVideoFormatDescription
+        let width: Int
+        let height: Int
+    }
+
     /// A frame's own attributes, so that AVPlayer hands over the size and the colors that are drawn into it.
     static func outputSettings(for box: FloatingLayout.Box) -> [String: any Sendable] {
         [
@@ -61,6 +69,8 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
     private var renderer: AVSampleBufferVideoRenderer
     private var timer: DispatchSourceTimer?
     private var layout: FloatingLayout
+    /// The only rows that are shown, while the window opens.
+    private var rows: Range<Int>?
     private var output: AVPlayerItemVideoOutput?
     private var nextOutput: AVPlayerItemVideoOutput?
     private var onTurn: (@Sendable () -> Void)?
@@ -70,7 +80,8 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
     private var caption: Caption?
     private var isStale = true
     private var composedAt = 0.0
-    private var pool: (pool: CVPixelBufferPool, format: CMVideoFormatDescription, layout: FloatingLayout)?
+    private var pool: Pool?
+    private var cutPool: Pool?
     private var tally = Tally()
 
     init(renderer: AVSampleBufferVideoRenderer, layout: FloatingLayout) {
@@ -108,6 +119,7 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
             strip = nil
             caption = nil
             pool = nil
+            cutPool = nil
         }
     }
 
@@ -116,6 +128,16 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
         let renderer = Handed(renderer)
         queue.async { [self] in
             self.renderer = renderer.value
+            isStale = true
+        }
+    }
+
+    /// Shows `rows` of the picture alone, or all of it with nil.
+    func show(only rows: Range<Int>?) {
+        queue.async { [self] in
+            guard rows != self.rows else { return }
+            self.rows = rows
+            if rows == nil { cutPool = nil }
             isStale = true
         }
     }
@@ -199,14 +221,10 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
     }
 
     private func compose(at now: Double) {
-        guard let (pool, format) = readyPool() else { return }
-        var made: CVPixelBuffer?
-        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made)
-        guard let made else { return tally.failures += 1 }
-        CVPixelBufferLockBaseAddress(made, [])
-        if let planes = VideoPlanes(made) { draw(into: planes, at: now) }
-        CVPixelBufferUnlockBaseAddress(made, [])
-        show(made, format, at: now)
+        guard let pool = Self.pool(pool, width: layout.width, height: layout.height) else { return }
+        self.pool = pool
+        guard let made = Self.frame(from: pool, draw: { draw(into: $0, at: now) }) else { return tally.failures += 1 }
+        guard show(made, pool, at: now) else { return tally.failures += 1 }
         isStale = false
         composedAt = now
         let spent = CACurrentMediaTime() - now
@@ -242,12 +260,43 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
         return Int(Double(grown) * (1 - left * left * left) / 2) * 2
     }
 
-    private func readyPool() -> (CVPixelBufferPool, CMVideoFormatDescription)? {
-        if let pool, pool.layout == layout { return (pool.pool, pool.format) }
+    /// Shows a whole picture, or `rows` of it.
+    private func show(_ picture: CVPixelBuffer, _ pool: Pool, at now: Double) -> Bool {
+        guard let rows, rows.upperBound <= pool.height else {
+            enqueue(picture, pool.format, at: now)
+            return true
+        }
+        cutPool = Self.pool(cutPool, width: pool.width, height: rows.count)
+        guard let cutPool, let cut = Self.cut(rows, of: picture, from: cutPool) else { return false }
+        enqueue(cut, cutPool.format, at: now)
+        return true
+    }
+
+    private static func cut(_ rows: Range<Int>, of picture: CVPixelBuffer, from pool: Pool) -> CVPixelBuffer? {
+        CVPixelBufferLockBaseAddress(picture, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(picture, .readOnly) }
+        guard let whole = VideoPlanes(picture) else { return nil }
+        return frame(from: pool) { $0.put(rows: rows, of: whole) }
+    }
+
+    private static func frame(from pool: Pool, draw: (VideoPlanes) -> Void) -> CVPixelBuffer? {
+        var made: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(nil, pool.pool, &made)
+        guard let made else { return nil }
+        CVPixelBufferLockBaseAddress(made, [])
+        defer { CVPixelBufferUnlockBaseAddress(made, []) }
+        guard let planes = VideoPlanes(made) else { return nil }
+        draw(planes)
+        return made
+    }
+
+    /// `current` while it makes frames of that size, or else a new one.
+    private static func pool(_ current: Pool?, width: Int, height: Int) -> Pool? {
+        if let current, current.width == width, current.height == height { return current }
         let attributes: [String: Any] = [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
-            kCVPixelBufferWidthKey as String: layout.width,
-            kCVPixelBufferHeightKey as String: layout.height,
+            kCVPixelBufferWidthKey as String: width,
+            kCVPixelBufferHeightKey as String: height,
             kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](),
         ]
         var pool: CVPixelBufferPool?
@@ -256,12 +305,10 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
         var sample: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, pool, &sample)
         guard let sample else { return nil }
-        Self.tag(sample)
+        tag(sample)
         var format: CMVideoFormatDescription?
         CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: sample, formatDescriptionOut: &format)
-        guard let format else { return nil }
-        self.pool = (pool, format, layout)
-        return (pool, format)
+        return format.map { Pool(pool: pool, format: $0, width: width, height: height) }
     }
 
     private static func tag(_ buffer: CVPixelBuffer) {
@@ -270,7 +317,7 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
         CVBufferSetAttachment(buffer, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
     }
 
-    private func show(_ buffer: CVPixelBuffer, _ format: CMVideoFormatDescription, at now: Double) {
+    private func enqueue(_ buffer: CVPixelBuffer, _ format: CMVideoFormatDescription, at now: Double) {
         Self.tag(buffer)
         var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: CMTime(seconds: now, preferredTimescale: 90_000), decodeTimeStamp: .invalid)
         var sample: CMSampleBuffer?
