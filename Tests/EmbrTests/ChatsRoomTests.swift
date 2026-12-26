@@ -31,7 +31,9 @@ import UIKit
         }
     }
 
-    @Test func theCapsulesStandInTheBarsRowAndCanBeTouchedThere() throws {
+    /// An iPad's bar has its rooms in the middle, so the capsules have a row of their own there.
+    @Test(.enabled(if: UIDevice.current.userInterfaceIdiom == .phone))
+    func theCapsulesStandInTheBarsRowAndCanBeTouchedThere() throws {
         let room = try Room()
         defer { room.window.isHidden = true }
         let bar = room.stack.navigationBar, strip = try #require(room.page.strip)
@@ -47,7 +49,8 @@ import UIKit
     }
 
     /// An iPhone Air is a wide window on its side, and upright again the page's name was put over the capsules.
-    @Test func thePagesNameStaysOutOfTheCapsulesRowAfterATurn() throws {
+    @Test(.enabled(if: UIDevice.current.userInterfaceIdiom == .phone))
+    func thePagesNameStaysOutOfTheCapsulesRowAfterATurn() throws {
         let room = try Room()
         defer { room.window.isHidden = true }
         for width in [UIUserInterfaceSizeClass.regular, .compact] {
