@@ -15,6 +15,9 @@ final class RootTabBarController: UITabBarController {
     private var hasUserSelectedTab = false
     let clipGate = ClipModeTransition()
     var clipsReturnMask: UIInterfaceOrientationMask?
+    var clipsFoundWindowSideways = false
+    /// Whether the window is between two shapes, from UIKit's word that it will turn until it has.
+    private(set) var isWindowTurning = false
 
     enum Tab: String, CaseIterable {
         case clips
@@ -201,6 +204,7 @@ final class RootTabBarController: UITabBarController {
 
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         let turns = (size.width > size.height) != (view.bounds.width > view.bounds.height)
+        isWindowTurning = turns
         layOverPicture(turns && pictureHasWindow(at: size))
         coordinator.animate { [weak self] _ in
             self?.keepRoomsAway(turning: turns, at: size)
@@ -209,7 +213,7 @@ final class RootTabBarController: UITabBarController {
         coordinator.animate(alongsideTransition: nil) { [weak self] _ in
             self?.keepRoomsAway(turning: false)
             self?.layOverPicture(false)
-            self?.clipGate.rotationDidSettle()
+            self?.isWindowTurning = false
             self?.layOutColumn()
         }
     }

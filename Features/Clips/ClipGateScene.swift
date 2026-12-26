@@ -31,10 +31,11 @@ final class ClipGateScene: MidgarStageScene, @unchecked Sendable {
 
     private let lock = NSLock()
     private var startRequested = false
+    private var isUncovered: Bool
+    private var drewStart = false
     private var fadeRequested = false
     private var startedAt: Double?
     private var fadeStartedAt: Double?
-    private var drewFirstFrame = false
     private var didShut = false
     private var didFinish = false
     private var paceHint = MidgarStagePace.full
@@ -53,6 +54,7 @@ final class ClipGateScene: MidgarStageScene, @unchecked Sendable {
         onFinished: (@Sendable () -> Void)? = nil
     ) {
         self.mode = mode
+        isUncovered = mode == .close
         self.parts = parts
         self.accent = accent
         lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -63,6 +65,13 @@ final class ClipGateScene: MidgarStageScene, @unchecked Sendable {
 
     func start() {
         lock.withLock { startRequested = true }
+    }
+
+    /// Lets an opening gate move, once what stood in front of it is gone. It waits at its first frame until then: most of
+    /// the opening is over in an eighth of a second, and would be over unseen behind a cover the main thread is slow to
+    /// take away.
+    func uncover() {
+        lock.withLock { isUncovered = true }
     }
 
     func allowFade() {
@@ -125,15 +134,15 @@ final class ClipGateScene: MidgarStageScene, @unchecked Sendable {
         var finished = false
         var frame = Frame(progress: 0, alpha: 1)
         lock.lock()
-        if !drewFirstFrame {
-            drewFirstFrame = true
+        if startRequested, !drewStart {
+            drewStart = true
             first = true
         }
-        if startRequested, startedAt == nil {
+        if startRequested, isUncovered, startedAt == nil {
             startedAt = time
         }
         guard let startedAt else {
-            paceHint = .calm
+            paceHint = startRequested ? .full : .calm
             lock.unlock()
             if first { reportFirstFrame() }
             return frame

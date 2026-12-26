@@ -4,19 +4,23 @@ import QuartzCore
 import UIKit
 
 /// Runs the Clips gate: the room cutting to black and a seam opening into the feed, and the feed closing to that seam
-/// on the way out. The Metal surface is `MidgarStageView`, so the frames come from a `CAMetalDisplayLink` on a thread
-/// of its own at a single 120 Hz rate while the app switches rooms underneath.
+/// on the way out. A window that has to turn for the room does so behind the black, never in front of the viewer. The
+/// Metal surface is `MidgarStageView`, so the frames come from a `CAMetalDisplayLink` on a thread of its own at a single
+/// 120 Hz rate while the app switches rooms underneath.
 @MainActor
 final class ClipModeTransition: NSObject {
+    /// Turns the window for the room about to be shown and returns once it has turned.
+    typealias Turn = @MainActor () async -> Void
+
     private final class WeakView: @unchecked Sendable {
         weak var view: UIView?
     }
 
     private final class Overlay {
         let container: UIView
-        let scene: ClipGateScene
+        let scene: ClipGateScene?
 
-        init(container: UIView, scene: ClipGateScene) {
+        init(container: UIView, scene: ClipGateScene?) {
             self.container = container
             self.scene = scene
         }
@@ -24,12 +28,8 @@ final class ClipModeTransition: NSObject {
 
     private var overlay: Overlay?
     private var completion: (() -> Void)?
-    private var pendingSwitch: (() -> Void)?
+    private var behindShutGate: Turn?
     private var mode: ClipGateMode?
-    private var rotationSettled = false
-    private var gateShut = false
-    private var didSwitch = false
-    private var watchdog: Task<Void, Never>?
     private var rateLink: CADisplayLink?
     private var began: CFTimeInterval = 0
 
@@ -46,123 +46,117 @@ final class ClipModeTransition: NSObject {
 
     func enter(
         in window: UIWindow,
-        waitForRotation: Bool,
+        turn: Turn?,
         switchRoom: @escaping () -> Void,
-        rotate: @escaping () -> Void,
         completion: @escaping () -> Void
     ) {
+        guard overlay == nil else { return }
         Haptics.clipGateOpen()
-        guard !Motion.reduced, overlay == nil else {
-            switchRoom()
-            rotate()
-            completion()
+        guard !Motion.reduced, let overlay = makeOverlay(.open, in: window, onGateShut: nil) else {
+            cross(.open, in: window, turn: turn, switchRoom: switchRoom, completion: completion)
             return
         }
-        guard let overlay = makeOverlay(.open, in: window, onGateShut: nil) else {
-            switchRoom()
-            rotate()
-            completion()
-            return
-        }
-        self.overlay = overlay
-        self.completion = completion
-        mode = .open
-        rotationSettled = false
-        gateShut = false
-        didSwitch = false
-        began = CACurrentMediaTime()
-        MidgarLog.info("clip gate entering, wait for rotation \(waitForRotation)", category: .ui)
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.overlay != nil else { return }
-            switchRoom()
-            rotate()
-            if waitForRotation {
-                self.armWatchdog()
-            } else {
-                self.rotationSettled = true
-                Task { [weak self] in
-                    try? await Task.sleep(for: .milliseconds(120))
-                    guard !Task.isCancelled else { return }
-                    self?.overlay?.scene.start()
-                }
+        begin(overlay, mode: .open, completion: completion)
+        MidgarLog.info("clip gate entering, turns the window: \(turn != nil)", category: .ui)
+        Task {
+            if let turn {
+                await Self.changesAreShown(in: window)
+                await turn()
             }
+            switchRoom()
+            await Self.changesAreShown(in: window)
+            overlay.scene?.start()
         }
     }
 
     func exit(
         in window: UIWindow,
+        turn: Turn?,
         switchRoom: @escaping () -> Void,
         completion: @escaping () -> Void
     ) {
+        guard overlay == nil else { return }
         Haptics.clipGateClose()
-        guard !Motion.reduced, overlay == nil else {
-            switchRoom()
-            completion()
-            return
-        }
-        guard let overlay = makeOverlay(.close, in: window, onGateShut: { [weak self] in
+        guard !Motion.reduced, let overlay = makeOverlay(.close, in: window, onGateShut: { [weak self] in
             Task { @MainActor in self?.gateDidShut() }
         }) else {
+            cross(.close, in: window, turn: turn, switchRoom: switchRoom, completion: completion)
+            return
+        }
+        begin(overlay, mode: .close, completion: completion)
+        behindShutGate = {
+            await turn?()
+            switchRoom()
+        }
+        MidgarLog.info("clip gate leaving, turns the window: \(turn != nil)", category: .ui)
+        Task {
+            try? await Task.sleep(for: .milliseconds(60))
+            overlay.scene?.start()
+        }
+    }
+
+    /// Has whatever just changed in the window laid out and on the glass before anything else moves. Without it a window
+    /// can turn before the black has covered it, and a room is laid out during the opening it should be ready for.
+    private static func changesAreShown(in window: UIWindow) async {
+        window.layoutIfNeeded()
+        CATransaction.flush()
+        try? await Task.sleep(for: .milliseconds(34))
+    }
+
+    private func begin(_ overlay: Overlay, mode: ClipGateMode, completion: @escaping () -> Void) {
+        self.overlay = overlay
+        self.mode = mode
+        self.completion = completion
+        began = CACurrentMediaTime()
+    }
+
+    private func gateDidShut() {
+        guard let work = behindShutGate, let scene = overlay?.scene else { return }
+        behindShutGate = nil
+        Task {
+            await work()
+            scene.allowFade()
+        }
+    }
+
+    /// Changes rooms without the gate, for a viewer who asked for less motion or a phone that cannot draw it: at once
+    /// where the window stays as it is, and behind plain black where it has to turn.
+    private func cross(
+        _ mode: ClipGateMode,
+        in window: UIWindow,
+        turn: Turn?,
+        switchRoom: @escaping () -> Void,
+        completion: @escaping () -> Void
+    ) {
+        guard let turn else {
             switchRoom()
             completion()
             return
         }
-        self.overlay = overlay
-        self.completion = completion
-        pendingSwitch = switchRoom
-        mode = .close
-        rotationSettled = true
-        gateShut = false
-        didSwitch = false
-        began = CACurrentMediaTime()
-        MidgarLog.info("clip gate leaving", category: .ui)
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.overlay != nil else { return }
-            Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(60))
-                guard !Task.isCancelled else { return }
-                self?.overlay?.scene.start()
+        let container = Self.makeContainer(in: window)
+        container.backgroundColor = .black
+        window.addSubview(container)
+        begin(Overlay(container: container, scene: nil), mode: mode, completion: completion)
+        Task {
+            await Self.changesAreShown(in: window)
+            await turn()
+            switchRoom()
+            await Self.changesAreShown(in: window)
+            UIView.animate(withDuration: 0.2) {
+                container.alpha = 0
+            } completion: { [weak self] _ in
+                self?.finish()
             }
         }
     }
 
-    func rotationDidSettle() {
-        guard overlay != nil else { return }
-        watchdog?.cancel()
-        watchdog = nil
-        guard !rotationSettled else { return }
-        rotationSettled = true
-        switch mode {
-        case .open:
-            overlay?.scene.start()
-        case .close:
-            completeExitIfReady()
-        case nil:
-            break
-        }
-    }
-
-    private func gateDidShut() {
-        guard mode == .close else { return }
-        gateShut = true
-        completeExitIfReady()
-    }
-
-    private func completeExitIfReady() {
-        guard mode == .close, gateShut, rotationSettled, !didSwitch else { return }
-        didSwitch = true
-        pendingSwitch?()
-        pendingSwitch = nil
-        overlay?.scene.allowFade()
-    }
-
-    private func armWatchdog() {
-        watchdog?.cancel()
-        watchdog = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(0.8))
-            guard !Task.isCancelled else { return }
-            self?.rotationDidSettle()
-        }
+    private static func makeContainer(in window: UIWindow) -> UIView {
+        let container = UIView(frame: window.bounds)
+        container.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        container.backgroundColor = .clear
+        container.isUserInteractionEnabled = true
+        container.accessibilityViewIsModal = true
+        return container
     }
 
     private func makeOverlay(
@@ -179,56 +173,21 @@ final class ClipModeTransition: NSObject {
         if buildMS >= 6 {
             MidgarLog.info("clip gate surface ready in \(buildMS) ms", category: .ui)
         }
-        let container = UIView(frame: window.bounds)
-        container.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        container.backgroundColor = .clear
-        container.isUserInteractionEnabled = true
-        container.accessibilityViewIsModal = true
-        let cover = UIView(frame: container.bounds)
-        cover.backgroundColor = .black
-        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        container.addSubview(cover)
+        let container = Self.makeContainer(in: window)
+        let accent = Self.accentColor()
+        let cover = mode == .open ? ClipGateCover(accent: accent) : nil
         let weakCover = WeakView()
         weakCover.view = cover
-        let accent = Self.accentColor()
-        let instantSeam: UIView?
-        if mode == .open {
-            let accentColor = UIColor(
-                red: CGFloat(accent.x), green: CGFloat(accent.y), blue: CGFloat(accent.z), alpha: 1)
-            let seam = UIView(frame: container.bounds)
-            seam.isUserInteractionEnabled = false
-            seam.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            let glow = UIView(frame: CGRect(
-                x: container.bounds.midX - 6, y: 0, width: 12, height: container.bounds.height))
-            glow.backgroundColor = accentColor.withAlphaComponent(0.22)
-            glow.layer.cornerRadius = 6
-            glow.autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin, .flexibleHeight]
-            let line = UIView(frame: CGRect(
-                x: container.bounds.midX - 1, y: 0, width: 2, height: container.bounds.height))
-            line.backgroundColor = UIColor(white: 1, alpha: 0.9)
-            line.layer.shadowColor = accentColor.cgColor
-            line.layer.shadowOpacity = 0.9
-            line.layer.shadowRadius = 12
-            line.layer.shadowOffset = .zero
-            line.autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin, .flexibleHeight]
-            seam.addSubview(glow)
-            seam.addSubview(line)
-            container.addSubview(seam)
-            instantSeam = seam
-        } else {
-            instantSeam = nil
-        }
-        let weakSeam = WeakView()
-        weakSeam.view = instantSeam
         let began = CACurrentMediaTime()
         let scene = ClipGateScene(
             mode: mode,
             parts: parts,
             accent: accent,
-            onFirstFrame: {
+            onFirstFrame: { [weak self] in
                 Task { @MainActor in
                     weakCover.view?.isHidden = true
-                    weakSeam.view?.isHidden = true
+                    CATransaction.flush()
+                    self?.overlay?.scene?.uncover()
                     let ms = Int((CACurrentMediaTime() - began) * 1000)
                     MidgarLog.info("clip gate first frame in \(ms) ms", category: .ui)
                 }
@@ -246,6 +205,11 @@ final class ClipModeTransition: NSObject {
         stage.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         stage.isUserInteractionEnabled = true
         container.addSubview(stage)
+        if let cover {
+            cover.frame = container.bounds
+            cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            container.addSubview(cover)
+        }
         window.addSubview(container)
         let link = CADisplayLink(target: self, selector: #selector(rateTick(_:)))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 120, maximum: 120, preferred: 120)
@@ -261,18 +225,13 @@ final class ClipModeTransition: NSObject {
         guard let overlay else { return }
         let elapsed = Int((CACurrentMediaTime() - began) * 1000)
         MidgarLog.info("clip gate \(mode == .open ? "opened" : "closed") in \(elapsed) ms", category: .ui)
-        watchdog?.cancel()
-        watchdog = nil
         rateLink?.invalidate()
         rateLink = nil
         overlay.container.removeFromSuperview()
         self.overlay = nil
-        pendingSwitch = nil
+        behindShutGate = nil
         if mode == .open { Haptics.clipGateSettled() }
         mode = nil
-        rotationSettled = false
-        gateShut = false
-        didSwitch = false
         let completion = completion
         self.completion = nil
         completion?()
@@ -286,5 +245,43 @@ final class ClipModeTransition: NSObject {
         var alpha: CGFloat = 1
         color.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
         return SIMD3(Float(red), Float(green), Float(blue))
+    }
+}
+
+/// What stands in front of the gate until it moves: black at the press, and the seam already lit. The seam crosses the
+/// window's long side, which on a phone is one and the same line of the glass whether the window is upright or turned, so
+/// the window turns behind it and nothing is seen to move.
+final class ClipGateCover: UIView {
+    private let glow = UIView()
+    private let line = UIView()
+
+    init(accent: SIMD3<Float>) {
+        super.init(frame: .zero)
+        let color = UIColor(red: CGFloat(accent.x), green: CGFloat(accent.y), blue: CGFloat(accent.z), alpha: 1)
+        backgroundColor = .black
+        glow.backgroundColor = color.withAlphaComponent(0.22)
+        glow.layer.cornerRadius = 6
+        line.backgroundColor = UIColor(white: 1, alpha: 0.9)
+        line.layer.shadowColor = color.cgColor
+        line.layer.shadowOpacity = 0.9
+        line.layer.shadowRadius = 12
+        line.layer.shadowOffset = .zero
+        [glow, line].forEach(addSubview)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        glow.frame = seam(width: 12)
+        line.frame = seam(width: 2)
+    }
+
+    private func seam(width: CGFloat) -> CGRect {
+        let upright = bounds.height > bounds.width && !OrientationCoordinator.usesTabletLayout(for: bounds.size)
+        return upright
+            ? CGRect(x: 0, y: bounds.midY - width / 2, width: bounds.width, height: width)
+            : CGRect(x: bounds.midX - width / 2, y: 0, width: width, height: bounds.height)
     }
 }

@@ -42,6 +42,13 @@ enum OrientationCoordinator {
         usesTabletLayout(for: size) && size.width >= sidebarMinimumWidth
     }
 
+    /// How the phone itself is held, or nil where it cannot tell, as when it lies flat. A phone whose rotation is locked
+    /// says upright however it is held, which is also how the viewer wants its rooms.
+    static var isHeldSideways: Bool? {
+        let held = UIDevice.current.orientation // duo-audit:ignore orientation policy
+        return held.isValidInterfaceOrientation ? held.isLandscape : nil
+    }
+
     static func isLandscape(_ scene: UIWindowScene?) -> Bool {
         scene?.interfaceOrientation.isLandscape ?? false // duo-audit:ignore orientation policy
     }
