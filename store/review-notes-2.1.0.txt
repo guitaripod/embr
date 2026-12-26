@@ -11,11 +11,11 @@ FLOATING PLAYER: go back from a live stream and it plays on in a small player ab
 
 CHATS TAB: add a channel under Chats. The tab takes the style of the chat in front; a tap on the chat or a pull up opens the message field. Eleven effects for the channel capsules are part of Founding Member.
 
-ALSO: the running stream is reflected in the strip above the picture, threads are laid out more simply, and Clips turns more cleanly.
+ALSO: two fingers on the chat open the emotes, the running stream is reflected in the strip above the picture, threads are laid out more simply, and Clips turns more cleanly.
 
 FIXED: on iOS 26, opening Settings or What Was Said closed the app.
 
-CAMPAIGN PRICES: the app can show a limited campaign for one of its own purchases (a ribbon over Following and Top, and on the Studio Pro paywall the regular price struck through beside the lower one). Every such purchase would be an in-app purchase reviewed by App Review and bought through StoreKit. No campaign is published and no campaign product exists, so you will see the regular prices and no ribbon.
+CAMPAIGN PRICES: the app can show a limited campaign for one of its own purchases (a ribbon over Following and Top, and on the Studio Pro paywall the regular price struck through beside the lower one). Every such purchase would be an in-app purchase reviewed by App Review and bought through StoreKit. No campaign is published and no campaign product exists, so you will see the regular prices and no ribbon. Gifts and passes for friends are switched off in the same way.
 
 SUBTITLES (iOS 26 with an iPhone 12 or newer, or an iPad with an A14 or M1 chip or newer; not in the simulator): open a live stream, tap the picture, then the CC button. They are written and translated on the device with Apple's SpeechAnalyzer and Translation frameworks; the microphone is never used and neither sound nor words leave the device.
 
