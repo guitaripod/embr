@@ -311,6 +311,7 @@ final class ChatViewController: UIViewController {
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         collectionView.backgroundColor = .clear
         collectionView.transform = CGAffineTransform(scaleX: 1, y: -1)
+        collectionView.staysClearAtItsEdges()
         collectionView.delegate = self
         collectionView.alwaysBounceVertical = true
         collectionView.keyboardDismissMode = .interactive

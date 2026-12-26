@@ -241,15 +241,19 @@ final class ChatsViewController: UIViewController {
     /// begins and the next starts after it, so no message is written across the hinge.
     private var columnWidthConstraints: [NSLayoutConstraint] = []
     private var appliedFold: FoldRegion?
+    /// The chats the widths were last divided between: a chat that leaves takes its share with it, and coming back it needs
+    /// a new one.
+    private var dividedColumns: [UIView] = []
 
     private func applyFoldToColumns() {
         let folded = isViewLoaded ? Fold.region(in: view) : nil
         let vertical: FoldRegion?
         if case .vertical? = folded { vertical = folded } else { vertical = nil }
-        guard vertical != appliedFold || columnWidthConstraints.isEmpty else { return }
-        appliedFold = vertical
-        NSLayoutConstraint.deactivate(columnWidthConstraints)
         let chats = columns.arrangedSubviews
+        guard vertical != appliedFold || chats != dividedColumns else { return }
+        appliedFold = vertical
+        dividedColumns = chats
+        NSLayoutConstraint.deactivate(columnWidthConstraints)
         guard let first = chats.first, chats.count > 0 else {
             columnWidthConstraints = []
             return
@@ -307,7 +311,7 @@ final class ChatsViewController: UIViewController {
         strip.backgroundColor = .clear
         strip.contentInsetAdjustmentBehavior = .never // duo-audit:ignore the strip keeps clear of the bar's buttons by itself
         strip.alwaysBounceHorizontal = true
-        strip.staysClearUnderBar()
+        strip.staysClearAtItsEdges()
         strip.showsHorizontalScrollIndicator = false
         strip.clipsToBounds = false
         capsules.layer.zPosition = -1

@@ -46,8 +46,10 @@ extension UIViewController {
         VerticalBar.observe(self) { $0.fitTitle() }
     }
 
-    /// Takes up a title that has changed on a page that keeps it whole.
+    /// Takes up a title that has changed on a page that keeps it whole. A page that has put something of its own in the
+    /// title's place keeps it there, also as the window turns.
     func fitTitle() {
+        guard navigationItem.titleView == nil || navigationItem.titleView is FittingTitleView else { return }
         guard traitCollection.horizontalSizeClass == .compact, !VerticalBar.isPresent(in: traitCollection) else {
             if navigationItem.titleView is FittingTitleView { navigationItem.titleView = nil }
             return

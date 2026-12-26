@@ -27,6 +27,7 @@ extension ChatsViewController {
         if shares != standsInBarRow {
             standsInBarRow = shares
             navigationItem.titleView = shares ? UIView() : nil
+            fitTitle()
             updateStrip(animated: false)
         }
         showLeadingButtons()
@@ -166,12 +167,6 @@ final class ChatStripView: UICollectionView {
         fade.colors = [UIColor.clear, .black, .black, .clear].map(\.cgColor)
         return fade
     }()
-
-    /// Under a bar iOS 26 thins a list's rows out, which here are the capsules standing in the bar's own row.
-    func staysClearUnderBar() {
-        guard #available(iOS 26.0, *) else { return }
-        for effect in [topEdgeEffect, bottomEdgeEffect, leftEdgeEffect, rightEdgeEffect] { effect.isHidden = true }
-    }
 
     override func layoutSubviews() {
         super.layoutSubviews()

@@ -13,6 +13,9 @@ final class ChatsTabUITests: XCTestCase {
             "EMBR_DEMO": "1",
             "SHOT_ROUTE": "chats",
             "SHOT_CHATAS": "emberfan",
+            "SHOT_MEMBER": "1",
+            "SHOT_CHATRATE": "1",
+            "SHOT_CHATSTYLES": "inferno,strawberry-milk,neon-grid",
             "SHOT_CHATS": "lumenfox,pixelpilgrim,northerncrane"
         ]
         app.launch()
@@ -37,6 +40,28 @@ final class ChatsTabUITests: XCTestCase {
         XCTAssertTrue(capsule("PixelPilgrim").wait(for: \.isSelected, toEqual: true, timeout: 5), "a tap on a capsule never reached it")
         brush.tap()
         XCTAssertTrue(app.navigationBars.buttons["Done"].firstMatch.waitForExistence(timeout: 5) || app.sheets.firstMatch.exists || !brush.isHittable, "the brush no longer opens the style sheet")
+    }
+
+    /// Held sideways and upright again, the page's name came back over the capsules and the whole chat stayed blurred.
+    func testATurnAndBackLeavesTheTabAsItWas() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "an iPad's bar keeps its rooms in the row")
+        defer { XCUIDevice.shared.orientation = .portrait }
+        for turn in 1 ... 2 {
+            for (name, orientation) in [("sideways", UIDeviceOrientation.landscapeLeft), ("upright", .portrait)] {
+                XCUIDevice.shared.orientation = orientation
+                Thread.sleep(forTimeInterval: 3)
+                let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                picture.name = "\(name)-\(turn)"
+                picture.lifetime = .keepAlways
+                add(picture)
+                XCTAssertFalse(app.navigationBars.staticTexts["Chats"].exists, "the page's name lies over the capsules, \(name)")
+                guard orientation != .portrait else { continue }
+                let closers = app.buttons.matching(NSPredicate(format: "label == 'Close Chat'")).allElementsBoundByIndex.map(\.frame).sorted { $0.minX < $1.minX }
+                XCTAssertEqual(closers.count, 2, "two chats do not stand side by side")
+                XCTAssertEqual(closers[0].maxX, app.frame.midX, accuracy: 30, "the first chat is not half as wide as the screen, turn \(turn)")
+            }
+        }
+        XCTAssertEqual(capsule("LumenFox").frame.midY, app.buttons["Style Chat"].firstMatch.frame.midY, accuracy: 4)
     }
 
     func testTheLastCapsuleAddsAChat() {

@@ -46,6 +46,30 @@ import UIKit
         #expect(bar.point(inside: CGPoint(x: bar.bounds.midX, y: bar.bounds.midY), with: nil))
     }
 
+    /// An iPhone Air is a wide window on its side, and upright again the page's name was put over the capsules.
+    @Test func thePagesNameStaysOutOfTheCapsulesRowAfterATurn() throws {
+        let room = try Room()
+        defer { room.window.isHidden = true }
+        for width in [UIUserInterfaceSizeClass.regular, .compact] {
+            room.window.traitOverrides.horizontalSizeClass = width
+            room.page.view.setNeedsLayout()
+            room.window.layoutIfNeeded()
+            #expect(!(room.page.navigationItem.titleView is FittingTitleView))
+        }
+        #expect(room.page.standsInBarRow)
+    }
+
+    /// Upright again after a turn, iOS 26 and later laid the blur of a list's edge over the whole chat.
+    @Test func noEdgeOfAChatIsBlurred() throws {
+        guard #available(iOS 26.0, *) else { return }
+        let channel = ChannelInfo(id: "c", broadcasterLogin: "lumenfox", broadcasterName: "LumenFox", gameID: "", gameName: "", title: "", language: "en")
+        let room = AppContainer.shared.makeChatRoom(channel: channel, loggedIn: true, mode: .sample)
+        let chat = ChatViewController(viewModel: ChatViewModel(room: room, currentUserLogin: "me"), isAnonymous: false, currentUserLogin: "me")
+        chat.loadViewIfNeeded()
+        let list = try #require(chat.collectionView)
+        #expect(list.topEdgeEffect.isHidden && list.bottomEdgeEffect.isHidden)
+    }
+
     @Test func largeLettersGiveTheCapsulesARowOfTheirOwn() throws {
         let room = try Room(letters: .extraExtraExtraLarge)
         defer { room.window.isHidden = true }
