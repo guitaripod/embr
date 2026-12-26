@@ -629,9 +629,18 @@ struct ClipFeedChromeTests {
         let collection = try #require(host.descendants(of: UICollectionView.self).first)
         let cell = try #require(collection.cellForItem(at: IndexPath(item: 0, section: 0)) as? ClipFeedCell)
         let rail = cell.contentView.descendants(of: ClipRailButton.self)
-        let hidden = rail.allSatisfy { $0.isHidden }
-        #expect(rail.count == 3)
-        #expect(hidden)
+        #expect(rail.isEmpty)
+    }
+
+    @Test func aRoomPutsTheFeedInAtItsFullSize() throws {
+        let room = UIView(frame: CGRect(x: 0, y: 0, width: 912, height: 420))
+        let window = UIWindow(frame: room.frame)
+        window.addSubview(room)
+        let feed = Self.feed(room: true)
+        ClipsViewController.fill(room, with: feed.view)
+        #expect(feed.view.frame == room.bounds)
+        room.frame = CGRect(x: 0, y: 0, width: 420, height: 912)
+        #expect(feed.view.frame == room.bounds)
     }
 
     @Test func aPortraitRoomPutsSpeedAndSettingsFlankingTheOrderControl() throws {

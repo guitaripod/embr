@@ -65,6 +65,112 @@ final class ClipPill: UIView {
     }
 }
 
+/// The clip's own picture, blurred, in the room the video leaves above and below it.
+final class ClipLetterbox: UIView {
+    private let picture = UIImageView()
+    /// Dims the picture behind an upright clip as far as a dark blur over it would. The picture is blurred already, so a
+    /// live blur on every page only cost time.
+    private let dim = UIView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        picture.contentMode = .scaleAspectFill
+        picture.clipsToBounds = true
+        dim.backgroundColor = UIColor(white: 0.06, alpha: 0.66)
+        [picture, dim].forEach {
+            $0.frame = bounds
+            $0.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            addSubview($0)
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ image: UIImage?) {
+        picture.image = image.flatMap { Self.blurred($0) } ?? image
+    }
+
+    /// A card in the sideways room is mostly video, and shows the picture faintly and undimmed.
+    func setCard(_ card: Bool) {
+        picture.alpha = card ? 0.45 : 1
+        dim.isHidden = card
+    }
+
+    /// The blurred picture, made once per image and kept: a live blur view under a running player is a
+    /// full-screen re-composite every frame.
+    private static let blurredCache: NSCache<NSNumber, UIImage> = {
+        let cache = NSCache<NSNumber, UIImage>()
+        cache.countLimit = 48
+        return cache
+    }()
+
+    private static func blurred(_ image: UIImage) -> UIImage? {
+        let key = NSNumber(value: image.hashValue)
+        if let cached = blurredCache.object(forKey: key) { return cached }
+        guard let blurred = ClipBackdrop.blurred(image) else { return nil }
+        blurredCache.setObject(blurred, forKey: key)
+        return blurred
+    }
+}
+
+/// What stands over a clip that would not play: the reason, and the button that tries it again.
+final class ClipErrorCard: UIView {
+    let retryButton = UIButton(configuration: .filled())
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        let glass = Glass.view(cornerRadius: 22, tint: UIColor.black.withAlphaComponent(0.35))
+        glass.layer.borderWidth = 0.5
+        glass.layer.borderColor = UIColor.white.withAlphaComponent(0.12).cgColor
+        let label = UILabel()
+        label.text = String(localized: "This clip can't be played right now.", comment: "Clip feed error")
+        label.textColor = .white
+        label.font = .preferredFont(forTextStyle: .body)
+        label.textAlignment = .center
+        label.numberOfLines = 0
+        configureRetry()
+        let stack = UIStackView(arrangedSubviews: [label, retryButton])
+        stack.axis = .vertical
+        stack.spacing = 18
+        stack.alignment = .center
+        [glass, stack].forEach {
+            $0.translatesAutoresizingMaskIntoConstraints = false
+            addSubview($0)
+        }
+        NSLayoutConstraint.activate([
+            glass.topAnchor.constraint(equalTo: topAnchor),
+            glass.bottomAnchor.constraint(equalTo: bottomAnchor),
+            glass.leadingAnchor.constraint(equalTo: leadingAnchor),
+            glass.trailingAnchor.constraint(equalTo: trailingAnchor),
+            stack.topAnchor.constraint(equalTo: topAnchor, constant: 24),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -24),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 24),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -24),
+            label.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            retryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    private func configureRetry() {
+        var configuration = UIButton.Configuration.filled()
+        configuration.title = String(localized: "Try Again", comment: "Clip feed retry button")
+        configuration.image = UIImage(
+            systemName: "arrow.clockwise",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
+        )
+        configuration.imagePadding = 8
+        configuration.baseBackgroundColor = Theme.accent
+        configuration.baseForegroundColor = .white
+        configuration.cornerStyle = .capsule
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 24, bottom: 12, trailing: 24)
+        retryButton.configuration = configuration
+    }
+}
+
 /// A round glass button with a caption under it, for the feed's side rail.
 final class ClipRailButton: UIControl {
     private let circle = Glass.view(cornerRadius: 26, interactive: true)

@@ -12,29 +12,15 @@ extension ClipFeedCell {
 
     func setSaved(_ saved: Bool, announce: Bool) {
         isSaved = saved
-        saveButton.set(
-            symbol: saved ? LibraryActions.savedSymbol : LibraryActions.unsavedSymbol,
-            title: Self.saveCaption(saved: saved),
-            tint: saved ? Theme.accent : .white,
-            bounces: announce)
-        saveButton.accessibilityLabel = LibraryActions.saveTitle(saved: saved)
+        showSaved(saved, bounces: announce)
         if let action = accessibilityCustomActions?.first, action.name != LibraryActions.saveTitle(saved: saved) {
             action.name = LibraryActions.saveTitle(saved: saved)
         }
         guard announce else { return }
-        notePill.show(
+        note(
             symbol: saved ? LibraryActions.savedSymbol : "star.slash",
             text: saved
                 ? String(localized: "Saved to Library", comment: "VoiceOver after saving a clip")
                 : String(localized: "Removed from Library", comment: "VoiceOver after removing a clip"))
-        notePill.layer.removeAllAnimations()
-        notePill.alpha = 0
-        UIView.animate(withDuration: Motion.reduced ? 0 : 0.18, delay: 0, options: [.beginFromCurrentState]) {
-            self.notePill.alpha = 1
-        } completion: { _ in
-            UIView.animate(withDuration: Motion.reduced ? 0 : 0.25, delay: 1.1, options: [.beginFromCurrentState, .allowUserInteraction]) {
-                self.notePill.alpha = 0
-            }
-        }
     }
 }

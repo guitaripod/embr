@@ -48,8 +48,7 @@ final class ClipFeedCell: UICollectionViewCell {
     private(set) var isCard = false
     private(set) var carouselDistance: CGFloat = 0
 
-    private let backdrop = UIImageView()
-    private let backdropBlur = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
+    private let backdrop = ClipLetterbox(frame: .zero)
     private let column = UIView()
     private let playerView = ClipPlayerView()
     private let poster = UIImageView()
@@ -63,13 +62,15 @@ final class ClipFeedCell: UICollectionViewCell {
     private var channelLink: ClipChannelLink?
     private let titleLabel = UILabel()
     private let metaLabel = UILabel()
-    let saveButton = ClipRailButton(symbol: LibraryActions.unsavedSymbol, title: ClipFeedCell.saveCaption(saved: false))
-    let notePill = ClipPill(frame: .zero)
+    private lazy var saveButton = ClipRailButton(symbol: LibraryActions.unsavedSymbol, title: ClipFeedCell.saveCaption(saved: false))
+    private var notePill: ClipPill?
     var isSaved = false
-    private let shareButton = ClipRailButton(symbol: "square.and.arrow.up", title: String(localized: "Share", comment: "Clip feed button"))
-    private let moreButton = ClipRailButton(symbol: "ellipsis", title: String(localized: "More", comment: "Clip feed button"))
+    private lazy var shareButton = ClipRailButton(symbol: "square.and.arrow.up", title: String(localized: "Share", comment: "Clip feed button"))
+    private lazy var moreButton = ClipRailButton(symbol: "ellipsis", title: String(localized: "More", comment: "Clip feed button"))
     private let infoStack = UIStackView()
-    private let rail = UIStackView()
+    /// The buttons at the side, made for the first page that offers them. Their glass is most of what a page costs to build,
+    /// and the sideways room, whose own deck carries them, never shows one.
+    private var rail: UIStackView?
     private let progressRow = UIStackView()
     private let timeRow = UIStackView()
     private let progressTrack = UIView()
@@ -78,19 +79,15 @@ final class ClipFeedCell: UICollectionViewCell {
     private let elapsedLabel = UILabel()
     private let durationLabel = UILabel()
     private let scrubArea = UIView()
-    private let skipPill = ClipPill(frame: .zero)
-    private let holdPill = ClipPill(frame: .zero)
-    private let errorCard = UIView()
-    private let errorGlass = Glass.view(cornerRadius: 22, tint: UIColor.black.withAlphaComponent(0.35))
-    private let errorStack = UIStackView()
-    private let errorLabel = UILabel()
-    private let retryButton = UIButton(configuration: .filled())
+    private var skipPill: ClipPill?
+    private var holdPill: ClipPill?
+    private var errorCard: ClipErrorCard?
     private var progressFillWidth: NSLayoutConstraint!
-    private var skipPillLeading: NSLayoutConstraint!
-    private var skipPillTrailing: NSLayoutConstraint!
+    private var skipPillLeading: NSLayoutConstraint?
+    private var skipPillTrailing: NSLayoutConstraint?
     private var columnMaxWidth: NSLayoutConstraint!
     private var progressBottom: NSLayoutConstraint!
-    private var infoTrailingToRail: NSLayoutConstraint!
+    private var infoTrailingToRail: NSLayoutConstraint?
     private var infoTrailingToColumn: NSLayoutConstraint!
     private(set) var skipInterval: TimeInterval = 10
     private(set) var holdRate: Float = 2
@@ -156,11 +153,9 @@ final class ClipFeedCell: UICollectionViewCell {
         clip = nil
         channelLink = nil
         poster.image = nil
-        backdrop.image = nil
+        backdrop.show(nil)
         poster.alpha = 1
-        skipPill.alpha = 0
-        holdPill.alpha = 0
-        notePill.alpha = 0
+        [skipPill, holdPill, notePill].forEach { $0?.alpha = 0 }
         duration = 0
         fraction = 0
         lastTickFraction = 0
@@ -201,21 +196,36 @@ final class ClipFeedCell: UICollectionViewCell {
         guard railShowsShare != showsShare || railShowsMore != showsMore else { return }
         railShowsShare = showsShare
         railShowsMore = showsMore
-        shareButton.isHidden = !showsShare
-        saveButton.isHidden = !showsShare
-        moreButton.isHidden = !showsMore
-        infoTrailingToRail.isActive = railShowsShare || railShowsMore
-        infoTrailingToColumn.isActive = !(railShowsShare || railShowsMore)
-        applyRailVisibility()
+        applyRailActions()
         setNeedsLayout()
+    }
+
+    /// Shows the side buttons this page offers, making them first if it is the first time any is wanted.
+    private func applyRailActions() {
+        if hasRailActions, rail == nil {
+            buildRail()
+            showSaved(isSaved, bounces: false)
+        }
+        guard rail != nil else { return }
+        shareButton.isHidden = !railShowsShare
+        saveButton.isHidden = !railShowsShare
+        moreButton.isHidden = !railShowsMore
+        if hasRailActions {
+            infoTrailingToColumn.isActive = false
+            infoTrailingToRail?.isActive = true
+        } else {
+            infoTrailingToRail?.isActive = false
+            infoTrailingToColumn.isActive = true
+        }
+        applyRailVisibility()
     }
 
     private var hasRailActions: Bool { railShowsShare || railShowsMore }
 
     private func applyRailVisibility() {
         let hidden = !hasRailActions || errorVisible || (isCard && carouselDistance > 0.2)
-        rail.isHidden = hidden
-        rail.isUserInteractionEnabled = !hidden
+        rail?.isHidden = hidden
+        rail?.isUserInteractionEnabled = !hidden
     }
 
     private func applyPlaybackHint() {
@@ -228,6 +238,7 @@ final class ClipFeedCell: UICollectionViewCell {
     /// Shows `clip`. A title the viewer's content filter would hide in chat is replaced by a note, and the clip still plays.
     func configure(with clip: Clip, images: ImageLoading, hidesTitle: Bool, saved: Bool = false) {
         self.clip = clip
+        applyRailActions()
         applyTextLineLimits()
         setSaved(saved, announce: false)
         channelLink = nil
@@ -246,14 +257,14 @@ final class ClipFeedCell: UICollectionViewCell {
         guard let url = clip.thumbnailURL else { return }
         if let cached = images.cachedImage(for: url) {
             poster.image = cached
-            backdrop.image = Self.blurredBackdrop(cached) ?? cached
+            backdrop.show(cached)
             return
         }
         posterTask = Task { [weak self] in
             let image = await images.image(for: url, targetScale: 1)
             guard !Task.isCancelled, let self, self.clip?.id == clip.id else { return }
             self.poster.image = image
-            self.backdrop.image = image.flatMap { Self.blurredBackdrop($0) } ?? image
+            self.backdrop.show(image)
         }
     }
 
@@ -304,22 +315,6 @@ final class ClipFeedCell: UICollectionViewCell {
         delegate?.clipCell(self, didOpenChannel: channelLink)
     }
 
-    /// The blurred letterbox picture, made once per image and kept: a live blur view under a
-    /// running player is a full-screen re-composite every frame.
-    private static let blurredCache: NSCache<NSNumber, UIImage> = {
-        let cache = NSCache<NSNumber, UIImage>()
-        cache.countLimit = 48
-        return cache
-    }()
-
-    private static func blurredBackdrop(_ image: UIImage) -> UIImage? {
-        let key = NSNumber(value: image.hashValue)
-        if let cached = blurredCache.object(forKey: key) { return cached }
-        guard let blurred = ClipBackdrop.blurred(image) else { return nil }
-        blurredCache.setObject(blurred, forKey: key)
-        return blurred
-    }
-
     /// Lays the clip out as a 16:9 card in the tablet carousel, or as the phone's full-screen page.
     /// Room chrome sits under the page (the order control), so the scrubber and its labels step up
     /// out of its way rather than sharing the last few points.
@@ -339,9 +334,8 @@ final class ClipFeedCell: UICollectionViewCell {
         contentView.layer.cornerCurve = .continuous
         contentView.layer.borderWidth = card ? 1 : 0
         contentView.layer.borderColor = UIColor.white.withAlphaComponent(0.1).cgColor
-        backdropBlur.isHidden = true
-        backdrop.alpha = card ? 0.45 : 1
-        rail.spacing = card ? 14 : 22
+        backdrop.setCard(card)
+        rail?.spacing = railSpacing
         applyRailVisibility()
         applyTextLineLimits()
         hoverStyle = card ? UIHoverStyle(effect: .highlight, shape: .rect(cornerRadius: Self.cardCornerRadius)) : nil
@@ -356,6 +350,8 @@ final class ClipFeedCell: UICollectionViewCell {
         }
         setNeedsLayout()
     }
+
+    private var railSpacing: CGFloat { isCard ? 14 : 22 }
 
     /// Large type gets another line of a card's title, so the card stays legible instead of truncating the clip's name.
     private func applyTextLineLimits() {
@@ -481,7 +477,8 @@ final class ClipFeedCell: UICollectionViewCell {
 
     func showError(_ visible: Bool) {
         errorVisible = visible
-        errorCard.isHidden = !visible
+        if visible, errorCard == nil { buildErrorCard() }
+        errorCard?.isHidden = !visible
         infoStack.isHidden = visible
         applyRailVisibility()
         applySpinner()
@@ -514,8 +511,8 @@ final class ClipFeedCell: UICollectionViewCell {
 
     private func applyChromeVisibility(_ visible: Bool, animated: Bool) {
         infoStack.isUserInteractionEnabled = visible
-        rail.isUserInteractionEnabled = visible
-        let views = [infoStack, rail, progressRow, progressKnob]
+        rail?.isUserInteractionEnabled = visible
+        let views = [infoStack, rail, progressRow, progressKnob].compactMap { $0 }
         let changes = { views.forEach { $0.alpha = visible ? 1 : 0 } }
         if animated, !Motion.reduced {
             UIView.animate(withDuration: 0.2, animations: changes)
@@ -561,8 +558,6 @@ final class ClipFeedCell: UICollectionViewCell {
     }
 
     private func buildViews() {
-        backdrop.contentMode = .scaleAspectFill
-        backdrop.clipsToBounds = true
         poster.contentMode = .scaleAspectFit
         playerView.playerLayer.videoGravity = .resizeAspect
         spinner.color = .white
@@ -623,50 +618,13 @@ final class ClipFeedCell: UICollectionViewCell {
         progressKnob.layer.shadowRadius = 5
         progressKnob.layer.shadowOffset = .zero
 
-        errorLabel.text = String(localized: "This clip can't be played right now.", comment: "Clip feed error")
-        errorLabel.textColor = .white
-        errorLabel.font = .preferredFont(forTextStyle: .body)
-        errorLabel.textAlignment = .center
-        errorLabel.numberOfLines = 0
-        var retryConfiguration = UIButton.Configuration.filled()
-        retryConfiguration.title = String(localized: "Try Again", comment: "Clip feed retry button")
-        retryConfiguration.image = UIImage(
-            systemName: "arrow.clockwise",
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
-        )
-        retryConfiguration.imagePadding = 8
-        retryConfiguration.baseBackgroundColor = Theme.accent
-        retryConfiguration.baseForegroundColor = .white
-        retryConfiguration.cornerStyle = .capsule
-        retryConfiguration.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 24, bottom: 12, trailing: 24)
-        retryButton.configuration = retryConfiguration
-        retryButton.addTarget(self, action: #selector(retry), for: .touchUpInside)
         showError(false)
-
-        shareButton.addAction(UIAction { [weak self] _ in
-            guard let self, let clip = self.clip else { return }
-            self.delegate?.clipCellDidTapShare(self, clip: clip)
-        }, for: .touchUpInside)
-        saveButton.addAction(UIAction { [weak self] _ in
-            guard let self, let clip = self.clip else { return }
-            self.delegate?.clipCellDidTapSave(self, clip: clip)
-        }, for: .touchUpInside)
-        moreButton.addAction(UIAction { [weak self] _ in
-            guard let self, let clip = self.clip else { return }
-            self.delegate?.clipCellDidTapMore(self, clip: clip)
-        }, for: .touchUpInside)
 
         infoStack.addArrangedSubview(channelRow)
         infoStack.addArrangedSubview(titleLabel)
         infoStack.addArrangedSubview(metaLabel)
         infoStack.axis = .vertical
         infoStack.spacing = 4
-        rail.addArrangedSubview(saveButton)
-        rail.addArrangedSubview(shareButton)
-        rail.addArrangedSubview(moreButton)
-        rail.axis = .vertical
-        rail.spacing = 22
-        rail.alignment = .center
 
         timeRow.addArrangedSubview(elapsedLabel)
         timeRow.addArrangedSubview(durationLabel)
@@ -677,25 +635,11 @@ final class ClipFeedCell: UICollectionViewCell {
         progressRow.axis = .vertical
         progressRow.spacing = 8
 
-        errorStack.addArrangedSubview(errorLabel)
-        errorStack.addArrangedSubview(retryButton)
-        errorStack.axis = .vertical
-        errorStack.spacing = 18
-        errorStack.alignment = .center
-
-        errorCard.translatesAutoresizingMaskIntoConstraints = false
-        errorGlass.translatesAutoresizingMaskIntoConstraints = false
-        errorGlass.layer.borderWidth = 0.5
-        errorGlass.layer.borderColor = UIColor.white.withAlphaComponent(0.12).cgColor
-        errorCard.addSubview(errorGlass)
-        errorCard.addSubview(errorStack)
-        errorStack.translatesAutoresizingMaskIntoConstraints = false
-
-        [backdrop, backdropBlur, column].forEach {
+        [backdrop, column].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             contentView.addSubview($0)
         }
-        let columnContents: [UIView] = [playerView, poster, topShade, bottomShade, spinner, pauseGlyph, skipPill, holdPill, notePill, infoStack, rail, progressRow, errorCard]
+        let columnContents: [UIView] = [playerView, poster, topShade, bottomShade, spinner, pauseGlyph, infoStack, progressRow]
         columnContents.forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             column.addSubview($0)
@@ -707,23 +651,16 @@ final class ClipFeedCell: UICollectionViewCell {
         scrubArea.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(scrubArea)
         progressFillWidth = progressFill.widthAnchor.constraint(equalToConstant: 0)
-        skipPillLeading = skipPill.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 24)
-        skipPillTrailing = skipPill.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -24)
-        let errorWidth = errorCard.widthAnchor.constraint(equalToConstant: 380)
-        errorWidth.priority = UILayoutPriority(749)
 
         let columnWidth = column.widthAnchor.constraint(equalTo: contentView.widthAnchor)
         columnWidth.priority = .required - 1
         columnMaxWidth = column.widthAnchor.constraint(lessThanOrEqualToConstant: Self.columnWidth)
         let guide = column.safeAreaLayoutGuide
-        let pinned: [NSLayoutConstraint] = [backdrop, backdropBlur].flatMap { view in
-            [
-                view.topAnchor.constraint(equalTo: contentView.topAnchor),
-                view.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
-                view.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-                view.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            ]
-        } + [
+        let pinned: [NSLayoutConstraint] = [
+            backdrop.topAnchor.constraint(equalTo: contentView.topAnchor),
+            backdrop.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
+            backdrop.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            backdrop.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
             column.topAnchor.constraint(equalTo: contentView.topAnchor),
             column.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
             column.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
@@ -755,34 +692,11 @@ final class ClipFeedCell: UICollectionViewCell {
             spinner.centerYAnchor.constraint(equalTo: column.centerYAnchor),
             pauseGlyph.centerXAnchor.constraint(equalTo: column.centerXAnchor),
             pauseGlyph.centerYAnchor.constraint(equalTo: column.centerYAnchor),
-            skipPill.centerYAnchor.constraint(equalTo: column.centerYAnchor),
-            skipPillLeading,
-            holdPill.centerXAnchor.constraint(equalTo: column.centerXAnchor),
-            holdPill.topAnchor.constraint(equalTo: guide.topAnchor, constant: 64),
-            notePill.centerXAnchor.constraint(equalTo: column.centerXAnchor),
-            notePill.topAnchor.constraint(equalTo: guide.topAnchor, constant: 64),
         ]
         NSLayoutConstraint.activate(media)
 
-        infoTrailingToRail = infoStack.trailingAnchor.constraint(equalTo: rail.leadingAnchor, constant: -16)
         infoTrailingToColumn = infoStack.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -16)
         let details: [NSLayoutConstraint] = [
-            errorCard.centerYAnchor.constraint(equalTo: column.centerYAnchor),
-            errorCard.centerXAnchor.constraint(equalTo: column.centerXAnchor),
-            errorWidth,
-            errorCard.widthAnchor.constraint(lessThanOrEqualToConstant: 380),
-            errorCard.leadingAnchor.constraint(greaterThanOrEqualTo: column.leadingAnchor, constant: 24),
-            errorCard.trailingAnchor.constraint(lessThanOrEqualTo: column.trailingAnchor, constant: -24),
-            errorGlass.topAnchor.constraint(equalTo: errorCard.topAnchor),
-            errorGlass.bottomAnchor.constraint(equalTo: errorCard.bottomAnchor),
-            errorGlass.leadingAnchor.constraint(equalTo: errorCard.leadingAnchor),
-            errorGlass.trailingAnchor.constraint(equalTo: errorCard.trailingAnchor),
-            errorStack.topAnchor.constraint(equalTo: errorCard.topAnchor, constant: 24),
-            errorStack.bottomAnchor.constraint(equalTo: errorCard.bottomAnchor, constant: -24),
-            errorStack.leadingAnchor.constraint(equalTo: errorCard.leadingAnchor, constant: 24),
-            errorStack.trailingAnchor.constraint(equalTo: errorCard.trailingAnchor, constant: -24),
-            errorLabel.widthAnchor.constraint(equalTo: errorStack.widthAnchor),
-            retryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
             progressRow.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 16),
             progressRow.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -16),
             progressBottom,
@@ -797,20 +711,91 @@ final class ClipFeedCell: UICollectionViewCell {
             progressKnob.heightAnchor.constraint(equalToConstant: 12),
             infoStack.topAnchor.constraint(greaterThanOrEqualTo: column.topAnchor, constant: 64),
             infoStack.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 16),
-            infoTrailingToRail,
+            infoTrailingToColumn,
             infoStack.bottomAnchor.constraint(equalTo: progressRow.topAnchor, constant: -18),
-            rail.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -16),
-            rail.bottomAnchor.constraint(equalTo: infoStack.bottomAnchor),
-            rail.widthAnchor.constraint(equalTo: shareButton.widthAnchor),
-            rail.widthAnchor.constraint(lessThanOrEqualToConstant: 96),
-            shareButton.widthAnchor.constraint(equalTo: moreButton.widthAnchor),
-            saveButton.widthAnchor.constraint(equalTo: shareButton.widthAnchor),
             scrubArea.leadingAnchor.constraint(equalTo: progressTrack.leadingAnchor),
             scrubArea.trailingAnchor.constraint(equalTo: progressTrack.trailingAnchor),
             scrubArea.centerYAnchor.constraint(equalTo: progressTrack.centerYAnchor),
             scrubArea.heightAnchor.constraint(equalToConstant: 44),
         ]
         NSLayoutConstraint.activate(details)
+    }
+
+    private func buildRail() {
+        shareButton.addAction(UIAction { [weak self] _ in
+            guard let self, let clip = self.clip else { return }
+            self.delegate?.clipCellDidTapShare(self, clip: clip)
+        }, for: .touchUpInside)
+        saveButton.addAction(UIAction { [weak self] _ in
+            guard let self, let clip = self.clip else { return }
+            self.delegate?.clipCellDidTapSave(self, clip: clip)
+        }, for: .touchUpInside)
+        moreButton.addAction(UIAction { [weak self] _ in
+            guard let self, let clip = self.clip else { return }
+            self.delegate?.clipCellDidTapMore(self, clip: clip)
+        }, for: .touchUpInside)
+
+        let rail = UIStackView(arrangedSubviews: [saveButton, shareButton, moreButton])
+        rail.axis = .vertical
+        rail.spacing = railSpacing
+        rail.alignment = .center
+        rail.alpha = chromeVisible ? 1 : 0
+        rail.translatesAutoresizingMaskIntoConstraints = false
+        column.insertSubview(rail, aboveSubview: infoStack)
+        self.rail = rail
+        infoTrailingToRail = infoStack.trailingAnchor.constraint(equalTo: rail.leadingAnchor, constant: -16)
+        NSLayoutConstraint.activate([
+            rail.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -16),
+            rail.bottomAnchor.constraint(equalTo: infoStack.bottomAnchor),
+            rail.widthAnchor.constraint(equalTo: shareButton.widthAnchor),
+            rail.widthAnchor.constraint(lessThanOrEqualToConstant: 96),
+            shareButton.widthAnchor.constraint(equalTo: moreButton.widthAnchor),
+            saveButton.widthAnchor.constraint(equalTo: shareButton.widthAnchor),
+        ])
+    }
+
+    /// Made for the first clip that fails, which on most pages is none.
+    private func buildErrorCard() {
+        let card = ClipErrorCard()
+        card.retryButton.addTarget(self, action: #selector(retry), for: .touchUpInside)
+        card.translatesAutoresizingMaskIntoConstraints = false
+        column.insertSubview(card, belowSubview: progressKnob)
+        errorCard = card
+        let width = card.widthAnchor.constraint(equalToConstant: 380)
+        width.priority = UILayoutPriority(749)
+        NSLayoutConstraint.activate([
+            card.centerYAnchor.constraint(equalTo: column.centerYAnchor),
+            card.centerXAnchor.constraint(equalTo: column.centerXAnchor),
+            width,
+            card.widthAnchor.constraint(lessThanOrEqualToConstant: 380),
+            card.leadingAnchor.constraint(greaterThanOrEqualTo: column.leadingAnchor, constant: 24),
+            card.trailingAnchor.constraint(lessThanOrEqualTo: column.trailingAnchor, constant: -24),
+        ])
+    }
+
+    /// A badge over the picture, made the first time it has something to say.
+    private func addPill() -> ClipPill {
+        let pill = ClipPill(frame: .zero)
+        pill.translatesAutoresizingMaskIntoConstraints = false
+        column.insertSubview(pill, belowSubview: infoStack)
+        return pill
+    }
+
+    private func addTopPill() -> ClipPill {
+        let pill = addPill()
+        NSLayoutConstraint.activate([
+            pill.centerXAnchor.constraint(equalTo: column.centerXAnchor),
+            pill.topAnchor.constraint(equalTo: column.safeAreaLayoutGuide.topAnchor, constant: 64),
+        ])
+        return pill
+    }
+
+    private func addSkipPill() -> ClipPill {
+        let pill = addPill()
+        pill.centerYAnchor.constraint(equalTo: column.centerYAnchor).isActive = true
+        skipPillLeading = pill.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 24)
+        skipPillTrailing = pill.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -24)
+        return pill
     }
 
     private func buildGestures() {
@@ -920,7 +905,7 @@ final class ClipFeedCell: UICollectionViewCell {
     private func isHoldExcluded(_ gesture: UILongPressGestureRecognizer) -> Bool {
         guard let view = gesture.view else { return true }
         let hit = view.hitTest(gesture.location(in: view), with: nil)
-        let onRail = hit?.isDescendant(of: rail) ?? false
+        let onRail = rail.flatMap { hit?.isDescendant(of: $0) } ?? false
         let onProgress = hit?.isDescendant(of: progressRow) ?? false
         let onScrubArea = hit?.isDescendant(of: scrubArea) ?? false
         let onChannel = hit?.isDescendant(of: channelRow) ?? false
@@ -928,32 +913,65 @@ final class ClipFeedCell: UICollectionViewCell {
     }
 
     private func flashSkipPill(forward: Bool) {
-        skipPill.show(symbol: forward ? "arrow.right" : "arrow.left", text: ClipSpeedText.skipBadge(skipInterval))
+        let pill = skipPill ?? addSkipPill()
+        skipPill = pill
+        pill.show(symbol: forward ? "arrow.right" : "arrow.left", text: ClipSpeedText.skipBadge(skipInterval))
         if forward {
-            skipPillLeading.isActive = false
-            skipPillTrailing.isActive = true
+            skipPillLeading?.isActive = false
+            skipPillTrailing?.isActive = true
         } else {
-            skipPillTrailing.isActive = false
-            skipPillLeading.isActive = true
+            skipPillTrailing?.isActive = false
+            skipPillLeading?.isActive = true
         }
         skipPillTask?.cancel()
-        skipPill.layer.removeAllAnimations()
-        skipPill.alpha = 1
+        pill.layer.removeAllAnimations()
+        pill.alpha = 1
         skipPillTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled, let self else { return }
-            UIView.animate(withDuration: 0.15) { self.skipPill.alpha = 0 }
+            UIView.animate(withDuration: 0.15) { self.skipPill?.alpha = 0 }
+        }
+    }
+
+    /// Fills the star or empties it, on a page that shows one.
+    func showSaved(_ saved: Bool, bounces: Bool) {
+        guard rail != nil else { return }
+        saveButton.set(
+            symbol: saved ? LibraryActions.savedSymbol : LibraryActions.unsavedSymbol,
+            title: Self.saveCaption(saved: saved),
+            tint: saved ? Theme.accent : .white,
+            bounces: bounces)
+        saveButton.accessibilityLabel = LibraryActions.saveTitle(saved: saved)
+    }
+
+    /// Says something over the top of the picture and takes it away again.
+    func note(symbol: String, text: String) {
+        let pill = notePill ?? addTopPill()
+        notePill = pill
+        pill.show(symbol: symbol, text: text)
+        UIView.performWithoutAnimation { column.layoutIfNeeded() }
+        pill.layer.removeAllAnimations()
+        pill.alpha = 0
+        UIView.animate(withDuration: Motion.reduced ? 0 : 0.18, delay: 0, options: [.beginFromCurrentState]) {
+            pill.alpha = 1
+        } completion: { _ in
+            UIView.animate(withDuration: Motion.reduced ? 0 : 0.25, delay: 1.1, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                pill.alpha = 0
+            }
         }
     }
 
     private func showHoldPill() {
-        holdPill.show(symbol: "forward.fill", text: ClipSpeedText.title(holdRate))
-        holdPill.layer.removeAllAnimations()
-        UIView.animate(withDuration: Motion.reduced ? 0 : 0.15) { self.holdPill.alpha = 1 }
+        let pill = holdPill ?? addTopPill()
+        holdPill = pill
+        pill.show(symbol: "forward.fill", text: ClipSpeedText.title(holdRate))
+        UIView.performWithoutAnimation { column.layoutIfNeeded() }
+        pill.layer.removeAllAnimations()
+        UIView.animate(withDuration: Motion.reduced ? 0 : 0.15) { pill.alpha = 1 }
     }
 
     private func hideHoldPill() {
-        UIView.animate(withDuration: Motion.reduced ? 0 : 0.15) { self.holdPill.alpha = 0 }
+        UIView.animate(withDuration: Motion.reduced ? 0 : 0.15) { self.holdPill?.alpha = 0 }
     }
 
     private func animateTrack(expanded: Bool) {

@@ -486,14 +486,7 @@ final class ClipsViewController: UIViewController {
             feed.holdForGate()
         }
         addChild(feed)
-        feed.view.translatesAutoresizingMaskIntoConstraints = false
-        view.insertSubview(feed.view, at: 0)
-        NSLayoutConstraint.activate([
-            feed.view.topAnchor.constraint(equalTo: view.topAnchor),
-            feed.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            feed.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            feed.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        ])
+        Self.fill(view, with: feed.view)
         feed.didMove(toParent: self)
         hideEmptyLayer()
         setNeedsStatusBarAppearanceUpdate()
@@ -501,6 +494,15 @@ final class ClipsViewController: UIViewController {
         MidgarLog.info(
             "clips room: \(tape.count) on the tape in \(model.mode.rawValue), \(model.newCount) unseen, \(model.channelCount) channels",
             category: .playback)
+    }
+
+    /// Puts the feed under the room at the room's own size, given to it before it goes in. The hinge has the feed lay
+    /// itself out the moment it is inserted, and one held by constraints is still a sliver then: it built several
+    /// pages for that sliver and all of them again for the screen.
+    static func fill(_ room: UIView, with feedView: UIView) {
+        feedView.frame = room.bounds
+        feedView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        room.insertSubview(feedView, at: 0)
     }
 
     private func makeFeed(_ tape: [Clip]) -> ClipFeedViewController {
