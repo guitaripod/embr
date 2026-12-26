@@ -2,7 +2,7 @@ import UIKit
 import EmbrCore
 
 /// The Gestures page, set out as the Trackpad pane on a Mac: a moving picture of each gesture on top, then the picture's,
-/// the chat card's and the handle's gestures, each with its motion under its name, a switch or the action it runs, and a
+/// the chat's, the chat card's and the handle's gestures, each with its motion under its name, a switch or the action it runs, and a
 /// tap on any row playing it in the picture.
 extension SettingsViewController {
     func gestureSections() -> [SettingsSection] {
@@ -26,6 +26,15 @@ extension SettingsViewController {
                     pictureActionItem(.pictureTwoFingerTap, String(localized: "Two-Finger Tap"), symbol: "hand.point.up.braille.fill", chosen: gestures.pictureTwoFingerTap) { $0.pictureTwoFingerTap = $1 },
                     gestureToggle(.pinchToZoom, String(localized: "Pinch to Zoom"), symbol: "hand.pinch.fill", color: .systemOrange, isOn: gestures.pinchToZoom) { $0.pinchToZoom = $1 },
                     gestureToggle(.swipeBetweenLayouts, String(localized: "Swipe Between Layouts"), symbol: "hand.draw.fill", color: .systemOrange, isOn: gestures.swipeBetweenLayouts) { $0.swipeBetweenLayouts = $1 },
+                ]
+            ),
+            SettingsSection(
+                id: "gestures.chat",
+                header: String(localized: "Chat"),
+                footer: String(localized: "One finger opens the keyboard, two open your emotes, in full screen and outside it. On the Overlay card two fingers move the card instead."),
+                items: [
+                    gestureToggle(.chatTwoFingerTap, String(localized: "Two-Finger Tap"), symbol: "face.smiling.inverse", color: .systemGreen, isOn: gestures.chatTwoFingerTap, keywords: emoteKeywords) { $0.chatTwoFingerTap = $1 },
+                    gestureToggle(.chatTwoFingerPull, String(localized: "Two-Finger Pull"), symbol: "arrow.up.message.fill", color: .systemGreen, isOn: gestures.chatTwoFingerPull, keywords: emoteKeywords) { $0.chatTwoFingerPull = $1 },
                 ]
             ),
             SettingsSection(
@@ -82,12 +91,17 @@ extension SettingsViewController {
         [String(localized: "Gestures"), String(localized: "Full Screen"), String(localized: "Trackpad")]
     }
 
+    private var emoteKeywords: [String] {
+        [String(localized: "Emotes"), String(localized: "Keyboard")]
+    }
+
     private func gestureToggle(
         _ demo: GestureDemo,
         _ title: String,
         symbol: String,
         color: UIColor,
         isOn: Bool,
+        keywords: [String] = [],
         set: @escaping (inout FullscreenGestures, Bool) -> Void
     ) -> SettingsItem {
         var item = SettingsItem(
@@ -95,7 +109,7 @@ extension SettingsViewController {
             title: title,
             subtitle: demo.motion,
             icon: SettingsIcon(symbol: symbol, color: color),
-            keywords: gestureKeywords + [demo.motion],
+            keywords: gestureKeywords + [demo.motion] + keywords,
             kind: .toggle(isOn: isOn) { [weak self] on in
                 self?.setGestures { set(&$0, on) }
                 self?.gestureDemo?.feature(demo)

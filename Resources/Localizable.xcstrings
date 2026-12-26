@@ -170081,6 +170081,476 @@
         }
       }
     },
+    "Tap the chat with two fingers": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryk på chatten med to fingre"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit zwei Fingern auf den Chat tippen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocar el chat con dos dedos"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Napauta chattia kahdella sormella"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toucher le chat avec deux doigts"
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pikkaðu á spjallið með tveimur fingrum"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toccare la chat con due dita"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チャットを2本の指でタップ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅을 두 손가락으로 탭"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trykk på chatten med to fingre"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stuknij czat dwoma palcami"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocar o chat com dois dedos"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryck på chatten med två fingrar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用两指轻点聊天"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用兩指輕點聊天室"
+          }
+        }
+      }
+    },
+    "Pull the chat up with two fingers": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Træk chatten op med to fingre"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Chat mit zwei Fingern nach oben ziehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrastrar el chat hacia arriba con dos dedos"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vedä chattia ylös kahdella sormella"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tirer le chat vers le haut avec deux doigts"
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dragðu spjallið upp með tveimur fingrum"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascinare la chat verso l’alto con due dita"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チャットを2本の指で上に引く"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅을 두 손가락으로 위로 당기기"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dra chatten opp med to fingre"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pociągnij czat w górę dwoma palcami"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puxar o chat para cima com dois dedos"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dra chatten uppåt med två fingrar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用两指向上拉聊天"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用兩指向上拉聊天室"
+          }
+        }
+      }
+    },
+    "Two-Finger Pull": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Træk med to fingre"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit zwei Fingern ziehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrastrar con dos dedos"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kahden sormen veto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tirer avec deux doigts"
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tog með tveimur fingrum"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascinamento con due dita"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2本の指で引く"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "두 손가락으로 당기기"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dra med to fingre"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pociągnięcie dwoma palcami"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puxar com dois dedos"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dra med två fingrar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "双指上拉"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "雙指上拉"
+          }
+        }
+      }
+    },
+    "Opens the emote keyboard": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Åbner emote-tastaturet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnet die Emote-Tastatur"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre el teclado de emotes"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avaa emote-näppäimistön"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre le clavier d’emotes"
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnar emote-lyklaborðið"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apre la tastiera delle emote"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エモートキーボードを開く"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이모티콘 키보드 열기"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Åpner emote-tastaturet"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwiera klawiaturę emotek"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre o teclado de emotes"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öppnar emote-tangentbordet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开表情键盘"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打開表情符號鍵盤"
+          }
+        }
+      }
+    },
+    "One finger opens the keyboard, two open your emotes, in full screen and outside it. On the Overlay card two fingers move the card instead.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Én finger åbner tastaturet, to åbner dine emotes, både i fuld skærm og uden for. På chatkortet i »Overlay« flytter to fingre i stedet kortet."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Finger öffnet die Tastatur, zwei öffnen deine Emotes, im Vollbild und außerhalb. Auf der Chat-Karte in „Overlay“ bewegen zwei Finger stattdessen die Karte."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un dedo abre el teclado y dos abren tus emotes, en pantalla completa y fuera de ella. En la tarjeta de chat de «Superposición», dos dedos mueven la tarjeta."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yksi sormi avaa näppäimistön ja kaksi emotesi, koko näytössä ja sen ulkopuolella. ”Peittokuva”-asettelussa kaksi sormea siirtää sen sijaan chat-korttia."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un doigt ouvre le clavier, deux ouvrent vos emotes, en plein écran comme en dehors. Sur la carte de chat du mode « Incrustation », deux doigts déplacent plutôt la carte."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einn fingur opnar lyklaborðið og tveir opna emotes, bæði á öllum skjánum og utan hans. Á spjallspjaldinu í „Yfirlag“ færa tveir fingur spjaldið í staðinn."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un dito apre la tastiera, due aprono le tue emote, a schermo intero e non. Sulla scheda della chat in «Sovrapposizione» due dita spostano invece la scheda."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1本の指でキーボード、2本の指でエモートが開きます。フルスクリーンでもそれ以外でも使えます。「オーバーレイ」のチャットカードでは、2本の指はカードの移動に使います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한 손가락은 키보드를, 두 손가락은 이모티콘을 엽니다. 전체 화면이 아닐 때도 됩니다. “오버레이”의 채팅 카드에서는 두 손가락으로 카드를 옮깁니다."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Én finger åpner tastaturet, to åpner emotene dine, både i fullskjerm og utenfor. På chatkortet i «Overlay» flytter to fingre kortet i stedet."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeden palec otwiera klawiaturę, dwa otwierają emotki, na pełnym ekranie i poza nim. Na karcie czatu w układzie „Nakładka” dwa palce przesuwają kartę."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um dedo abre o teclado e dois abrem seus emotes, em tela cheia e fora dela. No cartão do chat em “Sobreposição”, dois dedos movem o cartão."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ett finger öppnar tangentbordet, två öppnar dina emotes, både i helskärm och utanför. På chattkortet i ”Overlay” flyttar två fingrar kortet i stället."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "单指打开键盘，双指打开表情，全屏内外都可用。在“叠加”的聊天卡片上，双指用于移动卡片。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "單指打開鍵盤，雙指打開表情符號，全螢幕內外都可用。在「疊加」的聊天卡片上，雙指用於移動卡片。"
+          }
+        }
+      }
+    },
     "Swipe in from the edge of the screen": {
       "localizations": {
         "de": {

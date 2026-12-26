@@ -137,6 +137,7 @@ extension ChatFootTrace {
     /// that a message went to the live chat while the list shows the past; `SHOT_FOOTCYCLES=<n>` taps the chat open and
     /// shut n times from `SHOT_FOOTAT` seconds, a tap every `SHOT_FOOTSTEP` seconds, logging `Chat foot tap:` each time,
     /// for a frame watch over the composer's comings and goings, or opens it by a pull with `SHOT_FOOTPULL=1`;
+    /// `SHOT_FOOTFINGERS=2` does either with two fingers, which open the emotes;
     /// `SHOT_FOOTTRACE=1` measures each one (`ChatFootTrace`).
     static func pose(_ chat: @escaping @MainActor () -> ChatViewController?) {
         if let points = ScreenshotRouter.option("ChatBack").flatMap(Double.init) {
@@ -160,7 +161,14 @@ extension ChatFootTrace {
                 if ChatFootTrace.isOn { ChatFootTrace.shared.begin("\(tap + 1)", chat: chat) }
                 let started = CACurrentMediaTime()
                 let pulls = ScreenshotRouter.option("FootPull") == "1" && !chat.composerOpen
-                let outcome = pulls ? chat.pullChatForTesting() : chat.tapChatForTesting()
+                let fingers = ScreenshotRouter.option("FootFingers").flatMap(Int.init) ?? 1
+                let outcome = if pulls {
+                    chat.pullChatForTesting(fingers: fingers)
+                } else if fingers > 1 {
+                    chat.openEmotesFromTap() ? "opened" : "closed"
+                } else {
+                    chat.tapChatForTesting()
+                }
                 let spent = (CACurrentMediaTime() - started) * 1000
                 MidgarLog.notice(String(format: "Chat foot tap %d: %@ in %.1f ms on the main thread", tap + 1, outcome, spent), category: .app)
                 if tap == cycles * 2 - 1 {

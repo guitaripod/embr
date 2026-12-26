@@ -30,10 +30,13 @@ final class GestureDemoView: UIView {
         var muted = false
         var menu = false
         var gripLit = false
+        var emotes = false
+        var chatPull: CGFloat = 0
     }
 
     private static let aspect: CGFloat = 2.05
     private static let period: TimeInterval = 3.6
+    private static let emoteKeysShare: CGFloat = 0.36
 
     private let screen = UIView()
     private let picture = UIView()
@@ -45,6 +48,7 @@ final class GestureDemoView: UIView {
     private let grip = UIView()
     private let muteBadge = UIImageView()
     private let menuGhost = UIStackView()
+    private let emoteKeys = UIStackView()
     private let fingers = [FingerDotView(), FingerDotView()]
     private let titleLabel = UILabel()
     private let detailLabel = UILabel()
@@ -134,6 +138,8 @@ final class GestureDemoView: UIView {
         screen.addSubview(muteBadge)
         buildMenuGhost()
         screen.addSubview(menuGhost)
+        buildEmoteKeys()
+        screen.addSubview(emoteKeys)
         fingers.forEach { screen.addSubview($0) }
         addSubview(screen)
     }
@@ -222,6 +228,32 @@ final class GestureDemoView: UIView {
             menuGhost.addArrangedSubview(row)
         }
         menuGhost.alpha = 0
+    }
+
+    /// The emote keyboard in small: two rows of faces.
+    private func buildEmoteKeys() {
+        emoteKeys.axis = .vertical
+        emoteKeys.distribution = .fillEqually
+        emoteKeys.backgroundColor = UIColor(white: 0.13, alpha: 1)
+        emoteKeys.isLayoutMarginsRelativeArrangement = true
+        emoteKeys.insetsLayoutMarginsFromSafeArea = false
+        emoteKeys.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12)
+        let symbols = ["face.smiling.inverse", "heart.fill", "flame.fill", "star.fill", "hand.thumbsup.fill", "bolt.fill", "pawprint.fill", "crown.fill"]
+        let colors: [UIColor] = [.systemYellow, .systemPink, .systemOrange, .systemTeal, .systemBlue, .systemPurple, .systemGreen]
+        for row in 0..<2 {
+            let keys = UIStackView()
+            keys.distribution = .fillEqually
+            for column in symbols.indices {
+                let icon = UIImageView(image: UIImage(
+                    systemName: symbols[(column + row * 3) % symbols.count],
+                    withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+                ))
+                icon.tintColor = colors[(column + row * 2) % colors.count]
+                icon.contentMode = .center
+                keys.addArrangedSubview(icon)
+            }
+            emoteKeys.addArrangedSubview(keys)
+        }
     }
 
     private func buildCaption() {
@@ -352,6 +384,9 @@ final class GestureDemoView: UIView {
         grip.frame = CGRect(x: -1, y: cardFrame.height / 2 - 9, width: 3, height: 18)
         grip.backgroundColor = scene.gripLit ? Theme.accent : UIColor.white.withAlphaComponent(0.7)
         grip.transform = scene.gripLit ? CGAffineTransform(scaleX: 1.6, y: 1.3) : .identity
+        cardLines.transform = CGAffineTransform(translationX: 0, y: -scene.chatPull * size.height)
+        let keysHeight = size.height * Self.emoteKeysShare
+        emoteKeys.frame = CGRect(x: 0, y: size.height - (scene.emotes ? keysHeight : 0), width: size.width, height: keysHeight)
         muteBadge.frame = CGRect(x: size.width * 0.42 - 22, y: size.height * 0.3 - 22, width: 44, height: 44)
         muteBadge.alpha = scene.muted ? 1 : 0
         let menuSize = CGSize(width: 74, height: 62)
@@ -364,7 +399,8 @@ final class GestureDemoView: UIView {
     private func cardFrame(in size: CGSize) -> CGRect {
         if scene.band {
             let height = size.height * 0.4
-            return CGRect(x: 0, y: size.height - height, width: size.width, height: height)
+            let lift = scene.emotes ? size.height * Self.emoteKeysShare : 0
+            return CGRect(x: 0, y: size.height - height - lift, width: size.width, height: height)
         }
         let inset = size.height * 0.05
         let width = size.width * scene.cardWidth
@@ -441,6 +477,8 @@ final class GestureDemoView: UIView {
             start.cardWidth = 0.42
         case .handleOpacity:
             start.cardShade = 0.3
+        case .chatTwoFingerTap, .chatTwoFingerPull:
+            start.band = true
         default:
             break
         }
@@ -622,6 +660,25 @@ final class GestureDemoView: UIView {
             at(1.0) { self.change(duration: 0.35) { $0.menu = true } }
             at(1.2) { one.lift() }
             at(2.7) { self.change(duration: 0.25) { $0.menu = false } }
+        case .chatTwoFingerTap:
+            at(0.2) { one.touch(at: self.point(0.56, 0.74)); two.touch(at: self.point(0.66, 0.84)) }
+            at(0.45) { one.tap(); two.tap() }
+            at(0.75) { if on { self.change { $0.emotes = true } } }
+            at(0.85) { one.lift(); two.lift() }
+            at(2.7) { self.change { $0 = self.initialScene(for: demo) } }
+        case .chatTwoFingerPull:
+            at(0.2) { one.touch(at: self.point(0.56, 0.8)); two.touch(at: self.point(0.66, 0.88)) }
+            at(0.45) {
+                one.move(to: self.point(0.56, 0.62), duration: 0.6)
+                two.move(to: self.point(0.66, 0.7), duration: 0.6)
+                self.change(duration: 0.6) { $0.chatPull = 0.12 }
+            }
+            at(1.15) {
+                one.lift()
+                two.lift()
+                self.change { $0.chatPull = 0; $0.emotes = on }
+            }
+            at(2.7) { self.change { $0 = self.initialScene(for: demo) } }
         }
     }
 
@@ -680,6 +737,14 @@ final class GestureDemoView: UIView {
         case .handleHold:
             one.place(at: point(handleShare, 0.5))
             scene.menu = true
+        case .chatTwoFingerTap:
+            one.place(at: point(0.56, on ? 0.38 : 0.74))
+            two.place(at: point(0.66, on ? 0.48 : 0.84))
+            scene.emotes = on
+        case .chatTwoFingerPull:
+            one.place(at: point(0.56, on ? 0.3 : 0.62))
+            two.place(at: point(0.66, on ? 0.38 : 0.7))
+            scene.emotes = on
         }
         layoutScene()
     }

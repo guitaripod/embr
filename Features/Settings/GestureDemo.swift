@@ -1,13 +1,15 @@
 import UIKit
 import EmbrCore
 
-/// One full-screen gesture as the Gestures page shows it: the motion, the words for it, and what it does with the
+/// One gesture as the Gestures page shows it: the motion, the words for it, and what it does with the
 /// viewer's own settings.
 enum GestureDemo: String, CaseIterable {
     case pictureDoubleTap
     case pictureTwoFingerTap
     case pinchToZoom
     case swipeBetweenLayouts
+    case chatTwoFingerTap
+    case chatTwoFingerPull
     case cardPinch
     case cardMove
     case cardTwoFingerTap
@@ -34,6 +36,8 @@ enum GestureDemo: String, CaseIterable {
         case .handleDragToHide: String(localized: "Drag the handle past its smallest size")
         case .handleOpacity: String(localized: "Drag the handle up or down")
         case .handleHold: String(localized: "Press and hold the handle")
+        case .chatTwoFingerTap: String(localized: "Tap the chat with two fingers")
+        case .chatTwoFingerPull: String(localized: "Pull the chat up with two fingers")
         }
     }
 
@@ -72,6 +76,8 @@ enum GestureDemo: String, CaseIterable {
             gestures.handleOpacityDrag ? String(localized: "Changes the overlay's opacity in 10% steps") : Self.offText
         case .handleHold:
             String(localized: "Opens the Overlay options")
+        case .chatTwoFingerTap, .chatTwoFingerPull:
+            isOn(gestures) ? String(localized: "Opens the emote keyboard") : Self.offText
         }
     }
 
@@ -90,6 +96,8 @@ enum GestureDemo: String, CaseIterable {
         case .handleDragToHide: gestures.handleDragToHide
         case .handleOpacity: gestures.handleOpacityDrag
         case .handleHold: true
+        case .chatTwoFingerTap: gestures.chatTwoFingerTap
+        case .chatTwoFingerPull: gestures.chatTwoFingerPull
         }
     }
 

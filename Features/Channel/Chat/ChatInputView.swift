@@ -307,6 +307,10 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
         setArrangedHidden(replyPreview, true)
     }
 
+    var showsEmotes: Bool {
+        showingEmoteKeyboard && textView.isFirstResponder
+    }
+
     /// Opens the composer straight onto the emote keyboard.
     func beginWithEmotes() {
         showEmoteKeyboard()

@@ -18,6 +18,7 @@ import Testing
         #expect(decoded.pictureDoubleTap == .toggleChat)
         #expect(decoded.cardTwoFingerTap == .hideChat)
         #expect(decoded.handleSnaps)
+        #expect(decoded.chatTwoFingerTap && decoded.chatTwoFingerPull)
         #expect(decoded.enabledCount == FullscreenGestures.gestureCount - 1)
     }
 
@@ -25,6 +26,7 @@ import Testing
         var gestures = FullscreenGestures.standard
         gestures.handleDoubleTap = .hideChat
         gestures.edgeSwipe = false
+        gestures.chatTwoFingerPull = false
         let data = try JSONEncoder().encode(gestures)
         #expect(try JSONDecoder().decode(FullscreenGestures.self, from: data) == gestures)
     }

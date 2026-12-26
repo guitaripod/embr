@@ -24,7 +24,8 @@ public nonisolated enum HandleGestureAction: String, Codable, CaseIterable, Send
     case off
 }
 
-/// The full-screen gestures, set as a trackpad's are: each one on or off, and the taps given the action they run.
+/// The full-screen gestures, set as a trackpad's are: each one on or off, and the taps given the action they run. The two
+/// on the chat itself, which open the emotes, work outside full screen too.
 public nonisolated struct FullscreenGestures: Codable, Sendable, Equatable {
     public var pictureDoubleTap: PictureGestureAction
     public var pictureTwoFingerTap: PictureGestureAction
@@ -38,6 +39,8 @@ public nonisolated struct FullscreenGestures: Codable, Sendable, Equatable {
     public var handleSnaps: Bool
     public var handleDragToHide: Bool
     public var handleOpacityDrag: Bool
+    public var chatTwoFingerTap: Bool
+    public var chatTwoFingerPull: Bool
 
     public init(
         pictureDoubleTap: PictureGestureAction = .toggleChat,
@@ -51,7 +54,9 @@ public nonisolated struct FullscreenGestures: Codable, Sendable, Equatable {
         handleDoubleTap: HandleGestureAction = .resetSize,
         handleSnaps: Bool = true,
         handleDragToHide: Bool = true,
-        handleOpacityDrag: Bool = true
+        handleOpacityDrag: Bool = true,
+        chatTwoFingerTap: Bool = true,
+        chatTwoFingerPull: Bool = true
     ) {
         self.pictureDoubleTap = pictureDoubleTap
         self.pictureTwoFingerTap = pictureTwoFingerTap
@@ -65,11 +70,14 @@ public nonisolated struct FullscreenGestures: Codable, Sendable, Equatable {
         self.handleSnaps = handleSnaps
         self.handleDragToHide = handleDragToHide
         self.handleOpacityDrag = handleOpacityDrag
+        self.chatTwoFingerTap = chatTwoFingerTap
+        self.chatTwoFingerPull = chatTwoFingerPull
     }
 
     private enum CodingKeys: String, CodingKey {
         case pictureDoubleTap, pictureTwoFingerTap, pinchToZoom, swipeBetweenLayouts, cardPinch, cardMove
         case cardTwoFingerTap, edgeSwipe, handleDoubleTap, handleSnaps, handleDragToHide, handleOpacityDrag
+        case chatTwoFingerTap, chatTwoFingerPull
     }
 
     public init(from decoder: Decoder) throws {
@@ -87,6 +95,8 @@ public nonisolated struct FullscreenGestures: Codable, Sendable, Equatable {
         handleSnaps = Self.decode(container, .handleSnaps) ?? fallback.handleSnaps
         handleDragToHide = Self.decode(container, .handleDragToHide) ?? fallback.handleDragToHide
         handleOpacityDrag = Self.decode(container, .handleOpacityDrag) ?? fallback.handleOpacityDrag
+        chatTwoFingerTap = Self.decode(container, .chatTwoFingerTap) ?? fallback.chatTwoFingerTap
+        chatTwoFingerPull = Self.decode(container, .chatTwoFingerPull) ?? fallback.chatTwoFingerPull
     }
 
     public static let standard = FullscreenGestures()
@@ -104,19 +114,22 @@ public nonisolated struct FullscreenGestures: Codable, Sendable, Equatable {
         handleDoubleTap: .off,
         handleSnaps: false,
         handleDragToHide: false,
-        handleOpacityDrag: false
+        handleOpacityDrag: false,
+        chatTwoFingerTap: false,
+        chatTwoFingerPull: false
     )
 
-    /// How many of the twelve gestures are on, for the row that opens the page.
+    /// How many of the fourteen gestures are on, for the row that opens the page.
     public var enabledCount: Int {
         [
             pictureDoubleTap != .off, pictureTwoFingerTap != .off, pinchToZoom, swipeBetweenLayouts,
             cardPinch, cardMove, cardTwoFingerTap != .off, edgeSwipe,
-            handleDoubleTap != .off, handleSnaps, handleDragToHide, handleOpacityDrag
+            handleDoubleTap != .off, handleSnaps, handleDragToHide, handleOpacityDrag,
+            chatTwoFingerTap, chatTwoFingerPull
         ].filter { $0 }.count
     }
 
-    public static let gestureCount = 12
+    public static let gestureCount = 14
 
     /// A value written by a newer or older build that this one cannot read is dropped rather than failing the whole
     /// settings file.

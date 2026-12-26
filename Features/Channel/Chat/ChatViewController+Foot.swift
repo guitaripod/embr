@@ -315,6 +315,7 @@ extension ChatViewController {
     @objc func chatTapped(_ tap: UITapGestureRecognizer) {
         let listWasMoving = tapFoundListMoving
         tapFoundListMoving = false
+        guard !fingersAreForEmotes else { return }
         handleChatTap(at: tap.location(in: collectionView), listWasMoving: listWasMoving)
         DispatchQueue.main.async { [weak self] in self?.touchBeganAtFoot = nil }
     }
@@ -351,6 +352,7 @@ extension ChatViewController {
         pullArmed = false
         pullTicked = false
         pullOpensComposer = false
+        pullHadTwoFingers = false
         pullBeganAtNewest = canCompose && placement == .foot && !isPaused && !searchShown && pullPastNewest > -1
         writeDragBeganAtNewest = composerIfLoaded?.isEditing == true && !isPaused && !searchShown && pullPastNewest > -1
         if pullBeganAtNewest { Haptics.prepareImpact(.soft) }
@@ -360,6 +362,7 @@ extension ChatViewController {
     /// forth over the line in the same pull stays quiet.
     func trackPullToWrite() {
         guard pullBeganAtNewest, collectionView.isTracking else { return }
+        notePullFingers()
         pullArmed = pullPastNewest >= ChatMetrics.pullToWrite
         guard pullArmed, !pullTicked else { return }
         pullTicked = true
@@ -404,8 +407,8 @@ extension ChatViewController {
             return
         }
         collectionView.setContentOffset(collectionView.contentOffset, animated: false)
-        MidgarLog.info("composer opened by pulling up", category: .chat)
-        focusComposer()
+        MidgarLog.info("composer opened by pulling up\(pullOpensEmotes ? " with two fingers, on the emotes" : "")", category: .chat)
+        focusComposer(emotes: pullOpensEmotes)
         if foot.wait == nil { pullOpensComposer = false }
     }
 
@@ -445,10 +448,11 @@ extension ChatViewController {
         return wasOpen ? "closed" : "stayed"
     }
 
-    /// Lets go of the chat pulled well past its newest line, through the same path a finger takes, and says what the
-    /// composer did.
-    func pullChatForTesting() -> String {
+    /// Lets go of the chat pulled well past its newest line, through the same path a finger takes, or two, and says what
+    /// the composer did.
+    func pullChatForTesting(fingers: Int = 1) -> String {
         beginPullToWrite()
+        pullHadTwoFingers = fingers > 1
         collectionView.contentOffset.y = -collectionView.adjustedContentInset.top - ChatMetrics.pullToWrite - 20
         pullArmed = true
         endPullToWrite()

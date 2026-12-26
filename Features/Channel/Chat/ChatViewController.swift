@@ -65,6 +65,8 @@ final class ChatViewController: UIViewController {
     var pullArmed = false
     var pullTicked = false
     var pullOpensComposer = false
+    var pullHadTwoFingers = false
+    let touches = ChatTouches()
     var writeDragBeganAtNewest = false
     var writeDragEndedAt: CFTimeInterval = 0
     var settlesAtNewest = false
@@ -322,6 +324,7 @@ final class ChatViewController: UIViewController {
         tap.delegate = self
         collectionView.addGestureRecognizer(tap)
         chatTap = tap
+        collectionView.addGestureRecognizer(makeEmoteTap())
         let nameHold = UILongPressGestureRecognizer(target: self, action: #selector(targetHeld(_:)))
         nameHold.minimumPressDuration = 0.35
         nameHold.delegate = self
@@ -356,6 +359,7 @@ final class ChatViewController: UIViewController {
             self?.presentUserCard(for: user, message: row.message)
         }
         cell.needsHold = { [weak self] in self?.placesNeedHold ?? false }
+        cell.leavesTapToChat = { [weak self] in self?.fingersAreForEmotes ?? false }
         cell.onTapEmote = { [weak self] emote in
             guard let self else { return }
             self.presentEmoteCard(emote)
@@ -826,6 +830,7 @@ extension ChatViewController: UIGestureRecognizerDelegate {
     /// taps the chat.
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         if gestureRecognizer === chatTap {
+            touches.add(touch)
             tapFoundListMoving = collectionView.isDecelerating || collectionView.isDragging
             touchBeganAtFoot = placement == .foot
             if placement == .foot { Haptics.prepareImpact(.soft) }

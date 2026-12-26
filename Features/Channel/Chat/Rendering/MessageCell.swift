@@ -39,6 +39,8 @@ final class MessageCell: UICollectionViewCell {
     /// Whether the author's name and the reply line open the card and the thread only on a press and hold, leaving a
     /// quick tap on them to the chat.
     var needsHold: () -> Bool = { false }
+    /// Whether the finger that taps here is one of two on the chat, whose tap is the chat's.
+    var leavesTapToChat: () -> Bool = { false }
     var onTapEmote: ((Emote) -> Void)?
     var onTapLink: ((URL) -> Void)?
     var onSwipeReply: (() -> Void)?
@@ -166,6 +168,7 @@ final class MessageCell: UICollectionViewCell {
     #endif
 
     @objc private func handleTap(_ recognizer: UITapGestureRecognizer) {
+        guard !leavesTapToChat() else { return }
         action(at: recognizer.location(in: contentView))?()
     }
 
@@ -544,6 +547,7 @@ final class MessageCell: UICollectionViewCell {
         animator = nil
         onTapUser = nil
         needsHold = { false }
+        leavesTapToChat = { false }
         onTapEmote = nil
         onTapLink = nil
         onSwipeReply = nil
