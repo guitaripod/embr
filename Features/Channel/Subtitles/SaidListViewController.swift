@@ -110,6 +110,8 @@ final class SaidListViewController: UIViewController {
             navigationItem.subtitle = SubtitleCopy.listHint
             navigationItem.preferredSearchBarPlacement = .integratedButton
             navigationItem.searchBarPlacementAllowsToolbarIntegration = false
+        }
+        if #available(iOS 27.0, *) {
             navigationItem.rightBarButtonItems = [close, navigationItem.searchBarPlacementBarButtonItem]
         }
         definesPresentationContext = true

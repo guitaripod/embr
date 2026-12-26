@@ -524,7 +524,8 @@ final class TurningWindow {
     }
 
     /// A phone hangs an integrated search field from the toolbar, which Settings does not have: the field lay across the page's
-    /// first row from one edge of the screen to the other.
+    /// first row from one edge of the screen to the other. iOS 26 throws at a `searchBarPlacementBarButtonItem` in a
+    /// navigation bar where 27 takes it, so this has to run on both.
     @Test func settingsSearchFieldStandsInTheBarOnAPhonesSide() async throws {
         let page = SettingsPageViewController(title: "Settings", changes: nil) { _ in [] }
         page.searchEntries = { [] }
@@ -532,9 +533,12 @@ final class TurningWindow {
         let stack = UINavigationController(rootViewController: page)
         let window = try TurningWindow(stack)
         defer { window.close() }
-        try await window.turn(to: CGSize(width: 874, height: 402))
-        let field = try #require(stack.view.descendants(of: UISearchTextField.self).first)
-        let place = field.convert(field.bounds, to: stack.navigationBar), bar = stack.navigationBar.bounds
-        #expect(bar.contains(CGPoint(x: place.midX, y: place.midY)) && place.width < bar.width / 2, "\(place) in \(bar)")
+        let place = { stack.view.descendants(of: UISearchTextField.self).first.map { $0.convert($0.bounds, to: stack.navigationBar) } ?? .null }
+        let stands = {
+            let field = place(), bar = stack.navigationBar.bounds
+            return bar.contains(CGPoint(x: field.midX, y: field.midY)) && field.width < bar.width / 2
+        }
+        try await window.turn(to: CGSize(width: 874, height: 402), until: stands)
+        #expect(stands(), "\(place()) in \(stack.navigationBar.bounds)")
     }
 }

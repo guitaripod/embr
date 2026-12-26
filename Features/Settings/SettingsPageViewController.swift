@@ -398,7 +398,7 @@ extension SettingsPageViewController: UISearchResultsUpdating {
     /// Offers Done at the bar's outer edge, with the search field beside it where the two share the bar.
     func offerDone(_ close: UIAction) {
         let done = UIBarButtonItem(systemItem: .done, primaryAction: close)
-        if #available(iOS 26.0, *) {
+        if #available(iOS 27.0, *) {
             navigationItem.rightBarButtonItems = [done, navigationItem.searchBarPlacementBarButtonItem]
         } else {
             navigationItem.rightBarButtonItem = done
