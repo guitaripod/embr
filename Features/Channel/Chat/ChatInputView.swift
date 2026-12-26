@@ -249,6 +249,8 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
     private func showEmoteKeyboard() {
         showingEmoteKeyboard = true
         emoteKeyboard.setCatalog(catalog)
+        emoteKeyboard.overrideUserInterfaceStyle = traitCollection.userInterfaceStyle
+        emoteKeyboard.traitOverrides[RoomAccentTrait.self] = traitCollection[RoomAccentTrait.self]
         emoteKeyboard.collapse()
         emoteKeyboard.fitHeight(landscape: isLandscape)
         textView.inputView = emoteKeyboard

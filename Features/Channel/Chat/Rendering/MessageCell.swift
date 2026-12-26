@@ -285,7 +285,8 @@ final class MessageCell: UICollectionViewCell {
         guard laidOut?.readAloudRange != nil, !Motion.reduced, bounds.width > 0 else { return }
         readingLight?.removeFromSuperlayer()
         let light = CAGradientLayer()
-        let glow = Theme.accent.withAlphaComponent(0.55).cgColor, none = Theme.accent.withAlphaComponent(0).cgColor
+        let accent = laidOut?.accent ?? Theme.accent
+        let glow = accent.withAlphaComponent(0.55).cgColor, none = accent.withAlphaComponent(0).cgColor
         light.colors = [none, glow, none]
         light.startPoint = CGPoint(x: 0, y: 0.5)
         light.endPoint = CGPoint(x: 1, y: 0.5)

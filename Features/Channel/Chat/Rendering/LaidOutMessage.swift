@@ -37,6 +37,8 @@ struct LaidOutMessage: Sendable {
     let notice: NoticeKind?
     /// The fill of the bubble a chat style draws behind every message, under any card a row has of its own.
     let bubble: UIColor?
+    /// The chat style's accent, on which a row that stands out stands; nil for the app's.
+    let accent: UIColor?
     /// The space above and below the message, which the chat style's spacing sets.
     let rowInset: CGFloat
 
@@ -58,6 +60,7 @@ struct LaidOutMessage: Sendable {
         readAloudRange: NSRange? = nil,
         notice: NoticeKind? = nil,
         bubble: UIColor? = nil,
+        accent: UIColor? = nil,
         rowInset: CGFloat = ChatMetrics.rowVertical
     ) {
         self.height = height
@@ -77,6 +80,7 @@ struct LaidOutMessage: Sendable {
         self.readAloudRange = readAloudRange
         self.notice = notice
         self.bubble = bubble
+        self.accent = accent
         self.rowInset = rowInset
     }
 }

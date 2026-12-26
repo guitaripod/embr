@@ -110,6 +110,35 @@ extension ChatStyle.Separator {
     }
 }
 
+extension ChatCapsule.Effect {
+    var title: String {
+        switch self {
+        case .none: String(localized: "No Effect", comment: "Capsule effect: nothing plays on the capsule")
+        case .neon: String(localized: "Neon")
+        case .comets: String(localized: "Comets")
+        case .shimmer: String(localized: "Shimmer", comment: "Capsule effect: a sheen that runs across polished metal")
+        case .aurora: String(localized: "Aurora")
+        case .hologram: String(localized: "Hologram", comment: "Capsule effect: rainbow foil")
+        case .embers: String(localized: "Embers")
+        case .liquid: String(localized: "Liquid", comment: "Capsule effect: the capsule fills like a glass as messages arrive")
+        case .hearts: String(localized: "Hearts")
+        case .stars: String(localized: "Stars")
+        case .petals: String(localized: "Petals")
+        case .bolts: String(localized: "Bolts")
+        }
+    }
+}
+
+extension ChatCapsule.Strength {
+    var title: String {
+        switch self {
+        case .subtle: String(localized: "Subtle", comment: "How strongly a capsule's effect shows: the least")
+        case .standard: String(localized: "Standard")
+        case .wild: String(localized: "Wild", comment: "How strongly a capsule's effect shows: the most")
+        }
+    }
+}
+
 extension ChatStyle.Density {
     var title: String {
         switch self {

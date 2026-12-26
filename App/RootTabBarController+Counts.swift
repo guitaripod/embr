@@ -26,9 +26,10 @@ extension RootTabBarController {
             moved = true
         }
         tabBar.items?.forEach { item in
-            guard item.badgeColor != NoticePalette.count else { return }
-            item.badgeColor = NoticePalette.count
-            item.setBadgeTextAttributes([.foregroundColor: NoticePalette.onCount], for: .normal)
+            let color = roomLook?.accent ?? NoticePalette.count
+            guard item.badgeColor != color else { return }
+            item.badgeColor = color
+            item.setBadgeTextAttributes([.foregroundColor: roomLook?.onAccent ?? NoticePalette.onCount], for: .normal)
         }
         if moved, selectedNavigationController?.transitionCoordinator == nil { layOutColumn() }
     }

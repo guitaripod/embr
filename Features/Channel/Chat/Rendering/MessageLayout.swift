@@ -233,6 +233,7 @@ struct MessageLayout {
             readAloudRange: readAloudRange,
             notice: message.notice.map(\.kind).flatMap { $0 == .moderation ? nil : $0 },
             bubble: ink.bubble,
+            accent: ink.accent,
             rowInset: verticalInset
         )
     }

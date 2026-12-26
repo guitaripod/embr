@@ -1,8 +1,8 @@
 import Foundation
 
 /// How one open chat looks to the viewer who styled it: the page behind it and a pattern on it, the colors of names,
-/// text and mentions, a typeface, what stands between a name and its message, bubbles and glowing names, and the text
-/// size and spacing. Only the viewer's device draws it; nobody else in the chat sees it.
+/// text and mentions, a typeface, what stands between a name and its message, bubbles and glowing names, what plays on the
+/// capsule with its name, and the text size and spacing. Only the viewer's device draws it; nobody else in the chat sees it.
 ///
 /// The text size and spacing are free for everyone (`freeParts`); every other part is a Founding Member look.
 public nonisolated struct ChatStyle: Codable, Sendable, Hashable {
@@ -29,6 +29,9 @@ public nonisolated struct ChatStyle: Codable, Sendable, Hashable {
 
         public static let white = Ink(0xFFFFFF)
         public static let black = Ink(0x000000)
+
+        /// Whether text on a surface of this color is black rather than white.
+        public var prefersDarkText: Bool { luminance > 0.36 }
 
         /// The relative luminance WCAG defines, from 0 for black to 1 for white.
         public var luminance: Double {
@@ -132,6 +135,8 @@ public nonisolated struct ChatStyle: Codable, Sendable, Hashable {
     public var bubbles: Bool
     public var typeface: Typeface
     public var separator: Separator
+    /// What plays on the capsule with the chat's name.
+    public var capsule: ChatCapsule
     /// The chat text size against the app's own setting: 1 is the same.
     public var textScale: Double
     public var density: Density
@@ -157,6 +162,7 @@ public nonisolated struct ChatStyle: Codable, Sendable, Hashable {
         bubbles: Bool = false,
         typeface: Typeface = .standard,
         separator: Separator = .colon,
+        capsule: ChatCapsule = .plain,
         textScale: Double = 1,
         density: Density = .standard
     ) {
@@ -171,12 +177,13 @@ public nonisolated struct ChatStyle: Codable, Sendable, Hashable {
         self.bubbles = bubbles
         self.typeface = typeface
         self.separator = separator
+        self.capsule = capsule
         self.textScale = textScale
         self.density = density
     }
 
     /// Reads every part that is there and leaves the rest as a plain chat has it, so a style saved by a later version
-    /// still opens.
+    /// still opens. A template saved before capsules had effects takes the one it has now.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let plain = ChatStyle()
@@ -191,6 +198,8 @@ public nonisolated struct ChatStyle: Codable, Sendable, Hashable {
         bubbles = try container.decodeIfPresent(Bool.self, forKey: .bubbles) ?? plain.bubbles
         typeface = (try? container.decodeIfPresent(Typeface.self, forKey: .typeface)) ?? plain.typeface
         separator = (try? container.decodeIfPresent(Separator.self, forKey: .separator)) ?? plain.separator
+        capsule = (try? container.decodeIfPresent(ChatCapsule.self, forKey: .capsule))
+            ?? ChatStyle.template(id: template)?.style.capsule ?? plain.capsule
         textScale = ChatStyle.nearestScale(try container.decodeIfPresent(Double.self, forKey: .textScale) ?? plain.textScale)
         density = (try? container.decodeIfPresent(Density.self, forKey: .density)) ?? plain.density
     }

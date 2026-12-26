@@ -568,6 +568,12 @@ enum ScreenshotRouter {
             }
             tabBar.select(.chats)
             poseChatStyles(after: DemoWorld.isActive ? 0.5 : 6.0)
+            if let picks = option("ChatPicks")?.split(separator: ",").compactMap({ Int($0) }) {
+                after(option("ChatPickAt").flatMap(Double.init) ?? 6) {
+                    (tabBar.selectedNavigationController?.viewControllers.first as? ChatsViewController)?
+                        .pickForScreenshot(picks, every: option("ChatPickStep").flatMap(Double.init) ?? 1.6)
+                }
+            }
             if let sheet = option("Sheet") {
                 after(8.0) {
                     (tabBar.selectedNavigationController?.viewControllers.first as? ChatsViewController)?.presentForScreenshot(sheet)

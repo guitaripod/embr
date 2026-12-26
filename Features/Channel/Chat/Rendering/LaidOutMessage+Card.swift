@@ -11,10 +11,10 @@ extension LaidOutMessage {
     /// Mentions and highlight words stand on the accent with its bar, channel notices on their own color with a bar of it,
     /// cheers, channel-point highlights and messages the streamer read aloud on a plain tint.
     var card: Card? {
-        if highlight != nil { return Card(fill: Theme.mentionBackground, bar: Theme.accent) }
+        if highlight != nil { return Card(fill: Theme.mentionBackground(on: accent), bar: accent ?? Theme.accent) }
         if let notice { return Card(fill: Theme.noticeCard(notice), bar: Theme.noticeColor(notice)) }
         if isCheer { return Card(fill: Theme.cheerHighlight) }
-        if isHighlighted || isAnnouncement || readAloudRange != nil { return Card(fill: Theme.highlightedMessage) }
+        if isHighlighted || isAnnouncement || readAloudRange != nil { return Card(fill: Theme.highlightedMessage(on: accent)) }
         return bubble.map { Card(fill: $0, radius: ChatMetrics.bubbleRadius) }
     }
 

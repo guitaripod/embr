@@ -93,6 +93,8 @@ final class RootTabBarController: UITabBarController {
     private var sidebarRightInset: CGFloat = 0
 
     let floatingPlayer = FloatingPlayerController()
+    /// What the room in front asks the bars to wear, nil for the app's own look.
+    var roomLook: RoomLook?
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         OrientationCoordinator.mask
@@ -580,8 +582,8 @@ final class RootTabBarController: UITabBarController {
         return navigation
     }
 
-    private func applyBarAppearance() {
-        tabBar.tintColor = Theme.accent
+    func applyBarAppearance() {
+        tabBar.tintColor = roomLook?.accent ?? Theme.accent
         showCounts()
     }
 

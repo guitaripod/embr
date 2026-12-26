@@ -27,6 +27,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         ClipModeTransition.prepare()
         HearthRenderer.prepare()
         ChatBeamRenderer.prepare()
+        ChatCapsuleRenderer.prepare()
         ReviewPrompt.start()
         NetworkMonitor.shared.start()
         RemoteConfigService.shared.start()

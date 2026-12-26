@@ -62,8 +62,9 @@ enum Theme {
     static let link = UIColor(red: 0.4, green: 0.6, blue: 1.0, alpha: 1.0)
 
     static let liveDot = UIColor.systemRed
-    static var highlightedMessage: UIColor { accent.withAlphaComponent(0.16) }
-    static var mentionBackground: UIColor { accent.withAlphaComponent(mentionWash) }
+    static var highlightedMessage: UIColor { highlightedMessage(on: nil) }
+    static func highlightedMessage(on own: UIColor?) -> UIColor { (own ?? accent).withAlphaComponent(0.16) }
+    static func mentionBackground(on own: UIColor?) -> UIColor { (own ?? accent).withAlphaComponent(mentionWash) }
     private static let mentionWash = 0.24
 
     static let emoteOnly = UIColor.systemYellow

@@ -13,6 +13,10 @@ final class ChatComposerAccessoryView: UIView {
     private let fieldButton = UIButton(type: .system)
     private let emoteButton = UIButton(type: .system)
     private var canCompose = true
+    /// The color of Log In: that of the page the chat wears, or the app's own.
+    var accent: UIColor? {
+        didSet { if accent != oldValue { styleField() } }
+    }
     private var shown: (text: String, isDraft: Bool) = ("", false)
 
     override init(frame: CGRect) {
@@ -98,7 +102,7 @@ final class ChatComposerAccessoryView: UIView {
         if !canCompose {
             var login = AttributedString("  " + String(localized: "Log In"))
             login.font = UIFont.preferredFont(forTextStyle: .body).withWeight(.semibold)
-            login.foregroundColor = Theme.accent
+            login.foregroundColor = accent ?? Theme.accent
             title += login
         }
         config.attributedTitle = title

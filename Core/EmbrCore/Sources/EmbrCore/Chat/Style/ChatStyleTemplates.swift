@@ -82,62 +82,76 @@ extension ChatStyle {
     private static let sweet: [Template] = [
         Template("strawberry-milk", .sweet, ChatStyle(
             page: Ink(0xFFE9F0), pageEnd: Ink(0xFFD3E2), text: Ink(0x5B2338),
-            pattern: .hearts, patternInk: Ink(0xFF8FB5), names: .candy, bubbles: true, typeface: .rounded, separator: .heart
+            pattern: .hearts, patternInk: Ink(0xFF8FB5), names: .candy, bubbles: true, typeface: .rounded, separator: .heart,
+            capsule: ChatCapsule(.hearts)
         )),
         Template("cotton-candy", .sweet, ChatStyle(
             page: Ink(0xFFD9EE), pageEnd: Ink(0xCDE8FF), text: Ink(0x46355E),
-            pattern: .sparkles, patternInk: Ink(0xFFFFFF), names: .berry, bubbles: true, typeface: .rounded, separator: .sparkle
+            pattern: .sparkles, patternInk: Ink(0xFFFFFF), names: .berry, bubbles: true, typeface: .rounded, separator: .sparkle,
+            capsule: ChatCapsule(.aurora)
         )),
         Template("lavender-haze", .sweet, ChatStyle(
             page: Ink(0x2B1F44), pageEnd: Ink(0x3F2A62), text: Ink(0xF2E9FF),
-            pattern: .stars, patternInk: Ink(0xC9B6FF), names: .pastel, nameGlow: true, bubbles: true, typeface: .rounded, separator: .star
+            pattern: .stars, patternInk: Ink(0xC9B6FF), names: .pastel, nameGlow: true, bubbles: true, typeface: .rounded, separator: .star,
+            capsule: ChatCapsule(.stars)
         )),
         Template("sakura", .sweet, ChatStyle(
             page: Ink(0xFFF2F4), pageEnd: Ink(0xFFE2E9), text: Ink(0x4F2A33),
-            pattern: .petals, patternInk: Ink(0xF3A0B5), names: .blossom, typeface: .serif, separator: .flower
+            pattern: .petals, patternInk: Ink(0xF3A0B5), names: .blossom, typeface: .serif, separator: .flower,
+            capsule: ChatCapsule(.petals)
         )),
         Template("peach-fuzz", .sweet, ChatStyle(
             page: Ink(0xFFF3E8), pageEnd: Ink(0xFFE1CC), text: Ink(0x5A3726),
-            pattern: .clouds, patternInk: Ink(0xFFC9A6), names: .peach, bubbles: true, typeface: .rounded, separator: .flower
+            pattern: .clouds, patternInk: Ink(0xFFC9A6), names: .peach, bubbles: true, typeface: .rounded, separator: .flower,
+            capsule: ChatCapsule(.liquid)
         )),
         Template("kitty-cafe", .sweet, ChatStyle(
             page: Ink(0xF5EEFF), pageEnd: Ink(0xEBDFFF), text: Ink(0x3E3157),
-            pattern: .paws, patternInk: Ink(0xCDB8F3), names: .berry, bubbles: true, typeface: .rounded, separator: .heart
+            pattern: .paws, patternInk: Ink(0xCDB8F3), names: .berry, bubbles: true, typeface: .rounded, separator: .heart,
+            capsule: ChatCapsule(.hearts)
         )),
         Template("bubblegum-night", .sweet, ChatStyle(
             page: Ink(0x2E0822), pageEnd: Ink(0x4A0D38), text: Ink(0xFFE4F2),
-            pattern: .dots, patternInk: Ink(0xFF5FAF), names: .candy, nameGlow: true, typeface: .rounded, separator: .heart
+            pattern: .dots, patternInk: Ink(0xFF5FAF), names: .candy, nameGlow: true, typeface: .rounded, separator: .heart,
+            capsule: ChatCapsule(.neon)
         )),
     ]
 
     private static let bold: [Template] = [
         Template("neon-grid", .bold, ChatStyle(
             page: Ink(0x060913), pageEnd: Ink(0x0A1024), text: Ink(0xD6F5FF),
-            pattern: .grid, patternInk: Ink(0x18D8FF), names: .neon, nameGlow: true, typeface: .mono, separator: .chevron
+            pattern: .grid, patternInk: Ink(0x18D8FF), names: .neon, nameGlow: true, typeface: .mono, separator: .chevron,
+            capsule: ChatCapsule(.bolts)
         )),
         Template("stealth", .bold, ChatStyle(
             page: Ink(0x000000), text: Ink(0xB4B9C1),
-            names: .muted, typeface: .mono, separator: .chevron
+            names: .muted, typeface: .mono, separator: .chevron,
+            capsule: ChatCapsule(.comets, strength: .subtle)
         )),
         Template("terminal", .bold, ChatStyle(
             page: Ink(0x020502), pageEnd: Ink(0x061006), text: Ink(0x7CFF6B),
-            pattern: .scanlines, patternInk: Ink(0x39FF14), names: .acid, nameGlow: true, typeface: .mono, separator: .chevron
+            pattern: .scanlines, patternInk: Ink(0x39FF14), names: .acid, nameGlow: true, typeface: .mono, separator: .chevron,
+            capsule: ChatCapsule(.neon)
         )),
         Template("inferno", .bold, ChatStyle(
             page: Ink(0x160604), pageEnd: Ink(0x2E0B04), text: Ink(0xFFE3D3),
-            pattern: .flames, patternInk: Ink(0xFF6A2B), names: .fire, nameGlow: true, separator: .bolt
+            pattern: .flames, patternInk: Ink(0xFF6A2B), names: .fire, nameGlow: true, separator: .bolt,
+            capsule: ChatCapsule(.embers)
         )),
         Template("arctic", .bold, ChatStyle(
             page: Ink(0x05111D), pageEnd: Ink(0x0A2236), text: Ink(0xDDF3FF),
-            pattern: .hexes, patternInk: Ink(0x6CCFF6), names: .ice, bubbles: true, separator: .chevron
+            pattern: .hexes, patternInk: Ink(0x6CCFF6), names: .ice, bubbles: true, separator: .chevron,
+            capsule: ChatCapsule(.liquid)
         )),
         Template("synthwave", .bold, ChatStyle(
             page: Ink(0x1B0636), pageEnd: Ink(0x470B4D), text: Ink(0xFCE8FF),
-            pattern: .grid, patternInk: Ink(0xFF2EC4), names: .synth, nameGlow: true, separator: .sparkle
+            pattern: .grid, patternInk: Ink(0xFF2EC4), names: .synth, nameGlow: true, separator: .sparkle,
+            capsule: ChatCapsule(.hologram)
         )),
         Template("gold-rush", .bold, ChatStyle(
             page: Ink(0x0E0B06), pageEnd: Ink(0x1A1409), text: Ink(0xF1E6CC),
-            pattern: .bolts, patternInk: Ink(0xC9A227), names: .gold, typeface: .serif, separator: .sparkle
+            pattern: .bolts, patternInk: Ink(0xC9A227), names: .gold, typeface: .serif, separator: .sparkle,
+            capsule: ChatCapsule(.shimmer)
         )),
     ]
 
@@ -147,11 +161,13 @@ extension ChatStyle {
         )),
         Template("midnight", .calm, ChatStyle(
             page: Ink(0x0A0F1F), pageEnd: Ink(0x111A35), text: Ink(0xE4E9F5),
-            pattern: .stars, patternInk: Ink(0x8FA3FF)
+            pattern: .stars, patternInk: Ink(0x8FA3FF),
+            capsule: ChatCapsule(.stars, strength: .subtle)
         )),
         Template("forest", .calm, ChatStyle(
             page: Ink(0x0D1912), pageEnd: Ink(0x15281C), text: Ink(0xE2F1E6),
-            pattern: .dots, patternInk: Ink(0x6FBF73), names: .forest, bubbles: true, typeface: .rounded
+            pattern: .dots, patternInk: Ink(0x6FBF73), names: .forest, bubbles: true, typeface: .rounded,
+            capsule: ChatCapsule(.aurora, strength: .subtle)
         )),
     ]
 }

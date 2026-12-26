@@ -230,7 +230,7 @@ final class NewMessagesPill: UIControl {
 
         if Glass.isAvailable {
             backgroundColor = .clear
-            let glass = Glass.view(cornerRadius: 18, tint: Theme.accent, interactive: true)
+            let glass = Glass.view(cornerRadius: 18, tint: Theme.roomAccent, interactive: true)
             glass.isUserInteractionEnabled = false
             addSubview(glass)
             NSLayoutConstraint.activate([
@@ -240,15 +240,15 @@ final class NewMessagesPill: UIControl {
                 glass.trailingAnchor.constraint(equalTo: trailingAnchor)
             ])
         } else {
-            backgroundColor = Theme.accent
+            backgroundColor = Theme.roomAccent
         }
 
         icon.image = UIImage(systemName: "arrow.down")
-        icon.tintColor = Theme.onAccent
+        icon.tintColor = Theme.onRoomAccent
         icon.contentMode = .scaleAspectFit
 
         label.font = .systemFont(ofSize: 14, weight: .semibold)
-        label.textColor = Theme.onAccent
+        label.textColor = Theme.onRoomAccent
 
         let row = UIStackView(arrangedSubviews: [icon, label])
         row.axis = .horizontal
@@ -279,6 +279,10 @@ final class NewMessagesPill: UIControl {
 @MainActor
 final class GuestChatBar: UIView {
     var onLogin: (() -> Void)?
+    /// Whether it lies on a chat's own page and lets that show through.
+    var standsOnPage = false {
+        didSet { backgroundColor = standsOnPage ? .clear : Theme.surface }
+    }
     private let loginButton = UIButton(type: .system)
 
     init() {
@@ -298,7 +302,7 @@ final class GuestChatBar: UIView {
         var configuration = UIButton.Configuration.tinted()
         configuration.title = String(localized: "Log In")
         configuration.cornerStyle = .large
-        configuration.baseForegroundColor = Theme.accent
+        configuration.baseForegroundColor = Theme.roomAccent
         loginButton.configuration = configuration
         loginButton.keepOwnWidth()
         loginButton.addAction(UIAction { [weak self] _ in self?.onLogin?() }, for: .touchUpInside)

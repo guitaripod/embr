@@ -1,5 +1,6 @@
 import UIKit
 import EmbrCore
+import MidgarCore
 
 /// The page a chat style puts behind a chat: its color or gradient, and its pattern drawn faintly over it as one tile
 /// repeated, so the chat scrolls over it at no cost. With no style, or a style that keeps the app's page, it is the
@@ -30,8 +31,16 @@ final class ChatBackdropView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ style: ChatStyle?) {
+    /// Shows a style's page, melting from the one before over `seconds`.
+    func show(_ style: ChatStyle?, over seconds: TimeInterval = 0) {
         guard !hasShown || style != shown else { return }
+        if hasShown, seconds > 0 {
+            let melt = CATransition()
+            melt.type = .fade
+            melt.duration = seconds
+            melt.preferredFrameRateRange = MidgarFrameRate.motion.range(on: self)
+            layer.add(melt, forKey: "melt")
+        }
         hasShown = true
         shown = style
         apply()

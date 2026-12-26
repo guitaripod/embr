@@ -515,8 +515,8 @@ final class EmoteKeyboardView: UIInputView {
 
     private func styleChip(_ chip: UIButton, title: String, selected: Bool) {
         var config = UIButton.Configuration.filled()
-        config.baseBackgroundColor = selected ? Theme.accent : .tertiarySystemFill
-        config.baseForegroundColor = selected ? Theme.onAccent : Theme.primaryText
+        config.baseBackgroundColor = selected ? Theme.roomAccent : .tertiarySystemFill
+        config.baseForegroundColor = selected ? Theme.onRoomAccent : Theme.primaryText
         config.cornerStyle = .capsule
         config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
         var attributed = AttributedString(title)

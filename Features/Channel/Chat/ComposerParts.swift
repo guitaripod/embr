@@ -78,7 +78,7 @@ final class SendButton: UIButton {
         largeContentImage = UIImage(systemName: "arrow.up.circle.fill")
         showsLargeContentViewer = true
         registerForTraitChanges([UITraitUserInterfaceStyle.self, SupporterThemeTrait.self]) { (button: SendButton, _) in
-            button.ring.strokeColor = Theme.accent.resolvedColor(with: button.traitCollection).cgColor
+            button.ring.strokeColor = Theme.roomAccent.resolvedColor(with: button.traitCollection).cgColor
         }
         apply(.empty, animated: false)
     }
@@ -98,7 +98,7 @@ final class SendButton: UIButton {
             arcCenter: CGPoint(x: box.midX, y: box.midY), radius: box.width / 2,
             startAngle: -.pi / 2, endAngle: .pi * 1.5, clockwise: true
         ).cgPath
-        ring.strokeColor = Theme.accent.resolvedColor(with: traitCollection).cgColor
+        ring.strokeColor = Theme.roomAccent.resolvedColor(with: traitCollection).cgColor
         CATransaction.commit()
     }
 
@@ -177,13 +177,13 @@ final class SendButton: UIButton {
         isEnabled = next == .ready
         let filled = next == .ready || next == .sending
         let changes = {
-            self.circle.backgroundColor = filled ? Theme.accent : .tertiarySystemFill
-            self.arrow.tintColor = filled ? Theme.onAccent : .tertiaryLabel
+            self.circle.backgroundColor = filled ? Theme.roomAccent : .tertiarySystemFill
+            self.arrow.tintColor = filled ? Theme.onRoomAccent : .tertiaryLabel
             if !self.launching, !self.arrowAway { self.arrow.alpha = self.arrowShows(next) ? 1 : 0 }
             self.countdown.alpha = { if case .cooldown = next { return 1 } else { return 0 } }()
         }
         if case .cooldown(let seconds) = next { countdown.text = "\(seconds)" } else { stopCooldownRing() }
-        spinner.color = Theme.onAccent
+        spinner.color = Theme.onRoomAccent
         holdSpinner(next == .sending)
         if animated {
             UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes)
@@ -273,7 +273,7 @@ final class EmoteToggleButton: UIButton {
                 icon.image = image
             }
         }
-        icon.tintColor = showsKeyboard ? Theme.accent : Theme.secondaryText
+        icon.tintColor = showsKeyboard ? Theme.roomAccent : Theme.secondaryText
         accessibilityLabel = showsKeyboard ? String(localized: "Keyboard") : String(localized: "Emotes")
         largeContentTitle = accessibilityLabel
         largeContentImage = image
@@ -315,13 +315,13 @@ final class ReplyComposerBar: UIView {
 
     private func setUp() {
         let bar = UIView()
-        bar.backgroundColor = Theme.accent
+        bar.backgroundColor = Theme.roomAccent
         bar.layer.cornerRadius = 1.5
         bar.translatesAutoresizingMaskIntoConstraints = false
 
         titleLabel.font = .preferredFont(forTextStyle: .footnote).withWeight(.semibold)
         titleLabel.adjustsFontForContentSizeCategory = true
-        titleLabel.textColor = Theme.accent
+        titleLabel.textColor = Theme.roomAccent
         bodyLabel.font = .preferredFont(forTextStyle: .footnote)
         bodyLabel.adjustsFontForContentSizeCategory = true
         bodyLabel.textColor = Theme.secondaryText

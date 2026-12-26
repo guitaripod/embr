@@ -6,34 +6,57 @@ import MidgarCore
 /// The Chats tab: chats kept open without their video, in a strip across the top with unread and highlight counts.
 /// The phone shows the chat in front; a wide iPad shows up to three side by side, the ones picked most recently. The
 /// strip starts with Mentions, everything that stood out for the viewer in any open chat. Each chat can wear a style
-/// of its own (`ChatStyleStore`), opened from the brush in the bar, its column header or its chip.
+/// of its own (`ChatStyleStore`), opened from the brush in the bar, its column header or its chip. The whole tab wears
+/// the style of the chat in front (`ChatsViewController+Page`).
 @MainActor
 final class ChatsViewController: UIViewController {
-    private enum StripItem: Hashable {
+    enum StripItem: Hashable {
         case mentions
         case chat(String)
+
+        /// What the strip's stage knows the capsule by.
+        var stageID: String {
+            switch self {
+            case .mentions: "mentions"
+            case .chat(let id): id
+            }
+        }
     }
 
-    private let model: ChatsModel
+    let model: ChatsModel
     private let auth: AuthService
-    private let styles: ChatStyleStore
+    let styles: ChatStyleStore
+    let page = ChatsPageView()
+    let edge = ChatsEdgeView()
+    let capsules = ChatCapsuleStageView()
+    var pressedItem: StripItem?
+    /// Where the viewer last picked a chat, from which its page pours over the tab.
+    var pourOrigin: CGPoint?
+    /// A picture of the chat that has just left the front, for the way the next one takes its place.
+    var leaving: LeavingChat?
+    /// Whether the chat in front is still to be built, once the way to it has begun.
+    var isArriving = false
+    /// The bars' next look, on its way with the page that pours toward them.
+    var barTurns: [DispatchWorkItem] = []
+    /// Whether the page has been dressed since the tab was built; the first dressing is not an event.
+    var isDressed = false
     private lazy var styleItem = UIBarButtonItem(
         image: UIImage(systemName: "paintbrush.pointed"),
         primaryAction: UIAction(title: String(localized: "Style Chat")) { [weak self] _ in self?.styleSelectedChat() }
     )
     private var drewEyeToStyle = false
-    private var strip: UICollectionView!
+    var strip: ChatStripView!
     private var stripHeight: NSLayoutConstraint!
     private var columnsUnderStrip: NSLayoutConstraint!
     private var columnsAtTop: NSLayoutConstraint!
     private var writingRoom: WritingRoom?
     private var makesRoom = false
-    private var stripSource: UICollectionViewDiffableDataSource<Int, StripItem>!
-    private var chipStates: [StripItem: ChipState] = [:]
-    private let columns = UIStackView()
+    var stripSource: UICollectionViewDiffableDataSource<Int, StripItem>!
+    var chipStates: [StripItem: ChatChip] = [:]
+    let columns = UIStackView()
     private let emptyState = UIStackView()
-    private var controllers: [String: ChatViewController] = [:]
-    private lazy var composerAccessoryView: ChatComposerAccessoryView = {
+    var controllers: [String: ChatViewController] = [:]
+    lazy var composerAccessoryView: ChatComposerAccessoryView = {
         let accessory = ChatComposerAccessoryView()
         accessory.onCompose = { [weak self] emotes in
             self?.syncFloatingComposer()
@@ -43,15 +66,15 @@ final class ChatsViewController: UIViewController {
         return accessory
     }()
     private var composerAccessory: AnyObject?
-    private var isOnScreen = false
+    var isOnScreen = false
     private var controllerSessions: [String: ChatsModel.Session] = [:]
-    private var columnViews: [String: ChatColumnView] = [:]
+    var columnViews: [String: ChatColumnView] = [:]
     private var recent: [String] = []
-    private var shown: [String] = []
+    var shown: [String] = []
     private var renderScheduled = false
     private var cancellables = Set<AnyCancellable>()
-    private var liveIDs: Set<String> = []
-    private var avatars: [String: URL] = [:]
+    var liveIDs: Set<String> = []
+    var avatars: [String: URL] = [:]
     private var presenceTask: Task<Void, Never>?
 
     init(model: ChatsModel = .shared, auth: AuthService = .shared, styles: ChatStyleStore = .shared) {
@@ -72,7 +95,7 @@ final class ChatsViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = Theme.background
+        setUpPage()
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.rightBarButtonItems = [
             UIBarButtonItem(
@@ -93,6 +116,9 @@ final class ChatsViewController: UIViewController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] channelID in self?.applyStyles(only: channelID) }
             .store(in: &cancellables)
+        model.arrivals
+            .sink { [weak self] arrival in self?.capsules.note(messages: arrival.count, in: arrival.channelID) }
+            .store(in: &cancellables)
         registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (controller: ChatsViewController, _) in
             controller.render()
         }
@@ -106,6 +132,7 @@ final class ChatsViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         isOnScreen = true
+        dressBars(animated: animated)
         updateComposerAccessory(animated: animated)
     }
 
@@ -120,6 +147,7 @@ final class ChatsViewController: UIViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         isOnScreen = false
+        undressBars()
         navigationController?.setNavigationBarHidden(false, animated: animated)
         updateComposerAccessory(animated: animated)
     }
@@ -176,7 +204,7 @@ final class ChatsViewController: UIViewController {
     /// the accessory belongs to the whole tab bar.
     private func updateComposerAccessory(animated: Bool) {
         guard #available(iOS 26.0, *), let tabBarController else { return }
-        let wanted = foldsComposerIntoTabBar && isOnScreen && frontChat != nil
+        let wanted = foldsComposerIntoTabBar && isOnScreen && !shown.isEmpty
         if wanted {
             refreshComposerAccessory()
             if composerAccessory == nil || tabBarController.bottomAccessory !== composerAccessory {
@@ -243,6 +271,7 @@ final class ChatsViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         applyFoldToColumns()
+        layOutPage()
         let fits = columnCapacity
         if fits != lastCapacity {
             lastCapacity = fits
@@ -320,26 +349,32 @@ final class ChatsViewController: UIViewController {
         let configuration = UICollectionViewCompositionalLayoutConfiguration()
         configuration.scrollDirection = .horizontal
         layout.configuration = configuration
-        strip = UICollectionView(frame: .zero, collectionViewLayout: layout)
+        strip = ChatStripView(frame: .zero, collectionViewLayout: layout)
+        strip.onLayout = { [weak self] in self?.layOutCapsules() }
         strip.backgroundColor = .clear
         strip.showsHorizontalScrollIndicator = false
+        strip.clipsToBounds = false
+        capsules.layer.zPosition = -1
+        capsules.onReady = { [weak self] in self?.handCapsulesToStage() }
+        strip.addSubview(capsules)
         strip.delegate = self
         strip.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(strip)
 
         let chip = UICollectionView.CellRegistration<ChatChipCell, StripItem> { [weak self] cell, _, item in
             guard let self else { return }
-            let state = self.chipState(for: item)
-            cell.show(state.title, symbol: state.symbol, avatar: state.avatar, live: state.live, count: state.count, alert: state.alert, selected: state.selected, tint: state.tint)
+            cell.setDrawnByStage(self.isDrawnByStage(item))
+            cell.show(self.chip(for: item), animated: false)
         }
         stripSource = UICollectionViewDiffableDataSource(collectionView: strip) { collectionView, indexPath, item in
             collectionView.dequeueConfiguredReusableCell(using: chip, for: indexPath, item: item)
         }
     }
 
-    /// Chips grow with Dynamic Type, and the strip with them.
+    /// Capsules grow with the reader's letters, and the strip with them; small letters leave them tall enough for a
+    /// channel's picture and a finger.
     nonisolated private static var chipHeight: CGFloat {
-        UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 36)
+        max(34, UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 36).rounded())
     }
 
     private func setUpColumns() {
@@ -351,9 +386,9 @@ final class ChatsViewController: UIViewController {
         columns.axis = .horizontal
         columns.distribution = .fill
         columns.spacing = 1
-        columns.backgroundColor = Theme.surface
         columns.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(columns)
+        view.insertSubview(columns, belowSubview: strip)
+        view.insertSubview(edge, aboveSubview: columns)
         columnsUnderStrip = columns.topAnchor.constraint(equalTo: strip.bottomAnchor)
         columnsAtTop = columns.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
         NSLayoutConstraint.activate([
@@ -432,15 +467,10 @@ final class ChatsViewController: UIViewController {
         var picked = Set(recent.prefix(capacity))
         for id in ids where picked.count < capacity { picked.insert(id) }
         let next = ids.filter { picked.contains($0) }
-        if next != shown || shown.contains(where: { columnViews[$0] == nil }) {
-            shown = next
-            layoutColumns()
+        if next != shown || (leaving == nil && !isArriving && shown.contains(where: { columnViews[$0] == nil })) {
+            changeChats(to: next, in: ids)
         }
-        showHeaders()
-        for (id, column) in columnViews {
-            column.setTitle(model.entries.first { $0.id == id }?.name ?? id)
-            column.setWorn(styles.wornTemplate(in: id))
-        }
+        dressColumns()
         if case .wearing(let worn, _) = styles.taste, !ids.contains(worn) { styles.endVisit(closing: worn) }
         styleItem.isHidden = ids.isEmpty
         updateComposerAccessory(animated: true)
@@ -448,72 +478,27 @@ final class ChatsViewController: UIViewController {
         setHidden(columns, ids.isEmpty)
         setHidden(strip, ids.isEmpty && model.mentions.isEmpty)
         if view.window != nil { model.setVisible(Set(shown)) }
-        updateStrip(items: [.mentions] + ids.map(StripItem.chat))
+        dressPage()
     }
 
-    /// What one chip shows; the strip redraws a chip only when this changes.
-    private struct ChipState: Equatable {
-        let title: String
-        let symbol: String?
-        let count: Int
-        let alert: Bool
-        let selected: Bool
-        var avatar: URL?
-        var live = false
-        var tint: UIColor?
-
-        /// What decides the chip's width: a count that only changes value or color is redrawn in place, without asking
-        /// the strip to measure its chips again.
-        var widthKey: String {
-            "\(title)|\(symbol ?? "")|\(avatar != nil)|\(ChatChipCell.badgeText(count)?.count ?? 0)"
+    /// Names every chat on screen and says which one wears a look for today.
+    private func dressColumns() {
+        showHeaders()
+        for (id, column) in columnViews {
+            column.setTitle(model.entries.first { $0.id == id }?.name ?? id)
+            column.setWorn(styles.wornTemplate(in: id))
         }
     }
 
-    private func chipState(for item: StripItem) -> ChipState {
-        switch item {
-        case .mentions:
-            let unseen = model.unseenMentions
-            return ChipState(title: String(localized: "Mentions"), symbol: "at", count: unseen, alert: unseen > 0, selected: false)
-        case .chat(let id):
-            let session = model.session(for: id)
-            return ChipState(
-                title: model.entries.first { $0.id == id }?.name ?? id,
-                symbol: nil,
-                count: session?.unread ?? 0,
-                alert: (session?.highlights ?? 0) > 0,
-                selected: shown.contains(id),
-                avatar: avatars[id],
-                live: liveIDs.contains(id),
-                tint: styles.style(for: id)?.accent?.uiColor
-            )
-        }
-    }
-
-    /// Busy chats change the model several times a second; the strip is applied again only when its chips or their
-    /// order changed, and then only the chips that look different are redrawn.
-    private func updateStrip(items: [StripItem]) {
-        let states = Dictionary(uniqueKeysWithValues: items.map { ($0, chipState(for: $0)) })
-        let current = stripSource.snapshot()
-        let changed = items.filter { chipStates[$0] != nil && chipStates[$0] != states[$0] }
-        defer { chipStates = states }
-        if current.itemIdentifiers == items {
-            let resized = changed.filter { chipStates[$0]?.widthKey != states[$0]?.widthKey }
-            for item in changed where !resized.contains(item) {
-                guard let state = states[item], let indexPath = stripSource.indexPath(for: item),
-                      let cell = strip.cellForItem(at: indexPath) as? ChatChipCell else { continue }
-                cell.show(state.title, symbol: state.symbol, avatar: state.avatar, live: state.live, count: state.count, alert: state.alert, selected: state.selected, tint: state.tint)
-            }
-            guard !resized.isEmpty else { return }
-            var snapshot = current
-            snapshot.reconfigureItems(resized)
-            stripSource.apply(snapshot, animatingDifferences: false)
-            return
-        }
-        var snapshot = NSDiffableDataSourceSnapshot<Int, StripItem>()
-        snapshot.appendSections([0])
-        snapshot.appendItems(items, toSection: 0)
-        snapshot.reconfigureItems(changed.filter { current.indexOfItem($0) != nil })
-        stripSource.apply(snapshot, animatingDifferences: false)
+    /// Gives a chat that has just come to the front its place on the page, with what `render` could not give it before
+    /// it was built.
+    func finishArrival() {
+        isArriving = false
+        dressColumns()
+        columnViews.values.forEach { $0.setStandsOnPage(shown.count <= 1) }
+        view.layoutIfNeeded()
+        updateComposerAccessory(animated: false)
+        syncFloatingComposer()
     }
 
     private func setHidden(_ view: UIView, _ hidden: Bool) {
@@ -533,7 +518,7 @@ final class ChatsViewController: UIViewController {
         }
     }
 
-    private func layoutColumns() {
+    func layoutColumns() {
         for id in Array(columnViews.keys) where !shown.contains(id) {
             columnViews.removeValue(forKey: id)?.removeFromSuperview()
             if let controller = controllers[id] {
@@ -549,6 +534,7 @@ final class ChatsViewController: UIViewController {
         for (index, id) in shown.enumerated() {
             guard let session = model.session(for: id) else { continue }
             let column = columnViews[id] ?? makeColumn(for: session)
+            column.alpha = 1
             if column.superview !== columns {
                 columns.insertArrangedSubview(column, at: min(index, columns.arrangedSubviews.count))
             } else if columns.arrangedSubviews.firstIndex(of: column) != index {
@@ -586,6 +572,8 @@ final class ChatsViewController: UIViewController {
         column.onWatch = { [weak self] in self?.watch(session.entry) }
         column.onStyle = { [weak self] in self?.presentStyle(for: session.entry) }
         controller.applyStyle(styles.style(for: id))
+        controller.setStandsOnPage(true)
+        column.applyStyle(styles.style(for: id))
         addChild(controller)
         column.embed(controller.view)
         controller.didMove(toParent: self)
@@ -661,11 +649,14 @@ final class ChatsViewController: UIViewController {
         message.moderation == .visible && message.notice == nil && !message.fragments.isEmpty
     }
 
-    /// Dresses every chat on screen in its style again, or only the one that changed.
+    /// Dresses every chat on screen in its style again, or only the one that changed; the tab's page pours from that
+    /// chat's capsule.
     private func applyStyles(only channelID: String?) {
         for (id, controller) in controllers where channelID == nil || channelID == id {
             controller.applyStyle(styles.style(for: id))
+            columnViews[id]?.applyStyle(styles.style(for: id))
         }
+        pourOrigin = channelID.flatMap { middle(of: .chat($0)) }
         scheduleRender()
     }
 
@@ -726,6 +717,7 @@ extension ChatsViewController: UICollectionViewDelegate {
         switch stripSource.itemIdentifier(for: indexPath) {
         case .mentions: presentMentions()
         case .chat(let id):
+            pourOrigin = middle(of: .chat(id))
             if shown.count == 1, shown.first == id, let entry = model.entries.first(where: { $0.id == id }) {
                 presentChatActions(for: entry, from: collectionView.cellForItem(at: indexPath))
             } else {
@@ -733,6 +725,19 @@ extension ChatsViewController: UICollectionViewDelegate {
             }
         case nil: break
         }
+    }
+
+    func collectionView(_ collectionView: UICollectionView, didHighlightItemAt indexPath: IndexPath) {
+        press(stripSource.itemIdentifier(for: indexPath))
+    }
+
+    func collectionView(_ collectionView: UICollectionView, didUnhighlightItemAt indexPath: IndexPath) {
+        press(nil)
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        guard scrollView === strip else { return }
+        capsules.setVisible(scrollView.bounds.minX...scrollView.bounds.maxX)
     }
 
     func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath], point: CGPoint) -> UIContextMenuConfiguration? {

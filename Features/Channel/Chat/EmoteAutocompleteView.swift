@@ -176,7 +176,7 @@ private final class SuggestionChip: UIControl {
             ])
             loadIcon()
         case .mention:
-            label.textColor = Theme.accent
+            label.textColor = Theme.roomAccent
             content.directionalLayoutMargins.leading = 12
             content.addArrangedSubview(label)
         }

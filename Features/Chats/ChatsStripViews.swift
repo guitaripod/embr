@@ -8,6 +8,8 @@ final class ChatColumnView: UIView {
     var onWatch: (() -> Void)?
     var onStyle: (() -> Void)?
 
+    /// This chat's own page, from its header to its foot, where several stand side by side.
+    private let page = ChatBackdropView()
     private let header = UIView()
     private let titleLabel = UILabel()
     private let body = UIView()
@@ -16,7 +18,10 @@ final class ChatColumnView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = Theme.background
+        page.frame = bounds
+        page.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(page)
+        clipsToBounds = true
         titleLabel.font = .preferredFont(forTextStyle: .subheadline).withWeight(.semibold)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = Theme.primaryText
@@ -29,7 +34,6 @@ final class ChatColumnView: UIView {
         row.spacing = 4
         row.translatesAutoresizingMaskIntoConstraints = false
         header.addSubview(row)
-        header.backgroundColor = Theme.surface
         header.clipsToBounds = true
         let stack = UIStackView(arrangedSubviews: [header, body])
         stack.axis = .vertical
@@ -59,6 +63,17 @@ final class ChatColumnView: UIView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    /// Lets the tab's own page show through, where this chat alone fills it, or lays its own under it.
+    func setStandsOnPage(_ stands: Bool) {
+        page.isHidden = stands
+    }
+
+    /// Puts the column in its chat's style: its page, and its header's letters and buttons on it.
+    func applyStyle(_ style: ChatStyle?) {
+        page.show(style, over: window == nil || page.isHidden ? 0 : 0.35)
+        header.overrideUserInterfaceStyle = style?.interfaceStyle ?? .unspecified
+    }
 
     /// Shows the look worn today in this chat, with the way to keep it, or nothing.
     func setWorn(_ style: ChatStyle?) {
@@ -95,129 +110,6 @@ final class ChatColumnView: UIView {
         let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
         button.accessibilityLabel = label
         return button
-    }
-}
-
-/// A chip in the Chats strip: a chat's name, or Mentions, with a count of what arrived out of sight.
-@MainActor
-final class ChatChipCell: UICollectionViewCell {
-    private var shownSymbol: String? = ""
-    private let icon = UIImageView()
-    private let avatar = UIImageView()
-    private let titleLabel = UILabel()
-    private let badge = BadgeLabel()
-    private let row = UIStackView()
-    private var shownAvatar: URL?
-    private var avatarTask: Task<Void, Never>?
-    private static let avatarSide: CGFloat = 22
-    private var rowLeading: NSLayoutConstraint!
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        contentView.layer.cornerRadius = 18
-        contentView.layer.cornerCurve = .continuous
-        hoverStyle = UIHoverStyle(effect: .highlight, shape: .rect(cornerRadius: 18))
-        icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium)
-        titleLabel.font = .preferredFont(forTextStyle: .subheadline).withWeight(.semibold)
-        titleLabel.adjustsFontForContentSizeCategory = true
-        badge.font = UIFont.monospacedDigitSystemFont(ofSize: 11, weight: .bold)
-        badge.textAlignment = .center
-        badge.layer.cornerRadius = 9
-        badge.layer.masksToBounds = true
-        badge.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            badge.heightAnchor.constraint(equalToConstant: 18),
-            badge.widthAnchor.constraint(greaterThanOrEqualToConstant: 18),
-        ])
-        avatar.contentMode = .scaleAspectFill
-        avatar.clipsToBounds = true
-        avatar.backgroundColor = Theme.surface
-        avatar.layer.cornerRadius = Self.avatarSide / 2
-        avatar.layer.borderWidth = 1.5
-        avatar.isHidden = true
-        avatar.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            avatar.widthAnchor.constraint(equalToConstant: Self.avatarSide),
-            avatar.heightAnchor.constraint(equalToConstant: Self.avatarSide),
-        ])
-        [icon, avatar, titleLabel, badge].forEach(row.addArrangedSubview)
-        row.axis = .horizontal
-        row.alignment = .center
-        row.spacing = 6
-        row.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(row)
-        rowLeading = row.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 14)
-        NSLayoutConstraint.activate([
-            rowLeading,
-            row.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -14),
-            row.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-        ])
-        isAccessibilityElement = true
-        accessibilityTraits = .button
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    nonisolated static func badgeText(_ count: Int) -> String? {
-        count == 0 ? nil : count > 99 ? "99+" : "\(count)"
-    }
-
-    /// Shows the channel's picture before its name, ringed in red while the channel is live.
-    private func showAvatar(_ url: URL?, live: Bool, selected: Bool) {
-        avatar.layer.borderColor = live ? (selected ? UIColor.white : Theme.liveDot).cgColor : UIColor.clear.cgColor
-        guard url != shownAvatar else { return }
-        shownAvatar = url
-        avatarTask?.cancel()
-        avatar.image = nil
-        avatar.isHidden = url == nil
-        rowLeading.constant = url == nil ? 14 : 7
-        guard let url else { return }
-        let images = AppContainer.shared.images
-        let scale = traitCollection.displayScale
-        if let cached = images.cachedAvatar(for: url, side: Self.avatarSide, scale: scale) {
-            avatar.image = cached
-            return
-        }
-        avatarTask = Task { [weak self] in
-            let image = await images.avatarImage(for: url, side: Self.avatarSide, scale: scale)
-            guard let self, !Task.isCancelled, self.shownAvatar == url else { return }
-            self.avatar.image = image
-        }
-    }
-
-    func show(_ title: String, symbol: String?, avatar url: URL?, live: Bool, count: Int, alert: Bool, selected: Bool, tint: UIColor? = nil) {
-        let accent = tint ?? Theme.accent
-        showAvatar(url, live: live, selected: selected)
-        if titleLabel.text != title { titleLabel.text = title }
-        if symbol != shownSymbol {
-            shownSymbol = symbol
-            icon.image = symbol.flatMap { UIImage(systemName: $0) }
-            icon.isHidden = symbol == nil
-        }
-        let onAccent = tint.map(ChatStyleControls.onColor) ?? .white
-        titleLabel.textColor = selected ? onAccent : Theme.primaryText
-        icon.tintColor = selected ? onAccent : accent
-        contentView.backgroundColor = selected ? accent : Theme.surfaceElevated
-        contentView.layer.borderColor = accent.cgColor
-        contentView.layer.borderWidth = tint != nil && !selected ? 1.5 : 0
-        if badge.isHidden != (count == 0) { badge.isHidden = count == 0 }
-        let badgeText = Self.badgeText(count)
-        if badge.text != badgeText { badge.text = badgeText }
-        badge.backgroundColor = alert ? accent : Theme.secondaryText.withAlphaComponent(0.25)
-        badge.textColor = alert ? onAccent : Theme.primaryText
-        if selected, alert { badge.backgroundColor = onAccent; badge.textColor = accent }
-        accessibilityLabel = live ? String(localized: "\(title), live") : title
-        accessibilityValue = count > 0 ? String(localized: "\(count) unread") : nil
-        accessibilityTraits = selected ? [.button, .selected] : .button
-    }
-}
-
-/// A count in a capsule, padded so a one-digit count reads as a circle and longer ones grow.
-final class BadgeLabel: UILabel {
-    override var intrinsicContentSize: CGSize {
-        let size = super.intrinsicContentSize
-        return CGSize(width: size.width + 10, height: size.height)
     }
 }
 

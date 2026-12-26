@@ -47,6 +47,8 @@ final class ChatsModel {
     }
 
     let changes = PassthroughSubject<Void, Never>()
+    /// Which chat just got how many messages, on screen or out of sight.
+    let arrivals = PassthroughSubject<(channelID: String, count: Int), Never>()
     private(set) var entries: [Entry]
     private(set) var selectedID: String?
     private(set) var mentions: [Mention] = []
@@ -93,6 +95,9 @@ final class ChatsModel {
         guard !isActive else { return }
         isActive = true
         viewer = await auth.currentUser()
+        #if DEBUG
+        if let posed = ChannelViewController.posedChatUser { viewer = posed }
+        #endif
         for entry in entries { startSession(entry) }
         changes.send()
     }
@@ -192,6 +197,7 @@ final class ChatsModel {
 
     /// Counts what arrived; a chat on screen with nothing standing out changes nothing anyone sees, so it stays quiet.
     private func record(_ activity: ChatActivity, in session: Session) {
+        if activity.added > 0 { arrivals.send((session.entry.id, activity.added)) }
         let onScreen = visible.contains(session.entry.id)
         let highlights = newMentions(in: activity)
         guard !onScreen || !highlights.isEmpty, activity.added > 0 || !highlights.isEmpty else { return }
@@ -222,6 +228,9 @@ final class ChatsModel {
         Task { [weak self] in
             guard let self else { return }
             let user = await self.auth.currentUser()
+            #if DEBUG
+            guard ChannelViewController.posedChatUser == nil else { return }
+            #endif
             guard user?.id != self.viewer?.id else { return }
             self.viewer = user
             for session in self.sessions.values { session.viewModel.stop() }

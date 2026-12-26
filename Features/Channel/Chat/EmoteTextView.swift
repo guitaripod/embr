@@ -45,7 +45,7 @@ final class EmoteTextView: UITextView, UITextViewDelegate {
         font = Self.composerFont
         adjustsFontForContentSizeCategory = true
         textColor = Theme.primaryText
-        tintColor = Theme.accent
+        tintColor = Theme.roomAccent
         isScrollEnabled = false
         showsVerticalScrollIndicator = false
         placeholderLabel.font = Self.composerFont

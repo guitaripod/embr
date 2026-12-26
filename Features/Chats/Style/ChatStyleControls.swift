@@ -2,8 +2,8 @@ import UIKit
 import EmbrCore
 import MidgarCore
 
-/// Every part of a chat style as controls: the templates on their shelves, then each part by hand (page, pattern, name
-/// colors, typeface, what stands between a name and its message, bubbles and glow), then the text size and spacing. It
+/// Every part of a chat style as controls: the templates on their shelves, then each part by hand (page, the
+/// capsule with the chat's name, pattern, name colors, typeface, what stands between a name and its message, bubbles and glow), then the text size and spacing. It
 /// shows a style and reports each change; the sheet decides what the change does.
 ///
 /// Like the fitting room's look controls, they are built a little each frame, within a few milliseconds, since together
@@ -15,6 +15,8 @@ final class ChatStyleControls: UIStackView {
     private enum Section: CaseIterable {
         case shelves
         case page
+        case capsule
+        case capsuleParts
         case pattern
         case names
         case typeface
@@ -35,6 +37,11 @@ final class ChatStyleControls: UIStackView {
     private var paletteButtons: [NamePalette: UIButton] = [:]
     private var typefaceButtons: [ChatStyle.Typeface: UIButton] = [:]
     private var separatorButtons: [ChatStyle.Separator: UIButton] = [:]
+    private let capsulePicker = ChatCapsulePicker()
+    private let capsuleStrength = UISegmentedControl()
+    private var capsuleColorButtons: [(NamePalette?, UIButton)] = []
+    /// The parts of a capsule there is nothing to set on until it has an effect.
+    private let capsuleParts = UIStackView()
     private let bubbles = UISwitch()
     private let glow = UISwitch()
     private let textSize = UISegmentedControl()
@@ -116,6 +123,13 @@ final class ChatStyleControls: UIStackView {
             addHeader(String(localized: "Make It Yours", comment: "Chat style section: change each part by hand"), top: 30, large: true)
             addHeader(String(localized: "Background", comment: "Chat style part"), top: 4)
             addArrangedSubview(scrollingRow(Self.pages.map(pageButton(for:)), spacing: 10))
+        case .capsule:
+            addHeader(String(localized: "Capsule", comment: "Chat style part: the rounded button with the chat's name at the top of the Chats tab"), top: 14)
+            capsulePicker.onPick = { [weak self] effect in self?.change { $0.capsule.effect = effect } }
+            setCustomSpacing(12, after: arrangedSubviews[arrangedSubviews.count - 1])
+            addArrangedSubview(capsulePicker)
+        case .capsuleParts:
+            buildCapsuleParts()
         case .pattern:
             addHeader(String(localized: "Pattern", comment: "Chat style part"), top: 14)
             addArrangedSubview(scrollingRow(ChatStyle.Pattern.allCases.map(patternButton(for:)), spacing: 8))
@@ -174,6 +188,11 @@ final class ChatStyleControls: UIStackView {
         for (palette, button) in paletteButtons { Self.select(chip: button, palette == style.names, tint: tint) }
         for (typeface, button) in typefaceButtons { Self.select(chip: button, typeface == style.typeface, tint: tint) }
         for (separator, button) in separatorButtons { Self.select(chip: button, separator == style.separator, tint: tint) }
+        capsulePicker.show(style)
+        let plays = style.capsule.effect != .none
+        if capsuleParts.isHidden == plays { capsuleParts.isHidden = !plays }
+        capsuleStrength.selectedSegmentIndex = ChatCapsule.Strength.allCases.firstIndex(of: style.capsule.strength) ?? 1
+        for (colors, button) in capsuleColorButtons { Self.select(chip: button, colors == style.capsule.colors, tint: tint) }
         bubbles.isOn = style.bubbles
         glow.isOn = style.nameGlow
         bubbles.onTintColor = tint
@@ -237,6 +256,32 @@ final class ChatStyleControls: UIStackView {
         button.addAction(UIAction { [weak self] _ in self?.change { $0 = $0.withBackdrop(of: page) } }, for: .primaryActionTriggered)
         pageButtons.append((page, button))
         return button
+    }
+
+    /// How strongly the capsule's effect plays, and in which colors.
+    private func buildCapsuleParts() {
+        for (index, strength) in ChatCapsule.Strength.allCases.enumerated() {
+            capsuleStrength.insertSegment(withTitle: strength.title, at: index, animated: false)
+        }
+        capsuleStrength.accessibilityLabel = String(localized: "Effect Strength", comment: "Chat style part: how strongly the capsule's effect shows")
+        capsuleStrength.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            let strength = ChatCapsule.Strength.allCases[self.capsuleStrength.selectedSegmentIndex]
+            self.change { $0.capsule.strength = strength }
+        }, for: .valueChanged)
+        let palettes: [NamePalette?] = [nil] + NamePalette.allCases.filter { !$0.colors.isEmpty }
+        capsuleColorButtons = palettes.map { palette in
+            let title = palette?.title ?? String(localized: "Same as Names", comment: "Capsule colors: those the names in the chat take")
+            let button = Self.chip(title: title, image: palette.map(Self.paletteDots))
+            button.addAction(UIAction { [weak self] _ in self?.change { $0.capsule.colors = palette } }, for: .primaryActionTriggered)
+            return (palette, button)
+        }
+        capsuleParts.axis = .vertical
+        capsuleParts.spacing = 12
+        capsuleParts.addArrangedSubview(capsuleStrength)
+        capsuleParts.addArrangedSubview(scrollingRow(capsuleColorButtons.map(\.1), spacing: 8))
+        if let last = arrangedSubviews.last { setCustomSpacing(16, after: last) }
+        addArrangedSubview(capsuleParts)
     }
 
     private func patternButton(for pattern: ChatStyle.Pattern) -> UIButton {
