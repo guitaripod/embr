@@ -62,6 +62,30 @@ import UIKit
         #expect(room.page.standsInBarRow)
     }
 
+    /// Beside an iPad's sidebar Mentions is only its sign, and elsewhere it has its name. When a turn was taken back before
+    /// it was over, the capsule kept the width of the one with the words of the other, its sign pulled wide.
+    @Test func mentionsHasItsNameAgainWhenATurnIsTakenBack() async throws {
+        let room = try Room()
+        defer { room.window.isHidden = true }
+        let strip = try #require(room.page.strip)
+        let mentions = { try #require(strip.cellForItem(at: IndexPath(item: 0, section: 0))) }
+        let words = { try #require(try mentions().descendants(of: UILabel.self).first { $0.text == String(localized: "Mentions", bundle: .main) }) }
+        let stood = room.page.standsInBarRow
+        let width = try mentions().bounds.width
+        for _ in 0 ..< 3 {
+            for stands in [!stood, stood] {
+                UIView.animate(withDuration: 0.3) {
+                    room.page.standsInBarRow = stands
+                    room.page.updateStrip(animated: false)
+                    strip.layoutIfNeeded()
+                }
+            }
+        }
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(try words().isHidden == stood)
+        #expect(abs(try mentions().bounds.width - width) < 1)
+    }
+
     /// Upright again after a turn, iOS 26 and later laid the blur of a list's edge over the whole chat.
     @Test func noEdgeOfAChatIsBlurred() throws {
         guard #available(iOS 26.0, *) else { return }

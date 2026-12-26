@@ -135,7 +135,13 @@ final class ChatChipCell: UICollectionViewCell {
         }
     }
 
+    /// What stands in the capsule changes at once, also in the middle of a turn of the window: a stack that is told to hide a
+    /// view inside an animation, and to show it again before that is over, keeps it hidden at the width it had.
     private func write(_ next: ChatChip) {
+        UIView.performWithoutAnimation { fill(with: next) }
+    }
+
+    private func fill(with next: ChatChip) {
         showAvatar(next.avatar)
         if titleLabel.text != next.title { titleLabel.text = next.title }
         if titleLabel.isHidden == next.showsTitle { titleLabel.isHidden = !next.showsTitle }
