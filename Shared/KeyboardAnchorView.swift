@@ -70,6 +70,7 @@ final class KeyboardAnchorView: UIView {
 
     @objc private func keyboardWillMove(_ notification: Notification) {
         guard window != nil, let page = superview, let info = notification.userInfo else { return }
+        tieIfLoose()
         let curve = (info[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt) ?? 7
         let move = Move(
             duration: (info[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0,
@@ -83,6 +84,12 @@ final class KeyboardAnchorView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        tieIfLoose()
+    }
+
+    /// Looked at with every layout of the anchor and every move of the keyboard, since a turn can cut the guide loose after
+    /// the last layout of the page.
+    private func tieIfLoose() {
         guard isLoose else {
             triedToTie = false
             return
@@ -92,7 +99,7 @@ final class KeyboardAnchorView: UIView {
         DispatchQueue.main.async { [weak self] in self?.tieAgain() }
     }
 
-    /// Runs after the layout pass that found the guide loose, once each time it comes loose. The page's constraints on
+    /// Runs after the pass that found the guide loose, once each time it comes loose. The page's constraints on
     /// the anchor and its guide go as it leaves and are put back as they were.
     private func tieAgain() {
         tieQueued = false

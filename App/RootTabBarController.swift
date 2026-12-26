@@ -83,6 +83,9 @@ final class RootTabBarController: UITabBarController {
     /// layout pass, so folding the device moves the app between the phone's tabs and the tablet's
     /// rooms without a relaunch.
     var usesSidebar = false
+    private var isShapingWindow = false
+    /// Whether the rooms are to be set anew though the window has the kind of bar it had.
+    private var shapeIsForced = false
     var counts: [Tab: Int] = [:]
 
     /// Settings is a room of its own only in the system's sidebar, which lists every room. A bar has places for five,
@@ -222,7 +225,18 @@ final class RootTabBarController: UITabBarController {
 
     /// Moves the window between the phone's five-tab bar and the tablet's rooms and live sidebar
     /// when folding, turning or resizing changes how much room there is.
+    ///
+    /// Giving the sidebar its layout or the bar its mode lays the window out at once, which comes back here. Rooms set
+    /// in that inner pass, while UIKit was still placing the old ones, ended the app now and then as an iPad turned. So
+    /// an inner pass only leaves word, and the outer one sets the rooms, once, when UIKit is through.
     func applyWindowShape(force: Bool) {
+        guard !isShapingWindow else {
+            shapeIsForced = shapeIsForced || force
+            return
+        }
+        isShapingWindow = true
+        defer { isShapingWindow = false }
+        shapeIsForced = force
         let room = OrientationCoordinator.hasRoomForSidebar(in: view.bounds.size)
         let rooms = OrientationCoordinator.usesTabletLayout(for: view.bounds.size)
         let layout: UITabBarController.Sidebar.Layout = rooms && !sidebarLiesOverPicture ? .tile : .overlap
@@ -233,7 +247,7 @@ final class RootTabBarController: UITabBarController {
         if #available(iOS 27.0, *) {
             sidebar = room && self.sidebar.isAvailable
         }
-        guard force || sidebar != usesSidebar else { return }
+        guard shapeIsForced || sidebar != usesSidebar else { return }
         let first = !hasBuiltTabs
         let current = selectedTab.flatMap(tab(of:))
         usesSidebar = sidebar
@@ -250,6 +264,7 @@ final class RootTabBarController: UITabBarController {
         }
         if !first { updateLiveRefresh() }
         giveWindowToPicture()
+        view.setNeedsLayout()
     }
 
     /// Which room a tab stands for, so a window that changes shape can stay in it.
