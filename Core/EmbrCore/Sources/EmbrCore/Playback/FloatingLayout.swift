@@ -55,12 +55,12 @@ public struct FloatingLayout: Equatable, Sendable {
         }
     }
 
-    /// The rows a window shows as it opens, a strip around the middle of the stream's picture; nil where all of it is no
-    /// higher than that.
+    /// The rows a window shows as it opens, a strip around its own middle, which stands still as the window grows to its
+    /// whole height; nil where all of it is no higher than that.
     public var opening: Range<Int>? {
         let rows = Self.even(Double(width) / Self.openingShape)
         guard rows < height else { return nil }
-        let top = min(max(Self.even(Double(picture.y) + Double(picture.height - rows) / 2), 0), height - rows)
+        let top = min(Self.even(Double(height - rows) / 2), height - rows)
         return top..<top + rows
     }
 

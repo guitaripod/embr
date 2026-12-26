@@ -29,6 +29,31 @@ final class FloatingPicture: NSObject {
             displayLayer.preventsDisplaySleepDuringVideoPlayback = false
             addSubview(screen)
         }
+
+        /// Has a window that is a strip grow to `shape`. The system reads a window's shape from the picture, and one that
+        /// changes from a strip to a square first stands shrunk in the strip's middle until the window follows. Where a
+        /// picture fills its layer the layer's own shape counts, so this makes the window grow around a picture that keeps
+        /// its width.
+        func grow(to shape: CGFloat) {
+            guard shape > 0, !bounds.isEmpty else { return }
+            place(AVMakeRect(aspectRatio: CGSize(width: shape, height: 1), insideRect: bounds), .resizeAspectFill)
+        }
+
+        /// The picture gives the window its shape again, and the layer goes with its page.
+        func restOnPicture() {
+            guard displayLayer.videoGravity != .resizeAspect else { return }
+            place(bounds, .resizeAspect)
+            screen.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        }
+
+        private func place(_ frame: CGRect, _ gravity: AVLayerVideoGravity) {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            screen.autoresizingMask = []
+            displayLayer.videoGravity = gravity
+            screen.frame = frame
+            CATransaction.commit()
+        }
     }
 
     /// What the window's own buttons do, which the page knows.
@@ -79,6 +104,7 @@ final class FloatingPicture: NSObject {
 
     private var opening = Opening.over
     private var opensSince: CFTimeInterval = 0
+    private var stripWidth: CGFloat = 0
     private let windowSize = FloatingWindowSize()
     /// The window's size in points once the system has said it, kept for the next one.
     private static var lastSize: [FloatingLayout.Arrangement: CGSize] = [:]
@@ -98,6 +124,8 @@ final class FloatingPicture: NSObject {
     private static let mostPixels = ProcessInfo.processInfo.physicalMemory < 5_000_000_000 ? 600_000 : FloatingLayout.mostPixels
 
     private static let settleTime = 0.2
+    /// How long a window that should grow may stand smaller than its strip before that is taken for its size.
+    private static let growTime = 1.5
     private static let reportEvery: TimeInterval = 60
 
     init(player: AVPlayer, arrangement: FloatingLayout.Arrangement, images: ImageLoading) {
@@ -153,6 +181,7 @@ final class FloatingPicture: NSObject {
     private func prepareOpening() {
         guard shown != .pictureOnly, windowSize.opensWide else { return opening = .over }
         opening = .strip
+        stripWidth = 0
         let width = windowSize.widest ?? Self.usualWidest(on: stage.window?.screen)
         Self.lastSize[shown] = CGSize(width: width, height: width / FloatingLayout.shape(of: shown, aspect: aspect))
     }
@@ -168,6 +197,7 @@ final class FloatingPicture: NSObject {
     func opened() {
         guard opening == .strip else { return }
         opening = .growing
+        stage.grow(to: CGFloat(layout.width) / CGFloat(layout.height))
         compositor.show(only: nil)
         MidgarLog.info("PiP with chat opened as a strip for \(Int((CACurrentMediaTime() - opensSince) * 1000)) ms", category: .playback)
     }
@@ -186,6 +216,7 @@ final class FloatingPicture: NSObject {
         report()
         isRunning = false
         opening = .over
+        stage.restOnPicture()
         settling?.cancel()
         settling = nil
         compositor.show(only: nil)
@@ -257,12 +288,14 @@ final class FloatingPicture: NSObject {
 
     /// The window's size in points, however far the viewer has pinched it.
     fileprivate func windowBecame(_ size: CGSize) {
-        guard size.width > 1, size.height > 1, opening != .strip else { return }
+        guard size.width > 1, size.height > 1 else { return }
+        if opening == .strip { return stripWidth = size.width }
+        let isOnItsWay = opening == .growing && max(size.width, size.height) < stripWidth * 0.9
         if !isLanding, opening == .over { Self.lastSize[shown] = size }
         settling?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.windowRested(at: size) }
         settling = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.settleTime, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (isOnItsWay ? Self.growTime : Self.settleTime), execute: work)
     }
 
     /// The window has held still for a moment, so this is its size and not a step on the way to it.
@@ -270,6 +303,7 @@ final class FloatingPicture: NSObject {
         if isRunning, !isLanding, shown != .pictureOnly, controller?.isPictureInPictureActive == true {
             let isNew = opening == .growing
             opening = .over
+            stage.restOnPicture()
             Self.lastSize[shown] = size
             windowSize.rested(at: size, afterOpeningWide: isNew)
             if isNew { MidgarLog.info("PiP with chat opened \(Int(size.width)) by \(Int(size.height)) points", category: .playback) }

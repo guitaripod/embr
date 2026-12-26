@@ -180,10 +180,14 @@ struct FloatingPictureTests {
         #expect(size.opensWide && size.widest == 397)
         size.rested(at: CGSize(width: 380, height: 380), afterOpeningWide: false)
         #expect(size.opensWide)
+        size.rested(at: CGSize(width: 93, height: 93), afterOpeningWide: true)
+        #expect(size.widest == 397)
         size.rested(at: CGSize(width: 271, height: 102), afterOpeningWide: false)
         #expect(!size.opensWide && size.widest == 397)
         size.rested(at: CGSize(width: 397, height: 149), afterOpeningWide: false)
         #expect(size.opensWide)
+        defaults.set(93.0, forKey: "floatingWindow.widest")
+        #expect(size.widest == nil)
     }
 
     @Test func theChatGoesBelowUnlessTheViewerSaysOtherwise() {

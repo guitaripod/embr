@@ -64,7 +64,8 @@ struct FloatingLayoutTests {
                 let layout = FloatingLayout(arrangement, aspect: aspect, width: width)
                 let rows = try #require(layout.opening)
                 #expect(rows.lowerBound.isMultiple(of: 2) && rows.count.isMultiple(of: 2))
-                #expect(rows.lowerBound >= layout.picture.y && rows.upperBound <= layout.picture.y + layout.picture.height)
+                #expect(rows.lowerBound >= 0 && rows.upperBound <= layout.height)
+                #expect(abs(rows.lowerBound + rows.upperBound - layout.height) <= 4)
                 #expect(Double(layout.width) / Double(rows.count) > 4.8)
             }
         }
