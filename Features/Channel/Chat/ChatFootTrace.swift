@@ -41,8 +41,7 @@ final class ChatFootTrace: NSObject {
         began = CACurrentMediaTime()
         note()
         let link = CADisplayLink(target: self, selector: #selector(tick))
-        let most = Float(chat.view.window?.screen.maximumFramesPerSecond ?? 60)
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: most, maximum: most, preferred: most)
+        link.preferredFrameRateRange = MidgarFrameRate.motion.range(on: chat.view)
         link.add(to: .main, forMode: .common)
         self.link = link
     }

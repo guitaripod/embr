@@ -239,6 +239,7 @@ final class DetailPageView: UIView, UITableViewDataSource, UITableViewDelegate {
     private func startSteps() {
         guard buildSteps == nil, window != nil else { return }
         let steps = CADisplayLink(target: self, selector: #selector(buildOnFrame))
+        steps.preferredFrameRateRange = MidgarFrameRate.follow.range()
         steps.add(to: .main, forMode: .common)
         buildSteps = steps
     }

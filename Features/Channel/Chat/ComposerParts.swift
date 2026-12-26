@@ -1,3 +1,4 @@
+import MidgarCore
 import UIKit
 
 /// The composer's send button: a filled accent circle with an arrow once there is something to send, a quiet gray
@@ -154,6 +155,7 @@ final class SendButton: UIButton {
         CATransaction.commit()
         guard !Motion.reduced else { return }
         let drain = CABasicAnimation(keyPath: "strokeEnd")
+        drain.preferredFrameRateRange = MidgarFrameRate.ambient.range()
         drain.fromValue = start
         drain.toValue = 0
         drain.duration = remaining

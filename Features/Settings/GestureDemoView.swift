@@ -1,5 +1,6 @@
 import UIKit
 import EmbrCore
+import MidgarCore
 
 /// The moving picture at the top of Settings › Full Screen › Gestures, as the Trackpad pane on a Mac plays each gesture
 /// beside its switch: a sideways phone screen with a stream and its Overlay chat card, fingertips performing a gesture,
@@ -776,6 +777,7 @@ final class FingerDotView: UIView {
         fade.fromValue = 0.9
         fade.toValue = 0
         let group = CAAnimationGroup()
+        group.preferredFrameRateRange = MidgarFrameRate.motion.range()
         group.animations = [grow, fade]
         group.duration = duration
         group.timingFunction = CAMediaTimingFunction(name: .easeOut)

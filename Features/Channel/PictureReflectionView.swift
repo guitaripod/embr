@@ -84,8 +84,8 @@ final class PictureReflectionView: UIView {
     }
 
     private func setPace() {
-        let rate: Float = ProcessInfo.processInfo.isLowPowerModeEnabled ? 15 : 30
-        link?.preferredFrameRateRange = CAFrameRateRange(minimum: rate / 2, maximum: rate, preferred: rate)
+        let rate: MidgarFrameRate = ProcessInfo.processInfo.isLowPowerModeEnabled ? .meter : .ambient
+        link?.preferredFrameRateRange = rate.range(on: self)
     }
 
     @objc private func step() {

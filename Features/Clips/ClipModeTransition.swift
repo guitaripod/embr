@@ -212,7 +212,7 @@ final class ClipModeTransition: NSObject {
         }
         window.addSubview(container)
         let link = CADisplayLink(target: self, selector: #selector(rateTick(_:)))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 120, maximum: 120, preferred: 120)
+        link.preferredFrameRateRange = MidgarFrameRate.motion.range(on: container)
         link.add(to: .main, forMode: .common)
         rateLink = link
         return Overlay(container: container, scene: scene)

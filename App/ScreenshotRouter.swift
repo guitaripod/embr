@@ -1,6 +1,7 @@
 #if DEBUG
 import UIKit
 import EmbrCore
+import MidgarCore
 import MidgarKit
 
 /// Drives the app straight to a screen for App Store and Duo screenshot capture. Every option is
@@ -867,6 +868,7 @@ final class KeyboardProbe: NSObject {
         self.scene = scene
         started = CFAbsoluteTimeGetCurrent()
         let link = CADisplayLink(target: self, selector: #selector(tick))
+        link.preferredFrameRateRange = MidgarFrameRate.follow.range()
         link.add(to: .main, forMode: .common)
         self.link = link
     }

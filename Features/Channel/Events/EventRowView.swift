@@ -1,5 +1,6 @@
 import UIKit
 import EmbrCore
+import MidgarCore
 
 /// One choice of a poll or outcome of a prediction: a bar filled to its share in the choice's colour, its title with a
 /// crown while it leads and a trophy once it has won, its share, and a smaller line of votes or points under the title.
@@ -158,6 +159,7 @@ final class EventRowView: UIView {
         sheen.frame = CGRect(x: -bounds.width * 0.4, y: 0, width: bounds.width * 0.4, height: bounds.height)
         if sheen.superlayer == nil { layer.insertSublayer(sheen, above: fill) }
         let sweep = CABasicAnimation(keyPath: "position.x")
+        sweep.preferredFrameRateRange = MidgarFrameRate.motion.range()
         sweep.fromValue = -bounds.width * 0.2
         sweep.toValue = bounds.width * 1.2
         sweep.duration = 0.9
@@ -166,6 +168,7 @@ final class EventRowView: UIView {
         sweep.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         sheen.add(sweep, forKey: "sweep")
         let pop = CAKeyframeAnimation(keyPath: "transform.scale")
+        pop.preferredFrameRateRange = MidgarFrameRate.motion.range()
         pop.values = [1, 1.6, 0.9, 1]
         pop.keyTimes = [0, 0.35, 0.7, 1]
         pop.duration = 0.6

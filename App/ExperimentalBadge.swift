@@ -1,3 +1,4 @@
+import MidgarCore
 import UIKit
 
 /// The capsule that marks an experimental feature: an ember-to-violet gradient carrying a symbol and one short word,
@@ -169,6 +170,7 @@ final class ExperimentalBadge: UIControl {
         sweep.duration = 1.4
         sweep.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         let cycle = CAAnimationGroup()
+        cycle.preferredFrameRateRange = MidgarFrameRate.ambient.range()
         cycle.animations = [sweep]
         cycle.duration = 4.5
         cycle.repeatCount = .infinity

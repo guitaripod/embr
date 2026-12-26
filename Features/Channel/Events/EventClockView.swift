@@ -1,5 +1,6 @@
 import UIKit
 import EmbrCore
+import MidgarCore
 
 /// The time left on a poll or prediction: the minutes and seconds beside a ring that drains with the voting window. The
 /// ring runs as one Core Animation from where it stands to empty at the deadline, so it moves smoothly without the page
@@ -115,6 +116,7 @@ final class EventClockView: UIView {
             return
         }
         let drain = CABasicAnimation(keyPath: "strokeEnd")
+        drain.preferredFrameRateRange = MidgarFrameRate.ambient.range()
         drain.fromValue = fraction
         drain.toValue = 0
         drain.duration = max(0.1, tally.deadline - now)
@@ -136,6 +138,7 @@ final class EventClockView: UIView {
     private func beat() {
         guard !Motion.reduced else { return }
         let pulse = CAKeyframeAnimation(keyPath: "transform.scale")
+        pulse.preferredFrameRateRange = MidgarFrameRate.motion.range()
         pulse.values = [1, 1.14, 1]
         pulse.keyTimes = [0, 0.35, 1]
         pulse.duration = 0.4

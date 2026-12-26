@@ -1,5 +1,6 @@
 import UIKit
 import EmbrCore
+import MidgarCore
 
 /// Every part of a chat style as controls: the templates on their shelves, then each part by hand (page, pattern, name
 /// colors, typeface, what stands between a name and its message, bubbles and glow), then the text size and spacing. It
@@ -49,6 +50,7 @@ final class ChatStyleControls: UIStackView {
         spacing = 10
         unbuilt = Section.allCases.flatMap(steps(for:))
         let steps = CADisplayLink(target: self, selector: #selector(buildOnFrame))
+        steps.preferredFrameRateRange = MidgarFrameRate.follow.range()
         steps.add(to: .main, forMode: .common)
         buildSteps = steps
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _: UITraitCollection) in

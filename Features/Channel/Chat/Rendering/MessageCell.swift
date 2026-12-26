@@ -1,5 +1,6 @@
 import UIKit
 import EmbrCore
+import MidgarCore
 import SDWebImage
 
 final class MessageCell: UICollectionViewCell {
@@ -293,6 +294,7 @@ final class MessageCell: UICollectionViewCell {
         highlightView.layer.insertSublayer(light, at: 0)
         readingLight = light
         let run = CABasicAnimation(keyPath: "locations")
+        run.preferredFrameRateRange = MidgarFrameRate.drift.range()
         run.fromValue = [-0.6, -0.3, 0]
         run.toValue = [1, 1.3, 1.6]
         run.duration = min(max(seconds, 1.2), 12)

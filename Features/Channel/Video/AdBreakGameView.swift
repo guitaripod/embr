@@ -1,3 +1,4 @@
+import MidgarCore
 import UIKit
 
 /// A self-contained one-tap "flappy"-style mini-game shown in the video area during
@@ -173,6 +174,7 @@ final class AdBreakGameView: UIView {
         stopLink()
         lastTimestamp = 0
         let link = CADisplayLink(target: self, selector: #selector(step(_:)))
+        link.preferredFrameRateRange = MidgarFrameRate.motion.range(on: self)
         link.add(to: .main, forMode: .common)
         displayLink = link
     }

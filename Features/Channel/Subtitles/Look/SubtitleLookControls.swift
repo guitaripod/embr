@@ -1,4 +1,5 @@
 import EmbrCore
+import MidgarCore
 import UIKit
 
 /// Every part of how subtitles look, as controls: the text size and the place on the picture, which are everyone's, the
@@ -46,6 +47,7 @@ final class SubtitleLookControls: UIStackView {
         }
         unbuilt = [buildFreeParts] + shelves + [buildLetters, buildBacking, buildMotion, buildColors, buildMark, buildReset]
         let steps = CADisplayLink(target: self, selector: #selector(buildOnFrame))
+        steps.preferredFrameRateRange = MidgarFrameRate.follow.range()
         steps.add(to: .main, forMode: .common)
         buildSteps = steps
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _: UITraitCollection) in

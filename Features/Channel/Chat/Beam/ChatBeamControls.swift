@@ -1,5 +1,6 @@
 import UIKit
 import EmbrCore
+import MidgarCore
 
 /// Every part of the chat beam as controls: whether it shows, the presets, its form, its colors and how it moves. It
 /// shows a beam and reports each change; the sheet decides what the change does. Built a little each frame, within a
@@ -50,6 +51,7 @@ final class ChatBeamControls: UIStackView {
         unbuilt += steps
         guard buildSteps == nil, !unbuilt.isEmpty else { return }
         let link = CADisplayLink(target: self, selector: #selector(buildOnFrame))
+        link.preferredFrameRateRange = MidgarFrameRate.follow.range()
         link.add(to: .main, forMode: .common)
         buildSteps = link
     }

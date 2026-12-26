@@ -1,5 +1,6 @@
 import UIKit
 import EmbrCore
+import MidgarCore
 
 /// Every look a Founding Member can pick, as rows of swatches and chips: the badge and name everyone sees, then the
 /// theme, accent, chat font and app icon. It shows a choice and reports each change; the Founding Member screen decides
@@ -40,6 +41,7 @@ final class SupporterLookControls: UIStackView {
         axis = .vertical
         spacing = 10
         let steps = CADisplayLink(target: self, selector: #selector(buildOnFrame))
+        steps.preferredFrameRateRange = MidgarFrameRate.follow.range()
         steps.add(to: .main, forMode: .common)
         buildSteps = steps
         registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitPreferredContentSizeCategory.self]) { (self: Self, _: UITraitCollection) in

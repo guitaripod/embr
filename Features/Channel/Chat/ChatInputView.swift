@@ -1,5 +1,6 @@
 import UIKit
 import EmbrCore
+import MidgarCore
 
 @MainActor
 protocol ChatInputViewDelegate: AnyObject {
@@ -749,6 +750,7 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
     private func shakeField() {
         guard !Motion.reduced else { return }
         let shake = CAKeyframeAnimation(keyPath: "transform.translation.x")
+        shake.preferredFrameRateRange = MidgarFrameRate.motion.range()
         shake.values = [0, -9, 8, -6, 4, -2, 0]
         shake.duration = 0.42
         shake.timingFunction = CAMediaTimingFunction(name: .easeOut)

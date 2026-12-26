@@ -1,6 +1,7 @@
 import Combine
 import UIKit
 import EmbrCore
+import MidgarCore
 
 /// One reply thread, live: the message it hangs from pinned on a card, every reply beside a line that runs down from it with
 /// a dot in each speaker's color, and a field that replies into the thread. Replies arrive as chat brings them; a
@@ -377,6 +378,7 @@ final class ChatThreadViewController: UIViewController {
     /// still moves the layer, so replies that come one after another never cut each other short.
     private static func ease(_ layer: CALayer, by distance: CGFloat) {
         let spring = CASpringAnimation(perceptualDuration: 0.4, bounce: 0)
+        spring.preferredFrameRateRange = MidgarFrameRate.motion.range()
         spring.keyPath = "position.y"
         spring.isAdditive = true
         spring.fromValue = distance
@@ -387,6 +389,7 @@ final class ChatThreadViewController: UIViewController {
 
     private static func fadeIn(_ layer: CALayer) {
         let fade = CABasicAnimation(keyPath: "opacity")
+        fade.preferredFrameRateRange = MidgarFrameRate.motion.range()
         fade.fromValue = 0
         fade.duration = 0.28
         fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
