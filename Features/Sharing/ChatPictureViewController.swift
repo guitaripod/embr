@@ -268,7 +268,7 @@ final class ChatPictureViewController: UIViewController {
 }
 
 /// The picture of chat for whatever takes one, with itself at the head of the share sheet.
-private final class ChatPictureItem: NSObject, UIActivityItemSource {
+private nonisolated final class ChatPictureItem: NSObject, UIActivityItemSource {
     private let picture: UIImage
     private let title: String
 
@@ -293,7 +293,7 @@ private final class ChatPictureItem: NSObject, UIActivityItemSource {
 
 /// The link beside the picture, only where one can travel with it: a message, a mail or a post, not the photo library or a
 /// story.
-private final class ChatPictureLink: NSObject, UIActivityItemSource {
+private nonisolated final class ChatPictureLink: NSObject, UIActivityItemSource {
     private let url: URL
 
     private static let pictureOnly: Set<UIActivity.ActivityType> = [

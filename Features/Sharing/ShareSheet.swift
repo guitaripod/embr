@@ -70,7 +70,7 @@ enum ShareSheet {
 
 /// A shared page as the share sheet's one item: its address for every app, its title for a mail's subject, and its picture at
 /// the sheet's head at once instead of after the site has answered.
-private final class SharePageItem: NSObject, UIActivityItemSource {
+private nonisolated final class SharePageItem: NSObject, UIActivityItemSource {
     private let url: URL
     private let page: SharePage
     private let images: ImageLoading
