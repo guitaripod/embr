@@ -303,6 +303,7 @@ extension ChatViewController {
         let listWasMoving = tapFoundListMoving
         tapFoundListMoving = false
         handleChatTap(at: tap.location(in: collectionView), listWasMoving: listWasMoving)
+        DispatchQueue.main.async { [weak self] in self?.touchBeganAtFoot = nil }
     }
 
     /// A tap on the chat opens the composer resting at the foot, or else puts the keyboard away.

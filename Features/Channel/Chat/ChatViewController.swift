@@ -62,6 +62,10 @@ final class ChatViewController: UIViewController {
     var listToScreenBottom: NSLayoutConstraint?
     private var chatTap: UITapGestureRecognizer?
     var tapFoundListMoving = false
+    /// Where the composer was as the finger came down. The chat and the message under the finger both hear a tap, in either
+    /// order, and the chat's opens the composer: asked only then, the message took the same tap for one on an open chat and
+    /// brought up a card or a thread over the keyboard.
+    var touchBeganAtFoot: Bool?
     var pullBeganAtNewest = false
     var pullArmed = false
     var pullTicked = false
@@ -290,6 +294,9 @@ final class ChatViewController: UIViewController {
         delegate?.chatViewController(self, didTapLink: url)
     }
 
+    /// Whether a name or a reply line under the finger waits for a hold and leaves a quick tap to the chat.
+    var placesNeedHold: Bool { touchBeganAtFoot ?? (placement == .foot) }
+
     /// Whether the chat's own search field is up, so Escape can put it away from the page that hosts the chat.
     var isSearching: Bool { searchShown }
 
@@ -350,7 +357,7 @@ final class ChatViewController: UIViewController {
         cell.onTapUser = { [weak self] user in
             self?.presentUserCard(for: user, message: row.message)
         }
-        cell.needsHold = { [weak self] in self?.placement == .foot }
+        cell.needsHold = { [weak self] in self?.placesNeedHold ?? false }
         cell.onTapEmote = { [weak self] emote in
             guard let self else { return }
             self.presentEmoteCard(emote)
@@ -842,6 +849,7 @@ extension ChatViewController: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         if gestureRecognizer === chatTap {
             tapFoundListMoving = collectionView.isDecelerating || collectionView.isDragging
+            touchBeganAtFoot = placement == .foot
             if placement == .foot { Haptics.prepareImpact(.soft) }
         }
         return true
