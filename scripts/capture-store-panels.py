@@ -116,7 +116,7 @@ def shots(language):
         Shot("readaloud-large", {**read, "SHOT_CHATSIZE": "8"}, 10, shows=READ, settles=LIGHT_RUNS, large=True),
         Shot("again", {**foreign, "SHOT_SAIDLIST": "5", "SHOT_SAIDSINCE": "90", "SHOT_REWIND": "40", "SHOT_REWINDAT": "8",
                        "SHOT_CONTROLS": "1"}, 12, shows=("subtitle",), still=False),
-        Shot("emotes", {"SHOT_ROUTE": "chats", "SHOT_SHEET": "emotes"}, 12),
+        Shot("emotes", {"SHOT_ROUTE": "chats", "SHOT_SHEET": "emotes"}, 22),
         Shot("hearth", {"SHOT_ROUTE": "favorites"}, 8),
         Shot("fullscreen-glass", {**full, "SHOT_FULLSCREENCHAT": "glass"}, 7, shows=("subtitle",), devices=("iphone",)),
         Shot("fullscreen-page", {**full, "SHOT_FULLSCREENCHAT": "page"}, 7, shows=("subtitle",), devices=("iphone",)),
