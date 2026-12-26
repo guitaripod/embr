@@ -12,10 +12,14 @@ final class FloatingPlayerController: UIViewController {
     var onExpand: (() -> Void)?
     /// Told inside the animation that changes how much of the rooms the player covers.
     var onCover: (() -> Void)?
+    /// Asked for the place to stand on as the player is about to appear, while the page it comes from is still leaving.
+    var onArrive: (() -> Void)?
 
     private static let foldedKey = "floatingPlayer.folded"
     private static let button: CGFloat = 38
     private static let buttonGap: CGFloat = 8
+    /// How long the still stays over the stream's own picture once that has moved in, which takes it a frame or two.
+    private static let stillStays: TimeInterval = 0.1
 
     private var dock = FloatingPlayerDock()
     private var shape = FloatingPlayerShape(width: 0, chat: 0)
@@ -54,7 +58,12 @@ final class FloatingPlayerController: UIViewController {
     private lazy var buttonsMiddle = buttons.centerYAnchor.constraint(equalTo: slot.topAnchor)
     private lazy var chatHeight = chatView.heightAnchor.constraint(equalToConstant: 0)
 
-    var attached: VideoViewController?
+    /// The stream's player, and once its page has let go of it the same one with its picture in here.
+    private var followed: VideoViewController?
+    private(set) var attached: VideoViewController?
+    /// What the stream showed last, in the picture's place whenever the player itself is not: its page still has it, or it
+    /// has just gone.
+    private var still: UIView? { didSet { if still !== oldValue { oldValue?.removeFromSuperview() } } }
     private var feed: FloatingChatFeed?
     private var stateObservation: AnyCancellable?
     private var catalogObservation: AnyCancellable?
@@ -267,10 +276,12 @@ final class FloatingPlayerController: UIViewController {
             setShown(false)
             return
         }
-        if attached !== player {
+        if followed !== player {
             detach()
-            attach(player)
+            follow(player)
         }
+        if !PlaybackSession.shared.isUnderFinger, attached !== player { attach(player) }
+        view.isUserInteractionEnabled = attached === player
         carryChat(of: channel)
         apply(channel)
         applyState(player.currentState)
@@ -283,11 +294,47 @@ final class FloatingPlayerController: UIViewController {
         return scene === own
     }
 
+    /// Shows the stream as a still while its page has the picture, and says what the player does.
+    private func follow(_ player: VideoViewController) {
+        followed = player
+        stateObservation = player.player.statePublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] state in
+                MainActor.assumeIsolated { self?.applyState(state) }
+            }
+        still = makeStill(of: player)
+    }
+
+    private func makeStill(of player: VideoViewController) -> UIView? {
+        let picture: UIView = player.player.view, size = picture.bounds.size
+        guard picture.window != nil, size.width > 0, size.height > 0, let still = picture.snapshotView(afterScreenUpdates: false) else { return nil }
+        still.translatesAutoresizingMaskIntoConstraints = false
+        slot.insertSubview(still, belowSubview: avatarView)
+        let fills = [still.widthAnchor.constraint(equalTo: slot.widthAnchor), still.heightAnchor.constraint(equalTo: slot.heightAnchor)]
+        fills.forEach { $0.priority = .defaultHigh }
+        NSLayoutConstraint.activate(fills + [
+            still.widthAnchor.constraint(equalTo: still.heightAnchor, multiplier: size.width / size.height),
+            still.widthAnchor.constraint(lessThanOrEqualTo: slot.widthAnchor),
+            still.heightAnchor.constraint(lessThanOrEqualTo: slot.heightAnchor),
+            still.centerXAnchor.constraint(equalTo: slot.centerXAnchor),
+            still.centerYAnchor.constraint(equalTo: slot.centerYAnchor)
+        ])
+        return still
+    }
+
+    private func liftStill() {
+        guard let still else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.stillStays) { [weak self, weak still] in
+            guard let self, self.attached != nil, self.still === still else { return }
+            self.still = nil
+        }
+    }
+
     private func attach(_ player: VideoViewController) {
         player.setMiniPlayerMode(true)
         addChild(player)
         player.view.translatesAutoresizingMaskIntoConstraints = false
-        slot.addSubview(player.view)
+        slot.insertSubview(player.view, at: 0)
         NSLayoutConstraint.activate([
             player.view.topAnchor.constraint(equalTo: slot.topAnchor),
             player.view.leadingAnchor.constraint(equalTo: slot.leadingAnchor),
@@ -296,19 +343,15 @@ final class FloatingPlayerController: UIViewController {
         ])
         player.didMove(toParent: self)
         attached = player
-        stateObservation = player.player.statePublisher
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] state in
-                MainActor.assumeIsolated { self?.applyState(state) }
-            }
-        slot.bringSubviewToFront(avatarView)
-        slot.bringSubviewToFront(spinner)
+        if let feed { player.setFloatingChat(feed) }
+        liftStill()
         updateAudioAppearance()
     }
 
     /// Shows the chat that came along, or opens one for a stream whose page was left before it had its own.
     private func carryChat(of channel: PlaybackSession.Channel) {
         guard let chat = PlaybackSession.shared.chat else {
+            guard !PlaybackSession.shared.isUnderFinger else { return }
             Task {
                 let login = await AuthService.shared.currentUser()?.login
                 guard PlaybackSession.shared.channel?.id == channel.id, PlaybackSession.shared.chat == nil else { return }
@@ -318,8 +361,9 @@ final class FloatingPlayerController: UIViewController {
         }
         guard feed?.chat !== chat.model else { return }
         chatView.clear()
+        chatView.show(chat.lines)
         let feed = FloatingChatFeed(chat: chat.model, viewer: chat.viewer, traits: { [weak self] in self?.traitCollection ?? .current }) { [weak self] in
-            self?.attached?.pastPlace
+            self?.followed?.pastPlace
         }
         feed.onLines = { [weak self] in self?.chatView.show($0) }
         self.feed = feed
@@ -333,8 +377,10 @@ final class FloatingPlayerController: UIViewController {
         stateObservation = nil
         catalogObservation = nil
         feed = nil
+        followed = nil
         guard let attached else { return }
         if attached.view.superview === slot {
+            still = makeStill(of: attached)
             attached.view.removeFromSuperview()
         }
         attached.removeFromParent()
@@ -380,7 +426,7 @@ final class FloatingPlayerController: UIViewController {
 
     /// Audio alone has no picture to show, so the channel's avatar stands where it was rather than a black rectangle.
     func updateAudioAppearance() {
-        let audioOnly = attached?.isAudioOnly ?? PlaybackSession.shared.isAudioOnly
+        let audioOnly = followed?.isAudioOnly ?? PlaybackSession.shared.isAudioOnly
         avatarView.isHidden = !audioOnly
         slot.backgroundColor = audioOnly ? Theme.surfaceElevated : .black
     }
@@ -469,17 +515,23 @@ extension FloatingPlayerController {
     private func setShown(_ shown: Bool) {
         guard shown != isShown else { return }
         isShown = shown
-        if shown, view.isHidden {
-            UIView.performWithoutAnimation {
-                draw(0)
-                view.isHidden = false
-                view.superview?.layoutIfNeeded()
-            }
-        }
-        settle(velocity: 0)
+        shown ? appear() : settle(velocity: 0)
     }
 
-    /// Springs to the size the player rests at: out of the bar, open, folded, or back into the bar.
+    /// Stands there at its size at once, with the rooms already clear of it, so the page a viewer comes back to is complete
+    /// from the first frame of the way back and nothing on it moves afterwards.
+    private func appear() {
+        UIView.performWithoutAnimation {
+            view.isHidden = false
+            onArrive?()
+            draw(restingHeight)
+            view.superview?.layoutIfNeeded()
+            onCover?()
+        }
+        describeActions()
+    }
+
+    /// Springs to the size the player rests at: open, folded, or back into the bar.
     private func settle(velocity: CGFloat) {
         let target = isShown ? restingHeight : 0
         let distance = target - height
@@ -491,6 +543,7 @@ extension FloatingPlayerController {
         let finish = { [weak self] in
             guard let self, !self.isShown else { return }
             self.view.isHidden = true
+            self.still = nil
             self.chatView.clear()
         }
         describeActions()

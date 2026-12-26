@@ -252,9 +252,11 @@ extension ChannelViewController {
 
     /// The navigation bar and the back swipe belong to whichever page is on top of the stack. A channel page under its
     /// Clips list still relays out when the window turns behind a clip, and hiding the bar from there left the list with
-    /// no bar and no way back; `viewWillAppear` applies this page's own choice when it is on top again.
+    /// no bar and no way back; `viewWillAppear` applies this page's own choice when it is on top again. It does so for a page
+    /// that is only being built as well: hiding the bar then moved the list the page opens over before that knew it was
+    /// left, and it came back a title's height up, under the clock.
     private func applyNavigationChrome(hidesNavigationBar: Bool) {
-        guard navigationController?.topViewController === self else { return }
+        guard view.window != nil, navigationController?.topViewController === self else { return }
         navigationController?.setNavigationBarHidden(hidesNavigationBar, animated: true)
         applySwipeBack(enabled: hidesNavigationBar)
     }

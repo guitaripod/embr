@@ -78,6 +78,7 @@ final class FloatingPicture: NSObject {
     }
 
     private var opening = Opening.over
+    private var opensSince: CFTimeInterval = 0
     private let windowSize = FloatingWindowSize()
     /// The window's size in points once the system has said it, kept for the next one.
     private static var lastSize: [FloatingLayout.Arrangement: CGSize] = [:]
@@ -156,11 +157,19 @@ final class FloatingPicture: NSObject {
         Self.lastSize[shown] = CGSize(width: width, height: width / FloatingLayout.shape(of: shown, aspect: aspect))
     }
 
+    /// The system begins to open the window, with the picture in it from now on.
+    func opens() {
+        isCalledBack = false
+        opensSince = CACurrentMediaTime()
+        begin()
+    }
+
     /// The window is open, so it gets its whole height. Before that it would only keep the strip's own.
     func opened() {
         guard opening == .strip else { return }
         opening = .growing
         compositor.show(only: nil)
+        MidgarLog.info("PiP with chat opened as a strip for \(Int((CACurrentMediaTime() - opensSince) * 1000)) ms", category: .playback)
     }
 
     /// Told once the layer has a picture on it, or after half a second without one.

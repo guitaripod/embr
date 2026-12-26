@@ -34,6 +34,7 @@ final class LibraryViewController: UIViewController {
     var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
     private var keyboardFocus: ListKeyboardFocus?
     private let widthWatch = LayoutWidthWatch()
+    private let rest = ListRest()
     private let searchController = UISearchController(searchResultsController: nil)
     private let emptyView = EmptyStateView(
         symbol: "books.vertical",
@@ -96,6 +97,7 @@ final class LibraryViewController: UIViewController {
         super.viewWillAppear(animated)
         fresh.refresh()
         render(animated: false)
+        rest.returning(collectionView, with: transitionCoordinator)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -107,6 +109,7 @@ final class LibraryViewController: UIViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        rest.leaving(collectionView)
         if isFirstResponder { resignFirstResponder() }
     }
 

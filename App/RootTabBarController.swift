@@ -298,6 +298,8 @@ final class RootTabBarController: UITabBarController {
     /// when its own tab bar is hidden behind the tape.
     var lastRoom: Tab?
     private var hidesChromeForPlayback = false
+    /// Whether the rooms stand there again with the next turn of the main queue, though UIKit still calls them hidden.
+    private(set) var roomsReturn = false
     private var restoresSidebar = false
     private var sidebarLiesOverPicture = false
 
@@ -343,7 +345,9 @@ final class RootTabBarController: UITabBarController {
     /// screen for its place beside the chat, where the rooms stood when it opened.
     func endPlayback() {
         guard hidesChromeForPlayback else { return }
+        roomsReturn = true
         DispatchQueue.main.async { [weak self] in
+            self?.roomsReturn = false
             guard let self, self.hidesChromeForPlayback,
                   (self.selectedNavigationController?.topViewController as? WindowTaking)?.takesWindow != true else { return }
             self.hidesChromeForPlayback = false

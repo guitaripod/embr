@@ -36,6 +36,8 @@ final class PlaybackSession {
     struct Chat {
         let model: ChatViewModel
         let viewer: String?
+        /// Its newest messages as the page showed them, so they stand in the floating bar from its first frame.
+        var lines: [ChatMessage] = []
     }
 
     /// Fires whenever the session starts, ends or changes hands, so the floating bar can catch up.
@@ -50,6 +52,9 @@ final class PlaybackSession {
     private(set) var chat: Chat?
     /// The window whose floating bar carries the stream, so a second main window on iPad leaves it alone.
     private(set) weak var scene: UIWindowScene?
+    /// Whether the page the stream is leaving still shows it: a finger leads the way back and may yet turn around, so the
+    /// floating bar stands ready with a still of it.
+    private(set) var isUnderFinger = false
 
     /// Whether the clips feed is holding every live stream quiet, floated or still on its page.
     private(set) var isSuppressedForClips: Bool = false
@@ -60,8 +65,9 @@ final class PlaybackSession {
 
     /// Takes a player whose page is going away, so the stream keeps playing in the floating bar.
     /// A player that has nothing left to play, or has given up, is refused and torn down by its page.
+    /// - Parameter underFinger: the page keeps the picture until `arrive()`, or takes the stream back when the viewer stays.
     @discardableResult
-    func adopt(_ player: VideoViewController, channel: Channel, chat: Chat? = nil, in scene: UIWindowScene? = nil) -> Bool {
+    func adopt(_ player: VideoViewController, channel: Channel, chat: Chat? = nil, in scene: UIWindowScene? = nil, underFinger: Bool = false) -> Bool {
         guard player.canHandOff else { return false }
         if let existing = self.player, existing !== player {
             stop()
@@ -69,11 +75,22 @@ final class PlaybackSession {
         self.player = player
         self.channel = channel
         self.chat = chat
-        chat?.model.settle()
         self.scene = scene
+        isUnderFinger = underFinger
+        if !underFinger { chat?.model.settle() }
         player.beginSessionOwnership()
         changes.send()
         return true
+    }
+
+    /// The finger let go and the page is on its way out: the floating bar has the stream itself from here on, and the chat
+    /// its page has by now.
+    func arrive(with chat: Chat?) {
+        guard isUnderFinger else { return }
+        isUnderFinger = false
+        self.chat = chat
+        chat?.model.settle()
+        changes.send()
     }
 
     /// Hands the player and its chat back to a channel page for `id`, or nothing when another channel is playing.
@@ -139,6 +156,7 @@ final class PlaybackSession {
         player = nil
         channel = nil
         chat = nil
+        isUnderFinger = false
         pausedForOtherPlayer = false
         changes.send()
     }

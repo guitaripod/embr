@@ -16,13 +16,15 @@ final class ListRest {
         top = offset <= -list.adjustedContentInset.top + 1 ? (offset, list.bounds.width) : nil
     }
 
-    /// Call from `viewWillAppear`: the bar comes back alongside the transition, and the list goes to its top with it.
+    /// Call from `viewWillAppear`: the bar comes back alongside the transition, and the list stands at its top from the first
+    /// frame instead of coming down with the bar.
     func returning(_ list: UIScrollView?, with coordinator: UIViewControllerTransitionCoordinator?) {
         guard top != nil, let list, list.traitCollection.horizontalSizeClass == .compact else { return }
         restore(list)
         coordinator?.animate(alongsideTransition: { [weak self, weak list] _ in
             guard let self, let list else { return }
             self.restore(list)
+            list.layer.removeAllAnimations()
         }, completion: { [weak self, weak list] context in
             guard let self, let list, !context.isCancelled else { return }
             self.restore(list)

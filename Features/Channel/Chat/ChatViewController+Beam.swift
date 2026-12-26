@@ -13,7 +13,7 @@ extension ChatViewController {
 
     /// The chat's newest messages and its emotes, for the beam sheet's picture of this chat.
     var beamPreviewMessages: [ChatMessage] {
-        Array(appliedRows.lazy.filter { $0.message.moderation == .visible }.suffix(4).map(\.message))
+        newestVisibleMessages(4)
     }
 
     /// The beam stays built while the composer is open at the foot, resting behind the keyboard, so opening and

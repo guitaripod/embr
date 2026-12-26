@@ -70,8 +70,7 @@ extension HLSVideoPlayer {
     /// The window opens: it has the picture from now on, and the page shows what the system puts in its place.
     func floatingBegan() {
         guard let floating else { return }
-        floating.isCalledBack = false
-        floating.begin()
+        floating.opens()
         playerView.isHidden = true
         capForWindow(true)
     }

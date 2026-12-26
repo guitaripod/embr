@@ -9,7 +9,7 @@ extension ChannelViewController {
     func setUpReflection() {
         reflection.translatesAutoresizingMaskIntoConstraints = false
         reflection.picture = { [weak self] in
-            guard let self, let video = videoController else { return .nothing }
+            guard let self, let video = videoController else { return self?.hasHandedOff == true ? .unchanged : .nothing }
             return video.reflectedPicture(in: reflection)
         }
         view.insertSubview(reflection, aboveSubview: containerStack)

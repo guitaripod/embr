@@ -21,6 +21,7 @@ extension RootTabBarController {
         floatingPlayer.hang(in: view)
         floatingPlayer.didMove(toParent: self)
         floatingPlayer.onExpand = { [weak self] in self?.openFloatingChannel() }
+        floatingPlayer.onArrive = { [weak self] in self?.dockFloatingPlayer() }
         floatingPlayer.onCover = { [weak self] in
             self?.applyFloatingInset()
             self?.selectedViewController?.view.layoutIfNeeded()
@@ -86,7 +87,7 @@ extension RootTabBarController {
         let right = safe.right + Self.floatingGap, bottom = safe.bottom + Self.floatingGap
         return FloatingPlayerDock(
             left: view.bounds.width - right - width, right: right, bottom: bottom, width: width, radius: 28,
-            room: view.bounds.height - bottom - safe.top, allowsOpen: !isTabBarHidden && !coversTabBar && selectedRoom != .chats
+            room: view.bounds.height - bottom - safe.top, allowsOpen: (!isTabBarHidden || roomsReturn) && !coversTabBar && selectedRoom != .chats
         )
     }
 

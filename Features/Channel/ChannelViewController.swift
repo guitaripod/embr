@@ -22,6 +22,12 @@ final class ChannelViewController: UIViewController {
     private var clipsSuppressed = false
     /// The chat that went along with the stream while it floated, until this page shows it again.
     var chatTakenBack: PlaybackSession.Chat?
+    /// What stands in the picture's place once the floating player has the stream, while the page is on its way out.
+    var pictureLeft: UIView?
+    /// Whether the floating player has the stream, though the page may still be on screen.
+    var hasHandedOff = false
+    /// Off its navigation stack the page takes itself for a window of its own, so it keeps its layout on the way out.
+    private var isLeaving = false
     private var hasLeft = false
 
     lazy var screenBar = ScreenBar(controller: self)
@@ -422,6 +428,8 @@ final class ChannelViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        isLeaving = false
+        stayWithPlayback()
         settleBackButton()
         scheduleWatchCount()
         liveSince = Date()
@@ -452,7 +460,7 @@ final class ChannelViewController: UIViewController {
         hasLeft = true
         stopWatchingForAnswers()
         pastChat?.stop()
-        if handOffPlayback() { return }
+        if hasHandedOff || handOffPlayback() { return }
         chatController?.endSession()
         chatTakenBack?.model.stop()
         NowPlaying.shared.clear(channel.id)
@@ -481,6 +489,7 @@ final class ChannelViewController: UIViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        isLeaving = isMovingFromParent
         view.window?.windowScene?.title = nil
         cancelWatchCount()
         endLiveStretch()
@@ -499,9 +508,7 @@ final class ChannelViewController: UIViewController {
             LookTasteStore.shared.visitEnded(self)
             ChatBeamStore.shared.visitEnded(self)
         }
-        if isMovingFromParent, let video = videoController, video.canHandOff {
-            video.beginSessionOwnership()
-        }
+        if isMovingFromParent { leaveWithPlayback() }
         eventsPoller.stop()
         liveStatsPoller.stop()
         events.pause()
@@ -811,13 +818,13 @@ final class ChannelViewController: UIViewController {
     /// the chat out again within the pass (crash card 0fc108969e8182f3). A transition rebuilds alongside its own
     /// animation and settles once it ends, so the recheck leaves it alone and otherwise runs once, after the pass.
     private func queueLayoutRecheckIfNeeded() {
-        guard !isApplyingLayout, !layoutRecheckQueued, transitionCoordinator == nil, appliedLayout != nil,
+        guard !isApplyingLayout, !layoutRecheckQueued, !isLeaving, transitionCoordinator == nil, appliedLayout != nil,
               layoutState(for: view.bounds.size) != appliedLayout else { return }
         layoutRecheckQueued = true
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.layoutRecheckQueued = false
-            guard self.transitionCoordinator == nil, self.appliedLayout != nil,
+            guard !self.isLeaving, self.transitionCoordinator == nil, self.appliedLayout != nil,
                   self.layoutState(for: self.view.bounds.size) != self.appliedLayout else { return }
             self.applyLayout(for: self.view.bounds.size)
         }
@@ -839,10 +846,35 @@ final class ChannelViewController: UIViewController {
         if adopted == nil, PlaybackSession.shared.isRunning {
             PlaybackSession.shared.stop()
         }
-        let video = adopted ?? VideoViewController(
-            source: .live(login: channel.broadcasterLogin),
-            active: mode.streamPlays
-        )
+        let video = adopted ?? makePlayer()
+        install(video)
+        if adopted == nil, let openingPicture { video.setPoster(openingPicture) }
+        video.setSuppressedMute(clipsSuppressed)
+        takeOver(video)
+
+        openChat()
+    }
+
+    func openChat() {
+        Task { [weak self] in
+            guard let self else { return }
+            let user = await self.auth.currentUser()
+            await self.holdForOpening()
+            guard !self.hasLeft, !self.hasHandedOff, self.chatController == nil else { return }
+            #if DEBUG
+            self.attachChat(user: user ?? Self.posedChatUser)
+            #else
+            self.attachChat(user: user)
+            #endif
+        }
+    }
+
+    func makePlayer() -> VideoViewController {
+        VideoViewController(source: .live(login: channel.broadcasterLogin), active: mode.streamPlays)
+    }
+
+    /// Puts the player in the picture's place on the page and has the page follow it.
+    func install(_ video: VideoViewController) {
         video.setMiniPlayerMode(false)
         video.onDoubleTapToggleChat = { [weak self] in
             guard let self else { return }
@@ -891,25 +923,10 @@ final class ChannelViewController: UIViewController {
         NSLayoutConstraint.activate(videoPinConstraints)
         video.didMove(toParent: self)
         videoController = video
-        if adopted == nil, let openingPicture { video.setPoster(openingPicture) }
-        video.setSuppressedMute(clipsSuppressed)
-        takeOver(video)
         video.setBackButtonHidden(!currentLayout.showsOverlayBackButton)
         video.setTopInset(currentLayout.showsPlayerChrome ? PlayerChromeView.bandHeight : 0)
         wireSubtitles(of: video)
         wireRewind(of: video)
-
-        Task { [weak self] in
-            guard let self else { return }
-            let user = await self.auth.currentUser()
-            await self.holdForOpening()
-            guard !self.hasLeft else { return }
-            #if DEBUG
-            self.attachChat(user: user ?? Self.posedChatUser)
-            #else
-            self.attachChat(user: user)
-            #endif
-        }
     }
 
     private func attachChat(user: AuthenticatedUser?) {

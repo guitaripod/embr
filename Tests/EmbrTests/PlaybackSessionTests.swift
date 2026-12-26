@@ -65,6 +65,22 @@ import UIKit
         player.teardownPlayerIfNeeded()
     }
 
+    /// The chat a page opened while the finger was already on its way out goes along too.
+    @Test func theChatThatCameUnderTheFingerGoesAlong() {
+        let session = PlaybackSession.shared
+        session.stop()
+        let player = makePlayer(), room = channel()
+        let chat = PlaybackSession.Chat(model: .live(in: room.info, viewer: nil), viewer: nil)
+        #expect(session.adopt(player, channel: room, underFinger: true))
+        #expect(session.isUnderFinger && session.chat == nil)
+        session.arrive(with: chat)
+        #expect(!session.isUnderFinger && session.chat?.model === chat.model)
+        session.arrive(with: nil)
+        #expect(session.chat?.model === chat.model)
+        session.stop()
+        #expect(player.didTeardownPlayer)
+    }
+
     @Test func anotherChannelCannotTakeThePlayer() {
         let session = PlaybackSession.shared
         session.stop()

@@ -125,6 +125,10 @@ final class ChatViewController: UIViewController {
         appliedRows.last { $0.message.moderation == .visible }?.message
     }
 
+    func newestVisibleMessages(_ count: Int) -> [ChatMessage] {
+        Array(appliedRows.lazy.filter { $0.message.moderation == .visible }.suffix(count).map(\.message))
+    }
+
     init(
         viewModel: ChatViewModel,
         images: ImageLoading = AppContainer.shared.images,
