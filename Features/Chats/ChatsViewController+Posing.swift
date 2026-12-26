@@ -2,6 +2,11 @@
 import UIKit
 
 extension ChatsViewController {
+    /// Poses the foot of the chat in front as on a stream's page (`ChatFootTrace.pose`).
+    func poseFootForScreenshot() {
+        ChatFootTrace.pose { [weak self] in self?.frontChat }
+    }
+
     /// Picks the open chats by their place in the strip, one after another every `step` seconds, through the same path a
     /// finger takes: the page pours, the chats change places and the capsules light up.
     func pickForScreenshot(_ places: [Int], every step: Double) {

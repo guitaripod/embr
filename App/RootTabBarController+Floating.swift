@@ -12,8 +12,6 @@ private struct TabBarBody {
 extension RootTabBarController {
     private static let floatingGap: CGFloat = 10
     private static let floatingWidth: CGFloat = 420
-    /// What the strip of open chats and the page's bar take of the Chats room before its first line.
-    private static let chatsHead: CGFloat = 100
 
     func setUpFloatingPlayer() {
         addChild(floatingPlayer)
@@ -53,8 +51,8 @@ extension RootTabBarController {
         }
     }
 
-    /// The bar across the bottom of the window as it is drawn: the glass that holds the rooms, together with a composer
-    /// folded into it, or before Liquid Glass the whole bar. A phone on its side keeps an empty place for a button beside
+    /// The bar across the bottom of the window as it is drawn: the glass that holds the rooms, or before Liquid Glass the
+    /// whole bar. A phone on its side keeps an empty place for a button beside
     /// the rooms, which is no part of it. Nil where the rooms stand elsewhere or are away.
     private var tabBarBody: TabBarBody? {
         guard !VerticalBar.isPresent(in: traitCollection), !tabBar.isHidden, tabBar.alpha > 0, !coversTabBar, tabBar.isDescendant(of: view) else { return nil }
@@ -66,19 +64,21 @@ extension RootTabBarController {
         }
         guard let first = pieces.first else { return nil }
         let glass = pieces.dropFirst().reduce(first.frame) { $0.union($1.frame) }
-        var frame = tabBar.convert(glass, to: view)
-        if let composer = bottomAccessory?.contentView, composer.window != nil {
-            frame = frame.union(composer.convert(composer.bounds, to: view))
-        }
-        return TabBarBody(frame: frame, radius: glass.height / 2, isFlush: false)
+        return TabBarBody(frame: tabBar.convert(glass, to: view), radius: glass.height / 2, isFlush: false)
     }
 
     private func dock(on bar: TabBarBody) -> FloatingPlayerDock {
         FloatingPlayerDock(
             left: bar.frame.minX, right: view.bounds.width - bar.frame.maxX, bottom: view.bounds.height - bar.frame.maxY,
             width: bar.frame.width, base: bar.frame.height, radius: bar.radius, isFlush: bar.isFlush,
-            room: bar.frame.minY - view.safeAreaInsets.top - (selectedRoom == .chats ? Self.chatsHead : 0)
+            room: bar.frame.minY - view.safeAreaInsets.top - chatsHead
         )
+    }
+
+    /// What the page's bar and the open chats' capsules take of the Chats room before its first line; nothing elsewhere.
+    private var chatsHead: CGFloat {
+        guard selectedRoom == .chats, let chats = chatsNav.viewControllers.first as? ChatsViewController else { return 0 }
+        return max(0, chats.head - view.safeAreaInsets.top)
     }
 
     private func dockByItself() -> FloatingPlayerDock {

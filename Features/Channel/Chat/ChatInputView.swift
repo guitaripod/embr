@@ -62,12 +62,10 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
     private var emoteSize: (width: NSLayoutConstraint, height: NSLayoutConstraint, trailing: NSLayoutConstraint, bottom: NSLayoutConstraint)!
     private var statusLeading: NSLayoutConstraint!
 
-    /// The composer's look: a bar across the bottom of the chat; the same floating glass capsule as the folded
-    /// composer in the tab bar, so opening it keeps its shape; or that capsule rising from the chat's foot, whose send
-    /// button keeps its place at the end so nothing under the thumb moves as a message is typed and sent.
+    /// The composer's look: a bar across the bottom of the chat, or a glass capsule rising from the chat's foot. Its send
+    /// button keeps its place at the end, so nothing under the thumb moves as a message is typed and sent.
     enum Style: Equatable {
         case bar
-        case floating(horizontalInset: CGFloat, height: CGFloat)
         case capsule(horizontalInset: CGFloat, height: CGFloat)
     }
 
@@ -309,16 +307,6 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
         setArrangedHidden(replyPreview, true)
     }
 
-    /// The unsent message, for showing it where the composer folds away to.
-    var draftText: String {
-        textView.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    /// What the empty field says, room modes included.
-    var placeholderText: String {
-        textView.placeholder
-    }
-
     /// Opens the composer straight onto the emote keyboard.
     func beginWithEmotes() {
         showEmoteKeyboard()
@@ -513,7 +501,7 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
             statusLeading.constant = ChatMetrics.edge + ChatMetrics.fieldTextInsets.left
             replyPreview.setLeadingInset(ChatMetrics.edge)
             autocomplete.setLeadingInset(ChatMetrics.edge)
-        case .floating(let inset, let height), .capsule(let inset, let height):
+        case .capsule(let inset, let height):
             barGlass.isHidden = true
             floatingGlass.isHidden = false
             floatingGlass.contentView.backgroundColor = Glass.isAvailable ? nil : Theme.surfaceElevated
@@ -680,16 +668,6 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
         } else {
             sendButton.setMode(.empty)
         }
-        updateSendVisibility()
-    }
-
-    /// Floating, the send button stays out of the capsule until there is something to send, matching the folded
-    /// composer; in the bar and the foot's capsule it always holds its place.
-    private func updateSendVisibility() {
-        let hides: Bool
-        if case .floating = style { hides = draft.isEmpty && sendButton.mode != .sending } else { hides = false }
-        guard sendButton.isHidden != hides else { return }
-        setArrangedHidden(sendButton, hides)
     }
 
     /// One line under the field's text edge for whatever needs saying: why a message failed, how close the draft is

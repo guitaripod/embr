@@ -46,8 +46,8 @@ final class ChatColumnView: UIView {
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             stack.bottomAnchor.constraint(equalTo: bottomAnchor),
             headerHeight,
-            row.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 12),
-            row.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -6),
+            row.leadingAnchor.constraint(equalTo: header.safeAreaLayoutGuide.leadingAnchor, constant: 12),
+            row.trailingAnchor.constraint(equalTo: header.safeAreaLayoutGuide.trailingAnchor, constant: -6),
             row.centerYAnchor.constraint(equalTo: header.centerYAnchor),
         ])
         wornPill.isHidden = true

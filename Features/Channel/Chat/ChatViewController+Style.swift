@@ -20,6 +20,7 @@ extension ChatViewController {
         view.traitOverrides[RoomAccentTrait.self] = accent
         view.tintColor = accent?.uiColor
         viewModel.setStyle(style)
+        updateBeam()
     }
 
     /// Leaves the page behind the messages to the screen this chat stands on, which then wears the chat's style from

@@ -40,7 +40,6 @@ extension ChatViewController: ChatInputViewDelegate {
                 input.sendFailed(Self.describe(error))
                 MidgarLog.notice("Chat send failed: \(error)", category: .chat)
             }
-            self.onComposerSummaryChanged?()
         }
     }
 

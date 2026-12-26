@@ -10,7 +10,7 @@ struct LeavingChat {
 }
 
 /// The tab as one page. The chat in front decides how all of it looks: the page runs behind the bars and the capsules to
-/// every edge of the screen, and the bars, the message field and the capsules take their colors from it. Beside one
+/// every edge of the screen, and the bars and the capsules take their colors from it. Beside one
 /// another on an iPad each chat keeps its own page in its column, and the tab wears the one picked last.
 extension ChatsViewController {
     func setUpPage() {
@@ -104,8 +104,6 @@ extension ChatsViewController {
         }
         let foot = { [weak self] in
             guard let self else { return }
-            self.composerAccessoryView.overrideUserInterfaceStyle = look?.appearance ?? .unspecified
-            self.composerAccessoryView.accent = look?.accent
             (self.tabBarController as? RootTabBarController)?.wear(look)
         }
         guard animated else {
@@ -194,7 +192,13 @@ extension ChatsViewController {
         case .mentions:
             let unseen = model.unseenMentions
             let paint = (page.style ?? .plain).capsulePaint(page: pageInk, text: pageText, fallback: fallback)
-            return ChatChip(title: String(localized: "Mentions"), symbol: "at", count: unseen, alert: unseen > 0, paint: paint, isDark: isPageDark)
+            return ChatChip(
+                title: String(localized: "Mentions"), showsTitle: !standsInBarRow, symbol: "at", count: unseen, alert: unseen > 0,
+                paint: paint, isDark: isPageDark
+            )
+        case .add:
+            let paint = (page.style ?? .plain).capsulePaint(page: pageInk, text: pageText, fallback: fallback)
+            return ChatChip(title: String(localized: "Add a Chat"), showsTitle: false, symbol: "plus", paint: paint, isDark: isPageDark)
         case .chat(let id):
             let session = model.session(for: id)
             let style = styles.style(for: id)
@@ -216,7 +220,7 @@ extension ChatsViewController {
     /// Busy chats change the model several times a second; the strip is applied again only when its capsules or their
     /// order changed, and then only those that look different are redrawn.
     func updateStrip(animated: Bool) {
-        let items: [StripItem] = [.mentions] + model.entries.map { .chat($0.id) }
+        let items: [StripItem] = [.mentions] + model.entries.map { .chat($0.id) } + [.add]
         let states = Dictionary(uniqueKeysWithValues: items.map { ($0, chip(for: $0)) })
         let before = chipStates
         let current = stripSource.snapshot()

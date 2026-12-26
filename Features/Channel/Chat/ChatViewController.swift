@@ -38,22 +38,17 @@ final class ChatViewController: UIViewController {
     }
     private(set) var composerIfLoaded: ChatInputView?
 
-    /// Where the composer sits: in the chat, folded into the tab bar's accessory while the viewer is not writing, or
-    /// out of sight at the chat's foot, which runs to the bottom of the screen. Folded either way, it opens above the
-    /// keyboard once they start.
+    /// Where the composer sits: in the chat, or out of sight at the chat's foot while the viewer is not writing, so the
+    /// chat runs to the bottom of the screen; it comes up with the keyboard once they start.
     enum ComposerDock {
         case inline
-        case tabAccessory
         case foot
     }
 
     private(set) var composerDock: ComposerDock = .inline
     /// Whether the composer stays out of sight until the viewer starts writing, as over a full-screen picture.
     private(set) var hidesIdleComposer = false
-    /// Told when what the folded composer shows changed: the placeholder, an unsent draft, or signing in.
-    var onComposerSummaryChanged: (() -> Void)?
     var composerOpen = false
-    private var floatingGeometry: (inset: CGFloat, height: CGFloat) = (20, 48)
     var dockedBottom: NSLayoutConstraint?
     var foldedBottom: NSLayoutConstraint?
     var foldedOverKeyboard: NSLayoutConstraint?
@@ -94,6 +89,7 @@ final class ChatViewController: UIViewController {
     let moderationBar = ModerationBar()
     var composerKeyboardBottom: NSLayoutConstraint?
     var composerUnderKeyboard: NSLayoutConstraint?
+    var composerOverBars: NSLayoutConstraint?
     var keyboardAnchor: KeyboardAnchorView?
     var foot = FootMotion()
     private var moderationBarHeight: NSLayoutConstraint?
@@ -190,6 +186,7 @@ final class ChatViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         if !isAnonymous && !isReadOnly { composer.setEmoteKeyboardPageLeading(foldPageLeading) }
+        standOverBars()
         applyListInsets()
         let width = collectionView.bounds.width
         guard width > 0, width != lastLayoutWidth else { return }
@@ -449,7 +446,6 @@ final class ChatViewController: UIViewController {
             if self.foldsIdleComposer, self.composerOpen != editing {
                 self.composerOpen = editing
                 self.applyComposerPlacement(animated: true)
-                if !editing { self.onComposerSummaryChanged?() }
             }
             if editing, self.isPaused { self.returnToNewest() }
             self.delegate?.chatViewController(self, isComposing: editing)
@@ -483,10 +479,13 @@ final class ChatViewController: UIViewController {
         foldedBottom?.priority = .defaultHigh
         foldedOverKeyboard = moderationBar.bottomAnchor.constraint(lessThanOrEqualTo: keyboardTop)
         barOnFoot = moderationBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
+        barOnFoot?.priority = .defaultHigh
         let aboveBar = collectionView.bottomAnchor.constraint(equalTo: moderationBar.topAnchor)
         listAboveBar = aboveBar
         listToScreenBottom = collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         let keyboardBottom = composer.bottomAnchor.constraint(equalTo: keyboardTop)
+        keyboardBottom.priority = .defaultHigh
+        composerOverBars = composer.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor)
         composerKeyboardBottom = keyboardBottom
         composerUnderKeyboard = composer.topAnchor.constraint(equalTo: keyboardTop)
         NSLayoutConstraint.activate([
@@ -522,14 +521,6 @@ final class ChatViewController: UIViewController {
         !isAnonymous && !isReadOnly
     }
 
-    var composerPlaceholder: String {
-        canCompose ? composer.placeholderText : String(localized: "Log in to chat")
-    }
-
-    var composerDraft: String {
-        canCompose ? composer.draftText : ""
-    }
-
     func setComposerDock(_ dock: ComposerDock) {
         guard dock != composerDock else { return }
         composerDock = dock
@@ -540,7 +531,7 @@ final class ChatViewController: UIViewController {
     }
 
     /// Keeps the composer, or the sign-in bar, out of sight while the viewer is not writing and gives the chat its
-    /// whole height; writing opens the composer above the keyboard as the tab bar's folded one does.
+    /// whole height; writing opens the composer above the keyboard.
     func setHidesIdleComposer(_ hides: Bool) {
         guard hides != hidesIdleComposer else { return }
         hidesIdleComposer = hides
@@ -549,21 +540,10 @@ final class ChatViewController: UIViewController {
         applyComposerPlacement(animated: false)
     }
 
-    /// The folded composer's side inset and height in this chat's coordinates, so the open composer floats as the same
-    /// capsule.
-    func setFloatingComposerGeometry(horizontalInset: CGFloat, height: CGFloat) {
-        let next = (inset: horizontalInset.rounded(), height: height.rounded())
-        guard next != floatingGeometry else { return }
-        floatingGeometry = next
-        guard isViewLoaded else { return }
-        applyComposerStyle()
-    }
-
     private func applyComposerStyle() {
         guard canCompose else { return }
         switch composerDock {
         case .inline: composer.setStyle(.bar)
-        case .tabAccessory: composer.setStyle(.floating(horizontalInset: floatingGeometry.inset, height: floatingGeometry.height))
         case .foot: composer.setStyle(.capsule(horizontalInset: ChatMetrics.footComposerInset, height: ChatMetrics.footComposerHeight))
         }
     }
@@ -608,10 +588,7 @@ final class ChatViewController: UIViewController {
             .sink { [weak self] state in
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    if !self.isAnonymous {
-                        self.composer.setRoomState(state)
-                        self.onComposerSummaryChanged?()
-                    }
+                    if !self.isAnonymous { self.composer.setRoomState(state) }
                 }
             }
             .store(in: &cancellables)

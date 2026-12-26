@@ -3,7 +3,9 @@ import Combine
 import EmbrCore
 import MidgarCore
 
-/// The Chats tab: chats kept open without their video, in a strip across the top with unread and highlight counts.
+/// The Chats tab: chats kept open without their video, in a strip across the top with unread and highlight counts. On a
+/// phone the strip stands in the bar's own row (`ChatsViewController+Row`), and every chat has its foot as on a stream's
+/// page: its composer out of sight until a tap or a pull brings it up with the keyboard.
 /// The phone shows the chat in front; a wide iPad shows up to three side by side, the ones picked most recently. The
 /// strip starts with Mentions, everything that stood out for the viewer in any open chat. Each chat can wear a style
 /// of its own (`ChatStyleStore`), opened from the brush in the bar, its column header or its chip. The whole tab wears
@@ -13,12 +15,15 @@ final class ChatsViewController: UIViewController {
     enum StripItem: Hashable {
         case mentions
         case chat(String)
+        /// The way to one more chat, after the last.
+        case add
 
         /// What the strip's stage knows the capsule by.
         var stageID: String {
             switch self {
             case .mentions: "mentions"
             case .chat(let id): id
+            case .add: "add"
             }
         }
     }
@@ -40,13 +45,21 @@ final class ChatsViewController: UIViewController {
     var barTurns: [DispatchWorkItem] = []
     /// Whether the page has been dressed since the tab was built; the first dressing is not an event.
     var isDressed = false
-    private lazy var styleItem = UIBarButtonItem(
-        image: UIImage(systemName: "paintbrush.pointed"),
-        primaryAction: UIAction(title: String(localized: "Style Chat")) { [weak self] _ in self?.styleSelectedChat() }
-    )
+    lazy var styleItem: UIBarButtonItem = {
+        let name = String(localized: "Style Chat")
+        let item = UIBarButtonItem(
+            image: UIImage(systemName: "paintbrush.pointed"),
+            primaryAction: UIAction(title: name) { [weak self] _ in self?.styleSelectedChat() }
+        )
+        item.accessibilityLabel = name
+        return item
+    }()
     private var drewEyeToStyle = false
     var strip: ChatStripView!
-    private var stripHeight: NSLayoutConstraint!
+    var stripHeight: NSLayoutConstraint!
+    var stripPlace: StripPlace!
+    /// Whether the capsules stand between the bar's buttons rather than in a row of their own under it.
+    var standsInBarRow = false
     private var columnsUnderStrip: NSLayoutConstraint!
     private var columnsAtTop: NSLayoutConstraint!
     private var writingRoom: WritingRoom?
@@ -56,16 +69,6 @@ final class ChatsViewController: UIViewController {
     let columns = UIStackView()
     private let emptyState = UIStackView()
     var controllers: [String: ChatViewController] = [:]
-    lazy var composerAccessoryView: ChatComposerAccessoryView = {
-        let accessory = ChatComposerAccessoryView()
-        accessory.onCompose = { [weak self] emotes in
-            self?.syncFloatingComposer()
-            self?.frontChat?.focusComposer(emotes: emotes)
-        }
-        accessory.onLayout = { [weak self] in self?.syncFloatingComposer() }
-        return accessory
-    }()
-    private var composerAccessory: AnyObject?
     var isOnScreen = false
     private var controllerSessions: [String: ChatsModel.Session] = [:]
     var columnViews: [String: ChatColumnView] = [:]
@@ -97,13 +100,7 @@ final class ChatsViewController: UIViewController {
         super.viewDidLoad()
         setUpPage()
         navigationItem.largeTitleDisplayMode = .never
-        navigationItem.rightBarButtonItems = [
-            UIBarButtonItem(
-                image: UIImage(systemName: "plus"),
-                primaryAction: UIAction(title: String(localized: "Add a Chat")) { [weak self] _ in self?.presentPicker() }
-            ),
-            styleItem,
-        ]
+        navigationItem.rightBarButtonItem = styleItem
         keepTitleWhole()
         setUpStrip()
         setUpColumns()
@@ -115,6 +112,10 @@ final class ChatsViewController: UIViewController {
         styles.changes
             .receive(on: DispatchQueue.main)
             .sink { [weak self] channelID in self?.applyStyles(only: channelID) }
+            .store(in: &cancellables)
+        ChatBeamStore.shared.changes
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.controllers.values.forEach { $0.setBeam(ChatBeamStore.shared.beam(for: nil)) } }
             .store(in: &cancellables)
         model.arrivals
             .sink { [weak self] arrival in self?.capsules.note(messages: arrival.count, in: arrival.channelID) }
@@ -133,7 +134,7 @@ final class ChatsViewController: UIViewController {
         super.viewWillAppear(animated)
         isOnScreen = true
         dressBars(animated: animated)
-        updateComposerAccessory(animated: animated)
+        view.setNeedsLayout()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -149,7 +150,7 @@ final class ChatsViewController: UIViewController {
         isOnScreen = false
         undressBars()
         navigationController?.setNavigationBarHidden(false, animated: animated)
-        updateComposerAccessory(animated: animated)
+        leaveBarRow()
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -187,50 +188,8 @@ final class ChatsViewController: UIViewController {
         scheduleRender()
     }
 
-    /// On a phone-shaped window with a bar across the bottom, the chat in front writes from the tab bar itself: its
-    /// composer folds into the tab bar's accessory, in the same glass, and opens above the keyboard when tapped. A
-    /// vertical bar's accessory floats over the fold and the chat columns, so there the composer stays in each column.
-    private var foldsComposerIntoTabBar: Bool {
-        guard #available(iOS 26.0, *) else { return false }
-        guard tabBarController != nil, !VerticalBar.isPresent(in: traitCollection) else { return false }
-        return !OrientationCoordinator.usesTabletLayout(for: view.bounds.size)
-    }
-
-    private var frontChat: ChatViewController? {
+    var frontChat: ChatViewController? {
         shown.first.flatMap { controllers[$0] }
-    }
-
-    /// Shows the folded composer while this tab is on screen with a chat open, and takes it away otherwise, since
-    /// the accessory belongs to the whole tab bar.
-    private func updateComposerAccessory(animated: Bool) {
-        guard #available(iOS 26.0, *), let tabBarController else { return }
-        let wanted = foldsComposerIntoTabBar && isOnScreen && !shown.isEmpty
-        if wanted {
-            refreshComposerAccessory()
-            if composerAccessory == nil || tabBarController.bottomAccessory !== composerAccessory {
-                let accessory = UITabAccessory(contentView: composerAccessoryView)
-                composerAccessory = accessory
-                tabBarController.setBottomAccessory(accessory, animated: animated)
-            }
-        } else if let accessory = composerAccessory {
-            composerAccessory = nil
-            if tabBarController.bottomAccessory === accessory {
-                tabBarController.setBottomAccessory(nil, animated: animated)
-            }
-        }
-    }
-
-    /// Hands the folded composer's frame to the chat in front, so its open composer floats in the same place and
-    /// shape. The chats stand deeper than the page and take the phone's new width later, so they are laid out first.
-    /// Where the folded composer does not lie inside the chat, because it spans two of them, the open one keeps a small
-    /// distance to the chat's edges.
-    private func syncFloatingComposer() {
-        guard let chat = frontChat, chat.isViewLoaded, composerAccessoryView.window != nil else { return }
-        columns.layoutIfNeeded()
-        let frame = composerAccessoryView.convert(composerAccessoryView.bounds, to: chat.view)
-        guard frame.width > 0, frame.height > 0 else { return }
-        let sides = min(frame.minX, chat.view.bounds.width - frame.maxX)
-        chat.setFloatingComposerGeometry(horizontalInset: sides > 0 ? sides : ChatMetrics.footComposerInset, height: frame.height)
     }
 
     /// On a phone held sideways the strip, the chats' headers and the keyboard left no room for the message field, let
@@ -241,7 +200,7 @@ final class ChatsViewController: UIViewController {
         let isWriting = shown.contains { controllers[$0]?.isComposing == true }
         let isLow = OrientationCoordinator.isSideways(view.bounds.size)
         let makes = isWriting && (writingRoom?.height).map { (makesRoom && isLow) || $0 < roomToKeepStrip } ?? false
-        if isOnScreen { navigationController?.setNavigationBarHidden(makes && isLow, animated: true) }
+        if isOnScreen { navigationController?.setNavigationBarHidden(makes && (isLow || standsInBarRow), animated: true) }
         guard makes != makesRoom else { return }
         makesRoom = makes
         columnsUnderStrip.isActive = false
@@ -256,20 +215,16 @@ final class ChatsViewController: UIViewController {
     /// keyboard.
     private var roomToKeepStrip: CGFloat {
         let headers = shown.count > 1 ? ChatColumnView.headerRoom : 0
-        return stripHeight.constant + headers + WritingRoom.needed
+        return (standsInBarRow ? 0 : stripHeight.constant) + headers + WritingRoom.needed
     }
 
     private func showHeaders() {
         columnViews.values.forEach { $0.setShowsHeader(shown.count > 1 && !makesRoom) }
     }
 
-    private func refreshComposerAccessory() {
-        guard let chat = frontChat else { return }
-        composerAccessoryView.show(placeholder: chat.composerPlaceholder, draft: chat.composerDraft, canCompose: chat.canCompose)
-    }
-
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        layOutRow()
         applyFoldToColumns()
         layOutPage()
         let fits = columnCapacity
@@ -277,9 +232,7 @@ final class ChatsViewController: UIViewController {
             lastCapacity = fits
             render()
         }
-        updateComposerAccessory(animated: false)
         makeRoomToWrite()
-        syncFloatingComposer()
     }
 
     private var lastCapacity = 1
@@ -303,9 +256,8 @@ final class ChatsViewController: UIViewController {
         }
         var constraints: [NSLayoutConstraint] = []
         if let vertical, case .vertical(let minX, let maxX) = vertical, chats.count > 1 {
-            let insets = view.safeAreaInsets
-            let leadingWidth = minX - insets.left
-            let trailingWidth = view.bounds.width - insets.right - maxX
+            let leadingWidth = minX - columns.frame.minX
+            let trailingWidth = columns.frame.maxX - maxX
             if leadingWidth >= 220, trailingWidth >= 220 {
                 constraints.append(first.widthAnchor.constraint(equalToConstant: leadingWidth))
                 let reference = chats[1]
@@ -348,10 +300,14 @@ final class ChatsViewController: UIViewController {
         }
         let configuration = UICollectionViewCompositionalLayoutConfiguration()
         configuration.scrollDirection = .horizontal
+        configuration.contentInsetsReference = .none
         layout.configuration = configuration
         strip = ChatStripView(frame: .zero, collectionViewLayout: layout)
         strip.onLayout = { [weak self] in self?.layOutCapsules() }
         strip.backgroundColor = .clear
+        strip.contentInsetAdjustmentBehavior = .never // duo-audit:ignore the strip keeps clear of the bar's buttons by itself
+        strip.alwaysBounceHorizontal = true
+        strip.staysClearUnderBar()
         strip.showsHorizontalScrollIndicator = false
         strip.clipsToBounds = false
         capsules.layer.zPosition = -1
@@ -373,7 +329,7 @@ final class ChatsViewController: UIViewController {
 
     /// Capsules grow with the reader's letters, and the strip with them; small letters leave them tall enough for a
     /// channel's picture and a finger.
-    nonisolated private static var chipHeight: CGFloat {
+    nonisolated static var chipHeight: CGFloat {
         max(34, UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 36).rounded())
     }
 
@@ -382,6 +338,7 @@ final class ChatsViewController: UIViewController {
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: ChatsViewController, _) in
             controller.stripHeight.constant = Self.chipHeight + 12
             controller.strip.collectionViewLayout.invalidateLayout()
+            controller.view.setNeedsLayout()
         }
         columns.axis = .horizontal
         columns.distribution = .fill
@@ -392,15 +349,11 @@ final class ChatsViewController: UIViewController {
         columnsUnderStrip = columns.topAnchor.constraint(equalTo: strip.bottomAnchor)
         columnsAtTop = columns.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
         NSLayoutConstraint.activate([
-            strip.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            strip.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            strip.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             stripHeight,
             columnsUnderStrip,
-            columns.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            columns.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            columns.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            columns.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
+        stripPlace = StripPlace(strip: strip, columns: columns, in: view)
         writingRoom = WritingRoom(on: view) { [weak self] in self?.makeRoomToWrite() }
     }
 
@@ -473,7 +426,6 @@ final class ChatsViewController: UIViewController {
         dressColumns()
         if case .wearing(let worn, _) = styles.taste, !ids.contains(worn) { styles.endVisit(closing: worn) }
         styleItem.isHidden = ids.isEmpty
-        updateComposerAccessory(animated: true)
         setHidden(emptyState, !ids.isEmpty)
         setHidden(columns, ids.isEmpty)
         setHidden(strip, ids.isEmpty && model.mentions.isEmpty)
@@ -497,8 +449,6 @@ final class ChatsViewController: UIViewController {
         dressColumns()
         columnViews.values.forEach { $0.setStandsOnPage(shown.count <= 1) }
         view.layoutIfNeeded()
-        updateComposerAccessory(animated: false)
-        syncFloatingComposer()
     }
 
     private func setHidden(_ view: UIView, _ hidden: Bool) {
@@ -556,13 +506,8 @@ final class ChatsViewController: UIViewController {
             chat.delegate = self
             let entry = session.entry
             chat.pageToShare = { _ in .channel(id: entry.id, login: entry.login, name: entry.name) }
-            if foldsComposerIntoTabBar {
-                chat.setComposerDock(.tabAccessory)
-                chat.onComposerSummaryChanged = { [weak self, weak chat] in
-                    guard let self, let chat, chat === self.frontChat else { return }
-                    self.refreshComposerAccessory()
-                }
-            }
+            chat.setComposerDock(.foot)
+            chat.setBeam(ChatBeamStore.shared.beam(for: nil))
             controllers[id] = chat
             controllerSessions[id] = session
             return chat
@@ -607,8 +552,8 @@ final class ChatsViewController: UIViewController {
                 }
             }
         case "tap":
-            let tapped = composerAccessoryView.tapFieldForTesting()
-            MidgarLog.info("chats: folded composer tap reached the field: \(tapped)", category: .chat)
+            let answer = frontChat?.tapChatForTesting() ?? "no chat"
+            MidgarLog.info("chats: a tap on the chat \(answer) its composer", category: .chat)
         case "draft":
             frontChat?.focusComposer()
             frontChat?.composeForScreenshot(draft: "see you all at the finals tonight", reply: false)
@@ -618,7 +563,7 @@ final class ChatsViewController: UIViewController {
     }
     #endif
 
-    private func presentPicker() {
+    func presentPicker() {
         let picker = ChatPickerViewController { [weak self] entry in
             self?.model.open(entry)
         }
@@ -716,12 +661,14 @@ extension ChatsViewController: UICollectionViewDelegate {
         Haptics.selection()
         switch stripSource.itemIdentifier(for: indexPath) {
         case .mentions: presentMentions()
+        case .add: presentPicker()
         case .chat(let id):
             pourOrigin = middle(of: .chat(id))
             if shown.count == 1, shown.first == id, let entry = model.entries.first(where: { $0.id == id }) {
                 presentChatActions(for: entry, from: collectionView.cellForItem(at: indexPath))
             } else {
                 model.select(id)
+                reveal(id)
             }
         case nil: break
         }
@@ -764,16 +711,6 @@ extension ChatsViewController: UICollectionViewDelegate {
 }
 
 extension ChatsViewController: ChatViewControllerDelegate {
-    /// While the chat in front writes above the keyboard, the folded copy in the tab bar steps aside, so a hardware
-    /// keyboard, which leaves the tab bar on screen, never shows two composers.
-    func chatViewController(_ controller: ChatViewController, isComposing: Bool) {
-        guard controller === frontChat else { return }
-        composerAccessoryView.isUserInteractionEnabled = !isComposing
-        UIView.animate(withDuration: 0.2) {
-            self.composerAccessoryView.alpha = isComposing ? 0 : 1
-        }
-    }
-
     func chatViewController(_ controller: ChatViewController, didTapUsername user: ChatUser) {
         let profile = ProfileSheetViewController(login: user.login, navigator: navigationController)
         SheetShape.prepare(profile, from: self)

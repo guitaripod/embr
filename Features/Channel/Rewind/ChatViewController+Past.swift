@@ -11,7 +11,6 @@ extension ChatViewController {
         pastPill.show(shown)
         lookTastePill.givesWay = shown != nil || !newMessagesPill.isHidden
         composerIfLoaded?.writesAhead = shown == .past
-        onComposerSummaryChanged?()
         applyPillRoom()
     }
 

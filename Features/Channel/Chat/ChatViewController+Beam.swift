@@ -29,7 +29,7 @@ extension ChatViewController {
         }
         let beam = beamView ?? makeBeamView()
         beam.isHidden = false
-        beam.show(beamChoice)
+        beam.show(beamChoice, accent: Theme.roomAccent)
         beam.rest(placement != .foot && !beamRunsForCheck)
     }
 

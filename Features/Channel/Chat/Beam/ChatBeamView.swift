@@ -30,7 +30,7 @@ final class ChatBeamView: UIView {
                 MainActor.assumeIsolated { self?.applyMotion() }
             },
         ]
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self, _: UITraitCollection) in
+        registerForTraitChanges([UITraitUserInterfaceStyle.self, RoomAccentTrait.self]) { (self: Self, _: UITraitCollection) in
             self.applyLook()
         }
     }

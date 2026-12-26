@@ -5,46 +5,6 @@ import MidgarCore
 import MidgarUI
 
 extension ChannelViewController {
-    /// `SHOT_CHATBACK=<points>` reads the chat back that far at `SHOT_CHATBACKAT` seconds, to see the lines fade past
-    /// the foot, and `SHOT_CHATSEARCH=<text>` looks for that a second and a half later; `SHOT_SENTAHEAD=<seconds>` says
-    /// that a message went to the live chat while the list shows the past; `SHOT_FOOTCYCLES=<n>` taps the chat open and
-    /// shut n times from `SHOT_FOOTAT` seconds, a tap every `SHOT_FOOTSTEP` seconds, logging `Chat foot tap:` each time,
-    /// for a frame watch over the composer's comings and goings, or opens it by a pull with `SHOT_FOOTPULL=1`;
-    /// `SHOT_FOOTTRACE=1` measures each one (`ChatFootTrace`).
-    private func poseChatFootForScreenshot() {
-        if let points = ScreenshotRouter.option("ChatBack").flatMap(Double.init) {
-            let at = ScreenshotRouter.option("ChatBackAt").flatMap(Double.init) ?? 4
-            DispatchQueue.main.asyncAfter(deadline: .now() + at) { [weak self] in
-                self?.chatController?.readBackForScreenshot(points: points)
-            }
-            if let text = ScreenshotRouter.option("ChatSearch") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + at + 1.5) { [weak self] in self?.chatController?.searchForScreenshot(text) }
-            }
-        }
-        if let at = ScreenshotRouter.option("SentAhead").flatMap(Double.init) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + at) { [weak self] in self?.chatController?.confirmSentAhead() }
-        }
-        guard let cycles = ScreenshotRouter.option("FootCycles").flatMap(Int.init) else { return }
-        let start = ScreenshotRouter.option("FootAt").flatMap(Double.init) ?? 5
-        let step = ScreenshotRouter.option("FootStep").flatMap(Double.init) ?? 1.2
-        for tap in 0..<(cycles * 2) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + start + Double(tap) * step) { [weak self] in
-                guard let chat = self?.chatController else { return }
-                if ChatFootTrace.isOn { ChatFootTrace.shared.begin("\(tap + 1)", chat: chat) }
-                let started = CACurrentMediaTime()
-                let pulls = ScreenshotRouter.option("FootPull") == "1" && !chat.composerOpen
-                let outcome = pulls ? chat.pullChatForTesting() : chat.tapChatForTesting()
-                let spent = (CACurrentMediaTime() - started) * 1000
-                MidgarLog.notice(String(format: "Chat foot tap %d: %@ in %.1f ms on the main thread", tap + 1, outcome, spent), category: .app)
-                if tap == cycles * 2 - 1 {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                        MidgarFrameWatch.shared.report("over \(cycles) chat foot cycles")
-                    }
-                }
-            }
-        }
-    }
-
     /// `SHOT_BEAM=<preset>` shows a beam in memory only, as a member's own, or as today's taste with
     /// `SHOT_BEAMWORN=1`; `SHOT_BEAMSURGE=<seconds>` sweeps it as a sub would; `SHOT_BEAMSHEET=<seconds>` opens its
     /// sheet (`SHOT_BEAMTEMPLATE`, `SHOT_BEAMSCROLL` pose the sheet).
@@ -80,7 +40,7 @@ extension ChannelViewController {
         }
         stepFullscreenLayoutsForScreenshot()
         poseEventCardForScreenshot()
-        poseChatFootForScreenshot()
+        ChatFootTrace.pose { [weak self] in self?.chatController }
         if let expanded = ScreenshotRouter.option("InfoExpanded") {
             infoView.setExpanded(expanded == "1", animated: false)
         }

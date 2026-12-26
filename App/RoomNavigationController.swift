@@ -17,6 +17,24 @@ final class RoomNavigationController: UINavigationController {
 
     private var fit: Fit?
 
+    override init(rootViewController: UIViewController) {
+        super.init(navigationBarClass: RoomNavigationBar.self, toolbarClass: nil)
+        viewControllers = [rootViewController]
+    }
+
+    override init(nibName nibNameOrNil: String?, bundle nibBundleOrNil: Bundle?) {
+        super.init(nibName: nibNameOrNil, bundle: nibBundleOrNil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// Gives the part of the bar's row between its buttons to the page, which has something of its own standing there; nil
+    /// takes it back.
+    func openBar(over opening: ClosedRange<CGFloat>?) {
+        (navigationBar as? RoomNavigationBar)?.opening = opening
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         if #available(iOS 26.0, *) { fitSmallTitle() }
@@ -38,5 +56,14 @@ final class RoomNavigationController: UINavigationController {
         var text = AttributedString(title)
         text.uiKit.font = WholeWords.font(.preferredFont(forTextStyle: .headline, compatibleWith: traits), for: title, in: wanted.room)
         item.attributedTitle = text
+    }
+}
+
+/// A bar that lets touches between its buttons through to the page under it, where the page has asked for that.
+private final class RoomNavigationBar: UINavigationBar {
+    var opening: ClosedRange<CGFloat>?
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        super.point(inside: point, with: event) && opening?.contains(point.x) != true
     }
 }

@@ -4,6 +4,8 @@ import UIKit
 /// What one capsule in the Chats strip shows; the strip redraws a capsule only when this changes.
 struct ChatChip: Equatable {
     var title: String
+    /// Whether the capsule writes its name, or leaves it to its symbol where room is short.
+    var showsTitle = true
     var symbol: String?
     var count = 0
     var alert = false
@@ -19,7 +21,7 @@ struct ChatChip: Equatable {
     /// What decides the capsule's width: a count that only changes value or color is redrawn in place, without asking
     /// the strip to measure its capsules again.
     var widthKey: String {
-        "\(title)|\(symbol ?? "")|\(avatar != nil)|\(ChatChipCell.badgeText(count)?.count ?? 0)"
+        "\(title)|\(showsTitle)|\(symbol ?? "")|\(avatar != nil)|\(ChatChipCell.badgeText(count)?.count ?? 0)"
     }
 
     func figure(id: String, frame: CGRect, isPressed: Bool) -> ChatCapsuleFigure {
@@ -136,6 +138,7 @@ final class ChatChipCell: UICollectionViewCell {
     private func write(_ next: ChatChip) {
         showAvatar(next.avatar)
         if titleLabel.text != next.title { titleLabel.text = next.title }
+        if titleLabel.isHidden == next.showsTitle { titleLabel.isHidden = !next.showsTitle }
         if next.symbol != shownSymbol {
             shownSymbol = next.symbol
             icon.image = next.symbol.flatMap { UIImage(systemName: $0) }
@@ -199,17 +202,6 @@ final class ChatChipCell: UICollectionViewCell {
             guard let self, !Task.isCancelled, self.shownAvatar == url else { return }
             self.avatar.image = image
         }
-    }
-}
-
-/// The strip itself, which says whenever it has laid its capsules out: it measures them as they come on screen, later than
-/// the page around it.
-final class ChatStripView: UICollectionView {
-    var onLayout: (() -> Void)?
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        onLayout?()
     }
 }
 

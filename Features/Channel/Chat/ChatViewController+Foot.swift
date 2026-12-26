@@ -3,8 +3,8 @@ import MidgarCore
 import MidgarUI
 
 extension ChatViewController {
-    /// What holds the bottom of the chat right now: the open composer, the safe area while the composer is folded
-    /// elsewhere, or nothing at all while it rests at the foot and the list runs to the screen's edge.
+    /// What holds the bottom of the chat right now: the open composer, the safe area while the composer is hidden over a
+    /// full-screen picture, or nothing at all while it rests at the foot and the list runs to the screen's edge.
     enum Placement {
         case docked
         case folded
@@ -52,7 +52,6 @@ extension ChatViewController {
     var foldsIdleComposer: Bool {
         switch composerDock {
         case .inline: hidesIdleComposer
-        case .tabAccessory: true
         case .foot: !UIAccessibility.isVoiceOverRunning
         }
     }
@@ -62,13 +61,13 @@ extension ChatViewController {
         return composerDock == .foot ? .foot : .folded
     }
 
-    /// Folded, the composer gives the chat's bottom edge to the tab bar's accessory, or to the foot, where the list
-    /// runs to the screen's edge with its newest line on the safe area's; open, the composer rides the keyboard and
-    /// the chat ends at its top. The sign-in bar stays at the foot, the only way in to chat while signed out.
+    /// Folded, the composer gives the chat's bottom edge to the foot, where the list runs to the screen's edge with its
+    /// newest line just over it, or over the bar that stands there; open, the composer rides the keyboard and the chat
+    /// ends at its top. The sign-in bar stays at the foot, the only way in to chat while signed out.
     func applyComposerPlacement(animated: Bool) {
         guard !isReadOnly else { return }
         if isAnonymous {
-            let hidesBar = composerDock == .tabAccessory || hidesIdleComposer || beamRunsForCheck
+            let hidesBar = hidesIdleComposer || beamRunsForCheck
             guestBar.isHidden = hidesBar
             dockedBottom?.isActive = !hidesBar
             foldedBottom?.isActive = hidesBar
@@ -108,7 +107,8 @@ extension ChatViewController {
         let constraints: [(NSLayoutConstraint?, Bool)] = [
             (dockedBottom, target == .docked),
             (foldedBottom, target == .folded),
-            (foldedOverKeyboard, target == .folded),
+            (foldedOverKeyboard, target != .docked),
+            (composerOverBars, target == .docked),
             (barOnFoot, target == .foot),
             (listAboveBar, target != .foot),
             (listToScreenBottom, target == .foot),
@@ -242,10 +242,23 @@ extension ChatViewController {
     }
 
     /// The room under the newest line while the composer rests at the foot: down to the screen's edge but for a little,
-    /// or everything below the moderation bar's top when the bar, or a pill standing on it, is there.
+    /// or everything below the moderation bar's top when the bar, a pill standing on it, the tab bar or the keyboard of
+    /// the chat beside this one is there.
     private var footResting: CGFloat {
-        guard moderationBar.frame.height > 0 || pillRoom > 0 else { return ChatMetrics.footRoom }
+        guard moderationBar.frame.height > 0 || pillRoom > 0 || barsOverFoot > 0 || keyboardAnchor?.isLifted == true else { return ChatMetrics.footRoom }
         return max(ChatMetrics.footRoom, view.bounds.maxY - moderationBar.frame.minY)
+    }
+
+    /// How much of the chat's foot lies under the tab bar or a stream that floats over it, up from the screen's edge; zero
+    /// where only the home indicator is.
+    private var barsOverFoot: CGFloat {
+        let covered = view.safeAreaInsets.bottom
+        return covered > (view.window?.safeAreaInsets.bottom ?? covered) + 1 ? covered : 0
+    }
+
+    /// Keeps the open composer above the tab bar when no keyboard lifts it there, as with a hardware one.
+    func standOverBars() {
+        composerOverBars?.constant = -barsOverFoot
     }
 
     @objc func voiceOverChanged() {
@@ -324,7 +337,6 @@ extension ChatViewController {
         guard foldsIdleComposer, composerOpen, composer.isEditing else { return }
         composerOpen = false
         applyComposerPlacement(animated: true)
-        onComposerSummaryChanged?()
     }
 
     /// How far the list is pulled up past its newest line, which is the list's top since it runs upside down.

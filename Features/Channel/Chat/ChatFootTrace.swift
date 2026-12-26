@@ -1,5 +1,6 @@
 #if DEBUG
 import MidgarCore
+import MidgarUI
 import UIKit
 
 /// Follows the foot composer, the keyboard and the newest line through one opening or closing, frame by frame, from
@@ -126,6 +127,49 @@ final class ChatFootTrace: NSObject {
         }.max() ?? 0
         return String(format: "moved from %.0f to %.0f ms, %.1f pt loose above the keyboard, %.1f pt backwards, %d late frames on the way, longest %.1f ms",
                       starts, rests, max(0, loose), max(0, backwards), late, longest)
+    }
+}
+
+extension ChatFootTrace {
+    /// Poses and measures the foot of a chat, on a stream's page and in the Chats tab.
+    /// `SHOT_CHATBACK=<points>` reads the chat back that far at `SHOT_CHATBACKAT` seconds, to see the lines fade past
+    /// the foot, and `SHOT_CHATSEARCH=<text>` looks for that a second and a half later; `SHOT_SENTAHEAD=<seconds>` says
+    /// that a message went to the live chat while the list shows the past; `SHOT_FOOTCYCLES=<n>` taps the chat open and
+    /// shut n times from `SHOT_FOOTAT` seconds, a tap every `SHOT_FOOTSTEP` seconds, logging `Chat foot tap:` each time,
+    /// for a frame watch over the composer's comings and goings, or opens it by a pull with `SHOT_FOOTPULL=1`;
+    /// `SHOT_FOOTTRACE=1` measures each one (`ChatFootTrace`).
+    static func pose(_ chat: @escaping @MainActor () -> ChatViewController?) {
+        if let points = ScreenshotRouter.option("ChatBack").flatMap(Double.init) {
+            let at = ScreenshotRouter.option("ChatBackAt").flatMap(Double.init) ?? 4
+            DispatchQueue.main.asyncAfter(deadline: .now() + at) {
+                chat()?.readBackForScreenshot(points: points)
+            }
+            if let text = ScreenshotRouter.option("ChatSearch") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + at + 1.5) { chat()?.searchForScreenshot(text) }
+            }
+        }
+        if let at = ScreenshotRouter.option("SentAhead").flatMap(Double.init) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + at) { chat()?.confirmSentAhead() }
+        }
+        guard let cycles = ScreenshotRouter.option("FootCycles").flatMap(Int.init) else { return }
+        let start = ScreenshotRouter.option("FootAt").flatMap(Double.init) ?? 5
+        let step = ScreenshotRouter.option("FootStep").flatMap(Double.init) ?? 1.2
+        for tap in 0..<(cycles * 2) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + start + Double(tap) * step) {
+                guard let chat = chat() else { return }
+                if ChatFootTrace.isOn { ChatFootTrace.shared.begin("\(tap + 1)", chat: chat) }
+                let started = CACurrentMediaTime()
+                let pulls = ScreenshotRouter.option("FootPull") == "1" && !chat.composerOpen
+                let outcome = pulls ? chat.pullChatForTesting() : chat.tapChatForTesting()
+                let spent = (CACurrentMediaTime() - started) * 1000
+                MidgarLog.notice(String(format: "Chat foot tap %d: %@ in %.1f ms on the main thread", tap + 1, outcome, spent), category: .app)
+                if tap == cycles * 2 - 1 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                        MidgarFrameWatch.shared.report("over \(cycles) chat foot cycles")
+                    }
+                }
+            }
+        }
     }
 }
 #endif
