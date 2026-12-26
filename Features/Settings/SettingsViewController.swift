@@ -250,10 +250,10 @@ final class SettingsViewController: SettingsPageViewController {
         )
     }
 
-    /// The way into the Midgar portal, and under it the way to write to me.
+    /// The way into the Midgar portal, and under it the ways to write to me and to rate the app.
     private func midgarCards() -> SettingsItem {
         SettingsItem(id: "midgar", title: String(localized: "More Apps"), kind: .custom {
-            let cards = UIStackView(arrangedSubviews: [MidgarEntryView(config: EmbrMidgar.shared.portalConfig), MidgarBugBoardEntryView()])
+            let cards = UIStackView(arrangedSubviews: [MidgarEntryView(config: EmbrMidgar.shared.portalConfig), MidgarFeedbackView(appStoreID: AppStoreLinks.appID)])
             cards.axis = .vertical
             cards.spacing = 12
             cards.isLayoutMarginsRelativeArrangement = true
