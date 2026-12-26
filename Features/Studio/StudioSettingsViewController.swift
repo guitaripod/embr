@@ -178,7 +178,7 @@ final class StudioSettingsViewController: SettingsPageViewController {
         } else {
             let value: String? = {
                 if case .active(let ends) = pro.weekPhase() { return String(localized: "\(StudioProWeek.daysLeft(until: ends, now: Date())) days left", comment: "Studio Pro week") }
-                return pro.product(StudioProStore.yearlyID).map { String(localized: "\($0.displayPrice) a year", comment: "Studio Pro price") }
+                return pro.plan(StudioProStore.yearlyID).price.map { String(localized: "\($0) a year", comment: "Studio Pro price") }
             }()
             proItem = SettingsItem(id: "studio.pro", title: String(localized: "Get Studio Pro", comment: "Studio settings"), icon: SettingsIcon(symbol: "sparkles", color: StudioPalette.ember), kind: .link(value: value) { presenter in
                 MidgarPaywallMoments.noteShown(placement: .settings)

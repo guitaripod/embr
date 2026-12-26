@@ -278,7 +278,7 @@ final class TVSettingsViewController: TVSettingsPageViewController, UITableViewD
                 cell.accessoryType = .disclosureIndicator
             } else {
                 content.text = String(localized: "Get Studio Pro", comment: "Studio Pro settings row")
-                content.secondaryText = pro.product(StudioProStore.yearlyID).map { String(localized: "\($0.displayPrice) a year", comment: "Studio Pro price") }
+                content.secondaryText = pro.plan(StudioProStore.yearlyID).price.map { String(localized: "\($0) a year", comment: "Studio Pro price") }
                 cell.accessoryType = .disclosureIndicator
             }
         case .restore:

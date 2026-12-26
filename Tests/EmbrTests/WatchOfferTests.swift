@@ -43,17 +43,27 @@ struct WatchOfferTests {
     private let clock = TestClock()
 
     /// A session of the app: what a launch starts with, on the state earlier sessions left.
-    private func session() -> WatchOffer {
+    private func session(campaignSpoke: Bool = false) -> WatchOffer {
         let clock = clock
         return WatchOffer(policy: MidgarOfferPolicy(
             storage: storage, firstOfferAfter: WatchOffer.firstOfferAfter, laterOfferEvery: WatchOffer.laterOfferEvery,
-            clock: { clock.now }))
+            clock: { clock.now }), campaignSpoke: { campaignSpoke })
     }
 
     private func watch(_ streams: Int, in offer: WatchOffer, isMember: Bool = false) {
         for _ in 0..<streams {
             offer.noteStreamWatched(isMember: isMember)
         }
+    }
+
+    @Test func aSessionHasOneAskWhoeverMakesIt() {
+        let quiet = session(campaignSpoke: true)
+        watch(WatchOffer.firstOfferAfter, in: quiet)
+        #expect(!quiet.isMoment(isMember: false))
+        let offer = session()
+        #expect(!offer.hasSpoken)
+        offer.noteRatingAsked()
+        #expect(offer.hasSpoken)
     }
 
     @Test func theFirstWatchedStreamEarnsNoOffer() {

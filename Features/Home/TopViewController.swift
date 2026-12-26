@@ -132,6 +132,7 @@ final class TopViewController: UIViewController {
         streamsViewModel.load()
         loadGamePage()
         foregroundRefresh.noteRefreshed()
+        CampaignRibbon.attach(to: self)
         registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (controller: TopViewController, _) in
             controller.reloadForWidthClass()
         }

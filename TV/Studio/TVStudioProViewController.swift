@@ -3,12 +3,14 @@ import Combine
 import EmbrCore
 import MidgarCommerce
 import MidgarCore
+import MidgarOffersUI
 
 /// Studio Pro's paywall on the TV: what Pro adds, the three plans with the yearly one first, Restore, and the terms.
 final class TVStudioProViewController: UIViewController {
     private let pro: StudioProStore
     private let plans = UIStackView()
     private let status = UILabel()
+    private let restoreButton = UIButton(configuration: .plain())
     private var buttons: [String: UIButton] = [:]
     private var cancellables = Set<AnyCancellable>()
     private var buying = false
@@ -35,8 +37,14 @@ final class TVStudioProViewController: UIViewController {
         refresh()
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        pro.notePlansShown()
+    }
+
+    /// The plan a campaign lowers has the focus first, and without one the yearly.
     override var preferredFocusEnvironments: [any UIFocusEnvironment] {
-        buttons[StudioProStore.yearlyID].map { [$0] } ?? []
+        buttons[pro.plans.first(where: \.isOffered)?.id ?? StudioProStore.yearlyID].map { [$0] } ?? []
     }
 
     private func build() {
@@ -71,13 +79,11 @@ final class TVStudioProViewController: UIViewController {
             buttons[id] = button
             plans.addArrangedSubview(button)
         }
-        let restore = UIButton(configuration: .plain())
-        restore.configuration?.title = String(localized: "Restore Purchases")
-        restore.addAction(UIAction { [weak self] _ in self?.restore() }, for: .primaryActionTriggered)
+        restoreButton.addAction(UIAction { [weak self] _ in self?.restore() }, for: .primaryActionTriggered)
         let close = UIButton(configuration: .plain())
         close.configuration?.title = String(localized: "Not Now", comment: "Paywall close")
         close.addAction(UIAction { [weak self] _ in self?.dismiss(animated: true) }, for: .primaryActionTriggered)
-        let small = UIStackView(arrangedSubviews: [restore, close])
+        let small = UIStackView(arrangedSubviews: [restoreButton, close])
         small.spacing = 30
         status.font = .systemFont(ofSize: 24, weight: .semibold)
         status.textColor = StudioPalette.emberLight
@@ -142,10 +148,11 @@ final class TVStudioProViewController: UIViewController {
             status.text = nil
         }
         let saving = pro.yearlySavingPercent
-        for (id, button) in buttons {
-            let product = pro.product(id)
-            let price = product?.displayPrice ?? "…"
-            switch id {
+        let plans = pro.plans
+        for plan in plans {
+            guard let button = buttons[plan.id] else { continue }
+            let price = plan.price ?? "…"
+            switch plan.id {
             case StudioProStore.yearlyID:
                 button.configuration?.title = String(localized: "Yearly · \(price) a year", comment: "Paywall plan")
                 button.configuration?.subtitle = saving.map { String(localized: "Save \($0)% against monthly", comment: "Paywall plan saving") }
@@ -156,8 +163,26 @@ final class TVStudioProViewController: UIViewController {
                 button.configuration?.title = String(localized: "Lifetime · \(price) once", comment: "Paywall plan")
                 button.configuration?.subtitle = String(localized: "Pay once, keep it for good", comment: "Paywall plan")
             }
-            button.isEnabled = product != nil && !pro.isSubscriber && !buying
+            button.configuration?.attributedSubtitle = Self.campaignLine(plan) ?? button.configuration?.attributedSubtitle
+            button.accessibilityLabel = plan.isOffered
+                ? [button.configuration?.title, plan.spokenRegularPrice, plan.badge, plan.detail].compactMap { $0 }.joined(separator: ", ")
+                : nil
+            button.isEnabled = plan.price != nil && !pro.isSubscriber && !buying
         }
+        let isOffered = plans.contains(where: \.isOffered)
+        restoreButton.configuration?.title = isOffered ? MidgarPlanOffer.alreadyHaveIt : String(localized: "Restore Purchases")
+        if isOffered, viewIfLoaded?.window != nil { pro.notePlansShown() }
+    }
+
+    /// The regular price struck through, what the campaign saves and its own line. Nil for a plan no campaign lowers.
+    private static func campaignLine(_ plan: StudioPlan) -> AttributedString? {
+        guard plan.isOffered, let regular = plan.regularPrice else { return nil }
+        var line = AttributedString(regular)
+        line.uiKit.strikethroughStyle = .single
+        for part in [plan.badge, plan.detail].compactMap({ $0 }) {
+            line += AttributedString("  ·  " + part)
+        }
+        return line
     }
 
     private func buy(_ id: String) {
@@ -166,7 +191,7 @@ final class TVStudioProViewController: UIViewController {
         refresh()
         Task { [weak self] in
             guard let self else { return }
-            let outcome = await self.pro.purchase(id, in: self.view.window?.windowScene)
+            let outcome = await self.pro.purchase(self.pro.plan(id).productID, in: self.view.window?.windowScene)
             self.buying = false
             switch outcome {
             case .purchased:

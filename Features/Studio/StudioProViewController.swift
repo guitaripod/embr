@@ -3,15 +3,18 @@ import Combine
 import EmbrCore
 import MidgarCommerce
 import MidgarCore
+import MidgarOffersUI
 
 /// Studio Pro's paywall on iPhone and iPad: what Pro adds, the three plans with the yearly one chosen and set against
 /// the monthly, one button to buy, Restore, and the terms with working links.
 final class StudioProViewController: UIViewController {
     private let pro: StudioProStore
-    private var selected = StudioProStore.yearlyID
+    /// The plan the person picked. Until they do, the one a campaign lowers stands chosen, and without one the yearly.
+    private var picked: String?
     private var planViews: [String: StudioPlanView] = [:]
     private let buyButton = UIButton(configuration: .filled())
     private let status = UILabel()
+    private lazy var restoreButton = link(String(localized: "Restore Purchases")) { [weak self] in self?.restore() }
     private var cancellables = Set<AnyCancellable>()
     private var buying = false
 
@@ -44,6 +47,11 @@ final class StudioProViewController: UIViewController {
         refresh()
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        pro.notePlansShown()
+    }
+
     private func build() {
         let scroll = UIScrollView()
         scroll.alwaysBounceVertical = true
@@ -66,7 +74,7 @@ final class StudioProViewController: UIViewController {
         for id in StudioProStore.productIDs {
             let plan = StudioPlanView()
             plan.addAction(UIAction { [weak self] _ in
-                self?.selected = id
+                self?.picked = id
                 Haptics.selection()
                 self?.refresh()
             }, for: .touchUpInside)
@@ -84,7 +92,7 @@ final class StudioProViewController: UIViewController {
         status.numberOfLines = 0
         status.textAlignment = .center
         let links = WrappingRow([
-            link(String(localized: "Restore Purchases")) { [weak self] in self?.restore() },
+            restoreButton,
             link(String(localized: "Terms of Use", comment: "Paywall link")) { [weak self] in self?.openWebLink(LegalText.termsURL) },
             link(String(localized: "Privacy Policy", comment: "Paywall link")) { [weak self] in self?.openWebLink(LegalText.privacyURL) },
         ])
@@ -142,19 +150,15 @@ final class StudioProViewController: UIViewController {
     }
 
     private func refresh() {
-        let saving = yearlySaving
-        for (id, view) in planViews {
-            let shown = price(of: id) ?? "…"
-            switch id {
-            case StudioProStore.yearlyID:
-                view.show(title: String(localized: "Yearly", comment: "Paywall plan"), price: String(localized: "\(shown) a year", comment: "Paywall plan price"), badge: saving.map { String(localized: "Save \($0)%", comment: "Paywall plan saving") }, selected: selected == id)
-            case StudioProStore.monthlyID:
-                view.show(title: String(localized: "Monthly", comment: "Paywall plan"), price: String(localized: "\(shown) a month", comment: "Paywall plan price"), badge: nil, selected: selected == id)
-            default:
-                view.show(title: String(localized: "Lifetime", comment: "Paywall plan"), price: String(localized: "\(shown) once", comment: "Paywall plan price"), badge: String(localized: "Pay once", comment: "Paywall plan badge"), selected: selected == id)
-            }
-            view.isEnabled = price(of: id) != nil
+        let plans = pro.plans
+        for plan in plans {
+            show(plan, selected: selected == plan.id)
         }
+        let isOffered = plans.contains(where: \.isOffered)
+        restoreButton.configuration?.title = isOffered ? MidgarPlanOffer.alreadyHaveIt : String(localized: "Restore Purchases")
+        restoreButton.superview?.invalidateIntrinsicContentSize()
+        restoreButton.superview?.setNeedsLayout()
+        if isOffered, viewIfLoaded?.window != nil { pro.notePlansShown() }
         if pro.isSubscriber {
             buyButton.configuration?.title = String(localized: "Studio Pro Is Yours", comment: "Paywall button")
             buyButton.isEnabled = false
@@ -175,9 +179,35 @@ final class StudioProViewController: UIViewController {
         }
     }
 
+    private var selected: String {
+        picked ?? pro.plans.first(where: \.isOffered)?.id ?? StudioProStore.yearlyID
+    }
+
+    private func show(_ plan: StudioPlan, selected: Bool) {
+        let shown = price(of: plan.id) ?? "…"
+        let title: String, price: String, badge: String?
+        switch plan.id {
+        case StudioProStore.yearlyID:
+            title = String(localized: "Yearly", comment: "Paywall plan")
+            price = String(localized: "\(shown) a year", comment: "Paywall plan price")
+            badge = yearlySaving.map { String(localized: "Save \($0)%", comment: "Paywall plan saving") }
+        case StudioProStore.monthlyID:
+            title = String(localized: "Monthly", comment: "Paywall plan")
+            price = String(localized: "\(shown) a month", comment: "Paywall plan price")
+            badge = nil
+        default:
+            title = String(localized: "Lifetime", comment: "Paywall plan")
+            price = String(localized: "\(shown) once", comment: "Paywall plan price")
+            badge = String(localized: "Pay once", comment: "Paywall plan badge")
+        }
+        guard let view = planViews[plan.id] else { return }
+        view.show(title: title, price: price, badge: plan.badge ?? badge, campaign: plan, selected: selected)
+        view.isEnabled = self.price(of: plan.id) != nil
+    }
+
     /// A plan's price from the App Store, or the US price App Store Connect lists while previewing.
     private func price(of id: String) -> String? {
-        if let product = pro.product(id) { return product.displayPrice }
+        if let price = pro.plan(id).price { return price }
         guard previewsPrices else { return nil }
         return [StudioProStore.yearlyID: "$29.99", StudioProStore.monthlyID: "$3.99", StudioProStore.lifetimeID: "$79.99"][id]
     }
@@ -199,7 +229,7 @@ final class StudioProViewController: UIViewController {
         guard !buying else { return }
         buying = true
         refresh()
-        let id = selected
+        let id = pro.plan(selected).productID
         Task { [weak self] in
             guard let self else { return }
             let outcome = await self.pro.purchase(id, in: self.view.window?.windowScene)
@@ -236,6 +266,7 @@ final class StudioProViewController: UIViewController {
 final class StudioPlanView: UIControl {
     private let titleLabel = UILabel()
     private let priceLabel = UILabel()
+    private let detailLabel = UILabel()
     private let badge = UILabel()
     private let check = UIImageView()
     private let row = UIStackView()
@@ -256,16 +287,20 @@ final class StudioPlanView: UIControl {
         priceLabel.adjustsFontForContentSizeCategory = true
         priceLabel.textColor = StudioPalette.muted
         priceLabel.numberOfLines = 0
+        detailLabel.font = .preferredFont(forTextStyle: .footnote)
+        detailLabel.adjustsFontForContentSizeCategory = true
+        detailLabel.textColor = StudioPalette.emberLight
+        detailLabel.numberOfLines = 0
         badge.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12, weight: .heavy))
         badge.textColor = UIColor(white: 0.05, alpha: 1)
         badge.backgroundColor = StudioPalette.emberLight
         badge.layer.cornerRadius = 8
         badge.clipsToBounds = true
         check.contentMode = .center
-        [titleLabel, priceLabel, foot].forEach(text.addArrangedSubview)
+        [titleLabel, priceLabel, detailLabel, foot].forEach(text.addArrangedSubview)
         text.axis = .vertical
         text.spacing = 2
-        text.setCustomSpacing(6, after: priceLabel)
+        text.setCustomSpacing(6, after: detailLabel)
         text.setContentHuggingPriority(.defaultLow, for: .horizontal)
         badge.setContentHuggingPriority(.required, for: .horizontal)
         badge.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -309,17 +344,29 @@ final class StudioPlanView: UIControl {
         return true
     }
 
-    func show(title: String, price: String, badge text: String?, selected: Bool) {
+    /// While a campaign lowers the plan its regular price stands struck through before the price it has now, and the
+    /// campaign's own line under both.
+    func show(title: String, price: String, badge text: String?, campaign: StudioPlan? = nil, selected: Bool) {
         titleLabel.text = title
-        priceLabel.text = price
+        priceLabel.attributedText = Self.line(price: price, regular: campaign?.regularPrice)
+        detailLabel.text = campaign?.detail
+        detailLabel.isHidden = campaign?.detail == nil
         badge.text = text.map { "  \($0)  " }
         badge.isHidden = text == nil
         placeBadge()
         check.image = UIImage(systemName: selected ? "checkmark.circle.fill" : "circle")
         check.tintColor = selected ? StudioPalette.emberLight : StudioPalette.muted
         layer.borderColor = (selected ? StudioPalette.ember : StudioPalette.line).cgColor
-        accessibilityLabel = [title, price, text].compactMap { $0 }.joined(separator: ", ")
+        accessibilityLabel = [title, campaign?.spokenRegularPrice, price, text, campaign?.detail].compactMap { $0 }.joined(separator: ", ")
         accessibilityTraits = selected ? [.button, .selected] : .button
+    }
+
+    private static func line(price: String, regular: String?) -> NSAttributedString {
+        guard let regular else { return NSAttributedString(string: price) }
+        let line = NSMutableAttributedString(string: regular, attributes: [.strikethroughStyle: NSUnderlineStyle.single.rawValue])
+        line.append(NSAttributedString(string: "  "))
+        line.append(NSAttributedString(string: price, attributes: [.foregroundColor: StudioPalette.text]))
+        return line
     }
 
     override var isEnabled: Bool {

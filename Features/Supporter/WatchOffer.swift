@@ -1,11 +1,13 @@
 import MidgarCommerce
 import MidgarCore
+import MidgarOffers
 import UIKit
 
 /// When a watched stream offers Founding Member, through the shared ``MidgarOfferPolicy``: after the second live stream
 /// watched for three minutes, then after every sixth more and at least three days apart, three times in all, never to
 /// a Founding Member. The offer is the fitting room itself, and it waits until the viewer has left the stream, so
-/// nothing ever covers a playing video. A session that asked for a rating makes no offer: one ask is enough.
+/// nothing ever covers a playing video. A session that asked for a rating or saw a campaign's ribbon makes no offer: one
+/// ask is enough.
 @MainActor
 final class WatchOffer {
     static let firstOfferAfter = 2
@@ -17,9 +19,15 @@ final class WatchOffer {
     private let policy: MidgarOfferPolicy
     private var isDue = false
     private var askedForRating = false
+    private var hasOffered = false
+    private let campaignSpoke: () -> Bool
 
-    init(policy: MidgarOfferPolicy) {
+    /// Whether this session has had its one ask, or is about to.
+    var hasSpoken: Bool { askedForRating || hasOffered || isDue }
+
+    init(policy: MidgarOfferPolicy, campaignSpoke: @escaping () -> Bool = { MidgarOffers.shared?.hasSpokenUp ?? false }) {
         self.policy = policy
+        self.campaignSpoke = campaignSpoke
     }
 
     /// Counts a live stream the viewer stayed on long enough to count as watched. An offer it earns is made once they
@@ -36,14 +44,15 @@ final class WatchOffer {
     }
 
     /// Whether leaving a stream now is the moment: a stream watched in this session earned the offer, no rating was
-    /// asked for, and the policy still agrees, which it stops doing once the viewer owns Founding Member.
+    /// asked for, no campaign spoke up, and the policy still agrees, which it stops doing once the viewer owns Founding Member.
     func isMoment(isMember: Bool) -> Bool {
-        isDue && !askedForRating && !isMember && policy.evaluate() == .offer
+        isDue && !askedForRating && !campaignSpoke() && !isMember && policy.evaluate() == .offer
     }
 
     /// Records that the offer is on screen.
     func noteOffered() {
         isDue = false
+        hasOffered = true
         policy.noteOffered()
     }
 }

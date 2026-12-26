@@ -3,6 +3,8 @@ import Foundation
 import EmbrCore
 import MidgarCommerce
 import MidgarCore
+import MidgarOffers
+import MidgarOffersUI
 import Security
 #if canImport(UIKit)
 import UIKit
@@ -39,12 +41,18 @@ final class StudioProStore {
     private var eventsTask: Task<Void, Never>?
     private let defaults: UserDefaults
     private let week: StudioProWeekStore
+    private let campaign: () -> MidgarPlanOffer?
+    private var campaignNews: AnyCancellable?
 
     private static let subscriberKey = "studio.pro.isSubscriber"
 
-    init(defaults: UserDefaults = .standard, week: StudioProWeekStore = .live()) {
+    init(
+        defaults: UserDefaults = .standard, week: StudioProWeekStore = .live(),
+        campaign: @escaping () -> MidgarPlanOffer? = { MidgarPlanOffer(MidgarOffers.shared?.offer(at: .paywall), among: StudioProStore.productIDs) }
+    ) {
         self.defaults = defaults
         self.week = week
+        self.campaign = campaign
         isSubscriber = defaults.bool(forKey: Self.subscriberKey)
     }
 
@@ -71,6 +79,10 @@ final class StudioProStore {
         guard eventsTask == nil, EmbrMidgar.reachesMidgarServices else { return }
         let store = EmbrMidgar.shared.commerce
         self.store = store
+        campaignNews = NotificationCenter.default.publisher(for: MidgarOffers.didChange)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.changes.send() }
+            }
         eventsTask = Task { [weak self] in
             await self?.refreshEntitlement()
             for await event in await store.events() {
@@ -113,9 +125,47 @@ final class StudioProStore {
         products.first { $0.id == id }
     }
 
+    /// The three plans in the order a paywall lists them.
+    var plans: [StudioPlan] { Self.productIDs.map(plan) }
+
+    /// A plan at the price it has right now. While a campaign lowers it the campaign's product stands in for its own;
+    /// `MidgarOffers` has checked that the App Store sells that for less, and never offers it to whoever has Studio Pro.
+    func plan(_ id: String) -> StudioPlan {
+        guard let offer = offer(on: id) else {
+            return StudioPlan(id: id, productID: id, price: product(id)?.displayPrice)
+        }
+        return StudioPlan(
+            id: id, productID: offer.productID, price: offer.priceDisplay, regularPrice: offer.regularDisplay,
+            spokenRegularPrice: offer.spokenRegularPrice, badge: offer.savedBadge(), detail: offer.detail
+        )
+    }
+
+    private func offer(on id: String) -> MidgarPlanOffer? {
+        guard !isSubscriber, let offer = campaign(), offer.insteadOf == id else { return nil }
+        return offer
+    }
+
+    private func cost(of id: String) -> Decimal? {
+        offer(on: id)?.price ?? product(id)?.price
+    }
+
+    /// Whether a campaign may speak up on its own to this person. One for Studio Pro speaks only to somebody who has
+    /// streamed with Studio, so a viewer is never sold a streamer's tool; on the paywall it shows for anyone who asks.
+    func welcomes(_ offer: MidgarOffer?) -> Bool {
+        guard let offer, !isSubscriber else { return false }
+        guard case .shelf = offer.deal, !MidgarOffers.isRehearsing else { return true }
+        return week.loadStart() != nil
+    }
+
+    /// Says that the plans are on screen, when one of them has a campaign's price.
+    func notePlansShown() {
+        guard plans.contains(where: \.isOffered), let offers = MidgarOffers.shared, let offer = offers.offer(at: .paywall) else { return }
+        offers.didShow(offer, at: .paywall)
+    }
+
     /// How much the yearly plan saves against twelve months, as a whole percentage, when both prices are known.
     var yearlySavingPercent: Int? {
-        guard let yearly = product(Self.yearlyID)?.price, let monthly = product(Self.monthlyID)?.price, monthly > 0 else { return nil }
+        guard let yearly = cost(of: Self.yearlyID), let monthly = cost(of: Self.monthlyID), monthly > 0 else { return nil }
         let twelve = monthly * 12
         guard twelve > yearly else { return nil }
         let saving = (twelve - yearly) / twelve * 100

@@ -1,7 +1,10 @@
 import Combine
 import EmbrCore
 import MidgarBoardUI
+import MidgarCommerce
 import MidgarCore
+import MidgarOffers
+import MidgarOffersUI
 import MidgarUI
 import UIKit
 
@@ -34,7 +37,7 @@ final class EmbrPhoneSidebar: NSObject {
     func install(changes: AnyPublisher<Void, Never>) {
         sidebar.install()
         changes
-            .merge(with: SupporterStore.shared.changes)
+            .merge(with: SupporterStore.shared.changes, StudioProStore.shared.changes)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
                 MainActor.assumeIsolated { self?.listingChanged() }
@@ -88,10 +91,20 @@ final class EmbrPhoneSidebar: NSObject {
     /// What the sidebar lists now, kept for every later ask until the listing moves again.
     private func read() -> MidgarSidebarContent {
         facts = root?.sidebarFacts ?? EmbrSidebarOutline.Facts()
-        let content = EmbrSidebarOutline.content(facts)
+        facts.campaign = campaign
+        let listing = EmbrSidebarOutline.content(facts)
+        let content = facts.campaign == nil ? listing : listing.wearingOffer()
         listed = content
         isStale = false
         return content
+    }
+
+    /// The campaign that has the stage, unless a captured launch or the person it would speak to is better left alone.
+    private var campaign: EmbrSidebarOutline.Campaign? {
+        let offer = MidgarOffers.shared?.offer(at: .crown)
+        guard MidgarOffers.isRehearsing || !Self.isStaged, StudioProStore.shared.welcomes(offer) else { return nil }
+        if case .shelf = offer?.deal { return .studioPro }
+        return .other
     }
 
     /// Whether the room in front shows a page over its first screen, where the sidebar cannot be opened. Redrawing the
@@ -134,6 +147,9 @@ final class EmbrPhoneSidebar: NSObject {
             root.selectedNavigationController?.pushViewController(StudioSettingsViewController(), animated: true)
         } else if id == ID.member {
             root.present(SupporterViewController.sheet(placement: .sidebar), animated: true)
+        } else if id == ID.studioPro {
+            MidgarPaywallMoments.noteShown(placement: .sidebar)
+            root.present(StudioProViewController.sheet(), animated: true)
         } else if let tab = RootTabBarController.Tab(rawValue: id) {
             root.select(tab)
         } else if let stream = facts.live.map(\.stream).first(where: { EmbrSidebarOutline.liveID($0) == id }) {

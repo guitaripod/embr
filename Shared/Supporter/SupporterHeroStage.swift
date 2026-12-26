@@ -38,6 +38,18 @@ enum SupporterHeroStage {
         )
     }
 
+    /// The sidebar's Studio Pro stage, in the colors Studio wears.
+    static var studioLook: MidgarHeroLook {
+        MidgarHeroLook(
+            atmosphere: .glow,
+            palette: [StudioPalette.ember, StudioPalette.emberLight, StudioPalette.rose, StudioPalette.violet].map(components),
+            motes: .embers,
+            moteCount: 36,
+            arrangement: .spotlight,
+            cardHeight: 0.78
+        )
+    }
+
     /// The flame in `accent`, as the one card the stage hangs.
     static func card(for accent: SupporterAccent) -> [MidgarHeroCard] {
         guard let flame = accent.flameImage?.cgImage else { return [] }

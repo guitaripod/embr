@@ -20,6 +20,7 @@ enum EmbrSidebarOutline {
         static let studio = "studio"
         static let cards = "cards"
         static let member = "card.member"
+        static let studioPro = "card.studioPro"
         static let board = "board"
         /// The flames the Founding Member stage hangs, one per color: `flame.ember`.
         static let flameArt = "flame."
@@ -27,6 +28,11 @@ enum EmbrSidebarOutline {
         static let thumbnailArt = "thumbnail."
         /// The art of a live channel whose avatar is not known yet: no picture comes for it, so its circle stays faint.
         static let pendingAvatarArt = "pending.avatar"
+    }
+
+    /// Whose stage a campaign takes: Studio Pro's when it lowers one of its plans, Founding Member's for anything else.
+    enum Campaign {
+        case studioPro, other
     }
 
     /// Everything the iPhone's sidebar is made from, read from the same models the iPad's sidebar shows.
@@ -42,6 +48,8 @@ enum EmbrSidebarOutline {
         /// The color a member wears, which their sidebar's floor glows in.
         var memberAccent = SupporterAccent.ember
         var showsClips = true
+        /// The campaign that has the sidebar's stage right now, when it may speak to this person.
+        var campaign: Campaign?
         /// The way to the bug board, which says so when an answer waits there.
         var board: MidgarSidebarItem?
     }
@@ -126,7 +134,8 @@ enum EmbrSidebarOutline {
         count == 0 ? String(localized: "No channels live right now") : String(localized: "\(count) live now")
     }
 
-    /// The channel to watch now, every room, Founding Member on its stage at the top while it is not yours, then every
+    /// The channel to watch now, every room, Founding Member on its stage at the top while it is not yours, or Studio Pro
+    /// on its own while a campaign lowers it, then every
     /// section the iPad lists, Embr Studio and the way to the bug board; a member's floor glows in the color they wear.
     static func content(_ facts: Facts) -> MidgarSidebarContent {
         var result: [MidgarSidebarSection] = []
@@ -137,7 +146,10 @@ enum EmbrSidebarOutline {
             MidgarSidebarItem.row(tab.rawValue, title: title(of: tab), symbol: symbol(of: tab), badge: facts.badges[tab])
         }
         result.append(MidgarSidebarSection(id: Identifier.places, items: rooms))
-        if !facts.isMember {
+        if facts.campaign == .studioPro {
+            let card = MidgarSidebarItem(id: Identifier.studioPro, kind: .premium(studioStage))
+            result.append(MidgarSidebarSection(id: Identifier.cards, items: [card]))
+        } else if !facts.isMember {
             let card = MidgarSidebarItem(id: Identifier.member, kind: .premium(memberStage(price: facts.memberPrice)))
             result.append(MidgarSidebarSection(id: Identifier.cards, items: [card]))
         }
@@ -211,6 +223,16 @@ enum EmbrSidebarOutline {
             look: SupporterHeroStage.sidebarLook,
             cards: SupporterHeroStage.sidebarFlames.map { MidgarSidebarPremium.Card(MidgarSidebarArt(Identifier.flameArt + $0.rawValue), isCutout: true) },
             tint: MidgarColor(SupporterAccent.ember.color)
+        )
+    }
+
+    /// Studio Pro on a stage of its own, which stands only while a campaign puts its own words on it.
+    static var studioStage: MidgarSidebarPremium {
+        MidgarSidebarPremium(
+            name: String(localized: "Studio Pro", comment: "Studio settings"), symbol: "sparkles.tv.fill",
+            title: String(localized: "Run your stream from anywhere in the room.", comment: "Paywall title, iPhone"),
+            body: String(localized: "Snooze and run ad breaks, alert sounds, the stream recap, moderator mode and quick messages, on iPhone, iPad and Apple TV.", comment: "Studio settings footer"),
+            action: String(localized: "Get Studio Pro", comment: "Studio settings"), look: SupporterHeroStage.studioLook, tint: MidgarColor(StudioPalette.ember)
         )
     }
 

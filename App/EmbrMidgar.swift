@@ -4,6 +4,7 @@ import EmbrCore
 import MidgarBoardUI
 import MidgarCommerce
 import MidgarCore
+import MidgarOffers
 import MidgarPortal
 import MidgarUI
 
@@ -51,8 +52,13 @@ final class EmbrMidgar: Sendable {
     }
 
     /// Configures anonymous signals for the portal and starts the Midgar ID in the background, so the app holds one
-    /// before the first tip needs it. Call once at launch. A test host or a demo capture talks to no Midgar service.
+    /// before the first tip needs it. Call once at launch. A test host or a demo capture talks to no Midgar service,
+    /// unless the capture rehearses a campaign.
+    @MainActor
     func start() {
+        if Self.reachesMidgarServices || MidgarOffers.isRehearsing {
+            MidgarOffers.configure(slug: Self.appID, shop: commerce)
+        }
         guard Self.reachesMidgarServices else {
             MidgarLog.info("Midgar services not started: test host or demo world", category: .account)
             return

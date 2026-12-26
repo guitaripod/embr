@@ -71,6 +71,7 @@ final class FollowingViewController: UIViewController {
         registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (controller: FollowingViewController, _) in
             controller.reloadForWidthClass()
         }
+        CampaignRibbon.attach(to: self)
         bootstrap()
     }
 
