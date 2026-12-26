@@ -1,6 +1,5 @@
 import MidgarCommerce
 import MidgarCore
-import MidgarOffers
 import UIKit
 
 /// When a watched stream offers Founding Member, through the shared ``MidgarOfferPolicy``: after the second live stream
@@ -20,14 +19,12 @@ final class WatchOffer {
     private var isDue = false
     private var askedForRating = false
     private var hasOffered = false
-    private let campaignSpoke: () -> Bool
 
     /// Whether this session has had its one ask, or is about to.
     var hasSpoken: Bool { askedForRating || hasOffered || isDue }
 
-    init(policy: MidgarOfferPolicy, campaignSpoke: @escaping () -> Bool = { MidgarOffers.shared?.hasSpokenUp ?? false }) {
+    init(policy: MidgarOfferPolicy) {
         self.policy = policy
-        self.campaignSpoke = campaignSpoke
     }
 
     /// Counts a live stream the viewer stayed on long enough to count as watched. An offer it earns is made once they
@@ -44,9 +41,9 @@ final class WatchOffer {
     }
 
     /// Whether leaving a stream now is the moment: a stream watched in this session earned the offer, no rating was
-    /// asked for, no campaign spoke up, and the policy still agrees, which it stops doing once the viewer owns Founding Member.
+    /// asked for, and the policy still agrees, which it stops doing once the viewer owns Founding Member or a campaign's ribbon was out.
     func isMoment(isMember: Bool) -> Bool {
-        isDue && !askedForRating && !campaignSpoke() && !isMember && policy.evaluate() == .offer
+        isDue && !askedForRating && !isMember && policy.evaluate() == .offer
     }
 
     /// Records that the offer is on screen.

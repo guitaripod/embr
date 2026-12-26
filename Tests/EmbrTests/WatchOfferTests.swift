@@ -47,7 +47,7 @@ struct WatchOfferTests {
         let clock = clock
         return WatchOffer(policy: MidgarOfferPolicy(
             storage: storage, firstOfferAfter: WatchOffer.firstOfferAfter, laterOfferEvery: WatchOffer.laterOfferEvery,
-            clock: { clock.now }), campaignSpoke: { campaignSpoke })
+            clock: { clock.now }, campaignSpoke: { campaignSpoke }))
     }
 
     private func watch(_ streams: Int, in offer: WatchOffer, isMember: Bool = false) {
