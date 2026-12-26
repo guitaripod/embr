@@ -30,6 +30,7 @@ extension ChatViewController {
         standsOnPage = stands
         backdrop?.isHidden = stands
         guestBar.standsOnPage = stands
+        composer.standsOnPage = stands
         view.backgroundColor = stands ? .clear : Theme.background
     }
 }

@@ -51,8 +51,12 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
     private let sendButton = SendButton()
     private var fieldCap: NSLayoutConstraint!
     private var lastFieldHeight: CGFloat = 0
-    private let barGlass = Glass.view()
-    private let floatingGlass = Glass.view(cornerRadius: 1)
+    private let barGlass = Glass.adaptiveView()
+    private let floatingGlass = Glass.adaptiveView(cornerRadius: 1)
+    /// Whether the bar lies on a chat's own page. Before Liquid Glass it then lets that page show instead of a material.
+    var standsOnPage = false {
+        didSet { showBarBackground() }
+    }
     private var containerEdges: (top: NSLayoutConstraint, leading: NSLayoutConstraint, trailing: NSLayoutConstraint, bottom: NSLayoutConstraint)!
     private var fieldMinHeight: NSLayoutConstraint!
     private var emoteSize: (width: NSLayoutConstraint, height: NSLayoutConstraint, trailing: NSLayoutConstraint, bottom: NSLayoutConstraint)!
@@ -472,6 +476,13 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
         ])
     }
 
+    private func showBarBackground() {
+        guard style == .bar else { return }
+        let showsPage = standsOnPage && !Glass.isAvailable
+        barGlass.isHidden = showsPage
+        backgroundColor = Glass.isAvailable || showsPage ? .clear : Theme.surface
+    }
+
     /// Switches between the bar and the floating capsule. Floating, the glass hugs the composer's content with the
     /// folded composer's side insets and height: no field fill, the text where the placeholder sat in the tab bar, the
     /// emote button where it sat, and a send button that joins them only once there is something to send.
@@ -480,9 +491,8 @@ final class ChatInputView: UIView, UIGestureRecognizerDelegate {
         style = next
         switch next {
         case .bar:
-            barGlass.isHidden = false
             floatingGlass.isHidden = true
-            backgroundColor = Glass.isAvailable ? .clear : Theme.surface
+            showBarBackground()
             containerEdges.top.constant = 0
             containerEdges.leading.constant = 0
             containerEdges.trailing.constant = 0

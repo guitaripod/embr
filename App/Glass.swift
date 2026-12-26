@@ -27,6 +27,16 @@ enum Glass {
         return effectView
     }
 
+    /// Glass for a view that is light in light mode, as the message field is: before Liquid Glass its material follows the
+    /// appearance, where `view` stays dark for what lies over a picture.
+    static func adaptiveView(cornerRadius: CGFloat = 0) -> UIVisualEffectView {
+        let glass = view(cornerRadius: cornerRadius)
+        #if os(iOS)
+        if !isAvailable { glass.effect = UIBlurEffect(style: .systemChromeMaterial) }
+        #endif
+        return glass
+    }
+
     /// Whether real Liquid Glass is available; useful to drop opaque fills that
     /// would otherwise defeat the translucency.
     static var isAvailable: Bool {
