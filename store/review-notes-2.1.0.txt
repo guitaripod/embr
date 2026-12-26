@@ -1,0 +1,29 @@
+DEMO ACCOUNT (Twitch)
+On Twitch's login page, which Embr opens, please type the demo username and password into Twitch's fields; don't use Twitch's "Continue with Apple", "Google" or "Amazon" buttons, which sign in with your own account. Twitch then emails a one-time code, as on every sign-in from a new device (it cannot be turned off). The demo account's newest code appears within seconds on this page, which refreshes itself:
+https://embr-demo-mail.guitaripod.workers.dev/code/39f4c684308df7649d0103c6e00c5fef
+Log in from the welcome screen (Connect Twitch Account) or Settings > Log In with Twitch. Browsing, watching, live chat and VOD chat replay need no login; login adds Following, sending chat and moderation.
+
+WHAT'S NEW IN 2.1.0
+
+CHAT IN PICTURE IN PICTURE: open any live stream from Top and start picture in picture (the button on the picture, or leave the app). The floating window shows the stream with the newest chat messages under it. Embr draws that window itself from the stream's own frames and the chat (AVPictureInPictureController with a sample buffer display layer); it takes no touches. Settings > Video > Floating Player turns the chat off or moves it beside the picture. Free for everyone, nothing about watching or chat is paid.
+
+FLOATING PLAYER: go back from a live stream and it plays on in a small player above the tabs with the last lines of chat. Tap it to return, pull it down to fold or close it.
+
+CHATS TAB: add a channel under Chats. The tab takes the style of the chat in front; a tap on the chat or a pull up opens the message field. Eleven effects for the channel capsules are part of Founding Member.
+
+ALSO: the running stream is reflected in the strip above the picture, threads are laid out more simply, and Clips turns more cleanly.
+
+FIXED: on iOS 26, opening Settings or What Was Said closed the app.
+
+CAMPAIGN PRICES: the app can show a limited campaign for one of its own purchases (a ribbon over Following and Top, and on the Studio Pro paywall the regular price struck through beside the lower one). Every such purchase would be an in-app purchase reviewed by App Review and bought through StoreKit. No campaign is published and no campaign product exists, so you will see the regular prices and no ribbon.
+
+SUBTITLES (iOS 26 with an iPhone 12 or newer, or an iPad with an A14 or M1 chip or newer; not in the simulator): open a live stream, tap the picture, then the CC button. They are written and translated on the device with Apple's SpeechAnalyzer and Translation frameworks; the microphone is never used and neither sound nor words leave the device.
+
+REPORT A BUG: Write to Me at the top of Settings replaces the support email: a person writes to me, the developer, and reads my answer there. Nothing is sent until they press send, and an AI helper (Anthropic's Claude) reads a report only after they agree on the page (Guideline 5.1.2(i)).
+
+UNCHANGED
+HYPER LOW LATENCY, an experimental perk of Founding Member: Settings > Video > Live Latency, or the quality menu of a live stream. Without Founding Member it offers one stream a day.
+
+FOUNDING MEMBER (com.guitaripod.embr.supporter, non-consumable, $9.99): Settings > Make Embr Yours. Themes, accent colors, chat fonts and app icons can each be tried on before buying; the purchase keeps them and adds a flame badge with a founding number others see. Restore Purchase is on the same screen.
+
+Embr Studio for streamers: Settings > Embr Studio > Try a Sample Stream needs no login. Studio Pro is the auto-renewable subscriptions com.guitaripod.embr.studio.monthly ($3.99/month) and com.guitaripod.embr.studio.yearly ($29.99/year) in the group "Embr Studio Pro" and the non-consumable com.guitaripod.embr.studio.lifetime ($79.99), from Settings > Embr Studio > Get Studio Pro or any lock in Studio; Restore Purchases is on the paywall.
