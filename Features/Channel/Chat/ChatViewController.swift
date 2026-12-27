@@ -359,7 +359,7 @@ final class ChatViewController: UIViewController {
             self?.presentUserCard(for: user, message: row.message)
         }
         cell.needsHold = { [weak self] in self?.placesNeedHold ?? false }
-        cell.leavesTapToChat = { [weak self] in self?.fingersAreForEmotes ?? false }
+        cell.leavesTapToChat = { [weak self] in self?.fingersAreAPair ?? false }
         cell.onTapEmote = { [weak self] emote in
             guard let self else { return }
             self.presentEmoteCard(emote)

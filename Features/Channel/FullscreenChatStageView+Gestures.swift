@@ -413,6 +413,8 @@ extension FullscreenChatStageView: UIGestureRecognizerDelegate {
         return true
     }
 
+    /// Two fingers on the card seldom land on one message, and each message hears a tap of its own then, so the card's
+    /// tap goes along with theirs; the chat keeps them from answering it.
     func gestureRecognizer(
         _ gestureRecognizer: UIGestureRecognizer,
         shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
@@ -423,6 +425,9 @@ extension FullscreenChatStageView: UIGestureRecognizerDelegate {
             guard other !== cardPan, other !== cardPinch, let view = other.view, view.isDescendant(of: chatPane) else { return false }
             displacedRecognizers.append(other)
             return true
+        }
+        if gestureRecognizer === cardTwoFingerTap {
+            return other !== cardPan && other !== cardPinch && other.view?.isDescendant(of: chatPane) == true
         }
         if gestureRecognizer === picturePinch || gestureRecognizer === pictureSwipe {
             return other.view?.isDescendant(of: videoPane) == true || other === picturePinch || other === pictureSwipe

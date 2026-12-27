@@ -315,7 +315,7 @@ extension ChatViewController {
     @objc func chatTapped(_ tap: UITapGestureRecognizer) {
         let listWasMoving = tapFoundListMoving
         tapFoundListMoving = false
-        guard !fingersAreForEmotes else { return }
+        guard !fingersAreAPair else { return }
         handleChatTap(at: tap.location(in: collectionView), listWasMoving: listWasMoving)
         DispatchQueue.main.async { [weak self] in self?.touchBeganAtFoot = nil }
     }

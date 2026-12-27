@@ -27,8 +27,9 @@ extension ChatViewController {
     /// Whether two fingers are the chat's here: wherever its composer rests at the foot and the viewer can write.
     private var takesTwoFingers: Bool { canCompose && composerDock == .foot }
 
-    /// Whether the fingers now on the chat are a pair that belongs to the emotes, so no message answers either of them.
-    var fingersAreForEmotes: Bool { touches.areTwo && takesTwoFingers && gestures.chatTwoFingerTap }
+    /// Whether the fingers now on the chat are a pair, so no message answers either of them: at the foot they open the
+    /// emotes, and on the Overlay card they fade it.
+    var fingersAreAPair: Bool { touches.areTwo && (composerDock != .foot || takesTwoFingers && gestures.chatTwoFingerTap) }
 
     func makeEmoteTap() -> UITapGestureRecognizer {
         let tap = UITapGestureRecognizer(target: self, action: #selector(tappedWithTwoFingers))

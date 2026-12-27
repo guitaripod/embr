@@ -110,6 +110,19 @@ final class FullscreenGestureUITests: XCTestCase {
         snap("15-handle-menu")
     }
 
+    /// Two fingers seldom land on one message. However far apart they are up and down the card, they fade it.
+    func testTwoFingersOnDifferentMessagesFadeTheCard() throws {
+        let card = app.otherElements.matching(identifier: "fullscreen.chatcard").firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        let middle = CGPoint(x: card.frame.midX, y: card.frame.midY)
+        for apart in [0, 12, 24, 40, 64] as [CGFloat] {
+            try TwoFingers.tap(CGPoint(x: middle.x - 38, y: middle.y + apart / 2), CGPoint(x: middle.x + 38, y: middle.y - apart / 2))
+            XCTAssertTrue(notice("Overlay Opacity: ", prefix: true), "fingers \(apart) pt apart did not change the card's opacity")
+            pause(2.4)
+        }
+        snap("20-two-messages-faded")
+    }
+
     private func becomes(_ element: XCUIElement, _ value: String) -> Bool {
         let reached = NSPredicate(format: "value == %@", value)
         return XCTWaiter.wait(for: [expectation(for: reached, evaluatedWith: element)], timeout: 4) == .completed
