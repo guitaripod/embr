@@ -393,6 +393,12 @@ final class VideoViewController: UIViewController {
         }
     }
 
+    /// Everything opened over a full-screen picture keeps clear of the hidden status bar, whoever made it.
+    override func present(_ controller: UIViewController, animated: Bool, completion: (() -> Void)? = nil) {
+        SheetShape.keepUnderHiddenBar(controller, over: self)
+        super.present(controller, animated: animated, completion: completion)
+    }
+
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
         coordinator.animate(alongsideTransition: { _ in

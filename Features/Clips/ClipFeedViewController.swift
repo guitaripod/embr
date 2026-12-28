@@ -139,6 +139,12 @@ final class ClipFeedViewController: UIViewController {
         players.tearDown()
     }
 
+    /// Everything opened over a full-screen picture keeps clear of the hidden status bar, whoever made it.
+    override func present(_ controller: UIViewController, animated: Bool, completion: (() -> Void)? = nil) {
+        SheetShape.keepUnderHiddenBar(controller, over: self)
+        super.present(controller, animated: animated, completion: completion)
+    }
+
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
     override var prefersStatusBarHidden: Bool { room != nil }
     override var prefersHomeIndicatorAutoHidden: Bool { room != nil }

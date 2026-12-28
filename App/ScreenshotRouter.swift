@@ -604,6 +604,7 @@ enum ScreenshotRouter {
                 after(reopenAt) { tabBar.reopenFloatingChannelForScreenshot() }
             }
         case "channel", "channelaudio", "channelchat", "channelfull", "channelfullchat":
+            if let seconds = option("HyperSheet").flatMap(Double.init) { poseHyperSheet(on: tabBar, after: seconds) }
             let poses: [String: ScreenshotHarness.ChannelPose] = [
                 "channelaudio": .audio, "channelchat": .chat,
                 "channelfull": .fullscreen, "channelfullchat": .fullscreenChat
@@ -631,6 +632,24 @@ enum ScreenshotRouter {
                 after(turn + seconds + 2) { snapshotWindow(of: tabBar, named: "turnback") }
             }
         default: break
+        }
+    }
+
+    /// Opens the Hyper sheet over the channel page after `-screenshotHyperSheet <seconds>`, as its badge does, then pulls it
+    /// to its full height and back `-screenshotHyperPulls <n>` times, 1.5 s apart, and logs each.
+    private static func poseHyperSheet(on tabBar: RootTabBarController, after seconds: Double) {
+        after(seconds) {
+            guard let page = tabBar.selectedNavigationController?.topViewController as? ChannelViewController else { return }
+            page.videoController?.presentHyperInfo()
+            MidgarLog.info("hyper sheet check: opened", category: .ui)
+        }
+        for pull in 0..<2 * (option("HyperPulls").flatMap(Int.init) ?? 1) {
+            after(seconds + 1.5 * Double(pull + 1)) {
+                guard let sheet = tabBar.selectedNavigationController?.topViewController?.presentedViewController?.sheetPresentationController else { return }
+                let detent: UISheetPresentationController.Detent.Identifier = pull.isMultiple(of: 2) ? .large : .medium
+                MidgarFrameWatch.shared.report("until the hyper sheet goes \(detent == .large ? "up" : "down")")
+                sheet.animateChanges { sheet.selectedDetentIdentifier = detent }
+            }
         }
     }
 

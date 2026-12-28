@@ -85,6 +85,12 @@ final class VODViewController: UIViewController {
         }
     }
 
+    /// Everything opened over a full-screen picture keeps clear of the hidden status bar, whoever made it.
+    override func present(_ controller: UIViewController, animated: Bool, completion: (() -> Void)? = nil) {
+        SheetShape.keepUnderHiddenBar(controller, over: self)
+        super.present(controller, animated: animated, completion: completion)
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateLayout(force: false)

@@ -185,6 +185,12 @@ final class ChatViewController: UIViewController {
         viewModel.wake()
     }
 
+    /// Everything opened over a full-screen picture keeps clear of the hidden status bar, whoever made it.
+    override func present(_ controller: UIViewController, animated: Bool, completion: (() -> Void)? = nil) {
+        SheetShape.keepUnderHiddenBar(controller, over: self)
+        super.present(controller, animated: animated, completion: completion)
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         if !isAnonymous && !isReadOnly { composer.setEmoteKeyboardPageLeading(foldPageLeading) }

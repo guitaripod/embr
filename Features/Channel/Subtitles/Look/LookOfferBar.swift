@@ -52,7 +52,10 @@ final class LookOfferBar: UIVisualEffectView {
         moreButton.setContentHuggingPriority(.defaultHigh, for: .horizontal)
         moreButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         moreButton.addAction(UIAction { [weak self] _ in
-            self?.host?.present(SupporterViewController.sheet(placement: .feature), animated: true)
+            guard let host = self?.host else { return }
+            let sheet = SupporterViewController.sheet(placement: .feature)
+            SheetShape.keepUnderHiddenBar(sheet, over: host)
+            host.present(sheet, animated: true)
         }, for: .primaryActionTriggered)
         layOut()
     }

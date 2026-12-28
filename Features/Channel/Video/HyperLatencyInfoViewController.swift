@@ -401,7 +401,9 @@ final class HyperLatencyInfoViewController: UIViewController {
     }
 
     private func presentFoundingMember() {
-        present(SupporterViewController.sheet(placement: .feature), animated: true)
+        let sheet = SupporterViewController.sheet(placement: .feature)
+        SheetShape.keepUnderHiddenBar(sheet, over: self)
+        present(sheet, animated: true)
     }
 
     private func makeToggleCard() -> UIView {

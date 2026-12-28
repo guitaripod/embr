@@ -245,7 +245,9 @@ final class ChatBeamViewController: UIViewController {
     }
 
     private func presentFittingRoom() {
-        present(SupporterViewController.sheet(placement: .feature), animated: true)
+        let sheet = SupporterViewController.sheet(placement: .feature)
+        SheetShape.keepUnderHiddenBar(sheet, over: self)
+        present(sheet, animated: true)
     }
 
     private func buy() {
