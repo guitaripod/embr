@@ -56,7 +56,7 @@ final class VideoViewController: UIViewController {
 
     var currentState: VideoState = .idle
     var isImmersive = false
-    private var isResolving = false
+    var isResolving = false
     private var resolveGeneration = 0
     var isMuted = false
     private var clipSuppressed = false
@@ -202,14 +202,6 @@ final class VideoViewController: UIViewController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.settleFloating() }
             .store(in: &cancellables)
-    }
-
-    /// Resolves the stream again for a Founding Member who turned Hyper on while playing a session resolved without
-    /// its Hyper link: a new Twitch session, since the old one cannot gain one.
-    func resolveAgainForHyper() {
-        guard !isResolving else { return }
-        MidgarLog.info("live latency -> hyper needs a new session", category: .playback)
-        reload(preservingPosition: false)
     }
 
     private func observeLifecycle() {
@@ -825,7 +817,7 @@ final class VideoViewController: UIViewController {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
-    private func reload(preservingPosition: Bool, isRecovery: Bool = false) {
+    func reload(preservingPosition: Bool, isRecovery: Bool = false) {
         isRecovery ? recoveryWork = nil : overlay.setReconnecting(false)
         if preservingPosition, isSeekableSource, lastProgress.current > 0 {
             resumeTarget = lastProgress.current

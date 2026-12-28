@@ -102,6 +102,14 @@ extension VideoViewController {
         MidgarLog.info("live latency -> \(latency.rawValue)\(playing ? "" : " (held)")", category: .playback)
     }
 
+    /// Resolves the stream again for a Founding Member who turned Hyper on while playing a session resolved without
+    /// its Hyper link: a new Twitch session, since the old one cannot gain one.
+    func resolveAgainForHyper() {
+        guard !isResolving else { return }
+        MidgarLog.info("live latency -> hyper needs a new session", category: .playback)
+        reload(preservingPosition: false)
+    }
+
     private var isPlayingOrStarting: Bool {
         switch currentState {
         case .playing, .buffering, .loading: true
