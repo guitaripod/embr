@@ -114,6 +114,12 @@ enum EmbrSidebarOutline {
         }
     }
 
+    static func place(_ tab: Tab) -> MidgarPlace {
+        MidgarPlace(id: tab.rawValue, title: title(of: tab), symbol: symbol(of: tab), selectedSymbol: selectedSymbol(of: tab))
+    }
+
+    static var live: MidgarPlace { MidgarPlace(id: Identifier.live, title: liveTitle, symbol: liveSymbol) }
+
     static var liveTitle: String { String(localized: "Live Now") }
     static let liveSymbol = "dot.radiowaves.left.and.right"
 
@@ -143,7 +149,7 @@ enum EmbrSidebarOutline {
             result.append(MidgarSidebarSection(id: Identifier.lead, items: [MidgarSidebarItem(id: Identifier.lead, kind: .lead(lead(first.stream)))]))
         }
         let rooms = places(signedIn: facts.user != nil, showsClips: facts.showsClips).map { tab in
-            MidgarSidebarItem.row(tab.rawValue, title: title(of: tab), symbol: symbol(of: tab), badge: facts.badges[tab])
+            MidgarSidebarItem.row(place(tab), badge: facts.badges[tab])
         }
         result.append(MidgarSidebarSection(id: Identifier.places, items: rooms))
         if facts.campaign == .studioPro {

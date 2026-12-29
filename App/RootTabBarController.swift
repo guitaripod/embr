@@ -2,6 +2,7 @@ import UIKit
 import Combine
 import EmbrCore
 import MidgarBoardUI
+import MidgarUI
 
 @MainActor
 final class RootTabBarController: UITabBarController {
@@ -55,14 +56,7 @@ final class RootTabBarController: UITabBarController {
 
     private let liveSidebar = LiveSidebarModel()
     private lazy var liveGroup: UITabGroup = {
-        let group = UITabGroup(
-            title: EmbrSidebarOutline.liveTitle,
-            image: UIImage(systemName: EmbrSidebarOutline.liveSymbol),
-            identifier: EmbrSidebarOutline.Identifier.live,
-            children: []
-        ) { _ in Self.placeholder() }
-        group.preferredPlacement = .sidebarOnly
-        group.sidebarAppearance = .rootSection
+        let group = UITabGroup(sidebarSection: EmbrSidebarOutline.live)
         group.isHidden = true
         return group
     }()
@@ -243,10 +237,7 @@ final class RootTabBarController: UITabBarController {
         if sidebar.preferredLayout != layout { sidebar.preferredLayout = layout }
         let wantedMode: UITabBarController.Mode = room ? .tabSidebar : .tabBar
         if mode != wantedMode { mode = wantedMode }
-        var sidebar = room
-        if #available(iOS 27.0, *) {
-            sidebar = room && self.sidebar.isAvailable
-        }
+        let sidebar = room && hasRoomForSidebar
         guard shapeIsForced || sidebar != usesSidebar else { return }
         let first = !hasBuiltTabs
         let current = selectedTab.flatMap(tab(of:))
@@ -544,14 +535,8 @@ final class RootTabBarController: UITabBarController {
     }
 
     private func makeTab(_ tab: Tab, navigation: UINavigationController) -> UITab {
-        let image = UIImage(systemName: EmbrSidebarOutline.symbol(of: tab))
-        let uiTab = UITab(title: EmbrSidebarOutline.title(of: tab), image: image, identifier: tab.rawValue) { _ in navigation }
+        let uiTab = UITab(EmbrSidebarOutline.place(tab)) { navigation }
         uiTab.preferredPlacement = .fixed
-        #if compiler(>=6.4)
-        if #available(iOS 26.1, *) {
-            uiTab.selectedImage = UIImage(systemName: EmbrSidebarOutline.selectedSymbol(of: tab))
-        }
-        #endif
         return uiTab
     }
 
@@ -610,37 +595,25 @@ final class RootTabBarController: UITabBarController {
     /// scroll position and highlight while viewer counts change underneath: the children are only
     /// replaced when a channel joins or leaves, and otherwise each row is restyled in place.
     private func updateLiveGroup(_ entries: [LiveSidebarModel.Entry]) {
-        let existing = Dictionary(liveGroup.children.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
-        let children = entries.map { entry -> UITab in
+        liveGroup.list(entries, id: { EmbrSidebarOutline.liveID($0.stream) }, make: { entry in
+            UITab(title: entry.stream.userName, image: nil, identifier: EmbrSidebarOutline.liveID(entry.stream)) { _ in Self.placeholder() }
+        }) { tab, entry in
             let stream = entry.stream
-            let identifier = EmbrSidebarOutline.liveID(stream)
-            let tab = existing[identifier] ?? UITab(title: stream.userName, image: nil, identifier: identifier) { _ in Self.placeholder() }
             tab.title = stream.userName
             tab.subtitle = stream.gameName.isEmpty ? nil : stream.gameName
             tab.image = liveSidebar.avatars[stream.userID] ?? UIImage(systemName: "person.crop.circle.fill")
             tab.userInfo = entry
             tab.preferredPlacement = .sidebarOnly
-            return tab
         }
-        if liveGroup.children.map(\.identifier) != children.map(\.identifier) {
-            liveGroup.children = children
-        }
-        liveGroup.isHidden = children.isEmpty
-        for child in children { sidebar.reconfigureItem(for: child) }
+        liveGroup.isHidden = entries.isEmpty
+        for child in liveGroup.children { sidebar.reconfigureItem(for: child) }
     }
 
     /// The sidebar's own group for a section, created once and kept so its scroll position and
     /// expansion survive every rebuild of its rows.
     private func sidebarGroup(for section: SidebarModel.Section) -> UITabGroup {
         if let existing = sectionGroups[section] { return existing }
-        let group = UITabGroup(
-            title: "",
-            image: nil,
-            identifier: EmbrSidebarOutline.sectionID(section),
-            children: []
-        ) { _ in Self.placeholder() }
-        group.preferredPlacement = .sidebarOnly
-        group.sidebarAppearance = .rootSection
+        let group = UITabGroup(sidebarSection: MidgarPlace(id: EmbrSidebarOutline.sectionID(section), title: "", symbol: ""))
         group.isHidden = true
         sectionGroups[section] = group
         return group
@@ -653,27 +626,19 @@ final class RootTabBarController: UITabBarController {
                 group.isHidden = true
                 continue
             }
-            let existing = Dictionary(group.children.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
-            let children = model.rows.map { row -> UITab in
-                let tab = existing[row.id] ?? UITab(
-                    title: row.title,
-                    image: UIImage(systemName: row.symbol),
-                    identifier: row.id
-                ) { _ in Self.placeholder() }
+            group.title = model.title
+            group.list(model.rows, id: \.id, make: { row in
+                UITab(MidgarPlace(id: row.id, title: row.title, symbol: row.symbol)) { Self.placeholder() }
+            }) { tab, row in
                 tab.title = row.title
                 tab.subtitle = row.subtitle
                 tab.image = UIImage(systemName: row.symbol)
                 tab.badgeValue = row.badge
                 tab.userInfo = row
                 tab.preferredPlacement = .sidebarOnly
-                return tab
-            }
-            group.title = model.title
-            if group.children.map(\.identifier) != children.map(\.identifier) {
-                group.children = children
             }
             group.isHidden = false
-            for child in children { sidebar.reconfigureItem(for: child) }
+            for child in group.children { sidebar.reconfigureItem(for: child) }
         }
     }
 
