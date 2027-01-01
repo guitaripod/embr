@@ -144,6 +144,19 @@ final class RootTabBarController: UITabBarController {
         }
     }
 
+    /// Sets the bar's five rooms before UIKit hears that the window is as narrow as a phone. Finding the sidebar's rooms
+    /// there, it puts those after the fourth behind More and can lay the window out halfway through it, and rooms set in
+    /// that layout ended the app. UIKit's own pass is then closed to `applyWindowShape`, and the next layout takes up
+    /// what came in it.
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        if usesSidebar, traitCollection.horizontalSizeClass == .compact { applyWindowShape(force: false) }
+        let wasShaping = isShapingWindow
+        isShapingWindow = true
+        super.traitCollectionDidChange(previousTraitCollection)
+        isShapingWindow = wasShaping
+        if !wasShaping { viewIfLoaded?.setNeedsLayout() }
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         applyWindowShape(force: false)
@@ -222,16 +235,20 @@ final class RootTabBarController: UITabBarController {
     ///
     /// Giving the sidebar its layout or the bar its mode lays the window out at once, which comes back here. Rooms set
     /// in that inner pass, while UIKit was still placing the old ones, ended the app now and then as an iPad turned. So
-    /// an inner pass only leaves word, and the outer one sets the rooms, once, when UIKit is through.
+    /// an inner pass only leaves word, and the outer one sets the rooms, once, when UIKit is through. The same goes for
+    /// UIKit's own pass (`traitCollectionDidChange`), whose word the next layout takes up.
     func applyWindowShape(force: Bool) {
         guard !isShapingWindow else {
             shapeIsForced = shapeIsForced || force
             return
         }
         isShapingWindow = true
-        defer { isShapingWindow = false }
-        shapeIsForced = force
-        let room = OrientationCoordinator.hasRoomForSidebar(in: view.bounds.size)
+        defer {
+            isShapingWindow = false
+            shapeIsForced = false
+        }
+        shapeIsForced = shapeIsForced || force
+        let room = OrientationCoordinator.hasRoomForSidebar(in: view.bounds.size) && traitCollection.horizontalSizeClass != .compact
         let rooms = OrientationCoordinator.usesTabletLayout(for: view.bounds.size)
         let layout: UITabBarController.Sidebar.Layout = rooms && !sidebarLiesOverPicture ? .tile : .overlap
         if sidebar.preferredLayout != layout { sidebar.preferredLayout = layout }
