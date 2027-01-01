@@ -78,6 +78,7 @@ final class RootTabBarController: UITabBarController {
     /// rooms without a relaunch.
     var usesSidebar = false
     private var isShapingWindow = false
+    private var isClosingSettings = false
     /// Whether the rooms are to be set anew though the window has the kind of bar it had.
     private var shapeIsForced = false
     var counts: [Tab: Int] = [:]
@@ -256,6 +257,10 @@ final class RootTabBarController: UITabBarController {
         if mode != wantedMode { mode = wantedMode }
         let sidebar = room && hasRoomForSidebar
         guard shapeIsForced || sidebar != usesSidebar else { return }
+        if sidebar, let page = settingsNav.presentingViewController {
+            moveSettingsIntoTabs(from: page)
+            return
+        }
         let first = !hasBuiltTabs
         let current = selectedTab.flatMap(tab(of:))
         usesSidebar = sidebar
@@ -266,13 +271,25 @@ final class RootTabBarController: UITabBarController {
         if let current, let restored = uiTab(for: current), tabs.contains(where: { $0 === restored }) {
             selectedTab = restored
         }
-        if settingsIsTab, settingsNav.presentingViewController != nil {
-            settingsNav.dismiss(animated: false)
-            select(.settings)
-        }
         if !first { updateLiveRefresh() }
         giveWindowToPicture()
         view.setNeedsLayout()
+    }
+
+    /// Closes the Settings that `page` presents and only then gives the window its sidebar, with Settings in front as a
+    /// room. UIKit ends the app when a stack becomes a tab while it is still presented, and a sheet on its way in or out
+    /// is presented until its animation has ended.
+    private func moveSettingsIntoTabs(from page: UIViewController) {
+        guard !isClosingSettings else { return }
+        isClosingSettings = true
+        page.dismiss(animated: false) { [weak self] in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isClosingSettings = false
+                self.applyWindowShape(force: true)
+                if self.settingsIsTab { self.select(.settings) }
+            }
+        }
     }
 
     /// Which room a tab stands for, so a window that changes shape can stay in it.

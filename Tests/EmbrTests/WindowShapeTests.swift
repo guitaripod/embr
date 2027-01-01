@@ -34,6 +34,14 @@ struct WindowShapeTests {
         window.layoutIfNeeded()
     }
 
+    private func settle(until ready: () -> Bool) async throws {
+        for _ in 0 ..< 100 where !ready() {
+            try await Task.sleep(for: .milliseconds(20))
+            window.layoutIfNeeded()
+        }
+        #expect(ready())
+    }
+
     /// Crash 71fb4044264e286f: UIKit laid the window out while it put the fifth room and those after it behind More, and the
     /// bar's own five rooms were set in the middle of that.
     @Test(arguments: [RootTabBarController.Tab.top, .chats, .search, .settings])
@@ -48,6 +56,18 @@ struct WindowShapeTests {
         #expect(rooms.tabs.count == 5)
         let shown = try #require(rooms.selectedTab)
         #expect(rooms.tabs.contains { $0 === shown })
+        window.isHidden = true
+    }
+
+    @Test(arguments: [false, true])
+    func settingsOpenInANarrowWindowBecomeARoomWhenItGrows(once settled: Bool) async throws {
+        resize(to: Self.narrow)
+        rooms.select(.settings)
+        if settled { try await Task.sleep(for: .milliseconds(900)) }
+        #expect(rooms.settingsNavigationController.presentingViewController != nil)
+        resize(to: Self.wide)
+        try await settle { rooms.usesSidebar && rooms.selectedRoom == .settings }
+        #expect(rooms.settingsNavigationController.presentingViewController == nil)
         window.isHidden = true
     }
 
