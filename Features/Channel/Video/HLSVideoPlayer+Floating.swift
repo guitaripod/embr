@@ -75,11 +75,6 @@ extension HLSVideoPlayer {
         capForWindow(true)
     }
 
-    /// The window is open and may take its whole height.
-    func floatingOpened() {
-        floating?.opened()
-    }
-
     /// The window closes over its page, with the stream alone in it on its way back.
     func floatingLands() {
         floating?.isLanding = true

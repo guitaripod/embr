@@ -17,7 +17,6 @@ final class FloatingStageView: UIView {
         /// How many more messages have come, which moves every chat up by as many lines.
         var arrived = 0
         var chat = FloatingChatChoice.below
-        var isWindowSmall = false
         /// How far the stream has shrunk into its window over the Home Screen.
         var floats: CGFloat = 1
     }
@@ -254,10 +253,9 @@ final class FloatingStageView: UIView {
         placeWindow(in: pip.bounds.size)
     }
 
-    /// The window at rest over the lower part of the screen, as wide as the device lets it be or as small as iOS opens it.
+    /// The window at rest over the lower part of the screen, as large as iOS opens it.
     private var windowFrame: CGRect {
-        let widest = isPad ? 150 * unit : bounds.width - 16 * unit
-        let width = widest * (scene.isWindowSmall ? 0.62 : 1)
+        let width = (isPad ? 150 * unit : bounds.width - 16 * unit) * 0.62
         let height: CGFloat = switch scene.chat {
         case .below: width * 9 / 16 + width * 0.4
         case .beside: width * 0.65 * 9 / 16
@@ -277,7 +275,7 @@ final class FloatingStageView: UIView {
             ? CGRect(x: picture.width + inset, y: inset / 2, width: max(0, size.width - picture.width - inset * 2), height: max(0, size.height - inset))
             : CGRect(x: inset, y: picture.height + inset / 2, width: size.width - inset * 2, height: max(0, size.height - picture.height - inset))
         windowChat.alpha = scene.chat == .off ? 0 : 1
-        windowChat.place(line: (scene.isWindowSmall ? 7 : 9.5) * unit, arrived: scene.arrived)
+        windowChat.place(line: 7 * unit, arrived: scene.arrived)
     }
 
     private static func between(_ from: CGRect, _ to: CGRect, _ share: CGFloat) -> CGRect {

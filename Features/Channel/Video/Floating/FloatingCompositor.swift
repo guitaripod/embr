@@ -69,8 +69,9 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
     private var renderer: AVSampleBufferVideoRenderer
     private var timer: DispatchSourceTimer?
     private var layout: FloatingLayout
-    /// The only rows that are shown, while the window opens.
-    private var rows: Range<Int>?
+    /// What comes after `layout`, once the chat has been drawn for it.
+    private var nextLayout: FloatingLayout?
+    private var nextCaption: Caption?
     private var output: AVPlayerItemVideoOutput?
     private var nextOutput: AVPlayerItemVideoOutput?
     private var onTurn: (@Sendable () -> Void)?
@@ -81,7 +82,6 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
     private var isStale = true
     private var composedAt = 0.0
     private var pool: Pool?
-    private var cutPool: Pool?
     private var tally = Tally()
 
     init(renderer: AVSampleBufferVideoRenderer, layout: FloatingLayout) {
@@ -116,10 +116,10 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
     func forget() {
         queue.async { [self] in
             frame = nil
+            if let nextLayout { turn(to: nextLayout) }
             strip = nil
             caption = nil
             pool = nil
-            cutPool = nil
         }
     }
 
@@ -132,24 +132,23 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
         }
     }
 
-    /// Shows `rows` of the picture alone, or all of it with nil.
-    func show(only rows: Range<Int>?) {
+    /// Draws everything in other places. While a chat is shown the picture stays as it is until the chat is there in its
+    /// new size, so that it is never gone in between.
+    func take(_ layout: FloatingLayout) {
         queue.async { [self] in
-            guard rows != self.rows else { return }
-            self.rows = rows
-            if rows == nil { cutPool = nil }
-            isStale = true
+            (nextLayout, nextCaption) = (nil, nil)
+            guard layout != self.layout else { return }
+            if timer != nil, strip != nil, let chat = layout.chat, chat != self.layout.chat { return nextLayout = layout }
+            turn(to: layout)
         }
     }
 
-    func take(_ layout: FloatingLayout) {
-        queue.async { [self] in
-            guard layout != self.layout else { return }
-            if layout.chat != self.layout.chat { strip = nil }
-            self.layout = layout
-            caption = nil
-            isStale = true
-        }
+    private func turn(to layout: FloatingLayout) {
+        if layout.chat != self.layout.chat { strip = nil }
+        self.layout = layout
+        caption = nextCaption
+        (nextLayout, nextCaption) = (nil, nil)
+        isStale = true
     }
 
     /// Takes frames from `output` as soon as it has one, and from the one before until then. Told on the main queue when
@@ -162,8 +161,12 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
         }
     }
 
-    func take(_ strip: Strip?) {
+    func take(_ strip: Strip) {
         queue.async { [self] in
+            if let next = nextLayout {
+                guard strip.picture.width == next.chat?.width, strip.picture.height - strip.grown == next.chat?.height else { return }
+                turn(to: next)
+            }
             self.strip = strip
             scrollsSince = CACurrentMediaTime()
             isStale = true
@@ -172,6 +175,7 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
 
     func take(_ caption: Caption?) {
         queue.async { [self] in
+            guard nextLayout == nil else { return nextCaption = caption }
             self.caption = caption
             isStale = true
         }
@@ -224,7 +228,7 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
         guard let pool = Self.pool(pool, width: layout.width, height: layout.height) else { return }
         self.pool = pool
         guard let made = Self.frame(from: pool, draw: { draw(into: $0, at: now) }) else { return tally.failures += 1 }
-        guard show(made, pool, at: now) else { return tally.failures += 1 }
+        enqueue(made, pool.format, at: now)
         isStale = false
         composedAt = now
         let spent = CACurrentMediaTime() - now
@@ -258,25 +262,6 @@ nonisolated final class FloatingCompositor: @unchecked Sendable {
         guard grown > 0, seconds < scrollTime else { return grown }
         let left = 1 - max(seconds, 0) / scrollTime
         return Int(Double(grown) * (1 - left * left * left) / 2) * 2
-    }
-
-    /// Shows a whole picture, or `rows` of it.
-    private func show(_ picture: CVPixelBuffer, _ pool: Pool, at now: Double) -> Bool {
-        guard let rows, rows.upperBound <= pool.height else {
-            enqueue(picture, pool.format, at: now)
-            return true
-        }
-        cutPool = Self.pool(cutPool, width: pool.width, height: rows.count)
-        guard let cutPool, let cut = Self.cut(rows, of: picture, from: cutPool) else { return false }
-        enqueue(cut, cutPool.format, at: now)
-        return true
-    }
-
-    private static func cut(_ rows: Range<Int>, of picture: CVPixelBuffer, from pool: Pool) -> CVPixelBuffer? {
-        CVPixelBufferLockBaseAddress(picture, .readOnly)
-        defer { CVPixelBufferUnlockBaseAddress(picture, .readOnly) }
-        guard let whole = VideoPlanes(picture) else { return nil }
-        return frame(from: pool) { $0.put(rows: rows, of: whole) }
     }
 
     private static func frame(from pool: Pool, draw: (VideoPlanes) -> Void) -> CVPixelBuffer? {

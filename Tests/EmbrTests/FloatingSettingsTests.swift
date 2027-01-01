@@ -26,7 +26,6 @@ import UIKit
             $0.leavingStream = .stop
             $0.floatingChatLines = 5
             $0.floatingPlayerRisesEnabled = true
-            $0.floatingWindowOpening = .small
             $0.floatingChat = .beside
         }
         store.flush()
@@ -47,22 +46,10 @@ import UIKit
         #expect(dock.fitting(6, shape: shape) == shape(6))
     }
 
-    @Test func theWindowOpensAsTheViewerChose() throws {
-        let defaults = try freshDefaults(), store = SettingsStore(defaults: defaults), size = FloatingWindowSize(defaults: defaults, store: store)
-        size.rested(at: CGSize(width: 397, height: 149), afterOpeningWide: true)
-        size.rested(at: CGSize(width: 212, height: 212), afterOpeningWide: false)
-        #expect(!size.opensWide)
-        store.update { $0.floatingWindowOpening = .wide }
-        #expect(size.opensWide)
-        size.rested(at: CGSize(width: 397, height: 149), afterOpeningWide: false)
-        store.update { $0.floatingWindowOpening = .small }
-        #expect(!size.opensWide)
-    }
-
     @Test func thePageOffersOnlyWhatTheChoiceHasAUseFor() throws {
         let store = SettingsStore(defaults: try freshDefaults()), settings = SettingsViewController(store: store)
         func ids() -> [String] { settings.floatingSections().flatMap(\.items).map(\.id) }
-        #expect(ids() == ["floating.demo", "leavingStream", "floatingPlayerLines", "floatingPlayerRises", "pictureInPictureChat", "floatingWindow"])
+        #expect(ids() == ["floating.demo", "leavingStream", "floatingPlayerLines", "floatingPlayerRises", "pictureInPictureChat"])
         store.update { $0.leavingStream = .small }
         #expect(!ids().contains("floatingPlayerLines") && ids().contains("floatingPlayerRises"))
         store.update { ($0.leavingStream, $0.floatingChat) = (.stop, .off) }

@@ -77,7 +77,6 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     var chattersSort: String?
     var chatBeam: Bool?
     var pictureInPictureChat: String?
-    var floatingWindow: String?
     var floatingPlayer: String?
     var floatingPlayerLines: Int?
     var floatingPlayerRises: Bool?
@@ -149,12 +148,6 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
         set { pictureInPictureChat = newValue == .below ? nil : newValue.rawValue }
     }
 
-    /// How large the window of picture in picture opens when the chat goes along.
-    var floatingWindowOpening: FloatingWindowOpening {
-        get { floatingWindow.flatMap(FloatingWindowOpening.init(rawValue:)) ?? .asLeft }
-        set { floatingWindow = newValue == .asLeft ? nil : newValue.rawValue }
-    }
-
     /// What becomes of a stream whose page is left for another one of Embr.
     var leavingStream: LeavingStreamChoice {
         get { floatingPlayer.flatMap(LeavingStreamChoice.init(rawValue:)) ?? .withChat }
@@ -178,11 +171,11 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
 
     /// Whether everything about the floating player and picture in picture is as it comes.
     var floatsAsStandard: Bool {
-        [pictureInPictureChat, floatingWindow, floatingPlayer].allSatisfy { $0 == nil } && floatingPlayerLines == nil && floatingPlayerRises == nil
+        [pictureInPictureChat, floatingPlayer].allSatisfy { $0 == nil } && floatingPlayerLines == nil && floatingPlayerRises == nil
     }
 
     mutating func floatAsStandard() {
-        (pictureInPictureChat, floatingWindow, floatingPlayer, floatingPlayerLines, floatingPlayerRises) = (nil, nil, nil, nil, nil)
+        (pictureInPictureChat, floatingPlayer, floatingPlayerLines, floatingPlayerRises) = (nil, nil, nil, nil)
     }
 
     /// Whether chat written in another language is translated on the device as it arrives.
@@ -482,21 +475,6 @@ nonisolated enum LeavingStreamChoice: String, CaseIterable, Sendable {
         case .withChat: String(localized: "Player with Chat")
         case .small: String(localized: "Small Player")
         case .stop: String(localized: "Stop the Stream", comment: "A choice for what happens when a stream's page is left; a short label under a picture")
-        }
-    }
-}
-
-/// How large the window of picture in picture opens.
-nonisolated enum FloatingWindowOpening: String, CaseIterable, Sendable {
-    case asLeft
-    case wide
-    case small
-
-    var title: String {
-        switch self {
-        case .asLeft: String(localized: "As You Left It", comment: "Size of the picture in picture window: the one the viewer last gave it")
-        case .wide: String(localized: "Full Width", comment: "Size of the picture in picture window: as wide as the screen")
-        case .small: String(localized: "Small Window", comment: "Size of the picture in picture window")
         }
     }
 }

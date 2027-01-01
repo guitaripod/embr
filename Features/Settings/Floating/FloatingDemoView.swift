@@ -136,7 +136,6 @@ final class FloatingDemoView: UIView {
         case .elsewhere:
             scene.isHome = true
             scene.chat = settings.floatingChat
-            scene.isWindowSmall = settings.floatingChat != .off && !FloatingWindowSize().opensWide(with: settings.floatingWindowOpening)
         }
         return scene
     }

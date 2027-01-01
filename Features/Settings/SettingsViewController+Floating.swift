@@ -26,7 +26,6 @@ extension SettingsViewController {
             self?.floatingChatChoices = view
             return view
         })]
-        if settings.floatingChat != .off { elsewhere.append(windowItem(settings)) }
         var sections = [
             SettingsSection(id: "floating.demo", items: [
                 SettingsItem(id: "floating.demo", title: String(localized: "Floating Player"), kind: .custom { [weak self] in
@@ -92,17 +91,6 @@ extension SettingsViewController {
             value: Double(settings.floatingChatLines), range: Double(range.lowerBound)...Double(range.upperBound), step: 1,
             format: { Int($0).formatted() },
             commit: { [weak self] value in self?.changeFloating(.inEmbr) { $0.floatingChatLines = Int(value) } }
-        ))
-    }
-
-    private func windowItem(_ settings: Settings) -> SettingsItem {
-        SettingsItem(id: "floatingWindow", title: String(localized: "Window Size"), keywords: floatingKeywords, kind: .menu(
-            value: settings.floatingWindowOpening.title,
-            choices: FloatingWindowOpening.allCases.map { opening in
-                SettingsChoice(title: opening.title, isSelected: opening == settings.floatingWindowOpening) { [weak self] in
-                    self?.changeFloating(.elsewhere) { $0.floatingWindowOpening = opening }
-                }
-            }
         ))
     }
 }

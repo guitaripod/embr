@@ -11,47 +11,50 @@ import UIKit
 /// if need be, as the window is asked for.
 @MainActor
 final class FloatingPicture: NSObject {
+    /// Holds the layer where the window comes from and goes back to. The layer has the window's own shape with its picture
+    /// exactly over the page's, so the system only has to scale it; what reaches beyond the page stays unseen there.
     final class Stage: UIView {
         private final class Screen: UIView {
             override static var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
         }
 
         private var screen = Screen()
+        /// Hides what reaches beyond the page. Clipped instead, the system would take only what is inside for where the
+        /// window comes from, and cut the picture on its way.
+        private let shade: CALayer = {
+            let shade = CALayer()
+            shade.backgroundColor = UIColor.black.cgColor
+            return shade
+        }()
+
         var displayLayer: AVSampleBufferDisplayLayer { screen.layer as! AVSampleBufferDisplayLayer }
+
+        var layout: FloatingLayout? {
+            didSet { if layout != oldValue { place() } }
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            place()
+        }
 
         /// Puts a new layer in the place of the one before.
         func renew() {
             screen.removeFromSuperview()
             screen = Screen(frame: bounds)
-            screen.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             screen.backgroundColor = .black
             displayLayer.videoGravity = .resizeAspect
             displayLayer.preventsDisplaySleepDuringVideoPlayback = false
+            layer.mask = shade
             addSubview(screen)
+            place()
         }
 
-        /// Has a window that is a strip grow to `shape`. The system reads a window's shape from the picture, and one that
-        /// changes from a strip to a square first stands shrunk in the strip's middle until the window follows. Where a
-        /// picture fills its layer the layer's own shape counts, so this makes the window grow around a picture that keeps
-        /// its width.
-        func grow(to shape: CGFloat) {
-            guard shape > 0, !bounds.isEmpty else { return }
-            place(AVMakeRect(aspectRatio: CGSize(width: shape, height: 1), insideRect: bounds), .resizeAspectFill)
-        }
-
-        /// The picture gives the window its shape again, and the layer goes with its page.
-        func restOnPicture() {
-            guard displayLayer.videoGravity != .resizeAspect else { return }
-            place(bounds, .resizeAspect)
-            screen.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        }
-
-        private func place(_ frame: CGRect, _ gravity: AVLayerVideoGravity) {
+        private func place() {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            screen.autoresizingMask = []
-            displayLayer.videoGravity = gravity
-            screen.frame = frame
+            shade.frame = bounds
+            screen.frame = layout?.frame(over: bounds) ?? bounds
             CATransaction.commit()
         }
     }
@@ -86,50 +89,41 @@ final class FloatingPicture: NSObject {
     private var reports: Timer?
     private var processorTime = 0.0
     private var isDark = false
-    /// The window is on its way back to its page, where the chat stands by itself.
-    var isLanding = false {
-        didSet { if isLanding != oldValue { settle() } }
-    }
+    /// The window is on its way back to its page, and keeps its shape until it is there.
+    var isLanding = false
 
     /// The app closes the window itself, for its page or for the sound alone. The system then pauses the stream as if the
     /// viewer had closed it, which they did not.
     var isCalledBack = false
 
-    /// Where a window that opens wide has got to: a strip until it is open, then growing until its size holds still.
-    private enum Opening {
-        case strip
-        case growing
-        case over
-    }
-
-    private var opening = Opening.over
-    private var opensSince: CFTimeInterval = 0
-    private var stripWidth: CGFloat = 0
-    private let windowSize = FloatingWindowSize()
-    /// The window's size in points once the system has said it, kept for the next one.
-    private static var lastSize: [FloatingLayout.Arrangement: CGSize] = [:]
+    /// Whether the stream and its chat have been drawn since `begin`.
+    private var hasFrame = false
+    private var hasChat = false
+    private let defaults: UserDefaults
     /// How wide the system opens the window, before it has said so itself.
     private static func usualWidth(_ arrangement: FloatingLayout.Arrangement) -> CGFloat {
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         return arrangement == .beside ? (isPad ? 353 : 271) : (isPad ? 240 : 212)
     }
 
-    /// How wide the widest window is, before there was one: on a phone nearly as wide as the screen.
-    private static func usualWidest(on screen: UIScreen?) -> CGFloat {
-        guard UIDevice.current.userInterfaceIdiom == .phone, let size = screen?.bounds.size else { return 467 }
-        return min(size.width, size.height) - 24
+    /// The window's width in points as the system said it last, also before the app was launched, so that the next window
+    /// is drawn at its size from the first frame.
+    private var windowWidth: CGFloat {
+        let width = defaults.double(forKey: Self.widthKey(shown))
+        return width > 1 ? width : Self.usualWidth(shown)
     }
+
+    private static func widthKey(_ arrangement: FloatingLayout.Arrangement) -> String { "floatingWindow.width.\(arrangement.rawValue)" }
 
     /// A phone with little memory has an old processor, which would not draw a full-width window 60 times a second.
     private static let mostPixels = ProcessInfo.processInfo.physicalMemory < 5_000_000_000 ? 600_000 : FloatingLayout.mostPixels
 
     private static let settleTime = 0.2
-    /// How long a window that should grow may stand smaller than its strip before that is taken for its size.
-    private static let growTime = 1.5
     private static let reportEvery: TimeInterval = 60
 
-    init(player: AVPlayer, arrangement: FloatingLayout.Arrangement, images: ImageLoading) {
+    init(player: AVPlayer, arrangement: FloatingLayout.Arrangement, images: ImageLoading, defaults: UserDefaults = .standard) {
         self.player = player
+        self.defaults = defaults
         self.arrangement = arrangement
         self.images = images
         layout = FloatingLayout(arrangement, aspect: 16.0 / 9, width: Int(Self.usualWidth(arrangement) * 2))
@@ -152,7 +146,7 @@ final class FloatingPicture: NSObject {
     }
 
     /// Whether there is a chat to show.
-    private var shown: FloatingLayout.Arrangement { chat == nil || isLanding ? .pictureOnly : arrangement }
+    private var shown: FloatingLayout.Arrangement { chat == nil ? .pictureOnly : arrangement }
 
     func setChat(_ chat: FloatingChatSource?) {
         guard chat !== self.chat else { return }
@@ -166,7 +160,7 @@ final class FloatingPicture: NSObject {
     func begin() {
         guard !isRunning, let player, player.currentItem != nil else { return }
         isRunning = true
-        prepareOpening()
+        (hasFrame, hasChat) = (false, false)
         processorTime = Self.processorTimeUsed()
         player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
         settle()
@@ -177,37 +171,23 @@ final class FloatingPicture: NSObject {
         }
     }
 
-    /// Has the window open wide unless the viewer wants it small.
-    private func prepareOpening() {
-        guard shown != .pictureOnly, windowSize.opensWide else { return opening = .over }
-        opening = .strip
-        stripWidth = 0
-        let width = windowSize.widest ?? Self.usualWidest(on: stage.window?.screen)
-        Self.lastSize[shown] = CGSize(width: width, height: width / FloatingLayout.shape(of: shown, aspect: aspect))
-    }
-
     /// The system begins to open the window, with the picture in it from now on.
     func opens() {
         isCalledBack = false
-        opensSince = CACurrentMediaTime()
         begin()
     }
 
-    /// The window is open, so it gets its whole height. Before that it would only keep the strip's own.
-    func opened() {
-        guard opening == .strip else { return }
-        opening = .growing
-        stage.grow(to: CGFloat(layout.width) / CGFloat(layout.height))
-        compositor.show(only: nil)
-        MidgarLog.info("PiP with chat opened as a strip for \(Int((CACurrentMediaTime() - opensSince) * 1000)) ms", category: .playback)
-    }
-
-    /// Told once the layer has a picture on it, or after half a second without one.
+    /// Told once the layer shows the stream with its chat, or after half a second without.
     func whenShown(_ act: @escaping () -> Void) {
         Task {
-            for _ in 0..<60 where !stage.displayLayer.isReadyForDisplay { try? await Task.sleep(for: .milliseconds(8)) }
+            for _ in 0..<60 where !isWhole { try? await Task.sleep(for: .milliseconds(8)) }
+            try? await Task.sleep(for: .milliseconds(34))
             act()
         }
+    }
+
+    private var isWhole: Bool {
+        stage.displayLayer.isReadyForDisplay && hasFrame && (hasChat || layout.chat == nil)
     }
 
     /// Stops once the player shows the stream itself again, and lets go of everything it drew.
@@ -215,11 +195,8 @@ final class FloatingPicture: NSObject {
         guard isRunning else { return }
         report()
         isRunning = false
-        opening = .over
-        stage.restOnPicture()
         settling?.cancel()
         settling = nil
-        compositor.show(only: nil)
         reports?.invalidate()
         reports = nil
         painter?.stop()
@@ -288,26 +265,20 @@ final class FloatingPicture: NSObject {
 
     /// The window's size in points, however far the viewer has pinched it.
     fileprivate func windowBecame(_ size: CGSize) {
-        guard size.width > 1, size.height > 1 else { return }
-        if opening == .strip { return stripWidth = size.width }
-        let isOnItsWay = opening == .growing && max(size.width, size.height) < stripWidth * 0.9
-        if !isLanding, opening == .over { Self.lastSize[shown] = size }
+        guard size.width > 1, size.height > 1, !isLanding else { return }
         settling?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.windowRested(at: size) }
         settling = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + (isOnItsWay ? Self.growTime : Self.settleTime), execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.settleTime, execute: work)
     }
 
     /// The window has held still for a moment, so this is its size and not a step on the way to it.
     private func windowRested(at size: CGSize) {
-        if isRunning, !isLanding, shown != .pictureOnly, controller?.isPictureInPictureActive == true {
-            let isNew = opening == .growing
-            opening = .over
-            stage.restOnPicture()
-            Self.lastSize[shown] = size
-            windowSize.rested(at: size, afterOpeningWide: isNew)
-            if isNew { MidgarLog.info("PiP with chat opened \(Int(size.width)) by \(Int(size.height)) points", category: .playback) }
+        guard isRunning, !isLanding, controller?.isPictureInPictureActive == true else { return }
+        if abs(size.width - windowWidth) > 1 {
+            MidgarLog.info("PiP with chat is \(Int(size.width)) by \(Int(size.height)) points, drawn for \(Int(windowWidth)) until now", category: .playback)
         }
+        defaults.set(Double(size.width), forKey: Self.widthKey(shown))
         settle()
     }
 
@@ -320,18 +291,20 @@ final class FloatingPicture: NSObject {
     /// Works out how large everything is for the window as it stands, and draws anew what has another size.
     private func settle() {
         let scale = stage.window?.screen.scale ?? stage.traitCollection.displayScale.nonZero ?? 3
-        let width = Self.lastSize[shown]?.width ?? Self.usualWidth(shown)
-        let next = FloatingLayout(shown, aspect: aspect, width: Int(width * scale), mostPixels: Self.mostPixels)
+        let next = FloatingLayout(shown, aspect: aspect, width: Int(windowWidth * scale), mostPixels: Self.mostPixels)
         let isNew = next != layout
         layout = next
-        if isNew { compositor.take(next) }
-        compositor.show(only: opening == .strip ? next.opening : nil)
+        stage.layout = next
         if isNew {
+            compositor.take(next)
             caption = nil
             if isRunning, !isDark { takeOutput() }
         }
         guard isRunning, !isDark, let box = next.chat, let chat else { return }
-        let painter = painter ?? FloatingChatPainter(source: chat, images: images) { [compositor] in compositor.take($0) }
+        let painter = painter ?? FloatingChatPainter(source: chat, images: images) { [weak self, compositor] in
+            compositor.take($0)
+            self?.hasChat = true
+        }
         self.painter = painter
         painter.move(to: .init(width: box.width, height: box.height, scale: zoom))
     }
@@ -344,8 +317,11 @@ final class FloatingPicture: NSObject {
         item.add(new)
         output = new
         let drop = Handed((item: item, output: old)), since = CACurrentMediaTime(), isFirst = old == nil
-        compositor.take(new) {
-            if let output = drop.value.output { MainActor.assumeIsolated { drop.value.item.remove(output) } }
+        compositor.take(new) { [weak self] in
+            MainActor.assumeIsolated {
+                if let output = drop.value.output { drop.value.item.remove(output) }
+                self?.hasFrame = true
+            }
             guard isFirst else { return }
             MidgarLog.info("PiP with chat has its first frame after \(Int((CACurrentMediaTime() - since) * 1000)) ms", category: .playback)
         }
@@ -417,7 +393,7 @@ extension FloatingPicture {
     }
 
     private var zoom: CGFloat {
-        CGFloat(layout.width) / (Self.lastSize[shown]?.width ?? Self.usualWidth(shown))
+        CGFloat(layout.width) / windowWidth
     }
 
     /// Lays subtitles over the picture, or takes them away with nil.

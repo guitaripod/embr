@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import EmbrCore
 
@@ -57,18 +58,12 @@ struct FloatingLayoutTests {
         }
     }
 
-    @Test(arguments: [FloatingLayout.Arrangement.below, .beside])
-    func aWindowOpensAsAStripOfThePicture(_ arrangement: FloatingLayout.Arrangement) throws {
-        for aspect in [4.0 / 3, 1.6, Self.wide, 2.37] {
-            for width in stride(from: 400, through: 1600, by: 50) {
-                let layout = FloatingLayout(arrangement, aspect: aspect, width: width)
-                let rows = try #require(layout.opening)
-                #expect(rows.lowerBound.isMultiple(of: 2) && rows.count.isMultiple(of: 2))
-                #expect(rows.lowerBound >= 0 && rows.upperBound <= layout.height)
-                #expect(abs(rows.lowerBound + rows.upperBound - layout.height) <= 4)
-                #expect(Double(layout.width) / Double(rows.count) > 4.8)
-            }
-        }
+    @Test func thePictureLiesOverThePagesAndTheChatReachesBeyond() {
+        let page = CGRect(x: 0, y: 0, width: 320, height: 180)
+        #expect(FloatingLayout(.below, aspect: Self.wide, width: 640).frame(over: page) == CGRect(x: 0, y: 0, width: 320, height: 320))
+        #expect(FloatingLayout(.pictureOnly, aspect: 4.0 / 3, width: 480).frame(over: page) == CGRect(x: 40, y: 0, width: 240, height: 180))
+        let beside = FloatingLayout(.beside, aspect: Self.wide, width: 960).frame(over: page)
+        #expect(abs(beside.minX) < 1 && abs(beside.height - 180) < 1 && beside.width > 470)
     }
 
     @Test func aFrameHasNoMorePixelsThanTheDeviceCanDraw() {

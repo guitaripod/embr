@@ -26,22 +26,8 @@ struct FloatingLayerTests {
         }
         picture.stage.frame.size = CGSize(width: 640, height: 360)
         picture.stage.layoutIfNeeded()
-        #expect(picture.stage.displayLayer.frame == picture.stage.bounds)
-    }
-
-    /// While the window grows the layer's shape is the window's, and afterwards the picture's own is, on a layer that
-    /// follows its page again.
-    @Test func theLayerHasTheWindowsShapeOnlyWhileThatGrows() {
-        let stage = FloatingPicture.Stage(frame: CGRect(x: 0, y: 0, width: 320, height: 180))
-        stage.renew()
-        stage.grow(to: 1)
-        #expect(stage.displayLayer.videoGravity == .resizeAspectFill)
-        #expect(stage.displayLayer.frame == CGRect(x: 70, y: 0, width: 180, height: 180))
-        stage.restOnPicture()
-        #expect(stage.displayLayer.videoGravity == .resizeAspect)
-        stage.frame.size = CGSize(width: 640, height: 360)
-        stage.layoutIfNeeded()
-        #expect(stage.displayLayer.frame == stage.bounds)
+        let frame = picture.stage.displayLayer.frame
+        #expect(frame.minY == 0 && abs(frame.width - 640) < 1 && abs(frame.height - 360) < 1)
     }
 
     @Test(.enabled(if: AVPictureInPictureController.isPictureInPictureSupported()))

@@ -30,10 +30,6 @@ public struct FloatingLayout: Equatable, Sendable {
     private static let aspects = 0.4...3.0
     /// The most pixels a frame may have unless a device can do with fewer; a larger window shows them a little larger.
     public static let mostPixels = 1_000_000.0
-    /// How many times wider than high a window opens, so that its least height, about 100 points on a phone and 140 on an
-    /// iPad, asks for more width than there is.
-    private static let openingShape = 5.0
-
     /// - Parameter aspect: the picture's width over its height.
     /// - Parameter width: the whole width in pixels.
     public init(_ arrangement: Arrangement, aspect: Double, width: Int, mostPixels: Double = Self.mostPixels) {
@@ -55,13 +51,12 @@ public struct FloatingLayout: Equatable, Sendable {
         }
     }
 
-    /// The rows a window shows as it opens, a strip around its own middle, which stands still as the window grows to its
-    /// whole height; nil where all of it is no higher than that.
-    public var opening: Range<Int>? {
-        let rows = Self.even(Double(width) / Self.openingShape)
-        guard rows < height else { return nil }
-        let top = min(Self.even(Double(height - rows) / 2), height - rows)
-        return top..<top + rows
+    /// Where all of it stands when its picture lies exactly over the stream's in `page`, which shows the stream whole.
+    public func frame(over page: CGRect) -> CGRect {
+        guard page.width > 0, page.height > 0 else { return page }
+        let zoom = min(page.width / Double(picture.width), page.height / Double(picture.height))
+        let left = page.midX - Double(picture.width) * zoom / 2, top = page.midY - Double(picture.height) * zoom / 2
+        return CGRect(x: left - Double(picture.x) * zoom, y: top - Double(picture.y) * zoom, width: Double(width) * zoom, height: Double(height) * zoom)
     }
 
     /// The whole picture's width over its height.
