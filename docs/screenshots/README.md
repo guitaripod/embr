@@ -39,7 +39,7 @@ scripts/capture-store-panels.py --sim <iPhone Duo> --app <…/Embr.app> --device
 scripts/store-panels.py                 # every device and locale into store/shots/<device>/<locale>/
 scripts/store-panels.py --creative      # store/creative/[<locale>/]{header-3840x1646,search-3840x2560}.png
 scripts/site-pictures.py                # the pictures of midgarcorp.cc/embr, and the one in the app's README
-scripts/site-hero.py take.mov 7.95 8    # its moving phone: a recording, where the loop starts, how long it is
+uv run --with pillow python ../../tools/store/phone_loop.py embr take.mov 7.95 8    # its moving phone: a recording, where the loop starts, how long it is
 midgar shots embr --train ios --apply   # upload
 ```
 
