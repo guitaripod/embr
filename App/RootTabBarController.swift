@@ -318,9 +318,11 @@ final class RootTabBarController: UITabBarController {
         commitRoom(target)
     }
 
+    /// Puts a room in front. The gate of the Clips room takes a moment, in which the account can sign out and take the
+    /// room it leads to off the bar; Top, which is always there, then stands in for it.
     func commitRoom(_ target: UITab) {
         closePlayback(in: selectedNavigationController)
-        selectedTab = target
+        selectedTab = tabs.contains(where: { $0 === target }) ? target : topTab
         layOutColumn()
         dockFloatingPlayer()
     }

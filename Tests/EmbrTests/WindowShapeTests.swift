@@ -81,4 +81,14 @@ struct WindowShapeTests {
         rooms.dismiss(animated: false)
         window.isHidden = true
     }
+
+    @Test func aRoomThatSigningOutTookAwayLeavesTopInFront() async throws {
+        try await signIn()
+        let following = try #require(rooms.uiTab(for: .following))
+        rooms.isLoggedIn = false
+        rooms.rebuildTabs()
+        rooms.commitRoom(following)
+        #expect(rooms.selectedRoom == .top)
+        window.isHidden = true
+    }
 }
