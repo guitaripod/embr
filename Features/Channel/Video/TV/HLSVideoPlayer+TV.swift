@@ -42,6 +42,16 @@ extension HLSVideoPlayer {
         guard tv?.hasHadPicture == false else { return }
         tv?.hasHadPicture = true
         tv?.watch = TVWatch()
+        clock.changeScreen()
+    }
+
+    /// Brings the picture on a TV to live by the stream's clock, and says whether it could. While the app is not in front
+    /// the player no longer hears where the list ends (iOS 18.7), and a jump to that end took a TV back by 20 seconds.
+    func seekTVToLive() -> Bool {
+        guard let tv, tv.hasHadPicture, let item = currentItem, let date = pictureDate else { return false }
+        let late = Date().timeIntervalSince(date) - tv.catchUp.usual
+        if late > 1 { jump(to: item.currentTime() + CMTime(seconds: late, preferredTimescale: 600)) }
+        return true
     }
 
     /// Looks after the TV every two seconds: whether it gets on with what it was given, and whether it is still at live.

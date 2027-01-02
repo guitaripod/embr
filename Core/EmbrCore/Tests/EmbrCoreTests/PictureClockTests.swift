@@ -107,4 +107,56 @@ struct PictureClockTests {
         player.position = .nan
         #expect(clock.date(in: Self.slower, now: 9.1, position: { .nan }, ask: { Self.start }) == Self.start)
     }
+
+    @Test("A date that stands still while the picture moves is counted on from, until there is a new one")
+    func countsOnFromADateThatStandsStill() {
+        var clock = PictureClock()
+        let player = Player()
+        player.position = 73
+        #expect(read(&clock, player, Self.playing, at: 1) == 73)
+        for step in 1...30 {
+            player.position = 73 + Double(step) * 2
+            player.gap = -Double(step) * 2
+            #expect(read(&clock, player, Self.playing, at: 1 + Double(step) * 2) == player.position)
+        }
+        player.position = 140
+        player.gap = -5
+        #expect(read(&clock, player, Self.playing, at: 68) == 135)
+        #expect(read(&clock, player, Self.playing, at: 70) == 135)
+    }
+
+    @Test("A jump while the date stands still is counted as well")
+    func countsAJumpUnderADateThatStandsStill() {
+        var clock = PictureClock()
+        let player = Player()
+        player.position = 50
+        _ = read(&clock, player, Self.playing, at: 1)
+        player.position = 52
+        player.gap = -2
+        _ = read(&clock, player, Self.playing, at: 3)
+        clock.settle(from: 4)
+        player.position = 70
+        player.gap = -20
+        #expect(read(&clock, player, Self.playing, at: 4.1) == 70)
+        #expect(read(&clock, player, Self.playing, at: 6) == 70)
+    }
+
+    @Test("Another screen counts from elsewhere, so what was said before it says nothing")
+    func startsAnewOnAnotherScreen() {
+        var clock = PictureClock()
+        let player = Player()
+        player.position = 56
+        _ = read(&clock, player, Self.playing, at: 1)
+        clock.changeScreen()
+        player.position = 21
+        player.gap = 35
+        #expect(read(&clock, player, Self.playing, at: 3) == nil)
+        clock.changeScreen()
+        #expect(read(&clock, player, Self.playing, at: 3.5) == nil)
+        player.position = 23
+        #expect(read(&clock, player, Self.playing, at: 5) == 58)
+        player.position = 25
+        player.gap = 33
+        #expect(read(&clock, player, Self.playing, at: 7) == 60)
+    }
 }

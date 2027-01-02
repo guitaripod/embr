@@ -5,6 +5,10 @@ import Foundation
 /// AVPlayer says so at once while a picture plays on, but for a moment after its speed changed, it paused or it jumped it
 /// holds whoever asks for 50 to 120 ms (measured on an iPad Pro, December 2026), which on the main thread is a dropped
 /// touch and a stuttering scroll. For that moment this counts on from the last answer instead of asking.
+///
+/// While an Apple TV plays and the app is not in front, AVPlayer goes on telling where the picture is but gives the same
+/// date over and over (iOS 18.7, January 2027), so a date that stands still under a picture that moves is counted on from
+/// too. Taken at its word, it had a TV that played at live brought back to live again and again.
 public struct PictureClock: Sendable {
     /// What the player does. After a change of it the player is slow to answer.
     public struct Motion: Sendable, Equatable {
@@ -28,6 +32,8 @@ public struct PictureClock: Sendable {
     private var motion: Motion?
     private var changedAt = -Double.infinity
     private var last: Answer?
+    /// What the player said before the picture went to another screen.
+    private var outdated: Date?
 
     public init() {}
 
@@ -41,8 +47,23 @@ public struct PictureClock: Sendable {
             let passed = position() - last.position
             if passed.isFinite { return last.date.addingTimeInterval(passed) }
         }
-        last = ask().map { Answer(date: $0, position: position()) }
-        return last?.date
+        guard let date = ask() else {
+            last = nil
+            return nil
+        }
+        guard !isSame(date, outdated) else { return nil }
+        outdated = nil
+        let position = position()
+        if let last, isSame(date, last.date) {
+            let passed = position - last.position
+            if passed.isFinite { return last.date.addingTimeInterval(passed) }
+        }
+        last = Answer(date: date, position: position)
+        return date
+    }
+
+    private func isSame(_ date: Date, _ other: Date?) -> Bool {
+        other.map { abs(date.timeIntervalSince($0)) < 0.001 } ?? false
     }
 
     /// The picture starts to jump.
@@ -52,6 +73,13 @@ public struct PictureClock: Sendable {
 
     /// The picture landed after a jump, maybe beyond a gap in the stream, so the last answer says nothing about it.
     public mutating func forget() {
+        last = nil
+    }
+
+    /// Another screen took the picture, which counts its positions from somewhere else. Until the player says something
+    /// new, nothing is known.
+    public mutating func changeScreen() {
+        outdated = last?.date ?? outdated
         last = nil
     }
 }

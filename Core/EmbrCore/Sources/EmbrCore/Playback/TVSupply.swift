@@ -92,7 +92,8 @@ public nonisolated struct TVCatchUp: Sendable, Equatable {
 
     /// How far behind live the TV plays when nothing holds it up, as far as is known.
     public private(set) var place: Double
-    private var usual: Double
+    /// How far behind live a TV plays with pieces as long as this stream's.
+    public private(set) var usual: Double
     private let pieces: Double
     private var lateSince: Double?
     private var moved: (at: Double, move: Move)?

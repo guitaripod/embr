@@ -235,7 +235,12 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         let route = player.isExternalPlaybackActive ? ExternalRoute(deviceName: Self.externalOutputName()) : nil
         guard route != externalRouteSubject.value else { return }
         pictureInPictureController?.canStartPictureInPictureAutomaticallyFromInline = route == nil
-        if route != nil { tvTookPicture() }
+        if let route {
+            if let name = route.deviceName { followOutput(named: name) }
+            tvTookPicture()
+        } else {
+            clock = PictureClock()
+        }
         externalRouteSubject.send(route)
         MidgarLog.info("HLS external playback \(route == nil ? "ended" : "on \(route?.deviceName ?? "an unnamed screen")")", category: .playback)
     }
@@ -257,7 +262,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             swapVariant(to: pinned)
             return
         }
-        guard let item = currentItem,
+        guard !seekTVToLive(), let item = currentItem,
               let range = item.seekableTimeRanges.last?.timeRangeValue,
               range.duration.seconds > 0 else { return }
         jump(to: range.end - CMTime(seconds: min(placeBeforeEnd(), range.duration.seconds), preferredTimescale: 600))
