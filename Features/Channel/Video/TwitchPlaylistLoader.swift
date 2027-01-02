@@ -14,6 +14,10 @@ import MidgarCore
 /// Where the page can write subtitles, a master also offers them as captions the player draws by itself, for picture in
 /// picture. They come from the page's `CaptionFeed` and are read only while the player has been told to show them.
 ///
+/// A session of Twitch's lasts about twenty minutes. Before it runs out the page hands over the next one's addresses
+/// (`carryOver(to:)`) and the item plays on: every reload tries the new session first and is answered from the old one
+/// until `SessionHandover` can join the two without the player noticing.
+///
 /// The rewriters' state (in Hyper, the first URI seen for each sequence number) lives here, one loader per player item,
 /// and is touched only on `queue`, the queue the resource loader calls back on; that is what makes it safe to send.
 nonisolated final class TwitchPlaylistLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked Sendable {
@@ -46,6 +50,12 @@ nonisolated final class TwitchPlaylistLoader: NSObject, AVAssetResourceLoaderDel
     private let stamps: StampReader
     /// The media playlist the player was given last, which is of the variant it plays.
     private var newest: (text: String, url: URL)?
+    /// Each variant under the address the player knows it by, over every session it was read in.
+    private var handovers: [URL: SessionHandover] = [:]
+    /// Where a variant is read now, once that is no longer the address the player knows it by.
+    private var sources: [URL: URL] = [:]
+    /// Where each variant is in the session that is to take over, until it has.
+    private var successors: [URL: URL] = [:]
 
     init(reading: Reading, deck: TapeDeck? = nil, captions: CaptionFeed? = nil, seeds: [URL: String] = [:], session: URLSession = .shared) {
         self.reading = reading
@@ -84,6 +94,17 @@ nonisolated final class TwitchPlaylistLoader: NSObject, AVAssetResourceLoaderDel
         return upstream
     }
 
+    /// Has the item play on in another session of the same stream, whose variants are at `addresses`, told by the address
+    /// the player knows each one by.
+    func carryOver(to addresses: [URL: URL]) {
+        queue.async { self.successors = addresses }
+    }
+
+    /// Whether what the player reads comes from the session handed over last.
+    func hasCarriedOver() async -> Bool {
+        await withCheckedContinuation { done in queue.async { done.resume(returning: self.successors.isEmpty) } }
+    }
+
     func resourceLoader(_ resourceLoader: AVAssetResourceLoader, shouldWaitForLoadingOfRequestedResource loadingRequest: AVAssetResourceLoadingRequest) -> Bool {
         guard let url = loadingRequest.request.url else { return false }
         if url == Self.captionsAddress {
@@ -95,14 +116,61 @@ nonisolated final class TwitchPlaylistLoader: NSObject, AVAssetResourceLoaderDel
             queue.async { self.answer(loadingRequest, upstream: upstream, data: Data(seed.utf8), status: 200, error: nil) }
             return true
         }
-        var request = URLRequest(url: upstream, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+        queue.async { self.reload(upstream, for: loadingRequest) }
+        return true
+    }
+
+    /// Answers a reload of the playlist the player knows as `known`: from the session that is to take over as soon as that
+    /// can be joined, until then from the one it has been reading.
+    private func reload(_ known: URL, for loadingRequest: AVAssetResourceLoadingRequest) {
+        guard let successor = successors[known], handovers[known]?.hasBegun == true else { return reloadAsBefore(known, for: loadingRequest) }
+        read(successor, timeout: Self.trialTimeout) { data, status, _ in
+            guard status == 200, let text = data.flatMap({ String(data: $0, encoding: .utf8) }), self.successors[known] == successor,
+                  let joined = self.join(text, from: successor, as: known) else { return self.reloadAsBefore(known, for: loadingRequest) }
+            self.newest = (joined, successor)
+            self.give(joined, to: loadingRequest)
+        }
+    }
+
+    private func reloadAsBefore(_ known: URL, for loadingRequest: AVAssetResourceLoadingRequest) {
+        let source = sources[known] ?? known
+        read(source, timeout: Self.timeout) { data, status, error in
+            guard source == self.sources[known] ?? known else { return self.reloadAsBefore(known, for: loadingRequest) }
+            self.answer(loadingRequest, upstream: known, data: data, status: status, error: error)
+        }
+    }
+
+    /// The next session's playlist as the player can take it in place of this one's, or nil while it cannot. Once it can,
+    /// every variant is read there.
+    private func join(_ text: String, from successor: URL, as known: URL) -> String? {
+        guard case .live(let latency) = reading, !LivePlaylistRewriter.isMaster(text) else { return nil }
+        var rewriter = rewriters[successor] ?? LivePlaylistRewriter(latency: latency)
+        let out = rewriter.rewrite(text, playlistURL: successor)
+        rewriters[successor] = rewriter
+        guard let joined = handovers[known, default: SessionHandover()].join(out), let shift = handovers[known]?.shift else { return nil }
+        for (url, next) in successors {
+            rewriters[sources[url] ?? url] = nil
+            sources[url] = next
+            handovers[url, default: SessionHandover()].move(by: shift)
+        }
+        successors = [:]
+        deck?.note(text, from: successor)
+        MidgarLog.info("HLS plays on in the next session, its numbers \(shift) apart", category: .playback)
+        return joined
+    }
+
+    private static let timeout: TimeInterval = 8
+    /// A new session that answers slowly does not keep the player from what the old one has.
+    private static let trialTimeout: TimeInterval = 3
+
+    /// Reads a playlist and comes back on `queue`.
+    private func read(_ url: URL, timeout: TimeInterval, then done: @escaping @Sendable (Data?, Int?, Error?) -> Void) {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
         request.setValue("application/vnd.apple.mpegurl", forHTTPHeaderField: "Accept")
         session.dataTask(with: request) { [weak self] data, response, error in
-            guard let self else { return }
             let status = (response as? HTTPURLResponse)?.statusCode
-            self.queue.async { self.answer(loadingRequest, upstream: upstream, data: data, status: status, error: error) }
+            self?.queue.async { done(data, status, error) }
         }.resume()
-        return true
     }
 
     /// Hands the player the rewritten playlist, or the failure that makes the app's recovery reload the stream.
@@ -159,13 +227,17 @@ nonisolated final class TwitchPlaylistLoader: NSObject, AVAssetResourceLoaderDel
         return out
     }
 
+    /// A reload of the variant the player knows as `upstream`, wherever that is read now.
     private func media(_ text: String, upstream: URL) -> String {
         switch reading {
         case .live(let latency):
-            deck?.note(text, from: upstream)
-            var rewriter = rewriters[upstream] ?? LivePlaylistRewriter(latency: latency)
-            let out = rewriter.rewrite(text, playlistURL: upstream)
-            rewriters[upstream] = rewriter
+            let source = sources[upstream] ?? upstream
+            deck?.note(text, from: source)
+            var rewriter = rewriters[source] ?? LivePlaylistRewriter(latency: latency)
+            let out = rewriter.rewrite(text, playlistURL: source)
+            rewriters[source] = rewriter
+            guard source == upstream else { return handovers[upstream, default: SessionHandover()].follow(out) }
+            handovers[upstream, default: SessionHandover()].note(out)
             return out
         case .recording(let recording, let moment):
             if let deck, deck.recordingStart == nil, let start = recording.start(of: text) { deck.noteRecording(startsAt: start) }

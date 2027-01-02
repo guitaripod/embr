@@ -434,6 +434,7 @@ extension ChannelViewController {
     /// Takes over the stream the page opens with. One that went on in sound alone while the viewer browsed goes on so where
     /// only the chat would show, and gets its picture back on any other page.
     func takeOver(_ video: VideoViewController) {
+        applyExternalRoute(video.externalRoute)
         guard video.isAudioOnly else { return video.setStreamActive(mode.streamPlays) }
         guard !mode.streamPlays else { return video.setAudioOnly(false) }
         mode.setAudioOnly(true)

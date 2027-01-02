@@ -55,10 +55,12 @@ extension HLSVideoPlayer: Rewinding {
         putOnLive(playing: true)
     }
 
-    private func putOnLive(playing: Bool) {
+    /// Plays the stream from live on as a fresh item of the session it is in.
+    func putOnLive(playing: Bool) {
+        let isLeaving = isBehind
         rewind.leave()
         setRate(1)
-        MidgarLog.info("rewind: back to live\(rewind.isRenewing ? " in a new session" : "")", category: .playback)
+        if isLeaving { MidgarLog.info("rewind: back to live\(rewind.isRenewing ? " in a new session" : "")", category: .playback) }
         if rewind.isRenewing, let resolution {
             load(resolution, playing: playing)
         } else if pinsVariant, let pinnedQuality {
@@ -194,7 +196,7 @@ extension HLSVideoPlayer: Rewinding {
         let isBroken = isBroken
         Task { [weak self] in
             var text: String?
-            if let upstream = resolution.upstreamMasterURL { text = await HLSPlaylistClient().playlist(at: upstream) }
+            if let upstream = resolution.upstreamMasterURL { text = await self?.master(at: upstream) }
             guard let self, self.loadGeneration == generation, self.isBehind else { return }
             self.rewind.isRenewing = false
             let parsed = text.map(HLSPlaylistParser.qualities) ?? []
@@ -238,7 +240,7 @@ extension HLSVideoPlayer: Rewinding {
     }
 
     /// What Hyper plays of the stream: its sound for a listener, otherwise the picture the viewer picked or Auto's.
-    private var pinnedAmongQualities: StreamQuality? {
+    var pinnedAmongQualities: StreamQuality? {
         guard pinsVariant else { return nil }
         if let currentQuality, currentQuality.isAudioOnly { return currentQuality }
         return LiveLatency.hyperQuality(from: availableQualities, preferredName: currentQuality?.name)

@@ -199,6 +199,7 @@ final class ClipFeedViewController: UIViewController {
         isLeaving = false
         MidgarSignals.noteScreen("clips", feature: true)
         PlaybackSession.shared.setSuppressed(true)
+        if PlaybackSession.shared.onTV != nil { players.hush() }
         setNeedsStatusBarAppearanceUpdate()
         setNeedsUpdateOfHomeIndicatorAutoHidden()
         guard !clips.isEmpty else { return }
@@ -535,9 +536,11 @@ final class ClipFeedViewController: UIViewController {
     /// on an iPhone 17 Pro, which is a runloop hang long enough for the system to sample it. The
     /// activation therefore runs off the main thread, and the first clip's player activates the
     /// session itself if it gets there first.
+    /// While a TV plays a stream the session is the stream's and stays as it is.
     private func activateAudioSession() {
+        guard PlaybackSession.shared.onTV == nil else { return }
         do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, policy: .longFormVideo)
         } catch {
             MidgarLog.notice("clip feed audio category failed: \(error)", category: .playback)
         }

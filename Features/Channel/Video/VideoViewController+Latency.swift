@@ -42,7 +42,7 @@ extension VideoViewController {
         guard case .live(let login) = source, HyperTasteStore.shared.isTasting(login) else { return }
         if latency == .hyper {
             HyperTasteStore.shared.markPlaying(login)
-        } else if !offered, (player as? HLSVideoPlayer)?.routesToTV != true {
+        } else if !offered, takesHyper {
             HyperTasteStore.shared.end(on: login)
         }
     }
@@ -56,17 +56,16 @@ extension VideoViewController {
     /// What Hyper Low Latency is, with the switch, today's taste or the way to Founding Member.
     func presentHyperInfo() {
         var login: String?
-        if case .live(let channel) = source, player is HLSVideoPlayer, !isPlayingExternally { login = channel }
+        if case .live(let channel) = source, player is HLSVideoPlayer, takesHyper { login = channel }
         let info = HyperLatencyInfoViewController(tasteLogin: login) { [weak self] in self?.startHyperTaste() }
         SheetShape.prepare(info, from: self)
         present(info, animated: true)
     }
 
     /// The mode a resolution plays in now: Hyper when Settings asks for it and the worker handed over the link, which
-    /// it does only for a verified Founding Member while Hyper is switched on, and never while the audio goes to a TV,
-    /// since Hyper's on-device playlists cannot be handed to one.
+    /// it does only for a verified Founding Member while Hyper is switched on, and not on a TV that does not get on with it.
     func effectiveLatency(for resolution: PlaybackResolution) -> LiveLatency {
-        guard requestedLatency == .hyper, (player as? HLSVideoPlayer)?.routesToTV != true else { return .standard }
+        guard requestedLatency == .hyper, takesHyper else { return .standard }
         #if DEBUG
         if ScreenshotHarness.hyperLatency { return .hyper }
         #endif
@@ -85,7 +84,7 @@ extension VideoViewController {
     func switchLatency(to requested: LiveLatency) {
         guard case .live = source, let resolution = lastResolution,
               let hls = player as? HLSVideoPlayer, !didTeardownPlayer else { return }
-        if requested == .hyper, !resolution.offersHyper, wantsHyperLink, (player as? HLSVideoPlayer)?.routesToTV != true {
+        if requested == .hyper, !resolution.offersHyper, wantsHyperLink, takesHyper {
             resolveAgainForHyper()
             return
         }
@@ -109,6 +108,9 @@ extension VideoViewController {
         MidgarLog.info("live latency -> hyper needs a new session", category: .playback)
         reload(preservingPosition: false)
     }
+
+    /// Whether where the stream plays can be given Hyper's playlists; only a TV that did not get on with them cannot.
+    private var takesHyper: Bool { (player as? HLSVideoPlayer)?.takesHyper ?? true }
 
     private var isPlayingOrStarting: Bool {
         switch currentState {

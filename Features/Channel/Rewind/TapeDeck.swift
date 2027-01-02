@@ -46,6 +46,9 @@ nonisolated final class TapeDeck: Sendable {
     /// When the running recording begins, by its own dates.
     var recordingStart: Double? { state.withLock { $0.recordingStart } }
 
+    /// How long the longest of the newest pieces is, in seconds.
+    var longestPiece: TimeInterval? { state.withLock { $0.tape.pieces.suffix(7).map(\.segment.duration).max() } }
+
     /// Whether an item plays the tape, whose pieces then keep their addresses.
     func setPlaying(_ playing: Bool) {
         state.withLock { $0.isPlaying = playing }

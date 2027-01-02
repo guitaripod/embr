@@ -60,6 +60,8 @@ final class ClipPlayerWindow {
     private var timeObserverOwner: AVPlayer?
     private let defaults: UserDefaults
     private(set) var isMuted: Bool
+    /// Whether clips are silent because a TV plays a stream, and not by the viewer's choice.
+    private var isHushed = false
     private var userPaused = false
     private var bufferingNow = false
     private var bufferingOwner: AVPlayer?
@@ -104,6 +106,7 @@ final class ClipPlayerWindow {
         if let slot = slots[clipID], slot.url == url { return slot.player }
         discard(clipID)
         let slot = Slot(url: url)
+        slot.player.allowsExternalPlayback = PlaybackSession.shared.onTV == nil
         slot.player.isMuted = isMuted
         slot.player.defaultRate = heldRate ?? rate
         slot.endObserver = NotificationCenter.default.addObserver(
@@ -203,7 +206,18 @@ final class ClipPlayerWindow {
         refreshBuffering()
     }
 
+    /// Plays clips without their sound while a TV plays a stream with its own, until the viewer asks for the clips'.
+    func hush() {
+        guard !isMuted else { return }
+        isHushed = true
+        isMuted = true
+        slots.values.forEach { $0.player.isMuted = true }
+        settingsChanged.send()
+    }
+
     func setMuted(_ muted: Bool) {
+        if isHushed, !muted { PlaybackSession.shared.setSuppressed(true, evenOnTV: true) }
+        isHushed = false
         isMuted = muted
         defaults.set(muted, forKey: Self.mutedKey)
         slots.values.forEach { $0.player.isMuted = muted }

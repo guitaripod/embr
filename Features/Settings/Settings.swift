@@ -83,6 +83,7 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     var notifications: NotificationPreferences?
     var gestures: FullscreenGestures?
     var subtitles: SubtitlePreferences?
+    var chatMatchesTV: Bool?
     /// Whether chat stays live while the picture is back in the stream, as last chosen on the chat's own pill.
     var pastChatStaysLive: Bool?
 
@@ -181,6 +182,11 @@ nonisolated struct Settings: Codable, Sendable, Equatable {
     /// Whether chat written in another language is translated on the device as it arrives.
     var translateChatEnabled: Bool {
         translateChat ?? false
+    }
+
+    /// Whether chat waits for the picture while a TV plays the stream, farther behind live than this device.
+    var chatMatchesTVEnabled: Bool {
+        chatMatchesTV ?? true
     }
 
     /// How notifications look and sound, and when they arrive quietly.

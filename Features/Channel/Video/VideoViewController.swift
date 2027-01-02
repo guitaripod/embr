@@ -69,9 +69,11 @@ final class VideoViewController: UIViewController {
     private var recoveryWork: DispatchWorkItem?
     private var stallWork: DispatchWorkItem?
     private var stableWork: DispatchWorkItem?
-    private(set) var refreshWork: DispatchWorkItem?
+    var refreshWork: DispatchWorkItem?
+    /// Looks for the next session while the stream plays on in this one.
+    var renewalTask: Task<Void, Never>?
     /// The session ran out while the viewer had the stream paused, and is renewed when they play on.
-    private var sessionIsOld = false
+    var sessionIsOld = false
     var resumeTarget: TimeInterval?
     private var seekLiveOnReady = false
     var showingError = false
@@ -91,7 +93,7 @@ final class VideoViewController: UIViewController {
         }
     }
 
-    private var isClipSource: Bool {
+    var isClipSource: Bool {
         if case .clip = source { return true }
         return false
     }
@@ -167,6 +169,7 @@ final class VideoViewController: UIViewController {
         observeLatencySetting()
         observeFloating()
         observeFloatingSetting()
+        observeChatSetting()
         listening = ListeningController(page: self)
         subtitles = makeSubtitles()
         startPlayback()
@@ -184,6 +187,10 @@ final class VideoViewController: UIViewController {
     var pendingAudioOnlyOnPiPStop = false
     var externalRoute: ExternalRoute?
     var externalRouteEndWork: DispatchWorkItem?
+    /// The chat of the stream, which waits for the picture while a TV has it.
+    weak var chatInStep: ChatViewModel?
+    /// How far behind live the TV's picture was when last measured.
+    var tvLatency: TimeInterval?
 
     /// Follows the Hyper switch in Settings and the Founding Member purchase it comes with.
     private func observeLatencySetting() {
@@ -201,6 +208,14 @@ final class VideoViewController: UIViewController {
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.settleFloating() }
+            .store(in: &cancellables)
+    }
+
+    private func observeChatSetting() {
+        store.changes.map(\.chatMatchesTVEnabled)
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.keepChatInStep() }
             .store(in: &cancellables)
     }
 
@@ -367,6 +382,7 @@ final class VideoViewController: UIViewController {
         streamActive = active
         guard active else {
             stopRecovering()
+            if renewalTask != nil { sessionIsOld = true }
             cancelResolve()
             player.pause()
             return
@@ -464,6 +480,7 @@ final class VideoViewController: UIViewController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] latency in
                 self?.overlay.setLatency(latency)
+                self?.keepChatInStep(at: latency)
             }
             .store(in: &playerCancellables)
 
@@ -491,7 +508,7 @@ final class VideoViewController: UIViewController {
             }
             .store(in: &playerCancellables)
 
-        (player as? HLSVideoPlayer)?.tvRoutePublisher
+        (player as? HLSVideoPlayer)?.tvSupplyPublisher
             .dropFirst()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
@@ -846,28 +863,6 @@ final class VideoViewController: UIViewController {
         }
     }
 
-    /// Takes a new session before the old one runs out. A stream the viewer paused waits with it until they play on: it
-    /// would start by itself or lose its place.
-    func renewSession() {
-        sessionIsOld = currentState == .paused
-        guard !sessionIsOld else { return }
-        reload(preservingPosition: true)
-    }
-
-    private func scheduleTokenRefresh(_ expiresAt: Date?) {
-        refreshWork?.cancel()
-        refreshWork = nil
-        sessionIsOld = false
-        guard !isClipSource else { return }
-        let interval: TimeInterval = expiresAt.map { max(60, $0.timeIntervalSinceNow - 120) } ?? (50 * 60)
-        let work = DispatchWorkItem { [weak self] in
-            MidgarLog.info("playback token nearing expiry, re-resolving", category: .playback)
-            self?.renewSession()
-        }
-        refreshWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + interval, execute: work)
-    }
-
     private func stopRecovering() {
         recoveryWork?.cancel(); recoveryWork = nil
         stallWork?.cancel(); stallWork = nil
@@ -882,6 +877,8 @@ final class VideoViewController: UIViewController {
     }
 
     private func cancelResolve() {
+        renewalTask?.cancel()
+        renewalTask = nil
         resolveTask?.cancel()
         resolveTask = nil
         resolveGeneration += 1
@@ -890,6 +887,8 @@ final class VideoViewController: UIViewController {
 
     func resolveAndLoad() {
         guard streamActive else { return }
+        renewalTask?.cancel()
+        renewalTask = nil
         resolveTask?.cancel()
         overlay.clearError()
         overlay.setBuffering(true)
@@ -910,20 +909,7 @@ final class VideoViewController: UIViewController {
                 if Task.isCancelled || generation != self.resolveGeneration { return }
                 self.isResolving = false
                 guard !isWaitedFor || self.player.playbackIntended else { return self.keepPaused() }
-                let current = self.effectiveLatency(for: resolved)
-                let resolution = self.inLatency(resolved, current)
-                self.lastResolution = resolution
-                self.playingLatency = current
-                let hyper = current == .hyper && !(self.player is WebViewPlayer)
-                if let hls = self.player as? HLSVideoPlayer {
-                    hls.pinsVariant = hyper
-                    hls.readsTwitchDirectly = self.source.isLive
-                }
-                self.overlay.setHyperLatency(hyper)
-                self.settleHyperTaste(playing: current, offered: resolved.offersHyper)
-                self.player.load(resolution)
-                self.listening?.streamLoaded(resolution, isLive: self.source.isLive)
-                self.scheduleTokenRefresh(resolution.expiresAt)
+                self.begin(resolved)
             } catch {
                 if Task.isCancelled || generation != self.resolveGeneration { return }
                 self.isResolving = false
@@ -965,7 +951,7 @@ final class VideoViewController: UIViewController {
         return String(localized: "This content isn't available right now.")
     }
 
-    private func resolve(hyper: HyperPass?) async throws -> PlaybackResolution {
+    func resolve(hyper: HyperPass?) async throws -> PlaybackResolution {
         switch source {
         case .live(let login):
             return try await resolver.resolveLive(channelLogin: login, hyper: hyper)

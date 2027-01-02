@@ -195464,6 +195464,291 @@
           }
         }
       }
+    },
+    "Match Chat to TV": {
+      "comment": "Switch and menu item: chat waits for the picture while a TV plays the stream through AirPlay",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilpas chat til tv’et"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat an Fernseher anpassen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustar el chat al televisor"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoita chat television mukaan"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caler le chat sur la télé"
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stilla spjall eftir sjónvarpinu"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adatta la chat alla TV"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チャットをテレビに合わせる"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅을 TV에 맞추기"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilpass chatten til TV-en"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dopasuj czat do telewizora"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustar chat à TV"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anpassa chatten till TV:n"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聊天与电视同步"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聊天與電視同步"
+          }
+        }
+      }
+    },
+    "A TV shows a stream some seconds later than your device. While one plays it, chat waits for the picture, so no message gives a moment away. Your own messages, mentions of you and replies to you still appear at once.": {
+      "comment": "Settings footer under Match Chat to TV",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Et tv viser en stream nogle sekunder senere end din enhed. Mens den afspilles på et tv, venter chatten på billedet, så ingen besked afslører noget på forhånd. Dine egne beskeder, omtaler af dig og svar til dig vises stadig med det samme."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Fernseher zeigt einen Stream einige Sekunden später als dein Gerät. Läuft der Stream dort, wartet der Chat auf das Bild, damit keine Nachricht etwas vorwegnimmt. Deine eigenen Nachrichten, Erwähnungen von dir und Antworten an dich erscheinen weiterhin sofort."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un televisor muestra un directo unos segundos más tarde que tu dispositivo. Mientras se ve en uno, el chat espera a la imagen para que ningún mensaje adelante lo que va a pasar. Tus propios mensajes, las menciones de ti y las respuestas a ti siguen apareciendo al instante."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Televisio näyttää striimin muutaman sekunnin laitettasi myöhemmin. Kun striimi näkyy televisiossa, chat odottaa kuvaa, jotta mikään viesti ei paljasta tapahtumia etukäteen. Omat viestisi, sinua koskevat maininnat ja vastaukset sinulle näkyvät silti heti."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une télé affiche un stream quelques secondes plus tard que votre appareil. Pendant qu’il y est lu, le chat attend l’image, pour qu’aucun message ne dévoile la suite. Vos propres messages, les mentions de vous et les réponses qui vous sont faites s’affichent toujours aussitôt."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sjónvarp sýnir streymi nokkrum sekúndum síðar en tækið þitt. Á meðan streymið er í sjónvarpinu bíður spjallið eftir myndinni svo engin skilaboð segi frá neinu of snemma. Þín eigin skilaboð, skilaboð þar sem minnst er á þig og svör til þín birtast samt strax."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una TV mostra una diretta qualche secondo più tardi del tuo dispositivo. Mentre la diretta è sulla TV, la chat attende l’immagine, così nessun messaggio anticipa ciò che succede. I tuoi messaggi, le menzioni di te e le risposte a te appaiono comunque subito."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テレビの映像は、お使いのデバイスより数秒遅れて表示されます。テレビで再生している間は、チャットが映像を待つので、メッセージで先の展開がわかってしまうことはありません。自分のメッセージ、自分へのメンションや返信は、これまでどおりすぐに表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TV에서는 방송이 기기보다 몇 초 늦게 나옵니다. TV에서 재생하는 동안에는 채팅이 영상을 기다리므로 메시지 때문에 장면을 미리 알게 되는 일이 없습니다. 내가 쓴 메시지, 나에 대한 멘션과 답장은 그대로 바로 표시됩니다."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En TV viser en stream noen sekunder senere enn enheten din. Mens den spilles av på en TV, venter chatten på bildet, så ingen melding røper noe på forhånd. Dine egne meldinger, omtaler av deg og svar til deg vises fortsatt med en gang."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telewizor pokazuje transmisję kilka sekund później niż Twoje urządzenie. Gdy jest na nim odtwarzana, czat czeka na obraz, aby żadna wiadomość nie zdradziła niczego z wyprzedzeniem. Twoje wiadomości, wzmianki o Tobie i odpowiedzi do Ciebie nadal pojawiają się od razu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma TV mostra a transmissão alguns segundos depois do seu dispositivo. Enquanto ela é reproduzida na TV, o chat espera a imagem, para que nenhuma mensagem revele o que vai acontecer. Suas próprias mensagens, menções a você e respostas a você continuam aparecendo na hora."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En TV visar en stream några sekunder senare än din enhet. Medan den spelas på en TV väntar chatten på bilden, så att inget meddelande avslöjar något i förväg. Dina egna meddelanden, omnämnanden av dig och svar till dig visas fortfarande direkt."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电视上的直播画面会比你的设备晚几秒。在电视上播放时，聊天会等待画面，这样就不会有消息提前剧透。你自己发送的消息、提及你的消息和给你的回复仍会立即显示。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "電視上的直播畫面會比你的裝置晚幾秒。在電視上播放時，聊天會等待畫面，這樣就不會有訊息提前劇透。你自己傳送的訊息、提及你的訊息和給你的回覆仍會立即顯示。"
+          }
+        }
+      }
+    },
+    "Chat now waits for the picture on your TV.": {
+      "comment": "Notice in chat, once a TV has taken the picture",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chatten venter nu på billedet på dit tv."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Chat wartet jetzt auf das Bild auf deinem Fernseher."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora el chat espera a la imagen de tu televisor."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat odottaa nyt televisiosi kuvaa."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le chat attend maintenant l’image de votre télé."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spjallið bíður nú eftir myndinni í sjónvarpinu þínu."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ora la chat attende l’immagine sulla tua TV."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チャットはテレビの映像を待って表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이제 채팅이 TV 영상에 맞춰 표시됩니다."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chatten venter nå på bildet på TV-en din."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Czat czeka teraz na obraz na Twoim telewizorze."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora o chat espera a imagem da sua TV."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chatten väntar nu på bilden på din TV."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聊天现在会等待电视上的画面。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聊天現在會等待電視上的畫面。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -20,7 +20,7 @@ extension VideoViewController {
     }
 
     /// While a TV has the picture the video area says where the stream plays, keeps its controls up and offers no
-    /// picture in picture. A TV giving the picture back while the app is away leaves the stream as leaving the app does.
+    /// picture in picture, and a window that floats already closes. A TV giving the picture back while the app is away leaves the stream as leaving the app does.
     func applyExternalRoute(_ route: ExternalRoute?) {
         externalRouteEndWork?.cancel()
         externalRouteEndWork = nil
@@ -30,10 +30,26 @@ extension VideoViewController {
         overlay.setPictureInPictureEnabled(
             route == nil && player is HLSVideoPlayer && AVPictureInPictureController.isPictureInPictureSupported()
         )
+        PlaybackSession.shared.note(route == nil ? nil : self, onTVInPlaceOf: self)
+        tvLatency = nil
+        keepChatInStep()
+        if route != nil, isPiPActive { (player as? HLSVideoPlayer)?.stopPictureInPicture() }
         if route == nil, UIApplication.shared.applicationState == .background {
             handleBackground()
         }
         onExternalRouteChanged?(route)
+    }
+
+    /// Tells chat how far behind live a TV's picture is. Only what is measured while it plays counts: a paused picture falls
+    /// behind for good, and an ad has no place in the stream.
+    func keepChatInStep(at latency: TimeInterval? = nil) {
+        guard isPlayingExternally, source.isLive, store.current.chatMatchesTVEnabled else {
+            chatInStep?.keepStep(withTVAt: nil)
+            return
+        }
+        if let latency, isPlaying, !adActive, !isBehind { tvLatency = latency }
+        guard let tvLatency else { return }
+        chatInStep?.keepStep(withTVAt: tvLatency)
     }
 
     #if DEBUG

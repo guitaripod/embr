@@ -260,7 +260,7 @@ final class MiniPlayerBarView: UIView {
         liveButton.accessibilityValue = behind.map(RewindControls.spoken)
         subtitleLabel.isAccessibilityElement = liveButton.isHidden
         if let externalRoute, notice == nil {
-            subtitleLabel.attributedText = line(externalRoute.playingOnText, after: "airplay.video")
+            subtitleLabel.attributedText = line(externalRoute.shortText, after: "airplay.video")
             subtitleLabel.accessibilityLabel = externalRoute.playingOnText
         } else if let behind, notice == nil {
             let font = UIFont.monospacedDigitSystemFont(ofSize: subtitleLabel.font.pointSize, weight: .regular)

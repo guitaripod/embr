@@ -388,6 +388,9 @@ final class SettingsViewController: SettingsPageViewController {
                     self?.push(HighlightsViewController(), from: presenter)
                 }),
             ]),
+            SettingsSection(id: "chat.tv", footer: String(localized: "A TV shows a stream some seconds later than your device. While one plays it, chat waits for the picture, so no message gives a moment away. Your own messages, mentions of you and replies to you still appear at once."), items: [
+                toggle("chatMatchesTV", String(localized: "Match Chat to TV"), settings.chatMatchesTVEnabled, keywords: ["AirPlay", "Apple TV", String(localized: "Delay")]) { $0.chatMatchesTV = $1 ? nil : false },
+            ]),
             SettingsSection(id: "chat.events", header: String(localized: "Polls and Predictions"), footer: String(localized: "A new poll or prediction opens over the chat for a few seconds and then folds into one line with the leader and the clock. Tap it to open it, swipe it up or sideways to hide it, and touch and hold it for its details."), items: [
                 choiceItem("eventCards", String(localized: "New Polls and Predictions"), EventCardPolicy.Arrival.allCases, chosen: settings.eventCardArrival, title: \.title, keywords: [String(localized: "Poll"), String(localized: "Prediction")]) { settings, arrival in
                     settings.eventCards = arrival == .open ? nil : arrival.rawValue

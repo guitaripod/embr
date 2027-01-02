@@ -61,6 +61,14 @@ final class PlaybackSession {
 
     private var pausedForOtherPlayer = false
 
+    /// The stream a TV is playing, on its page or floating. Everything else with a sound keeps to this device and quiet
+    /// meanwhile, since the app has one way out for its sound and the TV has it.
+    private(set) weak var onTV: VideoViewController?
+
+    func note(_ player: VideoViewController?, onTVInPlaceOf former: VideoViewController) {
+        if let player { onTV = player } else if onTV === former { onTV = nil }
+    }
+
     var isRunning: Bool { player != nil }
 
     /// Takes a player whose page is going away, so the stream keeps playing in the floating bar.
@@ -109,6 +117,7 @@ final class PlaybackSession {
         guard player != nil else { return chat.model.stop() }
         self.chat?.model.stop()
         self.chat = chat
+        player?.chatInStep = chat.model
         chat.model.start()
         changes.send()
     }
@@ -135,8 +144,10 @@ final class PlaybackSession {
     var isPlaying: Bool { player?.currentState == .playing }
 
     /// Steps the stream's sound aside while another player owns the screen (the clips feed), and
-    /// brings it back when that ends, without losing the session.
-    func setSuppressed(_ suppressed: Bool) {
+    /// brings it back when that ends, without losing the session. A stream on a TV keeps its sound unless the viewer asks
+    /// for the other player's.
+    func setSuppressed(_ suppressed: Bool, evenOnTV: Bool = false) {
+        guard !suppressed || onTV == nil || evenOnTV else { return }
         if suppressed != isSuppressedForClips {
             isSuppressedForClips = suppressed
             suppression.send(suppressed)

@@ -31,6 +31,8 @@ final class ChatViewModel {
     private var lastCatalog: EmoteCatalog?
     private var lastRoomState: RoomState?
     private var lastConnection: ConnectionStatus?
+    private var hold: ChatHold
+    private var holdTask: Task<Void, Never>?
     private var translationQueue: [PendingTranslation] = []
     private var translationTask: Task<Void, Never>?
 
@@ -48,6 +50,7 @@ final class ChatViewModel {
         self.room = room
         self.reporter = reporter
         self.settings = settings
+        hold = ChatHold(viewer: currentUserLogin)
         self.store = MessageStore(
             settings: settings.current,
             currentUserLogin: currentUserLogin,
@@ -339,6 +342,9 @@ final class ChatViewModel {
     }
 
     func stop() {
+        holdTask?.cancel()
+        holdTask = nil
+        _ = hold.end()
         consumeTask?.cancel()
         translationTask?.cancel()
         translationQueue = []
@@ -456,29 +462,24 @@ final class ChatViewModel {
             badgeCatalog = badges
             catalogSubject.send(catalog)
         case .messages(let messages):
-            arrivalsSubject.send(messages)
-            presence.record(messages)
-            if let (snapshot, activity) = await store.append(messages) {
-                snapshotSubject.send(snapshot)
-                if activity.added > 0 { activitySubject.send(activity) }
-            }
-            #if os(iOS)
-            translateArrivals(messages)
-            #endif
+            await show(hold.take(messages, now: Date()))
         case .backfill(let messages):
             presence.record(messages)
             if let snapshot = await store.merge(messages) {
                 snapshotSubject.send(snapshot)
             }
         case .delete(let messageID):
+            hold.drop { $0.id == messageID }
             if await store.applyModeration(.deleted, messageID: messageID) != nil {
                 sendModerationSnapshotSoon()
             }
         case .clearUser(let userID):
+            hold.drop { $0.author.id == userID }
             if await store.clearUser(userID) != nil {
                 sendModerationSnapshotSoon()
             }
         case .clearChat:
+            hold.drop { _ in true }
             if let snapshot = await store.clearChat() {
                 snapshotSubject.send(snapshot)
             }
@@ -493,6 +494,42 @@ final class ChatViewModel {
         case .moderation(let event):
             await handle(event)
         }
+    }
+
+    private func show(_ messages: [ChatMessage]) async {
+        guard !messages.isEmpty else { return }
+        arrivalsSubject.send(messages)
+        presence.record(messages)
+        if let (snapshot, activity) = await store.append(messages) {
+            snapshotSubject.send(snapshot)
+            if activity.added > 0 { activitySubject.send(activity) }
+        }
+        #if os(iOS)
+        translateArrivals(messages)
+        #endif
+    }
+
+    /// Keeps chat in step with the picture on a TV that plays `latency` seconds behind live, and runs it free again for nil.
+    func keepStep(withTVAt latency: TimeInterval?) {
+        guard let latency else { return runFree() }
+        hold.follow(latency: latency)
+        guard holdTask == nil, hold.wait > 0 else { return }
+        noticeSubject.send(SystemNotice(text: String(localized: "Chat now waits for the picture on your TV.")))
+        holdTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self, !Task.isCancelled else { return }
+                await self.show(self.hold.release(now: Date()))
+            }
+        }
+    }
+
+    private func runFree() {
+        guard let task = holdTask else { return }
+        task.cancel()
+        holdTask = nil
+        let rest = hold.end()
+        Task { await show(rest) }
     }
 
     private static let logCap = 300

@@ -525,12 +525,17 @@ extension GameDetailViewController: UIContextMenuInteractionDelegate {
     }
 }
 
-/// A trailer in the system player, with the floating stream held quiet while it plays.
+/// A trailer in the system player, with the floating stream held quiet while it plays. Beside a stream on a TV it plays on
+/// this device and without its sound.
 @MainActor
 final class TrailerPlayerViewController: AVPlayerViewController {
     init(url: URL) {
         super.init(nibName: nil, bundle: nil)
-        player = AVPlayer(url: url)
+        let trailer = AVPlayer(url: url)
+        let isBesideTV = PlaybackSession.shared.onTV != nil
+        trailer.allowsExternalPlayback = !isBesideTV
+        trailer.isMuted = isBesideTV
+        player = trailer
         modalPresentationStyle = .fullScreen
     }
 

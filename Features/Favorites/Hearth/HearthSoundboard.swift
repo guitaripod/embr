@@ -83,8 +83,10 @@ final class HearthSoundboard {
         }
     }
 
-    /// Plays a bite of `channelID`'s voice, cutting off what it was already saying.
+    /// Plays a bite of `channelID`'s voice, cutting off what it was already saying. Nothing is heard while a TV plays a
+    /// stream, which the voice would talk over.
     func play(_ channelID: String, name: String) {
+        guard PlaybackSession.shared.onTV == nil else { return }
         voices.filter { $0.channelID == channelID }.forEach { stop($0) }
         voices.removeAll { $0.channelID == channelID }
         while voices.count >= Self.mostVoices {

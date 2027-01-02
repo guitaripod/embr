@@ -184,11 +184,11 @@ final class ChannelViewController: UIViewController {
                 self?.chatController?.presentChatters()
             },
             UIAction(
-                title: mode.chatOnly ? String(localized: "Show Video") : String(localized: "Chat Only"),
-                image: UIImage(systemName: mode.chatOnly ? "tv" : "bubble.left.and.bubble.right"),
-                state: mode.chatOnly ? .on : .off
+                title: mode.showsChatAlone ? String(localized: "Show Video") : String(localized: "Chat Only"),
+                image: UIImage(systemName: mode.showsChatAlone ? "tv" : "bubble.left.and.bubble.right"),
+                state: mode.showsChatAlone ? .on : .off
             ) { [weak self] _ in
-                self?.setChatOnly(!(self?.mode.chatOnly ?? false))
+                self?.toggleChatOnly()
             },
             UIAction(
                 title: mode.audioOnly ? String(localized: "Show Video") : String(localized: "Audio Only"),
@@ -214,6 +214,7 @@ final class ChannelViewController: UIViewController {
             ))
         }
         if let whatWasSaidAction { items.append(whatWasSaidAction) }
+        if mode.externalRoute != nil { items.append(matchTVAction) }
         items.append(beamMenuAction)
         items.append(UIAction(
             title: String(localized: "Open in Chats"),
@@ -730,11 +731,11 @@ final class ChannelViewController: UIViewController {
     }
 
     @objc private func toggleChatOnly() {
-        setChatOnly(!mode.chatOnly)
+        showChatAlone(!mode.showsChatAlone)
     }
 
     func updateChatOnlyButton() {
-        let showingChatOnly = mode.chatOnly
+        let showingChatOnly = mode.showsChatAlone
         chatOnlyItem.image = UIImage(systemName: showingChatOnly ? "tv" : "bubble.left.and.bubble.right")
         chatOnlyItem.title = showingChatOnly
             ? String(localized: "Show video")
@@ -762,16 +763,6 @@ final class ChannelViewController: UIViewController {
             }
         }
         videoController?.setStreamActive(mode.streamPlays)
-        applyLayoutAnimated()
-    }
-
-    /// A TV taking the picture gets the video, even from audio only, and keeps it through chat only; losing it while the
-    /// page shows only chat stops the stream, as chat only does on this device.
-    private func applyExternalRoute(_ route: ExternalRoute?) {
-        guard route != mode.externalRoute else { return }
-        mode.externalRoute = route
-        if route != nil, mode.audioOnly { videoController?.setAudioOnly(false) }
-        if mode.chatOnly { videoController?.setStreamActive(mode.streamPlays) }
         applyLayoutAnimated()
     }
 
@@ -914,7 +905,7 @@ final class ChannelViewController: UIViewController {
             if self.mode.audioOnly {
                 self.videoController?.setAudioOnly(false)
             } else {
-                self.setChatOnly(false)
+                self.showChatAlone(false)
             }
         }
         addChild(video)
@@ -964,6 +955,8 @@ final class ChannelViewController: UIViewController {
         watchForAnswers(in: chat, viewer: user?.login)
         followPicture(with: chat)
         videoController?.setFloatingChat(chat)
+        videoController?.chatInStep = viewModel
+        videoController?.keepChatInStep()
         infoView.follow(viewModel.presence)
         chatLoggedIn = loggedIn
         applyImmersive(currentLayout.arrangement == .immersive)

@@ -96,6 +96,7 @@ targets:
             UIWindowSceneSessionRoleApplication:
               - UISceneConfigurationName: Default Configuration
                 UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
+        AVInitialRouteSharingPolicy: LongFormVideo
         UIBackgroundModes:
           - audio
           - fetch

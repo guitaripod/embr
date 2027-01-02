@@ -21,10 +21,11 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     }
     /// The TV playing the stream while AirPlay or a mirrored or wired display has the picture; nil while it plays here.
     var externalRoutePublisher: AnyPublisher<ExternalRoute?, Never> { externalRouteSubject.eraseToAnyPublisher() }
-    /// Whether the audio goes to an AirPlay receiver or a wired display, which Hyper's on-device playlists cannot be
-    /// handed to; the page plays standard while it does.
-    var tvRoutePublisher: AnyPublisher<Bool, Never> { tvRouteSubject.removeDuplicates().eraseToAnyPublisher() }
-    var routesToTV: Bool { tvRouteSubject.value }
+    /// What the AirPlay receiver or wired display the sound goes to is given to play live streams from; nil while there is
+    /// none.
+    var tvSupplyPublisher: AnyPublisher<TVSupply?, Never> { tvSupplySubject.removeDuplicates().eraseToAnyPublisher() }
+    var tvSupply: TVSupply? { tvSupplySubject.value }
+    var routesToTV: Bool { tvSupply != nil }
 
     var availableQualities: [StreamQuality] = [] {
         didSet { rewind.deck.learn(availableQualities) }
@@ -48,8 +49,8 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
 
     /// A live stream reads Twitch's playlists on the device through `TwitchPlaylistLoader` instead of the worker's proxy,
     /// so a viewer costs the worker one resolve per stream instead of a playlist reload every two seconds. The worker's
-    /// proxy still serves VODs, a TV route (a custom-scheme playlist cannot be handed to one) and a network where
-    /// Twitch's playlists cannot be read. Set before `load(_:)`.
+    /// proxy still serves VODs, a TV that does not get on with this device's playlists and a network where Twitch's
+    /// cannot be read. Set before `load(_:)`.
     var readsTwitchDirectly = false
 
     let rewind = RewindState()
@@ -62,7 +63,8 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     private let adBreakSubject = CurrentValueSubject<TimeInterval?, Never>(nil)
     private let progressSubject = CurrentValueSubject<PlaybackProgress, Never>(.empty)
     private let externalRouteSubject = CurrentValueSubject<ExternalRoute?, Never>(nil)
-    private let tvRouteSubject = CurrentValueSubject<Bool, Never>(HLSVideoPlayer.externalOutputName() != nil)
+    private let tvSupplySubject = CurrentValueSubject<TVSupply?, Never>(nil)
+    var tv: TVState?
     private var externalPlaybackObservation: NSKeyValueObservation?
     /// Keeps a live picture as far behind live as its subtitles need it.
     var pace = LivePace()
@@ -85,7 +87,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     var floating: FloatingPicture?
     private var isCappedForWindow = false
     private weak var storedPictureInPictureDelegate: AVPictureInPictureControllerDelegate?
-    private var isMuted = false
+    private(set) var isMuted = false
     private var preferredQualityName: String?
     private var pendingResume: PendingResume?
     private(set) var playbackIntended = false {
@@ -98,6 +100,10 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     /// Twitch's master and its text while a standard stream plays it on the device, so coming back from audio only
     /// plays the same session's variants instead of reading usher again.
     var directMaster: (url: URL, text: String)?
+    /// The masters of the last two sessions, by their addresses.
+    var masters: [(url: URL, text: String)] = []
+    /// Where the variants are that the playing item knows, by name: the addresses of the session it was made in.
+    private(set) var knownVariants: [String: URL] = [:]
     /// Direct standard streams that failed in a row before they were ready to play.
     private var directFailures = 0
     /// After this many direct failures in a row the page reads the worker's proxy, for a network that reaches Twitch's
@@ -107,7 +113,8 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     var pinnedQuality: StreamQuality?
     private var latencySamples = 0
     var loadGeneration = 0
-    private var appliedAudioOptions: AVAudioSession.CategoryOptions?
+    /// Whether the audio session was last set up to play beside other apps, nil before it was.
+    var mixesWithOthers: Bool?
     private(set) var isAudioOnly = false
     private var audioOnlyRequested = false
     private var appliedAudioOnlyName: String?
@@ -128,7 +135,12 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         observeAudioSession()
         observeDeviceHeat()
         observeExternalPlayback()
+        followOutput(named: Self.externalOutputName())
         configurePictureInPicture()
+    }
+
+    func setTVSupply(_ supply: TVSupply?) {
+        tvSupplySubject.send(supply)
     }
 
     private var audioObservers: [NSObjectProtocol] = []
@@ -199,7 +211,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     }
 
     private func handleRouteChange(reasonValue: UInt?) {
-        tvRouteSubject.send(Self.externalOutputName() != nil)
+        followOutput(named: Self.externalOutputName())
         reflectExternalPlayback()
         guard let reasonValue,
               let reason = AVAudioSession.RouteChangeReason(rawValue: reasonValue),
@@ -223,6 +235,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         let route = player.isExternalPlaybackActive ? ExternalRoute(deviceName: Self.externalOutputName()) : nil
         guard route != externalRouteSubject.value else { return }
         pictureInPictureController?.canStartPictureInPictureAutomaticallyFromInline = route == nil
+        if route != nil { tvTookPicture() }
         externalRouteSubject.send(route)
         MidgarLog.info("HLS external playback \(route == nil ? "ended" : "on \(route?.deviceName ?? "an unnamed screen")")", category: .playback)
     }
@@ -337,8 +350,8 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
 
     /// Twitch's own master for a standard live stream that reads its playlists on the device, or nil when the worker's
     /// proxy should serve it.
-    private func directMasterURL(for resolution: PlaybackResolution) -> URL? {
-        guard readsTwitchDirectly, !pinsVariant, !routesToTV, directFailures < Self.directFailureLimit else { return nil }
+    func directMasterURL(for resolution: PlaybackResolution) -> URL? {
+        guard readsTwitchDirectly, !pinsVariant, !isFedByWorker, directFailures < Self.directFailureLimit else { return nil }
         return resolution.upstreamMasterURL
     }
 
@@ -347,7 +360,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
     /// cannot be read.
     private func loadDirectMaster(_ upstream: URL, of resolution: PlaybackResolution, generation: Int) {
         Task { [weak self] in
-            let text = await HLSPlaylistClient().playlist(at: upstream)
+            let text = await self?.master(at: upstream)
             guard let self, self.loadGeneration == generation else { return }
             let parsed = text.map(HLSPlaylistParser.qualities) ?? []
             guard let text, !parsed.isEmpty else {
@@ -364,17 +377,6 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         }
     }
 
-    /// Moves a standard live stream between Twitch's playlists read on the device and the worker's proxy when the audio
-    /// starts or stops going to a TV, since a custom-scheme playlist cannot be handed to one.
-    func followRoute() {
-        guard !pinsVariant, readsTwitchDirectly, player.currentItem != nil, let resolution,
-              (directMasterURL(for: resolution) != nil) != playsDirect else { return }
-        MidgarLog.info("HLS route \(routesToTV ? "to a TV, playlists through the worker" : "back, playlists on device")", category: .playback)
-        rewind.leave()
-        rewind.changes.send()
-        load(resolution, playing: playbackIntended)
-    }
-
     /// Reads Twitch's own master for the session and plays the variant Hyper Low Latency picks, on its own and through
     /// `TwitchPlaylistLoader`, so the worker serves none of its playlists. The standard master plays when Twitch's cannot
     /// be read or offers no video.
@@ -382,7 +384,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         Task { [weak self] in
             var text: String?
             if let upstream = resolution.upstreamMasterURL {
-                text = await HLSPlaylistClient().playlist(at: upstream)
+                text = await self?.master(at: upstream)
             }
             guard let self, self.loadGeneration == generation else { return }
             let parsed = text.map(HLSPlaylistParser.qualities) ?? []
@@ -404,6 +406,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             playlistLoader = nil
             return AVPlayerItem(url: url)
         }
+        knownVariants = Dictionary(availableQualities.map { ($0.name, $0.url) }) { first, _ in first }
         let (item, loader) = TwitchPlaylistLoader.item(playing: url, reading: .live(pinsVariant ? .hyper : .standard), deck: rewind.deck, captions: captions, seed: seed)
         playlistLoader = loader
         return item
@@ -701,9 +704,10 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
             reflectTimeControlStatus()
         case .failed:
             let message = item.error?.localizedDescription ?? "Playback failed"
+            MidgarLog.error("HLS item failed: \(message)", category: .playback)
+            guard !tvFailed() else { return }
             noteDirectFailure()
             stateSubject.send(.error(message))
-            MidgarLog.error("HLS item failed: \(message)", category: .playback)
         case .unknown:
             break
         @unknown default:
@@ -737,7 +741,8 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         guard let currentItem, ObjectIdentifier(currentItem) == itemID else { return }
         noteDirectFailure()
         stateSubject.send(.error(message))
-        MidgarLog.error("HLS failed to play to end: \(message)", category: .playback)
+        let comment = currentItem.errorLog()?.events.last?.errorComment
+        MidgarLog.error("HLS failed to play to end: \(message)\(comment.map { " " + $0 } ?? "")", category: .playback)
     }
 
     /// Counts a direct standard stream that failed before it was ready again; at `directFailureLimit` the page's later
@@ -791,6 +796,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         guard !isBehind, let item = currentItem, item.duration.isIndefinite, let date = pictureDate else {
             latencySubject.send(nil)
             keepDistance(at: nil)
+            lookAfterTV(latency: nil, isInAd: adBreakSubject.value != nil)
             return
         }
         let latency = Date().timeIntervalSince(date)
@@ -798,6 +804,7 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         latencySubject.send(plausible ? latency : nil)
         keepDistance(at: plausible && adBreakSubject.value == nil ? latency : nil)
         if plausible, latency < Self.liveLatencyLimit, player.timeControlStatus == .playing { rewind.liveLatency = latency }
+        lookAfterTV(latency: plausible ? latency : nil, isInAd: adBreakSubject.value != nil)
         latencySamples += 1
         if plausible, latencySamples % Self.latencyLogEvery == 0, player.timeControlStatus == .playing {
             MidgarLog.info("HLS latency \(String(format: "%.1f", latency))s \(pinsVariant ? "hyper" : "standard")", category: .playback)
@@ -881,29 +888,6 @@ final class HLSVideoPlayer: NSObject, VideoPlaying {
         }
         pictureInPictureController?.canStartPictureInPictureAutomaticallyFromInline = externalRouteSubject.value == nil
         #endif
-    }
-
-    private func configureAudioSession() {
-        let options: AVAudioSession.CategoryOptions = isMuted ? [.mixWithOthers] : []
-        guard options != appliedAudioOptions else { return }
-        do {
-            try HLSAudioSessionGate.activate {
-                let session = AVAudioSession.sharedInstance()
-                try session.setCategory(.playback, mode: .moviePlayback, options: options)
-                try session.setActive(true)
-            }
-            appliedAudioOptions = options
-        } catch {
-            MidgarLog.notice("HLS audio session activate failed: \(error.localizedDescription)", category: .playback)
-        }
-    }
-
-    /// `setActive(false)` is a synchronous round-trip to the media server that can block the main
-    /// thread for hundreds of milliseconds, so it runs off the main thread: closing the mini player
-    /// must not stall the run loop.
-    private func deactivateAudioSession() {
-        appliedAudioOptions = nil
-        HLSAudioSessionGate.deactivate()
     }
 
     private func installAdTimeObserver() {
