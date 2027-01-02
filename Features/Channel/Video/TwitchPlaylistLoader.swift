@@ -79,10 +79,14 @@ nonisolated final class TwitchPlaylistLoader: NSObject, AVAssetResourceLoaderDel
         return (AVPlayerItem(asset: asset), loader)
     }
 
+    /// `url` under the scheme this loader answers. It ends as a playlist's address does because an Apple TV asks for
+    /// nothing else: given addresses without a file's name it took the master and then never asked for a variant of it
+    /// (tvOS 18.6, 2027-01-02).
     static func wrapped(_ url: URL) -> URL {
         var components = URLComponents()
         components.scheme = scheme
         components.host = "playlist"
+        components.path = "/live.m3u8"
         components.queryItems = [URLQueryItem(name: "u", value: url.absoluteString)]
         return components.url ?? url
     }
