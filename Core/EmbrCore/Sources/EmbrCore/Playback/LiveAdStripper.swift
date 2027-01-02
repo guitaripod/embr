@@ -126,13 +126,13 @@ nonisolated enum LiveAdStripper {
         return attribute("ID", in: line)?.hasPrefix("stitched-ad-") ?? false
     }
 
-    private static func isAdDaterange(_ line: String) -> Bool {
+    static func isAdDaterange(_ line: String) -> Bool {
         guard line.hasPrefix("#EXT-X-DATERANGE") else { return false }
         if isStitchedAd(line) { return true }
         return attribute("CLASS", in: line).map(adClasses.contains) ?? false
     }
 
-    private static func attribute(_ key: String, in line: String) -> String? {
+    static func attribute(_ key: String, in line: String) -> String? {
         guard let range = line.range(of: key + "=") else { return nil }
         let rest = line[range.upperBound...]
         if rest.first == "\"" {
